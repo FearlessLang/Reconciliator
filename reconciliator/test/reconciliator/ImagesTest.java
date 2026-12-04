@@ -11,8 +11,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BiFunction;
 
 import javax.imageio.ImageIO;
 
@@ -92,6 +94,19 @@ final class ImagesTest{
     Err.strCmp("""
 The icon "[###]source.png" is 512x384 pixels, but an icon must be square: its width and its height must be equal, for example 256x256.
 """, e.getMessage()+"\n");
+  }
+  @Test void anSvgIsReadThroughTheLambdaOfTheCaller(@TempDir Path dir) throws Exception{
+    var svg= dir.resolve("Source.SVG");
+    Util.write(svg, "<svg/>");
+    var asked= new ArrayList<String>();
+    BiFunction<Path,Integer,BufferedImage> reader= (file, size) -> { asked.add(file.getFileName()+" "+size); return Util.of(() -> ImageIO.read(redLeftHalf(dir).toFile())); };
+    var png= ImageIO.read(new ByteArrayInputStream(Images.png(svg, reader)));
+    assertEquals(256, png.getWidth());
+    assertEquals(0xffff0000, png.getRGB(64, 128));
+    assertEquals(List.of("Source.SVG 256"), asked);
+    assertArrayEquals(Images.ico(redLeftHalf(dir), reader), Images.ico(svg, reader));
+    var e= assertThrows(IllegalArgumentException.class, () -> Images.png(svg, (_, _) -> null));
+    Err.strCmp("The icon \"[###]Source.SVG\" is not an image: an icon must be a square SVG or PNG image.", e.getMessage());
   }
   @Test void aFileThatIsNotAnImageIsRejected(@TempDir Path dir){
     var png= dir.resolve("source.png");

@@ -11,7 +11,7 @@ final class DeployExample{
     var classes= Build.out.resolve("example");
     Build.fresh(classes);
     var modules= Build.libraryJar+File.pathSeparator+Build.svgJar;
-    Build.tool("javac", Build.with(List.of("-d", classes.toString(), "--module-path", modules), Build.sources(Path.of("csv_example", "src"))));
+    Build.tool("javac", Build.with(List.of("--release", "22", "-d", classes.toString(), "--module-path", modules), Build.sources(Path.of("csv_example", "src"))));
     for (var icon : List.of("spreadsheet.svg", "database.svg")){
       try{ Files.copy(Path.of("csv_example", "src", "csvExample", icon), classes.resolve("csvExample").resolve(icon)); }
       catch (IOException e){ throw new UncheckedIOException(e); }

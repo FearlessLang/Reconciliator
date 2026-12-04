@@ -36,7 +36,7 @@ final class Build{
     if (!Files.isDirectory(Path.of("reconciliator", "src"))){ throw new Error("Run this program from the top folder of the repository."); }
     var classes= out.resolve("library");
     fresh(classes);
-    tool("javac", with(List.of("-d", classes.toString()), sources(Path.of("reconciliator", "src"))));
+    tool("javac", with(List.of("--release", "22", "-d", classes.toString()), sources(Path.of("reconciliator", "src"))));
     libraryJar.toFile().delete();
     tool("jar", List.of("--create", "--file", libraryJar.toString(), "-C", classes.toString(), "."));
   }
