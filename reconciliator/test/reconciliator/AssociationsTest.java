@@ -44,8 +44,6 @@ import org.junit.jupiter.api.Test;
 
 import reconciliator.MacAssociations.Declared;
 import org.junit.jupiter.api.io.TempDir;
-import org.opentest4j.AssertionFailedError;
-
 
 final class AssociationsTest{
   private static final String probe= "sampleAssociationsProbe";

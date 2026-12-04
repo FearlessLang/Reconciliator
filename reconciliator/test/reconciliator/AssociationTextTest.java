@@ -3,7 +3,6 @@ package reconciliator;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -11,8 +10,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import reconciliator.WindowsAssociations.Entry;
-import org.junit.jupiter.api.io.TempDir;
-
 
 final class AssociationTextTest{
   private static final String linuxLauncher= "/home/me/sampleProgram0_001/bin/sampleProgram0_001";

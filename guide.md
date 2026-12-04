@@ -181,7 +181,22 @@ A program that wants to ask the person before it takes an extension calls `holde
 A change is a call of `reconcile` that registers, changes an icon, adds or drops an extension, or a call of `eradicateAll`.
 A call that changes nothing shows nothing.
 
-PLACEHOLDER_NOTICES
+| Desk | What the person notices |
+|---|---|
+| Linux with GNOME (also Ubuntu), Cinnamon, MATE, Xfce, LXQt, Pantheon; the file managers Files, Nemo, Caja, Thunar, PCManFM-Qt on any other Linux desk | Only the icons change, on the desktop and in open folder windows. Nothing closes, moves or flickers. |
+| Linux with KDE Plasma 5 or 6 | The panel and the icons on the wallpaper disappear for about one second and come back. Open windows stay. Dolphin shows the new icons in the tab in front, and in another tab when the person brings that tab to the front. |
+| Linux with COSMIC | The icons on the wallpaper disappear for a moment and come back. Each open folder window of the file manager closes and opens again, on the folder it was started with. |
+| Windows | The desk draws its icons again. |
+| macOS | The Finder shows the new icons. When the program takes an extension from another program, the system service that knows which program opens which file is started again. |
+
+On Linux the desk is told twice, at once and six seconds later, because some desks look at new icons at most once in five seconds.
+The new icons are on the screen within ten seconds of the call; on a slow machine that registers many extensions, within a minute.
+
+Limits on Linux:
+
+- A file in a hidden folder, or outside the home folder of the person, that an open folder window shows while its program changes, keeps its old icon in that window until the person opens the folder again. This does not apply to KDE Plasma and COSMIC.
+- The command `xdg-open` in a terminal chooses a program by the content of a file, not by its extension, on desks that the command does not know (seen on COSMIC, Sway, i3 and Hyprland). The file managers of those desks use the extension.
+- A file manager that is not named in the table is not told. It shows the new icons when it starts again.
 
 ## What the library leaves on the machine
 
@@ -189,7 +204,23 @@ The numbers below are upper bounds.
 `E` is the number of extensions of the program.
 `T` is the number of those extensions that another program opened before.
 
-PLACEHOLDER_FOOTPRINT
+| Desk | Files added | Existing files edited | Added files left after `eradicateAll` | Edited files not back in their earlier state after `eradicateAll` |
+|---|---|---|---|---|
+| Linux, every desk of the table above | at most 17 + 3 x E, in at most 9 new folders | at most 22 | 0 | 0 |
+| Windows | at most E, in 1 new folder; and at most 3 + 6 x E entries in the settings of the desk | at most E entries in the settings of the desk | 0 | at most 2 x T entries |
+| macOS | at most 5 + E, in at most 6 new folders | at most 1 | 0 | at most 1 |
+
+Notes:
+
+- "The earlier state" means the same content for the desk: the time of a file and the order of lines whose order has no meaning can differ.
+- While a call runs, one more file exists; it is gone when the call returns.
+- On Linux the count of added files is this high only on a machine where no program ever registered a file type for the person: then the desk writes 13 index files for the first time, and they go again with the last program that uses the library. On other machines those index files exist already: they are among the edited files, and 13 fewer files are added.
+- On Linux the edited files are: those 13 index files; up to 6 files that hold the person's own choices of programs, touched only when they hold a line about this program; and up to 3 settings files of file managers, in which one value is changed and changed back so that the file manager draws its icons again.
+- On Linux the files of the person that have one of the extensions are not edited: their content and their modification time stay. Each gets its times written again with the same values, which is what makes file managers look at it again.
+- A program that changes the icon of an extension often never accumulates files: for each extension the library keeps the current image and at most the one before it.
+- Windows: when the program takes an extension for which the person had chosen a program by hand, that choice is removed, and `eradicateAll` can not put it back: Windows does not let a program write such a choice. The program that opened the extension before the person chose is restored.
+- macOS: when the program takes an extension, the person's file of chosen programs gets one entry for each taken extension. After `eradicateAll` those entries are still there and name a program that no longer exists, and an earlier choice of the person for such an extension is not put back.
+- The Linux numbers are measured on 19 desks: Ubuntu 22.04 and 24.04, Fedora with GNOME, with KDE Plasma (the image-based Kinoite) and with COSMIC, Debian 12 and 13 with GNOME, KDE Plasma 5, Cinnamon, MATE and Xfce, Kubuntu, Xubuntu, Lubuntu, Linux Mint, openSUSE with KDE Plasma, elementary OS, Arch with Sway, Void with i3, and Omarchy with Hyprland. The Windows and macOS numbers come from reading the code and are not measured yet.
 
 ## The example program
 

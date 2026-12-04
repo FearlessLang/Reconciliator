@@ -18,11 +18,8 @@ import java.util.function.BiFunction;
 
 import javax.imageio.ImageIO;
 
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.opentest4j.AssertionFailedError;
-
 
 final class ImagesTest{
   private static Path redLeftHalf(Path dir){ return redLeftHalf(dir, 512, 512); }
