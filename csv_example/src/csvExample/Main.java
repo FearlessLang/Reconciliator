@@ -52,6 +52,11 @@ public final class Main{
     Reconciliator.eradicateAll(identity::equals,
       places -> new Refused("CSV Example can not write here:\n"+places),
       step -> new Refused("The removal of CSV Example stopped half way:\n"+step));
+    var java= Path.of(System.getProperty("user.home"), ".java");
+    var fonts= java.resolve("fonts").resolve(System.getProperty("java.version"));
+    if (Files.isDirectory(fonts)){ deleted(fonts); }
+    java.resolve("fonts").toFile().delete();
+    java.toFile().delete();
   }
   static BufferedImage svg(Path file, int size){
     try{ return rendered(file.toUri().toURL(), size); }
