@@ -49,7 +49,7 @@ bump(){ v=$(gsettings get "$1" thumbnail-limit | sed 's/.* //'); case "$v" in ''
 flip(){ v=$(gsettings get "$1" "$2"); case "$v" in true) o=false;; false) o=true;; *) return 0;; esac; gsettings set "$1" "$2" "$o"; gsettings set "$1" "$2" "$v"; }
 ended(){ i=0; while pgrep -x "$1" && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; }
 nudge(){
-  find "$HOME" -xdev -name '.?*' -prune -o -type f -print | grep -E "$1" | while IFS= read -r f; do touch -r "$f" "$f"; done
+  find "$HOME" -xdev -name '.?*' -prune -o -type f -print | grep -iE "$1" | while IFS= read -r f; do touch -r "$f" "$f"; done
   flock 9
   bump org.gnome.nautilus.preferences; bump org.mate.caja.preferences; bump org.nemo.preferences
   flip org.gnome.shell.extensions.ding check-x11wayland; flip io.elementary.files.preferences show-local-thumbnails
