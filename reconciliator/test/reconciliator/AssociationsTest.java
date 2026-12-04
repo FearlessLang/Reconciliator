@@ -257,7 +257,7 @@ final class AssociationsTest{
   }
   private List<List<String>> rebuilt(){
     if (Util.isWindows()){ return List.of(List.of("SHChangeNotify")); }
-    return List.of(List.of("update-mime-database", home.resolve("mime").toString()), List.of("update-desktop-database", home.resolve("applications").toString()));
+    return List.of(List.of("update-mime-database", home.resolve("mime").toString()));
   }
   private String mimeInfo(String... types){
     return """
@@ -362,7 +362,7 @@ final class AssociationsTest{
     }
     reconcile(".ffile001");
     var lines= Util.of(() -> Files.readString(desktopFile())).lines().filter(l -> l.startsWith("Exec=") || l.startsWith("TryExec=")).toList();
-    assertEquals(List.of("Exec=env LC_ALL=C.UTF-8 \"/opt/sampleManaged0_001/bin/sampleManaged0_001\" %f", "TryExec=/opt/sampleManaged0_001/bin/sampleManaged0_001"), lines);
+    assertEquals(List.of("Exec=\"/opt/sampleManaged0_001/bin/sampleManaged0_001\" %f", "TryExec=/opt/sampleManaged0_001/bin/sampleManaged0_001"), lines);
   }
   private static String launchServices(String question, Path path){
     var p= Util.of(new ProcessBuilder("osascript", "-l", "JavaScript", "-e", "function run(a){ ObjC.import('AppKit'); "+question+" }", path.toString())::start);
@@ -1298,11 +1298,25 @@ final class AssociationsTest{
     reconcile(".ffile901", ".ffile942");
     assertEquals(List.of(home.resolve("mime")+" false"), firstDatabase);
   }
+  @Test void theIndexOfProgramsHoldsOnlyTheProgramsOfTheLibraryUnlessTheDeskKeepsOne(){
+    if (!Util.isLinux()){ return; }
+    var apps= home.resolve("applications");
+    var cache= apps.resolve("mimeinfo.cache");
+    Util.write(apps.resolve("other.desktop"), "[Desktop Entry]\nMimeType=text/x-other;\n");
+    reconcile(".ffile901");
+    assertEquals("[MIME Cache]\n"+LinuxAssociations.typeOf(identity, ".ffile901")+"="+identity+".desktop;\n", Util.of(() -> Files.readString(cache)));
+    assertEquals(rebuilt(), ran);
+    Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
+    assertFalse(Files.exists(cache));
+    Util.write(cache, "[MIME Cache]\ntext/x-other=other.desktop;\n");
+    ran.clear();
+    reconcile(".ffile901");
+    assertEquals(List.of(List.of("update-mime-database", home.resolve("mime").toString()), List.of("update-desktop-database", apps.toString())), ran);
+  }
   @Test void aCallThatChangesNothingRunsNothingOnceTheDatabasesAreBuilt(){
     if (!Util.isLinux()){ return; }
     reconcile(".ffile901");
     Util.write(home.resolve("mime").resolve("version"), "2.4\n");
-    Util.write(home.resolve("applications").resolve("mimeinfo.cache"), "[MIME Cache]\n");
     ran.clear();
     started.clear();
     reconcile(".ffile901");

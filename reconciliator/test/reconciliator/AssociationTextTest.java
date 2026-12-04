@@ -21,24 +21,18 @@ final class AssociationTextTest{
   private static final String identity= "sampleManaged0_001";
   private static final String name= "Sample Manager";
   private static final String classes= "HKEY_CURRENT_USER\\Software\\Classes\\";
-  @Test void theProgramsOfEachTypeAreWrittenForADeskWithoutItsTool(@TempDir Path dir){
-    Util.write(dir.resolve("b.desktop"), "[Desktop Entry]\nMimeType=text/x-one;text/x-two;\n");
-    Util.write(dir.resolve("a.desktop"), "[Desktop Entry]\nMimeType=text/x-two;\n");
-    Util.write(dir.resolve("c.desktop"), "[Desktop Entry]\nName=no types\n");
-    LinuxAssociations.cached(dir);
-    assertEquals("[MIME Cache]\ntext/x-one=b.desktop;\ntext/x-two=a.desktop;b.desktop;\n", Util.of(() -> Files.readString(dir.resolve("mimeinfo.cache"))));
-  }
   @Test void theOneDesktopEntryHandsEveryKindToTheRunningLauncher(){
     assertEquals("""
 [Desktop Entry]
 Type=Application
 Name=Sample Manager
-Exec=env LC_ALL=C.UTF-8 "/home/me/sampleManaged0_001/bin/sampleManaged0_001" %f
+Exec="/home/me/sampleManaged0_001/bin/sampleManaged0_001" %f
 TryExec=/home/me/sampleManaged0_001/bin/sampleManaged0_001
 Icon=sampleManaged0_001
 StartupWMClass=controller-Main
 Terminal=false
 MimeType=application/x-sample;application/x-fproof;
+X-Reconciliator=true
 """, LinuxAssociations.desktopEntry(identity, name, linuxLauncher, "controller-Main", List.of("application/x-sample", "application/x-fproof")));
   }
   private static String exec(String launcher){
@@ -46,13 +40,13 @@ MimeType=application/x-sample;application/x-fproof;
     return entry.lines().filter(l -> l.startsWith("Exec=")).reduce((_, _) -> { throw new AssertionError(); }).orElseThrow();
   }
   @Test void theLauncherIsOneArgumentEvenWithSpaces(){
-    assertEquals("Exec=env LC_ALL=C.UTF-8 \"/opt/my apps/sample/bin/sample\" %f", exec("/opt/my apps/sample/bin/sample"));
+    assertEquals("Exec=\"/opt/my apps/sample/bin/sample\" %f", exec("/opt/my apps/sample/bin/sample"));
   }
   @Test void aPercentInTheLauncherIsNotAFieldCode(){
-    assertEquals("Exec=env LC_ALL=C.UTF-8 \"/opt/100%%/sample/bin/sample\" %f", exec("/opt/100%/sample/bin/sample"));
+    assertEquals("Exec=\"/opt/100%%/sample/bin/sample\" %f", exec("/opt/100%/sample/bin/sample"));
   }
   @Test void aDollarInTheLauncherIsEscapedForBothTheQuoteAndTheString(){
-    assertEquals("Exec=env LC_ALL=C.UTF-8 \"/opt/\\\\$apps/sample/bin/sample\" %f", exec("/opt/$apps/sample/bin/sample"));
+    assertEquals("Exec=\"/opt/\\\\$apps/sample/bin/sample\" %f", exec("/opt/$apps/sample/bin/sample"));
   }
   @Test void theWindowClassIsTheMainClassTheWayTheToolkitNamesIt(){
     assertEquals("controller-Main", LinuxAssociations.windowClass("Controller/controller.Main"));

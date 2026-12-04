@@ -302,15 +302,13 @@ sleep 6; nudge "$1"
   private static void rebuild(List<Path> gone, Function<String,RuntimeException> halfDone){
     mimeDirs().stream().filter(d -> d.equals(home("mime")) || gone.stream().anyMatch(f -> f.getParent().equals(d.resolve("packages"))))
       .forEach(d -> run.accept(List.of("update-mime-database", d.toString()), halfDone));
-    appDirs().stream().filter(d -> d.equals(home("applications")) || gone.stream().anyMatch(f -> f.getParent().equals(d)))
-      .forEach(d -> run.accept(List.of("update-desktop-database", d.toString()), halfDone));
+    appDirs().stream().filter(d -> d.equals(home("applications")) || gone.stream().anyMatch(f -> f.getParent().equals(d))).forEach(d -> indexed(d, halfDone));
     tidy();
   }
   private static final List<String> generated= List.of("aliases", "generic-icons", "globs", "globs2", "icons", "magic", "mime.cache", "subclasses", "treemagic", "types", "version", "XMLnamespaces");
   private static void tidy(){
     var mime= home("mime");
     if (entries(mime.resolve("packages")).isEmpty()){ generated.forEach(n -> Util.ofV(() -> Files.deleteIfExists(mime.resolve(n)))); }
-    if (listed(home("applications"), ".desktop").isEmpty()){ Util.ofV(() -> Files.deleteIfExists(home("applications").resolve("mimeinfo.cache"))); }
     Stream.concat(entries(mime).stream(), Stream.of(mime, iconDir("mimetypes"), iconDir("apps"), home("icons/hicolor/256x256"), home("icons/hicolor"), home("icons"), home("applications"))).forEach(LinuxAssociations::emptied);
   }
   private static void emptied(Path dir){
@@ -332,18 +330,20 @@ sleep 6; nudge "$1"
       +"<glob pattern=\"*%s\" weight=\"%s\"/>%s<icon name=\"%s\"/><generic-icon name=\"%s\"/></mime-type>\n")
       .formatted(typeOf(identity, ext), ext, weight(ext, globs), subclass, icon, icon);
   }
+  private static final String mark= "X-Reconciliator=true";
   public static String desktopEntry(String identity, String name, String command, String windowClass, List<String> types){
     return """
 [Desktop Entry]
 Type=Application
 Name=%s
-Exec=env LC_ALL=C.UTF-8 %s %%f
+Exec=%s %%f
 TryExec=%s
 Icon=%s
 StartupWMClass=%s
 Terminal=false
 MimeType=%s;
-""".formatted(name, execArg(command), command.replace("\\", "\\\\"), identity, windowClass, Util.join(types, "", ";", ""));
+%s
+""".formatted(name, execArg(command), command.replace("\\", "\\\\"), identity, windowClass, Util.join(types, "", ";", ""), mark);
   }
   private static String execArg(String s){
     return ("\""+s.replaceAll("[\"`$\\\\]", "\\\\$0")+"\"").replace("%", "%%").replace("\\", "\\\\");
@@ -393,16 +393,21 @@ MimeType=%s;
     var res= Stream.of(v.split(":")).filter(part -> !part.isBlank()).map(Path::of).filter(Path::isAbsolute).map(Path::normalize).toList();
     return res.isEmpty() ? fallback : res;
   }
-  public static void cached(Path dir){
+  static void indexed(Path dir, Function<String,RuntimeException> halfDone){
     if (!Files.isDirectory(dir)){ return; }
+    var entries= listed(dir, ".desktop");
+    var others= entries.stream().filter(f -> !lines(f).contains(mark)).map(f -> f.getFileName().toString()).toList();
+    var cache= dir.resolve("mimeinfo.cache");
+    var byDesk= lines(cache).stream().anyMatch(l -> split(l.substring(l.indexOf('=') + 1)).anyMatch(others::contains));
+    var tool= Stream.of(System.getenv("PATH").split(":")).anyMatch(d -> Files.isExecutable(Path.of(d, "update-desktop-database")));
+    if (byDesk && tool){ run.accept(List.of("update-desktop-database", dir.toString()), halfDone); return; }
     var byType= new TreeMap<String,List<String>>();
-    listed(dir, ".desktop").forEach(f -> opens(f).distinct().forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
-    var text= byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", ""));
-    Util.ofV(() -> Files.writeString(dir.resolve("mimeinfo.cache"), text));
+    entries.stream().filter(f -> byDesk || !others.contains(f.getFileName().toString()))
+      .forEach(f -> opens(f).distinct().forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
+    if (byType.isEmpty() && !byDesk){ Util.ofV(() -> Files.deleteIfExists(cache)); return; }
+    Util.write(cache, byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")));
   }
   static void req(List<String> cmd, Function<String,RuntimeException> stepFailed){
-    var missing= cmd.getFirst().equals("update-desktop-database") && Stream.of(System.getenv("PATH").split(":")).noneMatch(d -> Files.isExecutable(Path.of(d, cmd.getFirst())));
-    if (missing){ cached(Path.of(cmd.get(1))); return; }
     var shown= Util.join(cmd, "", " ", "")+"\n";
     Process p;
     try{ p= Util.processBuilder(cmd).redirectErrorStream(true).start(); }
