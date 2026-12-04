@@ -132,6 +132,7 @@ final class MacAssociations{
     Util.write(plist(identity), plist(identity, "", "", ""));
     refresh(identity, halfDone);
     Util.rmTree(bundle(identity));
+    if (Util.entries(home).isEmpty()){ Util.ofV(() -> Files.deleteIfExists(home)); }
   }
   private static Path extensions(String identity){ return bundle(identity).resolve("Contents").resolve("Resources").resolve("extensions.txt"); }
   static List<String> declared(String identity){

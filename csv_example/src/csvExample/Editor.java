@@ -33,7 +33,9 @@ final class Editor{
     buttons.add(button("Save", this::save));
     buttons.add(button("Add row", () -> cells.addRow(new Object[cells.getColumnCount()])));
     buttons.add(button("Add column", () -> cells.addColumn(name(cells.getColumnCount()))));
-    buttons.add(button("Unregister", this::unregister));
+    var unregister= button("Unregister", this::unregister);
+    unregister.setMnemonic('U');
+    buttons.add(unregister);
     frame.add(buttons, BorderLayout.NORTH);
     frame.add(new JScrollPane(table), BorderLayout.CENTER);
     frame.setIconImage(Main.rendered(Main.class.getResource("spreadsheet.svg"), 64));
