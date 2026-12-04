@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
@@ -46,30 +47,33 @@ final class LinuxAssociations{
 exec >/dev/null 2>&1 9<"$HOME"
 bump(){ v=$(gsettings get "$1" thumbnail-limit | sed 's/.* //'); case "$v" in ''|*[!0-9]*) return 0;; esac; gsettings set "$1" thumbnail-limit $((v+1)); gsettings set "$1" thumbnail-limit "$v"; }
 flip(){ v=$(gsettings get "$1" "$2"); case "$v" in true) o=false;; false) o=true;; *) return 0;; esac; gsettings set "$1" "$2" "$o"; gsettings set "$1" "$2" "$v"; }
+ended(){ i=0; while pgrep -x "$1" && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; }
 nudge(){
+  find "$HOME" -xdev -name '.?*' -prune -o -type f -print | grep -E "$1" | while IFS= read -r f; do touch -r "$f" "$f"; done
   flock 9
-  d=$(xdg-user-dir DESKTOP); case "$d" in ''|"$HOME"|"$HOME"/) d=$HOME/Desktop;; esac
-  for f in "$d"/*; do if [ -f "$f" ]; then touch -r "$f" "$f"; fi; done
-  if [ "$1" = reload ]; then flip org.gtk.gtk4.Settings.FileChooser show-hidden; flip org.mate.caja.preferences show-backup-files
-  else bump org.gnome.nautilus.preferences; bump org.mate.caja.preferences; fi
-  bump org.nemo.preferences; flip org.gnome.shell.extensions.ding check-x11wayland; flip io.elementary.files.preferences show-local-thumbnails
-  if pgrep -x xfdesktop; then xfdesktop --reload; fi
+  bump org.gnome.nautilus.preferences; bump org.mate.caja.preferences; bump org.nemo.preferences
+  flip org.gnome.shell.extensions.ding check-x11wayland; flip io.elementary.files.preferences show-local-thumbnails
   if pgrep -xi thunar; then
     p=/misc-change-window-icon; v=$(xfconf-query -c thunar -p $p)
     if [ "$v" = true ]; then xfconf-query -c thunar -p $p -s false; xfconf-query -c thunar -p $p -s true
     else xfconf-query -c thunar -p $p -n -t bool -s true; xfconf-query -c thunar -p $p -s false; [ -n "$v" ] || xfconf-query -c thunar -p $p -r; fi
   fi
   c=$XDG_CONFIG_HOME; [ -n "$c" ] || c=$HOME/.config; if [ -f "$c/lxqt/lxqt.conf" ]; then touch "$c/lxqt/lxqt.conf"; fi
-  if pgrep -x plasmashell; then
-    dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0
-    for f in "$d"/*; do dbus-send --session --type=signal /KDirNotify org.kde.KDirNotify.FilesChanged array:string:"desktop:/$(basename "$f")"; done
-  fi
+  dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0
   for s in $(dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames | grep -o 'org[.]kde[.]dolphin-[0-9]*'); do
     for n in 1 2 3 4 5 6 7 8 9; do dbus-send --session --print-reply --dest=$s /dolphin/Dolphin_$n org.kde.KMainWindow.activateAction string:view_redisplay; done
   done
   flock -u 9
 }
-nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
+nudge "$1"
+if systemctl --user is-active plasma-plasmashell.service; then systemctl --user reset-failed plasma-plasmashell.service; systemctl --user restart plasma-plasmashell.service
+elif pgrep -x plasmashell; then pkill -x plasmashell; ended plasmashell; setsid plasmashell </dev/null & fi
+pkill -x cosmic-files-ap
+for p in $(pgrep -x cosmic-files); do
+  a=$(tr '\\0' '\\n' < /proc/$p/cmdline | sed -n 2p); kill $p
+  if [ -n "$a" ]; then setsid cosmic-files "$a" </dev/null & else setsid cosmic-files </dev/null & fi
+done
+sleep 6; nudge "$1"
 """;
   private static final Map<String,Pattern> regexes= new ConcurrentHashMap<>();
   private static final Pattern declared= Pattern.compile("<mime-type type=[\"']([^\"']*)[\"']");
@@ -116,7 +120,7 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
     var wanted= extensions.isEmpty() ? Map.<Path,byte[]>of() : wanted(identity, name, command, extensions, programPng, globs);
     var mine= owned(identity::equals);
     if (mine.stream().allMatch(Files::exists) && same(existing, identity, mine, wanted)){ if (!wanted.isEmpty() && !built(identity)){ rebuild(List.of(), halfDone); } return; }
-    var reload= !takenOver.isEmpty() || !Set.copyOf(declared(identity)).equals(extensions.stream().map(Icon::extension).collect(Collectors.toUnmodifiableSet()));
+    var shown= Stream.concat(existing.stream().flatMap(s -> declared(s).stream()), extensions.stream().map(Icon::extension)).collect(Collectors.toCollection(TreeSet::new));
     existing.forEach(s -> commandOf(s).filter(c -> !c.equals(command)).ifPresent(replaced));
     var kept= extensions.stream().map(i -> typeOf(identity, i.extension())).collect(Collectors.toUnmodifiableSet());
     forgotten(types(existing).filter(t -> !kept.contains(t)).collect(Collectors.toUnmodifiableSet()), existing.stream().filter(s -> !s.equals(identity) || extensions.isEmpty()).map(s -> s+".desktop").collect(Collectors.toUnmodifiableSet()));
@@ -127,7 +131,7 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
     var images= new IdentityHashMap<byte[],Path>();
     wanted.forEach((f,bytes) -> Util.ofV(() -> written(f, bytes, images.putIfAbsent(bytes, f))));
     rebuild(gone, halfDone);
-    told(reload);
+    told(shown);
   }
   private static Stream<String> types(List<String> identities){ return identities.stream().flatMap(s -> declared(s).stream().map(e -> typeOf(s, e))); }
   private static void forgotten(Set<String> types, Set<String> programs){
@@ -152,10 +156,10 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
   private static boolean newer(Path made, Path source){
     return Files.exists(made) && Util.of(() -> Files.getLastModifiedTime(made).compareTo(Files.getLastModifiedTime(source)) >= 0);
   }
-  private static void told(boolean reload){
+  private static void told(TreeSet<String> extensions){
     var theme= home("icons/hicolor");
     if (Files.isDirectory(theme)){ Util.ofV(() -> Files.setLastModifiedTime(theme, FileTime.fromMillis(Math.max(System.currentTimeMillis(), Files.getLastModifiedTime(theme).toMillis() + 1000)))); }
-    start.accept(List.of("sh", "-c", nudges, "sh", reload ? "reload" : "redraw"));
+    start.accept(List.of("sh", "-c", nudges, "sh", Util.join(extensions.stream().map(e -> e.replaceAll("[.+]", "[$0]")), "(", "|", ")$")));
   }
   private static void written(Path file, byte[] bytes, Path image) throws IOException{
     var kept= image == null
@@ -168,12 +172,13 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
   }
   static void eradicateAll(Predicate<String> belongsToFamily, Function<String,RuntimeException> halfDone){
     var existing= existingIdentities(belongsToFamily);
+    var shown= existing.stream().flatMap(s -> declared(s).stream()).collect(Collectors.toCollection(TreeSet::new));
     forgotten(types(existing).collect(Collectors.toUnmodifiableSet()), existing.stream().map(s -> s+".desktop").collect(Collectors.toUnmodifiableSet()));
     var gone= owned(belongsToFamily);
     gone.forEach(f -> Util.ofV(() -> Files.delete(f)));
     if (existing.isEmpty()){ return; }
     rebuild(gone, halfDone);
-    told(true);
+    told(shown);
   }
   static Map<String,String> holders(List<String> extensions){
     var database= globs(_ -> false);

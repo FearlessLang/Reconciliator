@@ -1256,13 +1256,13 @@ final class AssociationsTest{
     Util.ofV(() -> Files.setLastModifiedTime(theme, old));
     reconcile(".ffile001");
     assertEquals(old, Util.of(() -> Files.getLastModifiedTime(theme)));
-    assertEquals(List.of(nudge("reload")), started);
+    assertEquals(List.of(nudge(".ffile001")), started);
     var soon= FileTime.from(Instant.now().plusSeconds(3600));
     Util.ofV(() -> Files.setLastModifiedTime(theme, soon));
     var blue= icon(0x0000ff);
     reconcile(List.of(Map.entry(".ffile001", blue)));
     assertEquals(soon.toMillis() + 1000, Util.of(() -> Files.getLastModifiedTime(theme)).toMillis());
-    assertEquals(List.of(nudge("reload"), nudge("redraw")), started);
+    assertEquals(List.of(nudge(".ffile001"), nudge(".ffile001")), started);
     var names= icons().stream().map(n -> n.replace(".png", "")).toList();
     assertEquals(2, names.size());
     assertTrue(names.contains(icon));
@@ -1271,12 +1271,11 @@ final class AssociationsTest{
     Err.strCmp(identity+"-"+HexFormat.of().formatHex(".ffile001".getBytes(StandardCharsets.UTF_8))+"[###]", icon);
     names.forEach(n -> Assertions.assertArrayEquals(Images.png(blue, (_, _) -> null), Util.of(() -> Files.readAllBytes(mimetypes().resolve(n+".png")))));
     reconcile(".ffile002");
-    assertEquals(List.of(nudge("reload"), nudge("redraw"), nudge("reload")), started);
+    assertEquals(List.of(nudge(".ffile001"), nudge(".ffile001"), nudge(".ffile001", ".ffile002")), started);
     assertEquals(1, icons().size());
   }
-  private static List<String> nudge(String kind){
-    assertFalse(LinuxAssociations.nudges.contains("${"));
-    return List.of("sh", "-c", LinuxAssociations.nudges, "sh", kind);
+  private static List<String> nudge(String... extensions){
+    return List.of("sh", "-c", LinuxAssociations.nudges, "sh", "("+String.join("|", Stream.of(extensions).map(e -> e.replace(".", "[.]")).toList())+")$");
   }
   @Test void extensionsWithTheSameImageShareOneIconFile(){
     var png= icon(0x0000ff);
@@ -1393,7 +1392,7 @@ final class AssociationsTest{
     assertEquals("notOurs {.fassoctake=otherTaker}", refused(".fassoctake"));
     Reconciliator.eradicateAll(other::equals, IllegalStateException::new, IllegalStateException::new);
     assertEquals(Map.of(".fassoctake", identity), Reconciliator.holders(List.of(".fassoctake")));
-    assertEquals(List.of(nudge("reload"), nudge("reload"), nudge("reload")), started);
+    assertEquals(List.of(nudge(".fassoctake"), nudge(".fassoctake"), nudge(".fassoctake")), started);
   }
   @Test void anExtensionWithATypeOfTheHighestWeightIsNotTaken(){
     if (!Util.isLinux()){ return; }
