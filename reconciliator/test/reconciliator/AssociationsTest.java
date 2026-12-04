@@ -1299,6 +1299,40 @@ final class AssociationsTest{
     reconcile(".ffile901", ".ffile942");
     assertEquals(List.of(home.resolve("mime")+" false"), firstDatabase);
   }
+  @Test void aCallThatChangesNothingRunsNothingOnceTheDatabasesAreBuilt(){
+    if (!Util.isLinux()){ return; }
+    reconcile(".ffile901");
+    Util.write(home.resolve("mime").resolve("version"), "2.4\n");
+    Util.write(home.resolve("applications").resolve("mimeinfo.cache"), "[MIME Cache]\n");
+    ran.clear();
+    started.clear();
+    reconcile(".ffile901");
+    assertEquals(List.of(), ran);
+    assertEquals(List.of(), started);
+    Util.ofV(() -> Files.setLastModifiedTime(packageFile(), FileTime.from(Instant.now().plusSeconds(60))));
+    reconcile(".ffile901");
+    assertEquals(rebuilt(), ran);
+  }
+  @Test void oneEarlierImageOfAnExtensionIsKeptAndNoMore(){
+    if (!Util.isLinux()){ return; }
+    for (var rgb : List.of(0x0000ff, 0x00ff00, 0xff0000, 0x00ffff)){
+      var png= icon(rgb);
+      reconcile(List.of(Map.entry(".ffile901", png)));
+    }
+    assertEquals(2, icons().size());
+    var last= Images.png(icon(0x00ffff), (_, _) -> null);
+    icons().forEach(n -> Assertions.assertArrayEquals(last, Util.of(() -> Files.readAllBytes(mimetypes().resolve(n)))));
+    reconcile(List.of(Map.entry(".ffile901", icon(0x00ffff))));
+    assertEquals(2, icons().size());
+  }
+  @Test void leavingRemovesTheChoicesOfThePersonAboutTheProgram(){
+    if (!Util.isLinux()){ return; }
+    reconcile(".ffile901");
+    var choices= root.resolve("config").resolve("mimeapps.list");
+    Util.write(choices, "[Default Applications]\ntext/plain="+identity+".desktop;other.desktop;\n"+LinuxAssociations.typeOf(identity, ".ffile901")+"=other.desktop;\n[Added Associations]\ntext/x-a="+identity+".desktop;\n");
+    Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
+    assertEquals("[Default Applications]\ntext/plain=other.desktop;\n[Added Associations]\n", Util.of(() -> Files.readString(choices)));
+  }
   @Test void aReconcileThatChangesOneImageLeavesTheOtherFilesInPlace(){
     if (!Util.isLinux()){ return; }
     var first= icon(0x0000ff);

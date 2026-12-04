@@ -112,12 +112,14 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
       : Stream.of(home("applications"), home("mime/packages"), iconDir("mimetypes"), iconDir("apps")).filter(d -> !writableForCreation(d));
     var refused= Stream.concat(unwritable, targets).map(Path::toString).toList();
     if (!refused.isEmpty()){ throw notWritable.apply(Util.join(refused, "", "\n", "")); }
-    chosen.forEach(f -> Util.ofV(() -> Files.writeString(f, Util.join(lines(f).stream().filter(l -> !keyed(l, types)), "", "\n", "\n", ""))));
+    forgotten(types, Set.of());
     var wanted= extensions.isEmpty() ? Map.<Path,byte[]>of() : wanted(identity, name, command, extensions, programPng, globs);
     var mine= owned(identity::equals);
-    if (mine.stream().allMatch(Files::exists) && same(existing, identity, mine, wanted)){ if (!wanted.isEmpty()){ rebuild(List.of(), halfDone); } return; }
+    if (mine.stream().allMatch(Files::exists) && same(existing, identity, mine, wanted)){ if (!wanted.isEmpty() && !built(identity)){ rebuild(List.of(), halfDone); } return; }
     var reload= !takenOver.isEmpty() || !Set.copyOf(declared(identity)).equals(extensions.stream().map(Icon::extension).collect(Collectors.toUnmodifiableSet()));
     existing.forEach(s -> commandOf(s).filter(c -> !c.equals(command)).ifPresent(replaced));
+    var kept= extensions.stream().map(i -> typeOf(identity, i.extension())).collect(Collectors.toUnmodifiableSet());
+    forgotten(types(existing).filter(t -> !kept.contains(t)).collect(Collectors.toUnmodifiableSet()), existing.stream().filter(s -> !s.equals(identity) || extensions.isEmpty()).map(s -> s+".desktop").collect(Collectors.toUnmodifiableSet()));
     var gone= owned(Util.push(existing, identity)::contains);
     gone.stream().filter(f -> !wanted.containsKey(f)).forEach(f -> Util.ofV(() -> Files.delete(f)));
     wanted.keySet().forEach(f -> Util.ofV(() -> Files.createDirectories(f.getParent())));
@@ -126,6 +128,29 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
     wanted.forEach((f,bytes) -> Util.ofV(() -> written(f, bytes, images.putIfAbsent(bytes, f))));
     rebuild(gone, halfDone);
     told(reload);
+  }
+  private static Stream<String> types(List<String> identities){ return identities.stream().flatMap(s -> declared(s).stream().map(e -> typeOf(s, e))); }
+  private static void forgotten(Set<String> types, Set<String> programs){
+    for (var f : choiceFiles()){
+      var before= lines(f);
+      var after= before.stream().map(l -> without(l, types, programs)).flatMap(Optional::stream).toList();
+      if (!after.equals(before) && Files.isWritable(f)){ Util.ofV(() -> Files.writeString(f, Util.join(after.stream(), "", "\n", "\n", ""))); }
+    }
+  }
+  private static Optional<String> without(String line, Set<String> types, Set<String> programs){
+    var eq= line.indexOf('=');
+    if (eq <= 0){ return Optional.of(line); }
+    if (types.contains(line.substring(0, eq).strip())){ return Optional.empty(); }
+    var named= split(line.substring(eq + 1)).toList();
+    var left= named.stream().filter(n -> !programs.contains(n)).toList();
+    if (left.equals(named)){ return Optional.of(line); }
+    return Optional.of(left).filter(l -> !l.isEmpty()).map(l -> line.substring(0, eq + 1)+Util.join(l, "", ";", ";"));
+  }
+  private static boolean built(String identity){
+    return newer(home("mime/version"), home("mime/packages").resolve(identity+".xml")) && newer(home("applications/mimeinfo.cache"), home("applications").resolve(identity+".desktop"));
+  }
+  private static boolean newer(Path made, Path source){
+    return Files.exists(made) && Util.of(() -> Files.getLastModifiedTime(made).compareTo(Files.getLastModifiedTime(source)) >= 0);
   }
   private static void told(boolean reload){
     var theme= home("icons/hicolor");
@@ -143,6 +168,7 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
   }
   static void eradicateAll(Predicate<String> belongsToFamily, Function<String,RuntimeException> halfDone){
     var existing= existingIdentities(belongsToFamily);
+    forgotten(types(existing).collect(Collectors.toUnmodifiableSet()), existing.stream().map(s -> s+".desktop").collect(Collectors.toUnmodifiableSet()));
     var gone= owned(belongsToFamily);
     gone.forEach(f -> Util.ofV(() -> Files.delete(f)));
     if (existing.isEmpty()){ return; }
@@ -191,6 +217,10 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
   }
   private static Stream<Path> desktops(){ return appDirs().stream().flatMap(d -> listed(d, ".desktop").stream()); }
   private static final Pattern globbed= Pattern.compile("<glob pattern=\"\\*([^\"]*)\"");
+  private static final Pattern namedIcon= Pattern.compile("<glob pattern=\"\\*([^\"]*)\".*<icon name=\"([^\"]*)\"");
+  private static Map<String,String> named(String identity){
+    return lines(home("mime/packages").resolve(identity+".xml")).stream().map(namedIcon::matcher).filter(Matcher::find).collect(Collectors.toMap(m -> m.group(1), m -> m.group(2)));
+  }
   static List<String> declared(String identity){
     return lines(home("mime/packages").resolve(identity+".xml")).stream().map(globbed::matcher).filter(Matcher::find).map(m -> m.group(1)).toList();
   }
@@ -244,12 +274,14 @@ nudge "$1"; pkill -x cosmic-files-ap; sleep 6; nudge "$1"
     var res= new LinkedHashMap<Path,byte[]>();
     var body= new StringBuilder();
     var kept= icons().stream().map(Reconciliator::baseName).toList();
+    var named= named(identity);
     for (var icon : extensions){
       var bytes= icon.png();
       var prefix= identity+"-"+HexFormat.of().formatHex(utf8(icon.extension()));
       var current= prefix+Util.hash(bytes);
-      Stream.concat(Stream.of(current), kept.stream().filter(n -> n.startsWith(prefix) && n.substring(prefix.length()).matches("[0-9a-f]{16}")))
-        .forEach(n -> res.put(iconDir("mimetypes").resolve(n+".png"), bytes));
+      var earlier= Optional.ofNullable(named.get(icon.extension())).filter(n -> !n.equals(current))
+        .or(() -> kept.stream().filter(n -> !n.equals(current) && n.startsWith(prefix) && n.substring(prefix.length()).matches("[0-9a-f]{16}")).findFirst());
+      Stream.concat(Stream.of(current), earlier.stream()).forEach(n -> res.put(iconDir("mimetypes").resolve(n+".png"), bytes));
       body.append(mimeType(identity, icon.extension(), current, globs));
     }
     var types= extensions.stream().map(i -> typeOf(identity, i.extension())).toList();
