@@ -15,20 +15,20 @@ import org.junit.jupiter.api.io.TempDir;
 
 
 final class AssociationTextTest{
-  private static final String linuxLauncher= "/home/me/sampleManaged0_001/bin/sampleManaged0_001";
-  private static final Path winLauncher= Path.of("C:\\sampleManaged0_001\\sampleManaged0_001.exe");
-  private static final Path proof= Path.of("C:\\sampleManaged0_001\\proof.ico");
-  private static final String identity= "sampleManaged0_001";
-  private static final String name= "Sample Manager";
+  private static final String linuxLauncher= "/home/me/sampleProgram0_001/bin/sampleProgram0_001";
+  private static final Path winLauncher= Path.of("C:\\sampleProgram0_001\\sampleProgram0_001.exe");
+  private static final Path proof= Path.of("C:\\sampleProgram0_001\\proof.ico");
+  private static final String identity= "sampleProgram0_001";
+  private static final String name= "Sample Program";
   private static final String classes= "HKEY_CURRENT_USER\\Software\\Classes\\";
   @Test void theOneDesktopEntryHandsEveryKindToTheRunningLauncher(){
     assertEquals("""
 [Desktop Entry]
 Type=Application
-Name=Sample Manager
-Exec="/home/me/sampleManaged0_001/bin/sampleManaged0_001" %f
-TryExec=/home/me/sampleManaged0_001/bin/sampleManaged0_001
-Icon=sampleManaged0_001
+Name=Sample Program
+Exec="/home/me/sampleProgram0_001/bin/sampleProgram0_001" %f
+TryExec=/home/me/sampleProgram0_001/bin/sampleProgram0_001
+Icon=sampleProgram0_001
 StartupWMClass=controller-Main
 Terminal=false
 MimeType=application/x-sample;application/x-fproof;
@@ -57,29 +57,29 @@ X-Reconciliator=true
     assertNotEquals(Util.hash(png(48)), Util.hash(png(32)));
   }
   @Test void theRegistryGivesEveryExtensionATypeOfItsOwnWithItsPictureAndTheOneSharedCommandAndListsThisSampleAsAnApp(){
-    var capabilities= "HKEY_CURRENT_USER\\Software\\sampleManaged0_001\\Capabilities";
-    var opened= "\"C:\\sampleManaged0_001\\sampleManaged0_001.exe\" \"%1\"";
+    var capabilities= "HKEY_CURRENT_USER\\Software\\sampleProgram0_001\\Capabilities";
+    var opened= "\"C:\\sampleProgram0_001\\sampleProgram0_001.exe\" \"%1\"";
     assertEquals(List.of(
-      new Entry(capabilities, "ApplicationName", "Sample Manager"),
-      new Entry(capabilities, "ApplicationIcon", "C:\\sampleManaged0_001\\sampleManaged0_001.exe,0"),
-      new Entry(classes+"sampleManaged0_001.sample\\DefaultIcon", "", ico(png(48))),
-      new Entry(classes+"sampleManaged0_001.sample\\shell\\open\\command", "", opened),
-      new Entry(classes+".sample", "", "sampleManaged0_001.sample"),
-      new Entry(classes+".sample\\OpenWithProgids", "sampleManaged0_001.sample", ""),
-      new Entry(capabilities+"\\FileAssociations", ".sample", "sampleManaged0_001.sample"),
-      new Entry(classes+"sampleManaged0_001.fproof\\DefaultIcon", "", ico(png(32))),
-      new Entry(classes+"sampleManaged0_001.fproof\\shell\\open\\command", "", opened),
-      new Entry(classes+".fproof", "", "sampleManaged0_001.fproof"),
-      new Entry(classes+".fproof\\OpenWithProgids", "sampleManaged0_001.fproof", ""),
-      new Entry(capabilities+"\\FileAssociations", ".fproof", "sampleManaged0_001.fproof"),
-      new Entry("HKEY_CURRENT_USER\\Software\\RegisteredApplications", "sampleManaged0_001", "Software\\sampleManaged0_001\\Capabilities")), setup());
+      new Entry(capabilities, "ApplicationName", "Sample Program"),
+      new Entry(capabilities, "ApplicationIcon", "C:\\sampleProgram0_001\\sampleProgram0_001.exe,0"),
+      new Entry(classes+"sampleProgram0_001.sample\\DefaultIcon", "", ico(png(48))),
+      new Entry(classes+"sampleProgram0_001.sample\\shell\\open\\command", "", opened),
+      new Entry(classes+".sample", "", "sampleProgram0_001.sample"),
+      new Entry(classes+".sample\\OpenWithProgids", "sampleProgram0_001.sample", ""),
+      new Entry(capabilities+"\\FileAssociations", ".sample", "sampleProgram0_001.sample"),
+      new Entry(classes+"sampleProgram0_001.fproof\\DefaultIcon", "", ico(png(32))),
+      new Entry(classes+"sampleProgram0_001.fproof\\shell\\open\\command", "", opened),
+      new Entry(classes+".fproof", "", "sampleProgram0_001.fproof"),
+      new Entry(classes+".fproof\\OpenWithProgids", "sampleProgram0_001.fproof", ""),
+      new Entry(capabilities+"\\FileAssociations", ".fproof", "sampleProgram0_001.fproof"),
+      new Entry("HKEY_CURRENT_USER\\Software\\RegisteredApplications", "sampleProgram0_001", "Software\\sampleProgram0_001\\Capabilities")), setup());
   }
   @Test void theChoiceWindowsRemembersIsLookedForWhereWindowsKeepsIt(){
     assertEquals("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.sample\\UserChoice", WindowsAssociations.userChoiceKey(".sample"));
   }
   @Test void theRegistryKeepsTheDefaultOfAnExtensionTakenFromAnotherProgram(){
     var entries= WindowsAssociations.setup(identity, name, winLauncher, winIcons(), Map.of(".fproof", "SomeApp.fproof"));
-    assertEquals(List.of(new Entry("HKEY_CURRENT_USER\\Software\\sampleManaged0_001\\PreviousDefaults", ".fproof", "SomeApp.fproof")), entries.stream().filter(e -> !setup().contains(e)).toList());
+    assertEquals(List.of(new Entry("HKEY_CURRENT_USER\\Software\\sampleProgram0_001\\PreviousDefaults", ".fproof", "SomeApp.fproof")), entries.stream().filter(e -> !setup().contains(e)).toList());
     assertEquals(setup().size()+1, entries.size());
   }
   private static List<Icon> winIcons(){ return List.of(new Icon(".sample", png(48)), new Icon(".fproof", png(32))); }

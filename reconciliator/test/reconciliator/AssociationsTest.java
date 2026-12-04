@@ -50,10 +50,10 @@ import org.opentest4j.AssertionFailedError;
 final class AssociationsTest{
   private static final String probe= "sampleAssociationsProbe";
   private static final Predicate<String> family= Util.isWindows() ? s -> s.startsWith(probe) : s -> s.contains("ample");
-  private static final String identity= Util.isWindows() ? probe+"0_001" : "sampleManaged0_001";
+  private static final String identity= Util.isWindows() ? probe+"0_001" : "sampleProgram0_001";
   private static final String older= probe+"0_000";
-  private static final Path command= Util.isWindows() ? Path.of("C:\\Program Files\\it's here", identity+".exe") : Path.of("/opt/sampleManaged0_001/bin/sampleManaged0_001");
-  private static final Path macCommand= Path.of("/Applications/it's here/sampleManaged0_001.app/Contents/MacOS/sampleManaged0_001");
+  private static final Path command= Util.isWindows() ? Path.of("C:\\Program Files\\it's here", identity+".exe") : Path.of("/opt/sampleProgram0_001/bin/sampleProgram0_001");
+  private static final Path macCommand= Path.of("/Applications/it's here/sampleProgram0_001.app/Contents/MacOS/sampleProgram0_001");
   private static final Declared html= new Declared("public.html", Path.of("/System/Library/CoreServices/CoreTypes.bundle"));
   private static final Declared sketch= new Declared("com.example.sketch", Path.of("/Applications/Sketch.app"));
   private static final String user= "HKEY_CURRENT_USER\\Software\\";
@@ -229,7 +229,7 @@ final class AssociationsTest{
     var program= icon(0x123456);
     var images= new LinkedHashMap<String,Path>();
     icons.forEach(i -> images.put(i.getKey(), i.getValue()));
-    Reconciliator.reconcile(identity, "Sample Manager", family, Util.isMac() ? macCommand : command, program, images, taken, (_, _) -> null, replaced::add,
+    Reconciliator.reconcile(identity, "Sample Program", family, Util.isMac() ? macCommand : command, program, images, taken, (_, _) -> null, replaced::add,
       s -> new IllegalStateException("ambiguous "+s),
       s -> new IllegalStateException("notOurs "+s),
       s -> new IllegalStateException("notTaken "+s),
@@ -263,7 +263,7 @@ final class AssociationsTest{
     return """
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-"""+Stream.of(types).map(t -> "  <mime-type type=\"application/x-samplemanaged0_001"+t+"<icon name=\"sampleManaged0_001-[###]\"/><generic-icon name=\"sampleManaged0_001-[###]\"/></mime-type>\n").collect(Collectors.joining())+"</mime-info>\n";
+"""+Stream.of(types).map(t -> "  <mime-type type=\"application/x-sampleprogram0_001"+t+"<icon name=\"sampleProgram0_001-[###]\"/><generic-icon name=\"sampleProgram0_001-[###]\"/></mime-type>\n").collect(Collectors.joining())+"</mime-info>\n";
   }
   private void sysMime(String file, String text){
     var path= sys.resolve("mime").resolve(file);
@@ -280,7 +280,7 @@ final class AssociationsTest{
   }
   private static final String unreadableExported= "<dict><key>UTTypeIdentifier</key><string>com.example.fassoc996</string><key>UTTypeConformsTo</key><array><string>public.data</string></array>"
     +"<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>fassoc996</string></array></dict></dict>\n";
-  private static String choices(String... types){ return ReconcileTest.choices("sampleManaged0-001", types); }
+  private static String choices(String... types){ return ReconcileTest.choices("sampleProgram0-001", types); }
   private Path bundle(){ return MacAssociations.home.resolve(identity+".app"); }
   private Path contents(String file){ return bundle().resolve("Contents").resolve(file); }
   private List<String> files(){ return Util.tree(bundle()).stream().filter(Files::isRegularFile).map(f -> bundle().relativize(f).toString()).sorted().toList(); }
@@ -290,7 +290,7 @@ final class AssociationsTest{
     return Util.hash(bytes)+".icns";
   }
   private List<String> bundleFiles(String... icns){
-    return Stream.concat(Stream.of("Contents/Info.plist", "Contents/MacOS/sampleManaged0_001", "Contents/Resources/_program.icns", "Contents/Resources/en.lproj/InfoPlist.strings", "Contents/Resources/extensions.txt"), Stream.of(icns).map(i -> "Contents/Resources/"+i)).sorted().toList();
+    return Stream.concat(Stream.of("Contents/Info.plist", "Contents/MacOS/sampleProgram0_001", "Contents/Resources/_program.icns", "Contents/Resources/en.lproj/InfoPlist.strings", "Contents/Resources/extensions.txt"), Stream.of(icns).map(i -> "Contents/Resources/"+i)).sorted().toList();
   }
   private String document(String ext, String rank, String type){
     return "<dict><key>CFBundleTypeRole</key><string>Viewer</string>"
@@ -298,11 +298,11 @@ final class AssociationsTest{
       +"<key>LSItemContentTypes</key><array><string>"+type+"</string></array></dict>\n";
   }
   private String exported(String ext){
-    return "<dict><key>UTTypeIdentifier</key><string>samplemanaged0-001."+ext+"</string>"
+    return "<dict><key>UTTypeIdentifier</key><string>sampleprogram0-001."+ext+"</string>"
       +"<key>UTTypeIconFile</key><string>"+icns(ext)+"</string><key>UTTypeConformsTo</key><array><string>public.data</string></array>"
       +"<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>"+ext+"</string></array></dict></dict>\n";
   }
-  private void plistIs(String documents, String exported){ assertEquals(MacAssociations.plist(identity, "Sample Manager", documents, exported), Util.of(() -> Files.readString(contents("Info.plist")))); }
+  private void plistIs(String documents, String exported){ assertEquals(MacAssociations.plist(identity, "Sample Program", documents, exported), Util.of(() -> Files.readString(contents("Info.plist")))); }
   @Test void anExtensionNoProgramDeclaresGetsATypeOfTheIdentity(){
     if (Util.isWindows()){
       reconcile(".ffile901");
@@ -320,15 +320,15 @@ final class AssociationsTest{
   <?xml version="1.0" encoding="UTF-8"?>
   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
   <plist version="1.0"><dict>
-  <key>CFBundleExecutable</key><string>sampleManaged0_001</string>
-  <key>CFBundleIdentifier</key><string>sampleManaged0-001</string>
-  <key>CFBundleName</key><string>Sample Manager</string>
-  <key>CFBundleDisplayName</key><string>sampleManaged0_001</string>
+  <key>CFBundleExecutable</key><string>sampleProgram0_001</string>
+  <key>CFBundleIdentifier</key><string>sampleProgram0-001</string>
+  <key>CFBundleName</key><string>Sample Program</string>
+  <key>CFBundleDisplayName</key><string>sampleProgram0_001</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>_program.icns</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleDocumentTypes</key><array>
-  """+document("fapp123", "Owner", "samplemanaged0-001.fapp123")+"""
+  """+document("fapp123", "Owner", "sampleprogram0-001.fapp123")+"""
   </array>
   <key>UTExportedTypeDeclarations</key><array>
   """+exported("fapp123")+"""
@@ -336,7 +336,7 @@ final class AssociationsTest{
   </dict></plist>
   """, Util.of(() -> Files.readString(contents("Info.plist"))));
       assertEquals(bundleFiles(icns("fapp123")), files());
-      assertEquals("CFBundleDisplayName = \"Sample Manager\";\n", Util.of(() -> Files.readString(contents("Resources/en.lproj/InfoPlist.strings"))));
+      assertEquals("CFBundleDisplayName = \"Sample Program\";\n", Util.of(() -> Files.readString(contents("Resources/en.lproj/InfoPlist.strings"))));
       assertEquals(".fapp123\n", Util.of(() -> Files.readString(contents("Resources/extensions.txt"))));
       assertEquals(List.of(bundle()), registered);
       assertFalse(Files.exists(root.resolve("reloaded")));
@@ -344,7 +344,7 @@ final class AssociationsTest{
     }
     reconcile(".ffile001");
     Err.strCmp(mimeInfo("-ffile001\"><glob pattern=\"*.ffile001\" weight=\"50\"/>"), Util.of(() -> Files.readString(packageFile())));
-    assertEquals("MimeType=application/x-samplemanaged0_001-ffile001;", mimeTypes());
+    assertEquals("MimeType=application/x-sampleprogram0_001-ffile001;", mimeTypes());
     assertEquals(1, icons().size());
     assertEquals(rebuilt(), ran);
   }
@@ -356,13 +356,13 @@ final class AssociationsTest{
     }
     if (Util.isMac()){
       reconcile(".fapp123");
-      assertEquals("#!/bin/sh\nexec '/Applications/it'\\''s here/sampleManaged0_001.app/Contents/MacOS/sampleManaged0_001' SampleCommandOpened\n", Util.of(() -> Files.readString(contents("MacOS/"+identity))));
+      assertEquals("#!/bin/sh\nexec '/Applications/it'\\''s here/sampleProgram0_001.app/Contents/MacOS/sampleProgram0_001' SampleCommandOpened\n", Util.of(() -> Files.readString(contents("MacOS/"+identity))));
       assertEquals(true, Files.isExecutable(contents("MacOS/"+identity)));
       return;
     }
     reconcile(".ffile001");
     var lines= Util.of(() -> Files.readString(desktopFile())).lines().filter(l -> l.startsWith("Exec=") || l.startsWith("TryExec=")).toList();
-    assertEquals(List.of("Exec=\"/opt/sampleManaged0_001/bin/sampleManaged0_001\" %f", "TryExec=/opt/sampleManaged0_001/bin/sampleManaged0_001"), lines);
+    assertEquals(List.of("Exec=\"/opt/sampleProgram0_001/bin/sampleProgram0_001\" %f", "TryExec=/opt/sampleProgram0_001/bin/sampleProgram0_001"), lines);
   }
   private static String launchServices(String question, Path path){
     var p= Util.of(new ProcessBuilder("osascript", "-l", "JavaScript", "-e", "function run(a){ ObjC.import('AppKit'); "+question+" }", path.toString())::start);
@@ -388,7 +388,7 @@ final class AssociationsTest{
         assertEquals(List.of(new Declared("sampleassociationstestprobe.fcommonsprobe", probe)), declared.apply("fcommonsprobe"));
         var file= root.resolve("x.fcommonsprobe");
         Util.write(file, "x");
-        assertEquals("Sample Manager", launchServices("return ObjC.unwrap($.NSFileManager.defaultManager.displayNameAtPath(a[0]))", probe));
+        assertEquals("Sample Program", launchServices("return ObjC.unwrap($.NSFileManager.defaultManager.displayNameAtPath(a[0]))", probe));
         var kind= launchServices("var k= Ref(); $.NSURL.fileURLWithPath(a[0]).getResourceValueForKeyError(k, $.NSURLLocalizedTypeDescriptionKey, null); return ObjC.unwrap(k[0])", file);
         assertFalse(kind.isEmpty() || kind.contains("sampleAssociationsTestProbe"), kind);
         Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
@@ -401,7 +401,7 @@ final class AssociationsTest{
     LinuxAssociations.run = run;
     var globs= home.resolve("mime").resolve("globs2");
     reconcile(".fcommonsprobe");
-    Err.strCmp("[###]application/x-samplemanaged0_001-fcommonsprobe:*.fcommonsprobe[###]", Util.of(() -> Files.readString(globs)));
+    Err.strCmp("[###]application/x-sampleprogram0_001-fcommonsprobe:*.fcommonsprobe[###]", Util.of(() -> Files.readString(globs)));
     Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
     assertFalse(Files.exists(home.resolve("mime")));
     assertFalse(Files.exists(home.resolve("icons")));
@@ -420,13 +420,13 @@ final class AssociationsTest{
     if (Util.isMac()){
       types.put("htm", List.of(html));
       reconcile(".htm", ".fapp123");
-      plistIs(document("htm", "Alternate", "public.html")+document("fapp123", "Owner", "samplemanaged0-001.fapp123"), exported("fapp123"));
+      plistIs(document("htm", "Alternate", "public.html")+document("fapp123", "Owner", "sampleprogram0-001.fapp123"), exported("fapp123"));
       assertFalse(Files.exists(preferencesFile()));
       return;
     }
     reconcile(".htm");
     Err.strCmp(mimeInfo("-htm\"><glob pattern=\"*.htm\" weight=\"81\"/><sub-class-of type=\"text/html\"/><sub-class-of type=\"application/xhtml+xml\"/>"), Util.of(() -> Files.readString(packageFile())));
-    assertEquals("MimeType=application/x-samplemanaged0_001-htm;", mimeTypes());
+    assertEquals("MimeType=application/x-sampleprogram0_001-htm;", mimeTypes());
     assertEquals(1, icons().size());
     assertTrue(Files.isRegularFile(appIcon()));
     assertEquals(rebuilt(), ran);
@@ -457,7 +457,7 @@ final class AssociationsTest{
     assertEquals("notOurs {.htm=browser}", refused(".htm"));
     assertFalse(Files.exists(home));
     taking(List.of(".htm"), ".htm");
-    assertEquals("MimeType=application/x-samplemanaged0_001-htm;", mimeTypes());
+    assertEquals("MimeType=application/x-sampleprogram0_001-htm;", mimeTypes());
     assertEquals("[Default Applications]\ntext/html=browser.desktop\n[Added Associations]\ntext/html=browser.desktop;\n", Util.of(() -> Files.readString(root.resolve("config").resolve("mimeapps.list"))));
   }
   private static void unregister(Path bundle){
@@ -501,8 +501,8 @@ final class AssociationsTest{
     assertEquals("notOurs {.md=editor, .log=viewer}", refused(".md", ".log"));
     assertFalse(Files.exists(home));
     taking(List.of(".md"), ".md");
-    Util.write(home.resolve("mime").resolve("globs2"), "100:application/x-samplemanaged0_001-md:*.md\n");
-    Util.write(home.resolve("mime").resolve("subclasses"), "application/x-samplemanaged0_001-md text/markdown\n");
+    Util.write(home.resolve("mime").resolve("globs2"), "100:application/x-sampleprogram0_001-md:*.md\n");
+    Util.write(home.resolve("mime").resolve("subclasses"), "application/x-sampleprogram0_001-md text/markdown\n");
     reconcile(".md");
   }
   @Test void aProgramRemovedFromATypeOfTheIdentityLeavesTheExtensionToTheProgramOfTheParentType(){
@@ -529,9 +529,9 @@ final class AssociationsTest{
       return;
     }
     typesOfTheIdentity(".htm");
-    Util.write(home.resolve("mime").resolve("subclasses"), "application/x-samplemanaged0_001-htm text/html\n");
+    Util.write(home.resolve("mime").resolve("subclasses"), "application/x-sampleprogram0_001-htm text/html\n");
     var config= root.resolve("config").resolve("mimeapps.list");
-    Util.write(config, "[Added Associations]\napplication/x-samplemanaged0_001-htm=sampleManaged0_001.desktop;\n[Removed Associations]\napplication/x-samplemanaged0_001-htm=sampleManaged0_001.desktop;\n");
+    Util.write(config, "[Added Associations]\napplication/x-sampleprogram0_001-htm=sampleProgram0_001.desktop;\n[Removed Associations]\napplication/x-sampleprogram0_001-htm=sampleProgram0_001.desktop;\n");
     assertEquals("notOurs {.htm=browser}", refused(".htm"));
     taking(List.of(".htm"), ".htm");
     assertEquals("[Added Associations]\n[Removed Associations]\n", Util.of(() -> Files.readString(config)));
@@ -582,7 +582,7 @@ final class AssociationsTest{
     assertEquals("notOurs {.md=editor}", refused(".md"));
     Util.write(home.resolve("applications").resolve("editor.desktop"), "[Desktop Entry]\nMimeType=text/plain;\n");
     reconcile(".md");
-    assertEquals("MimeType=application/x-samplemanaged0_001-md;", mimeTypes());
+    assertEquals("MimeType=application/x-sampleprogram0_001-md;", mimeTypes());
   }
   private void typesOfTheIdentity(String... extensions){
     reconcile(extensions);
@@ -616,22 +616,22 @@ final class AssociationsTest{
       assertEquals("notOurs {.txt=Browser}", refusedTaking(List.of(".htm"), ".htm", ".txt"));
       assertFalse(Files.exists(preferencesFile()));
       taking(List.of(".htm", ".txt"), ".htm", ".txt");
-      assertEquals(choices("samplemanaged0-001.htm", "samplemanaged0-001.txt"), ReconcileTest.choicesOfTheDesk());
+      assertEquals(choices("sampleprogram0-001.htm", "sampleprogram0-001.txt"), ReconcileTest.choicesOfTheDesk());
       return;
     }
     typesOfTheIdentity(".htm", ".txt");
     var config= root.resolve("config").resolve("mimeapps.list");
     var etc= root.resolve("etc").resolve("mimeapps.list");
-    var text= "[Default Applications]\ntext/html=browser.desktop\napplication/x-samplemanaged0_001-htm=browser.desktop\n"
-      +"[Added Associations]\napplication/x-samplemanaged0_001-htm=editor.desktop;\n# application/x-samplemanaged0_001-htm=editor.desktop;\n[Removed Associations]\napplication/x-samplemanaged0_001-txt=browser.desktop;\n";
+    var text= "[Default Applications]\ntext/html=browser.desktop\napplication/x-sampleprogram0_001-htm=browser.desktop\n"
+      +"[Added Associations]\napplication/x-sampleprogram0_001-htm=editor.desktop;\n# application/x-sampleprogram0_001-htm=editor.desktop;\n[Removed Associations]\napplication/x-sampleprogram0_001-txt=browser.desktop;\n";
     Util.write(config, text);
-    Util.write(etc, "[Default Applications]\n application/x-samplemanaged0_001-txt = browser.desktop\n");
+    Util.write(etc, "[Default Applications]\n application/x-sampleprogram0_001-txt = browser.desktop\n");
     assertEquals("notOurs {.htm=browser, .txt=browser}", refused(".htm", ".txt"));
     assertEquals("notOurs {.txt=browser}", refusedTaking(List.of(".htm"), ".htm", ".txt"));
     assertEquals(text, Util.of(() -> Files.readString(config)));
     assertEquals(List.of(), ran);
     taking(List.of(".htm", ".txt"), ".htm", ".txt");
-    assertEquals("[Default Applications]\ntext/html=browser.desktop\n[Added Associations]\n# application/x-samplemanaged0_001-htm=editor.desktop;\n[Removed Associations]\n", Util.of(() -> Files.readString(config)));
+    assertEquals("[Default Applications]\ntext/html=browser.desktop\n[Added Associations]\n# application/x-sampleprogram0_001-htm=editor.desktop;\n[Removed Associations]\n", Util.of(() -> Files.readString(config)));
     assertEquals("[Default Applications]\n", Util.of(() -> Files.readString(etc)));
     assertEquals(rebuilt(), ran);
   }
@@ -667,7 +667,7 @@ final class AssociationsTest{
     typesOfTheIdentity(".htm");
     var kept= root.resolve("kept").resolve("mimeapps.list");
     var link= root.resolve("config").resolve("mimeapps.list");
-    Util.write(kept, "[Default Applications]\ntext/html=browser.desktop\napplication/x-samplemanaged0_001-htm=browser.desktop\n");
+    Util.write(kept, "[Default Applications]\ntext/html=browser.desktop\napplication/x-sampleprogram0_001-htm=browser.desktop\n");
     Util.dirs(link.getParent());
     Util.ofV(() -> Files.createSymbolicLink(link, kept));
     taking(List.of(".htm"), ".htm");
@@ -703,7 +703,7 @@ final class AssociationsTest{
     typesOfTheIdentity(".htm");
     var config= root.resolve("config").resolve("mimeapps.list");
     var etc= root.resolve("etc").resolve("mimeapps.list");
-    var text= "[Default Applications]\napplication/x-samplemanaged0_001-htm=browser.desktop\n";
+    var text= "[Default Applications]\napplication/x-sampleprogram0_001-htm=browser.desktop\n";
     Util.write(config, text);
     Util.write(etc, text);
     assertTrue(etc.toFile().setWritable(false));
@@ -734,11 +734,11 @@ final class AssociationsTest{
     }
     sysMime("globs2", "50:application/x-other:*.ffile042\n60:application/x-wide:*.ffile04[0-9]\n70:application/x-near:*.ffile043\n");
     Util.write(sys.resolve("applications").resolve("other.desktop"), "[Desktop Entry]\nMimeType=application/x-other;application/x-near;\n");
-    Util.write(sys.resolve("applications").resolve("vim.desktop"), "[Desktop Entry]\nMimeType=application/x-wide;application/x-samplemanaged0_001-ffile052;\n");
+    Util.write(sys.resolve("applications").resolve("vim.desktop"), "[Desktop Entry]\nMimeType=application/x-wide;application/x-sampleprogram0_001-ffile052;\n");
     assertEquals("notOurs {.ffile042=vim}", refused(".htm", ".ffile042"));
     assertFalse(Files.exists(home));
     reconcile(".ffile052", ".fapp001");
-    assertEquals("MimeType=application/x-samplemanaged0_001-ffile052;application/x-samplemanaged0_001-fapp001;", mimeTypes());
+    assertEquals("MimeType=application/x-sampleprogram0_001-ffile052;application/x-sampleprogram0_001-fapp001;", mimeTypes());
   }
   @Test void theExtensionSampleKeepsTheTypeOfTheFamily() throws Exception{
     if (Util.isWindows()){
@@ -753,7 +753,7 @@ final class AssociationsTest{
     }
     if (Util.isMac()){
       reconcile(".sample");
-      plistIs(document("sample", "Owner", "samplemanaged0-001.sample"), exported("sample"));
+      plistIs(document("sample", "Owner", "sampleprogram0-001.sample"), exported("sample"));
       assertEquals(bundleFiles(icns("sample")), files());
       assertEquals(List.of(bundle()), registered);
       holders.put(".sample", sketch.bundle());
@@ -763,7 +763,7 @@ final class AssociationsTest{
     sysMime("globs2", "50:application/x-other:*.sample\n");
     reconcile(".sample");
     Err.strCmp(mimeInfo("-sample\"><glob pattern=\"*.sample\" weight=\"51\"/><sub-class-of type=\"application/x-other\"/>"), Util.of(() -> Files.readString(packageFile())));
-    assertEquals("MimeType=application/x-samplemanaged0_001-sample;", mimeTypes());
+    assertEquals("MimeType=application/x-sampleprogram0_001-sample;", mimeTypes());
     Util.write(sys.resolve("applications").resolve("vim.desktop"), "[Desktop Entry]\nMimeType=application/x-other;\n");
     assertEquals("notOurs {.sample=vim}", refused(".sample"));
   }
@@ -780,7 +780,7 @@ final class AssociationsTest{
     if (Util.isMac()){
       reconcile(".fapp123", ".ffile042");
       reconcile(".fapp123");
-      plistIs(document("fapp123", "Owner", "samplemanaged0-001.fapp123"), exported("fapp123"));
+      plistIs(document("fapp123", "Owner", "sampleprogram0-001.fapp123"), exported("fapp123"));
       assertEquals(bundleFiles(icns("fapp123")), files());
       return;
     }
@@ -790,7 +790,7 @@ final class AssociationsTest{
     Err.strCmp(mimeInfo(
       "-sample\"><glob pattern=\"*.sample\" weight=\"50\"/>",
       "-ffile042\"><glob pattern=\"*.ffile042\" weight=\"50\"/>"), Util.of(() -> Files.readString(packageFile())));
-    assertEquals("MimeType=application/x-samplemanaged0_001-sample;application/x-samplemanaged0_001-ffile042;", mimeTypes());
+    assertEquals("MimeType=application/x-sampleprogram0_001-sample;application/x-sampleprogram0_001-ffile042;", mimeTypes());
     assertEquals(2, icons().size());
     assertEquals(rebuilt(), ran);
   }
@@ -827,24 +827,24 @@ final class AssociationsTest{
       return;
     }
     if (Util.isMac()){
-      types.put("fapp123", List.of(new Declared("samplemanaged0-001.fapp123", bundle()), sketch));
-      types.put("ffile123", List.of(new Declared("samplemanaged0-001.ffile123", bundle())));
+      types.put("fapp123", List.of(new Declared("sampleprogram0-001.fapp123", bundle()), sketch));
+      types.put("ffile123", List.of(new Declared("sampleprogram0-001.ffile123", bundle())));
       reconcile(".ffile123");
-      plistIs(document("ffile123", "Owner", "samplemanaged0-001.ffile123"), exported("ffile123"));
-      holders.put(".fapp123", Path.of("/Applications/sampleManaged0_000.app"));
+      plistIs(document("ffile123", "Owner", "sampleprogram0-001.ffile123"), exported("ffile123"));
+      holders.put(".fapp123", Path.of("/Applications/sampleProgram0_000.app"));
       reconcile(".fapp123");
       plistIs(document("fapp123", "Alternate", "com.example.sketch"), "");
       assertEquals(choices("com.example.sketch"), ReconcileTest.choicesOfTheDesk());
       return;
     }
-    var old= "sampleManaged0_000";
-    Util.write(home.resolve("mime").resolve("globs2"), "100:application/x-samplemanaged0_001-ffile001:*.ffile001\n");
+    var old= "sampleProgram0_000";
+    Util.write(home.resolve("mime").resolve("globs2"), "100:application/x-sampleprogram0_001-ffile001:*.ffile001\n");
     Util.write(home.resolve("mime").resolve("packages").resolve(old+".xml"),
-      "  <mime-type type=\"application/x-samplemanaged0_001-ffile001\"><comment>x</comment><glob pattern=\"*.ffile001\" weight=\"100\"/><icon name=\""+old+"-1\"/></mime-type>\n");
-    Util.write(home.resolve("applications").resolve(old+".desktop"), "[Desktop Entry]\nMimeType=application/x-samplemanaged0_001-ffile001;\n");
+      "  <mime-type type=\"application/x-sampleprogram0_001-ffile001\"><comment>x</comment><glob pattern=\"*.ffile001\" weight=\"100\"/><icon name=\""+old+"-1\"/></mime-type>\n");
+    Util.write(home.resolve("applications").resolve(old+".desktop"), "[Desktop Entry]\nMimeType=application/x-sampleprogram0_001-ffile001;\n");
     Util.write(mimetypes().resolve(old+"-1.png"), "");
     reconcile(".ffile001");
-    assertEquals("MimeType=application/x-samplemanaged0_001-ffile001;", mimeTypes());
+    assertEquals("MimeType=application/x-sampleprogram0_001-ffile001;", mimeTypes());
     assertFalse(Files.exists(home.resolve("mime").resolve("packages").resolve(old+".xml")));
     assertFalse(Files.exists(mimetypes().resolve(old+"-1.png")));
   }
@@ -892,8 +892,8 @@ final class AssociationsTest{
       return;
     }
     reconcile(".sample", ".htm");
-    Util.write(home.resolve("mime").resolve("globs2"), "100:application/x-samplemanaged0_001-sample:*.sample\n100:application/x-samplemanaged0_001-htm:*.htm\n");
-    Util.write(home.resolve("mime").resolve("subclasses"), "application/x-samplemanaged0_001-htm text/html\napplication/x-samplemanaged0_001-htm application/xhtml+xml\n");
+    Util.write(home.resolve("mime").resolve("globs2"), "100:application/x-sampleprogram0_001-sample:*.sample\n100:application/x-sampleprogram0_001-htm:*.htm\n");
+    Util.write(home.resolve("mime").resolve("subclasses"), "application/x-sampleprogram0_001-htm text/html\napplication/x-sampleprogram0_001-htm application/xhtml+xml\n");
     Util.ofV(() -> Files.setLastModifiedTime(packageFile(), FileTime.fromMillis(1000)));
     ran.clear();
     reconcile(".sample", ".htm");
@@ -912,7 +912,7 @@ final class AssociationsTest{
     }
     if (Util.isMac()){
       MacAssociations.register = _ -> -43;
-      Err.strCmp("halfDone LSRegisterURL [###]/home/sampleManaged0_001.app\n-43", refused(".fapp123"));
+      Err.strCmp("halfDone LSRegisterURL [###]/home/sampleProgram0_001.app\n-43", refused(".fapp123"));
       return;
     }
     Util.write(mimetypes().resolve(identity+"-0123abc.png"), "");
@@ -942,7 +942,7 @@ final class AssociationsTest{
         assertEquals("notWritable "+MacAssociations.home, refused());
         assertEquals("notWritable "+MacAssociations.home, refused(".ffile002"));
       });
-      plistIs(document("fapp123", "Owner", "samplemanaged0-001.fapp123"), exported("fapp123"));
+      plistIs(document("fapp123", "Owner", "sampleprogram0-001.fapp123"), exported("fapp123"));
       assertEquals(List.of(bundle()), registered);
       return;
     }
@@ -988,7 +988,7 @@ final class AssociationsTest{
     }
     var other= sys.resolve("applications").resolve("other.desktop");
     Util.dirs(other.getParent());
-    Util.ofV(() -> Files.write(other, "[Desktop Entry]\nName=Caf\u00E9\nMimeType=application/x-samplemanaged0_001-ffile001;\n".getBytes(StandardCharsets.ISO_8859_1)));
+    Util.ofV(() -> Files.write(other, "[Desktop Entry]\nName=Caf\u00E9\nMimeType=application/x-sampleprogram0_001-ffile001;\n".getBytes(StandardCharsets.ISO_8859_1)));
     reconcile(".ffile001");
     assertTrue(Files.exists(desktopFile()));
   }
@@ -1108,17 +1108,17 @@ final class AssociationsTest{
       return;
     }
     if (Util.isMac()){
-      var installed= root.resolve("Applications").resolve("sampleManaged0_000.app").resolve("Contents").resolve("Info.plist");
-      Util.write(installed, MacAssociations.plist("sampleManaged0_000", "Sample Manager", "", ""));
+      var installed= root.resolve("Applications").resolve("sampleProgram0_000.app").resolve("Contents").resolve("Info.plist");
+      Util.write(installed, MacAssociations.plist("sampleProgram0_000", "Sample Program", "", ""));
       assertEquals(List.of(), Reconciliator.identities(family));
       reconcile(".ffile001");
       assertEquals(List.of(identity), Reconciliator.identities(family));
       assertTrue(Files.exists(installed));
       return;
     }
-    var old= "sampleManaged0_000";
-    Util.write(sys.resolve("applications").resolve(old+".desktop"), "[Desktop Entry]\nMimeType=application/x-samplemanaged0_001-ffile001;\n");
-    Util.write(sys.resolve("mime").resolve("packages").resolve(old+".xml"), "<mime-type type=\"application/x-samplemanaged0_001-ffile001\"><glob pattern=\"*.ffile001\"/></mime-type>\n");
+    var old= "sampleProgram0_000";
+    Util.write(sys.resolve("applications").resolve(old+".desktop"), "[Desktop Entry]\nMimeType=application/x-sampleprogram0_001-ffile001;\n");
+    Util.write(sys.resolve("mime").resolve("packages").resolve(old+".xml"), "<mime-type type=\"application/x-sampleprogram0_001-ffile001\"><glob pattern=\"*.ffile001\"/></mime-type>\n");
     assertEquals(List.of(old), Reconciliator.identities(family));
     reconcile(".ffile001");
     assertEquals(List.of(identity), Reconciliator.identities(family));
@@ -1137,7 +1137,7 @@ final class AssociationsTest{
     if (Util.isMac()){
       MacAssociations.declared = declared;
       MacAssociations.register = register;
-      var old= MacAssociations.home.resolve("sampleManaged0_000.app");
+      var old= MacAssociations.home.resolve("sampleProgram0_000.app");
       Util.write(old.resolve("Contents").resolve("Info.plist"), """
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
@@ -1148,7 +1148,7 @@ final class AssociationsTest{
       <key>UTTypeTagSpecification</key>
       <dict><key>public.filename-extension</key><array><string>fassoc997</string></array></dict>
       <key>UTTypeIdentifier</key>
-      <string>samplemanaged0-000.fassoc997</string>
+      <string>sampleprogram0-000.fassoc997</string>
       <key>UTTypeConformsTo</key>
       <array><string>public.data</string></array>
     </dict>
@@ -1156,13 +1156,13 @@ final class AssociationsTest{
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleIdentifier</key>
-  <string>sampleManaged0-000</string>
+  <string>sampleProgram0-000</string>
 </dict>
 </plist>
 """);
       assertEquals(0, register.applyAsInt(old));
       try{
-        assertEquals(List.of(new Declared("samplemanaged0-000.fassoc997", old)), declared.apply("fassoc997"));
+        assertEquals(List.of(new Declared("sampleprogram0-000.fassoc997", old)), declared.apply("fassoc997"));
         reconcile(".fassoc997");
         assertEquals(List.of(identity), Reconciliator.identities(family));
         Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
@@ -1174,12 +1174,12 @@ final class AssociationsTest{
       }
       return;
     }
-    var old= "sampleManaged0_000";
-    sysMime("globs2", "100:application/x-samplemanaged0_001-ffile001:*.ffile001\n");
+    var old= "sampleProgram0_000";
+    sysMime("globs2", "100:application/x-sampleprogram0_001-ffile001:*.ffile001\n");
     Util.write(sys.resolve("mime").resolve("packages").resolve(old+".xml"), """
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-  <mime-type type="application/x-samplemanaged0_001-ffile001">
+  <mime-type type="application/x-sampleprogram0_001-ffile001">
     <glob pattern="*.ffile001" weight="100"/>
   </mime-type>
 </mime-info>
@@ -1282,7 +1282,7 @@ final class AssociationsTest{
     reconcile(List.of(Map.entry(".ffile901", png), Map.entry(".ffile942", png)));
     if (Util.isMac()){
       assertEquals(6, files().size(), files().toString());
-      Err.strCmp("[###]<key>CFBundleDocumentTypes</key><array>\n<dict>[###]<key>LSItemContentTypes</key><array><string>samplemanaged0-001.ffile901</string><string>samplemanaged0-001.ffile942</string></array></dict>\n</array>[###]", Util.of(() -> Files.readString(contents("Info.plist"))));
+      Err.strCmp("[###]<key>CFBundleDocumentTypes</key><array>\n<dict>[###]<key>LSItemContentTypes</key><array><string>sampleprogram0-001.ffile901</string><string>sampleprogram0-001.ffile942</string></array></dict>\n</array>[###]", Util.of(() -> Files.readString(contents("Info.plist"))));
       return;
     }
     if (Util.isLinux()){
@@ -1402,7 +1402,7 @@ final class AssociationsTest{
       s -> new IllegalStateException("ambiguous "+s), s -> new IllegalStateException("notOurs "+s), s -> new IllegalStateException("notTaken "+s),
       s -> new IllegalStateException("notWritable "+s), s -> new IllegalStateException("halfDone "+s));
     assertEquals(Map.of(".fassoctake", other), Reconciliator.holders(List.of(".fassoctake")));
-    Err.strCmp("[###]weight=\"51\"/><sub-class-of type=\"application/x-samplemanaged0_001-fassoctake\"/>[###]", Util.of(() -> Files.readString(home.resolve("mime").resolve("packages").resolve(other+".xml"))));
+    Err.strCmp("[###]weight=\"51\"/><sub-class-of type=\"application/x-sampleprogram0_001-fassoctake\"/>[###]", Util.of(() -> Files.readString(home.resolve("mime").resolve("packages").resolve(other+".xml"))));
     assertEquals("notOurs {.fassoctake=otherTaker}", refused(".fassoctake"));
     Reconciliator.eradicateAll(other::equals, IllegalStateException::new, IllegalStateException::new);
     assertEquals(Map.of(".fassoctake", identity), Reconciliator.holders(List.of(".fassoctake")));
