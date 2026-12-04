@@ -1298,20 +1298,35 @@ final class AssociationsTest{
     reconcile(".ffile901", ".ffile942");
     assertEquals(List.of(home.resolve("mime")+" false"), firstDatabase);
   }
-  @Test void theIndexOfProgramsHoldsOnlyTheProgramsOfTheLibraryUnlessTheDeskKeepsOne(){
+  @Test void theIndexOfProgramsGetsAndLosesOnlyTheLinesOfTheLibrary(){
     if (!Util.isLinux()){ return; }
     var apps= home.resolve("applications");
     var cache= apps.resolve("mimeinfo.cache");
+    var line= LinuxAssociations.typeOf(identity, ".ffile901")+"="+identity+".desktop;\n";
     Util.write(apps.resolve("other.desktop"), "[Desktop Entry]\nMimeType=text/x-other;\n");
     reconcile(".ffile901");
-    assertEquals("[MIME Cache]\n"+LinuxAssociations.typeOf(identity, ".ffile901")+"="+identity+".desktop;\n", Util.of(() -> Files.readString(cache)));
-    assertEquals(rebuilt(), ran);
+    assertEquals("[MIME Cache]\n"+line, Util.of(() -> Files.readString(cache)));
     Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
     assertFalse(Files.exists(cache));
     Util.write(cache, "[MIME Cache]\ntext/x-other=other.desktop;\n");
-    ran.clear();
     reconcile(".ffile901");
-    assertEquals(List.of(List.of("update-mime-database", home.resolve("mime").toString()), List.of("update-desktop-database", apps.toString())), ran);
+    assertEquals("[MIME Cache]\n"+line+"text/x-other=other.desktop;\n", Util.of(() -> Files.readString(cache)));
+    Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
+    assertEquals("[MIME Cache]\ntext/x-other=other.desktop;\n", Util.of(() -> Files.readString(cache)));
+  }
+  @Test void whatTheDeskHadBeforeTheFirstReconcileIsThereAfterTheLastIdentityLeft(){
+    if (!Util.isLinux()){ return; }
+    var before= List.of(home.resolve("mime").resolve("mime.cache"), home.resolve("mime").resolve("globs2"), home.resolve("applications").resolve("mimeinfo.cache"));
+    before.forEach(f -> Util.write(f, ""));
+    var empty= List.of(home.resolve("mime").resolve("packages"), home.resolve("mime").resolve("application"), home.resolve("icons").resolve("hicolor"));
+    empty.forEach(Util::dirs);
+    reconcile(".ffile901");
+    assertTrue(Files.exists(home.resolve("reconciliator.made")));
+    Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
+    before.forEach(f -> assertTrue(Files.isRegularFile(f), f.toString()));
+    empty.forEach(d -> assertTrue(Files.isDirectory(d), d.toString()));
+    assertEquals(List.of(), Util.entries(home.resolve("icons").resolve("hicolor")));
+    assertFalse(Files.exists(home.resolve("reconciliator.made")));
   }
   @Test void aCallThatChangesNothingRunsNothingOnceTheDatabasesAreBuilt(){
     if (!Util.isLinux()){ return; }

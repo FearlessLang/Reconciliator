@@ -126,8 +126,12 @@ sleep 6; nudge "$1"
     forgotten(types(existing).filter(t -> !kept.contains(t)).collect(Collectors.toUnmodifiableSet()), existing.stream().filter(s -> !s.equals(identity) || extensions.isEmpty()).map(s -> s+".desktop").collect(Collectors.toUnmodifiableSet()));
     var gone= owned(Util.push(existing, identity)::contains);
     gone.stream().filter(f -> !wanted.containsKey(f)).forEach(f -> Util.ofV(() -> Files.delete(f)));
-    wanted.keySet().forEach(f -> Util.ofV(() -> Files.createDirectories(f.getParent())));
-    if (!wanted.isEmpty() && !Files.exists(home("mime/mime.cache"))){ run.accept(List.of("update-mime-database", home("mime").toString()), halfDone); }
+    wanted.keySet().forEach(f -> folder(f.getParent()));
+    if (!wanted.isEmpty() && !Files.exists(home("mime/mime.cache"))){
+      made("database", true);
+      run.accept(List.of("update-mime-database", home("mime").toString()), halfDone);
+    }
+    if (!wanted.isEmpty() && !Files.isDirectory(home("mime/application"))){ made("mime/application", true); }
     var images= new IdentityHashMap<byte[],Path>();
     wanted.forEach((f,bytes) -> Util.ofV(() -> written(f, bytes, images.putIfAbsent(bytes, f))));
     rebuild(gone, halfDone);
@@ -302,14 +306,33 @@ sleep 6; nudge "$1"
   private static void rebuild(List<Path> gone, Function<String,RuntimeException> halfDone){
     mimeDirs().stream().filter(d -> d.equals(home("mime")) || gone.stream().anyMatch(f -> f.getParent().equals(d.resolve("packages"))))
       .forEach(d -> run.accept(List.of("update-mime-database", d.toString()), halfDone));
-    appDirs().stream().filter(d -> d.equals(home("applications")) || gone.stream().anyMatch(f -> f.getParent().equals(d))).forEach(d -> indexed(d, halfDone));
+    appDirs().stream().filter(d -> d.equals(home("applications")) || gone.stream().anyMatch(f -> f.getParent().equals(d))).forEach(d -> indexed(d, gone));
     tidy();
   }
   private static final List<String> generated= List.of("aliases", "generic-icons", "globs", "globs2", "icons", "magic", "mime.cache", "subclasses", "treemagic", "types", "version", "XMLnamespaces");
+  private static Path made(){ return dataHome().resolve("reconciliator.made"); }
+  private static void made(String what, boolean now){
+    var all= new ArrayList<>(lines(made()));
+    if (now == all.contains(what)){ return; }
+    if (now){ all.add(what); }
+    else{ all.remove(what); }
+    if (all.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(made())); return; }
+    Util.write(made(), Util.join(all, "", "\n", "\n"));
+  }
+  private static void folder(Path dir){
+    if (Files.isDirectory(dir)){ return; }
+    if (dir.equals(dataHome())){ Util.dirs(dir); return; }
+    folder(dir.getParent());
+    made(dataHome().relativize(dir).toString(), true);
+    Util.ofV(() -> Files.createDirectory(dir));
+  }
   private static void tidy(){
+    if (listed(home("applications"), ".desktop").stream().anyMatch(f -> lines(f).contains(mark))){ return; }
     var mime= home("mime");
-    if (entries(mime.resolve("packages")).isEmpty()){ generated.forEach(n -> Util.ofV(() -> Files.deleteIfExists(mime.resolve(n)))); }
-    Stream.concat(entries(mime).stream(), Stream.of(mime, iconDir("mimetypes"), iconDir("apps"), home("icons/hicolor/256x256"), home("icons/hicolor"), home("icons"), home("applications"))).forEach(LinuxAssociations::emptied);
+    var made= lines(made());
+    if (made.contains("database") && entries(mime.resolve("packages")).isEmpty()){ generated.forEach(n -> Util.ofV(() -> Files.deleteIfExists(mime.resolve(n)))); }
+    made.reversed().stream().filter(d -> !d.equals("database") && !d.equals("index")).forEach(d -> emptied(dataHome().resolve(d)));
+    Util.ofV(() -> Files.deleteIfExists(made()));
   }
   private static void emptied(Path dir){
     if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS) && entries(dir).isEmpty()){ Util.ofV(() -> Files.delete(dir)); }
@@ -393,18 +416,21 @@ MimeType=%s;
     var res= Stream.of(v.split(":")).filter(part -> !part.isBlank()).map(Path::of).filter(Path::isAbsolute).map(Path::normalize).toList();
     return res.isEmpty() ? fallback : res;
   }
-  static void indexed(Path dir, Function<String,RuntimeException> halfDone){
+  static void indexed(Path dir, List<Path> gone){
     if (!Files.isDirectory(dir)){ return; }
-    var entries= listed(dir, ".desktop");
-    var others= entries.stream().filter(f -> !lines(f).contains(mark)).map(f -> f.getFileName().toString()).toList();
+    var ours= listed(dir, ".desktop").stream().filter(f -> lines(f).contains(mark)).toList();
+    var names= Stream.concat(ours.stream(), gone.stream().filter(f -> f.getParent().equals(dir))).map(f -> f.getFileName().toString()).collect(Collectors.toUnmodifiableSet());
     var cache= dir.resolve("mimeinfo.cache");
-    var byDesk= lines(cache).stream().anyMatch(l -> split(l.substring(l.indexOf('=') + 1)).anyMatch(others::contains));
-    var tool= Stream.of(System.getenv("PATH").split(":")).anyMatch(d -> Files.isExecutable(Path.of(d, "update-desktop-database")));
-    if (byDesk && tool){ run.accept(List.of("update-desktop-database", dir.toString()), halfDone); return; }
     var byType= new TreeMap<String,List<String>>();
-    entries.stream().filter(f -> byDesk || !others.contains(f.getFileName().toString()))
-      .forEach(f -> opens(f).distinct().forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
-    if (byType.isEmpty() && !byDesk){ Util.ofV(() -> Files.deleteIfExists(cache)); return; }
+    for (var l : lines(cache)){
+      var eq= l.indexOf('=');
+      var kept= eq <= 0 ? List.<String>of() : split(l.substring(eq + 1)).filter(n -> !names.contains(n)).toList();
+      if (!kept.isEmpty()){ byType.put(l.substring(0, eq), new ArrayList<>(kept)); }
+    }
+    ours.forEach(f -> opens(f).distinct().forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
+    var mine= lines(made()).contains("index");
+    if (byType.isEmpty() && (mine || !Files.exists(cache))){ Util.ofV(() -> Files.deleteIfExists(cache)); made("index", false); return; }
+    if (!Files.exists(cache)){ made("index", true); }
     Util.write(cache, byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")));
   }
   static void req(List<String> cmd, Function<String,RuntimeException> stepFailed){
