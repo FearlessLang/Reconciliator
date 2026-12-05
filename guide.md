@@ -190,7 +190,7 @@ A call that changes nothing shows nothing.
 | macOS | The Finder shows the new icons. When the program takes an extension from another program, the system service that knows which program opens which file is started again. |
 
 On Linux the desk is told twice, at once and six seconds later, because some desks look at new icons at most once in five seconds.
-The new icons are on the screen within ten seconds of the call; on a slow machine that registers many extensions, within a minute.
+The new icons are on the screen within fifteen seconds of the call; on a slow machine that registers thousands of extensions, within a minute.
 
 Limits on Linux:
 
@@ -226,6 +226,7 @@ Notes:
 
 `csv_example` is a window with a table, the buttons "Open", "Save", "Add row", "Add column" and "Unregister".
 It registers itself at every start, takes `.csv`, and gives `.csv` back when the person presses "Unregister".
+On Linux the Java runtime of a program with a window writes one small file about fonts into the home folder of the person; the example deletes that file too, when the example was the program that caused it.
 
 To build the library, run its tests, and build the example, from the top folder of the repository:
 
