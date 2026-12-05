@@ -220,13 +220,13 @@ Notes:
 - On Linux the count of edited files includes up to 8 files that hold the person's own choice of program for a kind of file; such a file is edited only when it names the program. A desk whose name has more than three parts can have more such files.
 - For each extension the library keeps the current icon and at most the one before it, so a program that calls `reconcile` over and over does not add files.
 - Windows: when the program takes an extension for which the person had chosen a program by hand, that choice is removed, and `eradicateAll` can not put it back, because Windows does not let a program write such a choice. The program that opened the extension before the person chose it opens it again.
+- The Linux numbers are measured with the example program on 19 desks: Ubuntu 22.04 and 24.04, Fedora with GNOME, with KDE Plasma (the image-based Kinoite) and with COSMIC, Debian 12 and 13 with GNOME, KDE Plasma 5, Cinnamon, MATE and Xfce, Kubuntu, Xubuntu, Lubuntu, Linux Mint, openSUSE with KDE Plasma, elementary OS, Arch with Sway, Void with i3, and Omarchy with Hyprland. The Windows and macOS numbers come from reading the code; they are not measured yet.
 
 What the desk itself does, outside the library, and what the table does not count:
 
 - KDE Plasma: when the panel starts again, the desk rewrites the settings of the panel and counts one more start of the panel in its own usage statistics. The rewritten settings can list the items of the system tray in another way.
 - Every desk: a window manager or a file indexer can remember a program that had a window, or the files in the folder of a program. The library does not touch what those remember.
 - The Java runtime of a program with a window can write a small file about fonts into the home folder of the person. The example program puts that folder back as it was when the person presses "Unregister".
-- The Linux numbers are measured with the example program on 19 desks: Ubuntu 22.04 and 24.04, Fedora with GNOME, with KDE Plasma (the image-based Kinoite) and with COSMIC, Debian 12 and 13 with GNOME, KDE Plasma 5, Cinnamon, MATE and Xfce, Kubuntu, Xubuntu, Lubuntu, Linux Mint, openSUSE with KDE Plasma, elementary OS, Arch with Sway, Void with i3, and Omarchy with Hyprland. The Windows and macOS numbers come from reading the code; they are not measured yet.
 
 ## The example program
 
