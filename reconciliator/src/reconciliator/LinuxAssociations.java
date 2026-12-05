@@ -45,16 +45,17 @@ final class LinuxAssociations{
   public static Consumer<List<String>> start= cmd -> Util.of(() -> Util.processBuilder(cmd).start());
   public static final String nudges= """
 exec >/dev/null 2>&1 9<"$HOME"
-back(){ if [ "$3" = "$4" ]; then gsettings reset "$1" "$2"; else gsettings set "$1" "$2" "$3"; fi; }
+implicit(){ command -v dconf && [ -z "$(dconf read "/$(echo "$1" | tr . /)/$2")" ]; }
+back(){ if [ "$4" = unset ]; then gsettings reset "$1" "$2"; else gsettings set "$1" "$2" "$3"; fi; }
 bump(){
   v=$(gsettings get "$1" thumbnail-limit | sed 's/.* //'); case "$v" in ''|*[!0-9]*) return 0;; esac
-  gsettings reset "$1" thumbnail-limit; d=$(gsettings get "$1" thumbnail-limit | sed 's/.* //')
-  gsettings set "$1" thumbnail-limit $((v+1)); back "$1" thumbnail-limit "$v" "$d"
+  if implicit "$1" thumbnail-limit; then u=unset; else u=set; fi
+  gsettings set "$1" thumbnail-limit $((v+1)); back "$1" thumbnail-limit "$v" $u
 }
 flip(){
   v=$(gsettings get "$1" "$2"); case "$v" in true) o=false;; false) o=true;; *) return 0;; esac
-  gsettings reset "$1" "$2"; d=$(gsettings get "$1" "$2")
-  gsettings set "$1" "$2" "$o"; back "$1" "$2" "$v" "$d"
+  if implicit "$1" "$2"; then u=unset; else u=set; fi
+  gsettings set "$1" "$2" "$o"; back "$1" "$2" "$v" $u
 }
 ended(){ i=0; while pgrep -x "$1" && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; }
 nudge(){
