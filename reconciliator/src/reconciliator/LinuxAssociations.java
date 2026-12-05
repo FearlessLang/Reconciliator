@@ -89,7 +89,7 @@ for p in $(pgrep -x cosmic-files); do
   a=$(tr '\\0' '\\n' < /proc/$p/cmdline | sed -n 2p); kill $p
   if [ -n "$a" ]; then setsid cosmic-files "$a" </dev/null & else setsid cosmic-files </dev/null & fi
 done
-sleep 6; nudge "$1"
+sleep 6; nudge "$1"; forget "$2"
 """;
   private static final Map<String,Pattern> regexes= new ConcurrentHashMap<>();
   private static final Pattern declared= Pattern.compile("<mime-type type=[\"']([^\"']*)[\"']");
