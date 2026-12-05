@@ -225,7 +225,7 @@ Notes:
 What the desk itself does, outside the library, and what the table does not count:
 
 - KDE Plasma: when the panel starts again, the desk rewrites the settings of the panel and counts one more start of the panel in its own usage statistics. The rewritten settings can list the items of the system tray in another way.
-- Every desk: a window manager or a file indexer can remember a program that had a window, or the files in the folder of a program. The library does not touch what those remember.
+- Every desk: a window manager, a file indexer or a cache of icons can remember a program that had a window, the files in the folder of a program, or an icon it drew. The library does not touch what those remember.
 - The Java runtime of a program with a window can write a small file about fonts into the home folder of the person. The example program puts that folder back as it was when the person presses "Unregister".
 
 ## The example program
