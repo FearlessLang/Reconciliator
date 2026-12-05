@@ -1371,6 +1371,19 @@ final class AssociationsTest{
     reconcile(List.of(Map.entry(".ffile901", icon(0x00ffff))));
     assertEquals(2, icons().size());
   }
+  @Test void removingFromAFolderThatCanNotBeWrittenIsRefusedBeforeAnyChange(){
+    if (!Util.isLinux()){ return; }
+    reconcile(".ffile901");
+    var apps= home.resolve("applications").toFile();
+    assertTrue(apps.setWritable(false));
+    try{
+      var e= assertThrows(IllegalStateException.class, () -> Reconciliator.eradicateAll(family, s -> new IllegalStateException("notWritable "+s), IllegalStateException::new));
+      assertEquals("notWritable "+home.resolve("applications"), e.getMessage());
+    }
+    finally{ assertTrue(apps.setWritable(true)); }
+    assertTrue(Files.exists(packageFile()));
+    assertEquals(List.of(identity), Reconciliator.identities(family));
+  }
   @Test void theRefreshIsToldWhichProgramsLeft(){
     if (!Util.isLinux()){ return; }
     reconcile(".ffile901");

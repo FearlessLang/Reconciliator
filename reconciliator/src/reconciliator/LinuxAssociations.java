@@ -57,13 +57,14 @@ flip(){
   if implicit "$1" "$2"; then u=unset; else u=set; fi
   gsettings set "$1" "$2" "$o"; back "$1" "$2" "$v" $u
 }
-ended(){ i=0; while pgrep -x "$1" && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; }
+me=$(id -u)
+ended(){ i=0; while pgrep -u "$me" -x "$1" && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; }
 nudge(){
   find "$HOME" -xdev -name '.?*' -prune -o -type f -print | grep -iE "$1" | while IFS= read -r f; do touch -r "$f" "$f"; done
   flock 9
   bump org.gnome.nautilus.preferences; bump org.mate.caja.preferences; bump org.nemo.preferences
   flip org.gnome.shell.extensions.ding check-x11wayland; flip io.elementary.files.preferences show-local-thumbnails
-  if pgrep -x thunar || pgrep -x Thunar; then
+  if pgrep -u "$me" -x thunar || pgrep -u "$me" -x Thunar; then
     p=/misc-change-window-icon; v=$(xfconf-query -c thunar -p $p)
     if [ "$v" = true ]; then xfconf-query -c thunar -p $p -s false; xfconf-query -c thunar -p $p -s true
     else xfconf-query -c thunar -p $p -n -t bool -s true; xfconf-query -c thunar -p $p -s false; [ -n "$v" ] || xfconf-query -c thunar -p $p -r; fi
@@ -80,15 +81,15 @@ forget(){
   s=$XDG_STATE_HOME; [ -n "$s" ] || s=$HOME/.local/state; k=$s/kickerstaterc
   for n in $1; do
     grep -qF "$n" "$k" || continue
-    awk -v n="$n" -v g="[Application][$n]" '/^\\[/{skip=($0==g)} skip{next} /^InstalledApps=/{r=""; m=split(substr($0,15),a,","); for(i=1;i<=m;i++) if(a[i]!=n) r=r (r==""?"":",") a[i]; print "InstalledApps=" r; next} {print}' "$k" > "$k.new" && mv "$k.new" "$k"
+    awk -v n="$n" -v g="[Application][$n]" '/^\\[/{skip=($0==g)} skip{next} /^InstalledApps=/{r=""; m=split(substr($0,15),a,","); for(i=1;i<=m;i++) if(a[i]!=n) r=r (r==""?"":",") a[i]; print "InstalledApps=" r; next} {print}' "$k" > "$k.new" && cat "$k.new" > "$k"; rm -f "$k.new"
   done
 }
 if systemctl --user is-active plasma-plasmashell.service; then
   systemctl --user reset-failed plasma-plasmashell.service; systemctl --user stop plasma-plasmashell.service; forget "$2"; systemctl --user start plasma-plasmashell.service
-elif pgrep -x plasmashell; then pkill -x plasmashell; ended plasmashell; forget "$2"; setsid plasmashell </dev/null &
+elif pgrep -u "$me" -x plasmashell; then pkill -u "$me" -x plasmashell; ended plasmashell; forget "$2"; setsid plasmashell </dev/null &
 else forget "$2"; fi
-pkill -x cosmic-files-ap
-for p in $(pgrep -x cosmic-files); do
+pkill -u "$me" -x cosmic-files-ap
+for p in $(pgrep -u "$me" -x cosmic-files); do
   a=$(tr '\\0' '\\n' < /proc/$p/cmdline | sed -n 2p); kill $p
   if [ -n "$a" ]; then setsid cosmic-files "$a" </dev/null & else setsid cosmic-files </dev/null & fi
 done
@@ -194,8 +195,10 @@ if [ -n "$2" ]; then sleep 30; forget "$2"; fi
     if (image == null){ Files.write(file, bytes); return; }
     Files.createSymbolicLink(file, image.getFileName());
   }
-  static void eradicateAll(Predicate<String> belongsToFamily, Function<String,RuntimeException> halfDone){
+  static void eradicateAll(Predicate<String> belongsToFamily, Function<String,RuntimeException> notWritable, Function<String,RuntimeException> halfDone){
     var existing= existingIdentities(belongsToFamily);
+    var refused= owned(belongsToFamily).stream().map(Path::getParent).distinct().filter(d -> !Files.isWritable(d)).map(Path::toString).toList();
+    if (!refused.isEmpty()){ throw notWritable.apply(Util.join(refused, "", "\n", "")); }
     var shown= existing.stream().flatMap(s -> declared(s).stream()).collect(Collectors.toCollection(TreeSet::new));
     forgotten(types(existing).collect(Collectors.toUnmodifiableSet()), existing.stream().map(s -> s+".desktop").collect(Collectors.toUnmodifiableSet()));
     var gone= owned(belongsToFamily);

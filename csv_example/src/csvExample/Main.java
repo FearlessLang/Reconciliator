@@ -17,6 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import javax.swing.JOptionPane;
 
@@ -49,7 +51,10 @@ public final class Main{
     try{ register(); }
     catch (Refused e){ JOptionPane.showMessageDialog(null, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); }
     if (args.length == 1 && args[0].equals(Reconciliator.openedByDesk)){
-      Desktop.getDesktop().setOpenFileHandler(e -> e.getFiles().forEach(f -> EventQueue.invokeLater(() -> new Editor(Optional.of(f.toPath())))));
+      var arrived= new CountDownLatch(1);
+      Desktop.getDesktop().setOpenFileHandler(e -> { e.getFiles().forEach(f -> EventQueue.invokeLater(() -> new Editor(Optional.of(f.toPath())))); arrived.countDown(); });
+      try{ arrived.await(10, TimeUnit.SECONDS); }
+      catch (InterruptedException e){ throw new AssertionError(e); }
       return;
     }
     var file= Optional.of(args).filter(a -> a.length == 1).map(a -> Path.of(a[0]).toAbsolutePath());

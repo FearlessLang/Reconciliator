@@ -27,7 +27,7 @@ final class DeployExample{
     var icon= icons.resolve(os.startsWith("Windows") ? "icon.ico" : os.startsWith("Mac") ? "icon.icns" : "icon.png");
     Build.fresh(Build.out.resolve("csv_example"));
     Build.out.resolve("csv_example").toFile().delete();
-    Build.tool("jpackage", List.of("--type", "app-image", "--name", "csv_example", "--dest", Build.out.toString(), "--icon", icon.toString(),
+    Build.tool("jpackage", List.of("--type", "app-image", "--name", "csv_example", "--dest", Build.out.toString(), "--icon", icon.toString(), "--java-options", "--enable-native-access=reconciliator",
       "--module-path", jar+File.pathSeparator+modules, "--module", "csv_example/csvExample.Main"));
   }
 }

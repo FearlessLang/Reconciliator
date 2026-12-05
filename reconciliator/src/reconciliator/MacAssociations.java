@@ -174,8 +174,11 @@ final class MacAssociations{
     assert converted;
     return buffer.getString(0);
   }
-  static void eradicateAll(Predicate<String> belongsToFamily, Function<String,RuntimeException> halfDone){
-    existingIdentities(belongsToFamily).forEach(s -> remove(s, halfDone));
+  static void eradicateAll(Predicate<String> belongsToFamily, Function<String,RuntimeException> notWritable, Function<String,RuntimeException> halfDone){
+    var existing= existingIdentities(belongsToFamily);
+    var refused= existing.stream().flatMap(s -> Util.tree(bundle(s)).stream().filter(Files::isDirectory)).filter(d -> !Files.isWritable(d)).map(Path::toString).toList();
+    if (!refused.isEmpty()){ throw notWritable.apply(Util.join(refused, "", "\n", "")); }
+    existing.forEach(s -> remove(s, halfDone));
   }
   static List<String> existingIdentities(Predicate<String> belongsToFamily){
     if (!Files.isDirectory(home)){ return List.of(); }
@@ -226,7 +229,7 @@ final class MacAssociations{
     }
     res.put(contents.resolve("Resources").resolve("_program.icns"), icns(programPng));
     res.put(extensions(identity), Util.join(icons.stream().map(Icon::extension), "", "\n", "\n", "").getBytes(UTF_8));
-    res.put(contents.resolve("Resources").resolve("en.lproj").resolve("InfoPlist.strings"), ("CFBundleDisplayName = \""+name+"\";\n").getBytes(UTF_8));
+    res.put(contents.resolve("Resources").resolve("en.lproj").resolve("InfoPlist.strings"), ("CFBundleDisplayName = \""+name.replace("\\", "\\\\").replace("\"", "\\\"")+"\";\n").getBytes(UTF_8));
     res.put(contents.resolve("Info.plist"), plist(identity, name, Util.join(documents.entrySet().stream().map(d -> document(d.getKey().getFirst(), d.getValue(), d.getKey().getLast())), "", "", "", ""), exported.toString()).getBytes(UTF_8));
     res.put(contents.resolve("MacOS").resolve(identity), ("#!/bin/sh\nexec '"+command.toString().replace("'", "'\\''")+"' "+Reconciliator.openedByDesk+"\n").getBytes(UTF_8));
     return Collections.unmodifiableMap(res);
@@ -265,7 +268,7 @@ final class MacAssociations{
 <key>UTExportedTypeDeclarations</key><array>
 %s</array>
 </dict></plist>
-""".formatted(identity, identity.replace('_', '-'), name, identity, documents, exported);
+""".formatted(identity, identity.replace('_', '-'), name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), identity, documents, exported);
   }
   private static final class Desktop{
     @SuppressWarnings("restricted")

@@ -53,6 +53,7 @@ public final class Reconciliator{
     assert names.containsAll(taken);
     assert names.stream().allMatch(e -> e.matches("\\.[a-z0-9][a-z0-9+._-]*"));
     assert identity.matches("[A-Za-z][A-Za-z0-9_]*") && belongsToFamily.test(identity);
+    assert !name.contains("\n");
     var existing= identities(belongsToFamily);
     if (existing.size() > 1){ throw ambiguous.apply(Util.join(existing, "", "\n", "")); }
     var holders= holders(names);
@@ -74,8 +75,8 @@ public final class Reconciliator{
   public static void eradicateAll(Predicate<String> belongsToFamily, Function<String,RuntimeException> notWritable, Function<String,RuntimeException> halfDone){
     locked(() -> {
       if (Util.isWindows()){ WindowsAssociations.eradicateAll(belongsToFamily, halfDone); return; }
-      if (Util.isLinux()){ LinuxAssociations.eradicateAll(belongsToFamily, halfDone); return; }
-      MacAssociations.eradicateAll(belongsToFamily, halfDone);
+      if (Util.isLinux()){ LinuxAssociations.eradicateAll(belongsToFamily, notWritable, halfDone); return; }
+      MacAssociations.eradicateAll(belongsToFamily, notWritable, halfDone);
     }, notWritable);
   }
   public static List<String> declared(String identity){

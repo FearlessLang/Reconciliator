@@ -9,6 +9,7 @@ In this guide the 'desk' is the graphical system the person works in: Windows, m
 An 'extension' is the end of a file name with its dot, in lower case, for example `.csv`.
 
 The library needs Java 22 or newer and the module `java.desktop`. It has no other dependency.
+On Windows and macOS the library calls the system directly; start the program with the Java option `--enable-native-access=reconciliator`, or Java prints a warning.
 
 ## What a person sees
 
@@ -60,11 +61,11 @@ static void register(){
 
 The arguments, in order:
 
-1. `identity`: the name under which the desk knows this registration. A letter followed by letters, digits and `_`. The example uses `"csv_example"`.
+1. `identity`: the name under which the desk knows this registration. A letter followed by letters, digits and `_`. The example uses `"csv_example"`. The library treats everything registered under this name, and under that name followed by `-` and hexadecimal digits, as its own: choose a name no other program uses.
 2. `name`: the name of the program as a person reads it, here `"CSV Example"`.
 3. `belongsToFamily`: a test on identities. It holds for `identity`, and for every identity that an earlier version of the same program used. The library removes what those earlier versions registered. A program that never changes its identity passes `identity::equals`.
 4. `command`: the file the desk starts. It must be a real program file, not a script line with arguments. The example passes its own launcher.
-5. `programIcon`: the icon of the program, an SVG or a PNG file. On Windows the desk shows the icon stored inside the program file instead.
+5. `programIcon`: the icon of the program, an SVG or a PNG file. It is the icon the desk shows where it lists the programs that open a file. Where the desk shows the program file itself, it shows the icon stored inside that file.
 6. `icons`: for each extension, the icon of its files, an SVG or a PNG file. The extensions of this map are exactly the extensions the program has after the call: an extension of an earlier call that is missing here is given back.
 7. `taken`: the extensions of the map that the program takes even when another program opens them now. An extension that another program opens and that is not in this list makes the call stop with `notOurs`.
 8. `svg`: how to read an SVG file; see "Icons".
@@ -138,7 +139,10 @@ public static void main(String[] args){
   try{ register(); }
   catch (Refused e){ JOptionPane.showMessageDialog(null, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); }
   if (args.length == 1 && args[0].equals(Reconciliator.openedByDesk)){
-    Desktop.getDesktop().setOpenFileHandler(e -> e.getFiles().forEach(f -> EventQueue.invokeLater(() -> new Editor(Optional.of(f.toPath())))));
+    var arrived= new CountDownLatch(1);
+    Desktop.getDesktop().setOpenFileHandler(e -> { e.getFiles().forEach(f -> EventQueue.invokeLater(() -> new Editor(Optional.of(f.toPath())))); arrived.countDown(); });
+    try{ arrived.await(10, TimeUnit.SECONDS); }
+    catch (InterruptedException e){ throw new AssertionError(e); }
     return;
   }
   var file= Optional.of(args).filter(a -> a.length == 1).map(a -> Path.of(a[0]).toAbsolutePath());
@@ -186,7 +190,7 @@ A call that changes nothing shows nothing.
 |---|---|
 | Linux with GNOME (also Ubuntu), Cinnamon, MATE, Xfce, LXQt, Pantheon; the file managers Files, Nemo, Caja, Thunar, PCManFM-Qt on any other Linux desk | Only the icons change, on the desktop and in open folder windows. Nothing closes, moves or flickers. |
 | Linux with KDE Plasma 5 or 6 | The panel and the icons on the wallpaper disappear for about one second and come back. Open windows stay. Dolphin shows the new icons in the tab in front, and in another tab when the person brings that tab to the front. |
-| Linux with COSMIC | The icons on the wallpaper disappear for a moment and come back. Each open folder window of the file manager closes and opens again, on the folder it was started with. |
+| Linux with COSMIC | The icons on the wallpaper disappear for a moment and come back. The open folder windows of the file manager close and open again, each on the folder it was started with; a copy or a move that the file manager is doing at that moment stops. |
 | Windows | The icons are drawn again. Not yet observed on a real machine. |
 | macOS | The icons are drawn again. Not yet observed on a real machine. |
 
@@ -205,22 +209,24 @@ Limits on Linux:
 The numbers below are upper bounds.
 `E` is the number of extensions of the program.
 `T` is the number of those extensions that another program opened before.
+`C` is the number of places where the desk recorded a choice made by hand that names this program, or names a kind of file of this program; `C` is 0 when nobody made such a choice.
 "Back in its earlier state" means the same content for the desk: the time of a file and the order of entries whose order has no meaning can differ.
 
 | Desk | Files added | Existing files edited | Added files left after `eradicateAll` | Edited files not back in their earlier state after `eradicateAll` |
 |---|---|---|---|---|
-| Linux, every desk of the table above | at most 17 + 3 x E, in at most 11 new folders | at most 25 | 0 | 0 |
+| Linux, every desk of the table above | at most 17 + 3 x E, in at most 11 new folders | at most 17 + C | 0 | 0 |
 | Windows | at most 1 + E, in 1 new folder; at most 3 + 6 x E new entries in the settings of the desk | at most E entries in the settings of the desk | 0 | at most 2 x T entries in the settings of the desk |
-| macOS | at most 7 + E, in at most 6 new folders | at most 1 | 0 | 0 |
+| macOS | at most 7 + E, in at most 6 new folders | at most 2 | 0 | 0 |
 
 Notes:
 
 - While a call runs, one more file exists; it is gone when the call returns.
 - On Linux most of the added files are index files that the desk keeps about kinds of files and programs. On a machine where the person already has such index files they are edited instead of added, and the count of added files is 4 + 3 x E. The library removes an index file at the end only when the library added it.
-- On Linux the count of edited files includes up to 8 files that hold the person's own choice of program for a kind of file; such a file is edited only when it names the program. A desk whose name has more than three parts can have more such files.
+- On Linux the edited files are the index files above, 3 settings files of file managers in which one value is changed and changed back, the memory of the launcher menu of KDE Plasma, and the `C` places of choices by hand, which are edited only to remove this program.
+- On macOS the edited files are the person's choices of programs, edited only when the program takes an extension, and the desk's list of registered programs.
 - For each extension the library keeps the current icon and at most the one before it, so a program that calls `reconcile` over and over does not add files.
 - Windows: when the program takes an extension for which the person had chosen a program by hand, that choice is removed, and `eradicateAll` can not put it back, because Windows does not let a program write such a choice. The program that opened the extension before the person chose it opens it again.
-- The Linux numbers are measured with the example program on 19 desks: Ubuntu 22.04 and 24.04, Fedora with GNOME, with KDE Plasma (the image-based Kinoite) and with COSMIC, Debian 12 and 13 with GNOME, KDE Plasma 5, Cinnamon, MATE and Xfce, Kubuntu, Xubuntu, Lubuntu, Linux Mint, openSUSE with KDE Plasma, elementary OS, Arch with Sway, Void with i3, and Omarchy with Hyprland. The Windows and macOS numbers come from reading the code; they are not measured yet.
+- The bounds come from the code. The Linux bounds are checked with the example program on 19 desks, where no measured number exceeded them and the last two columns were 0: Ubuntu 22.04 and 24.04, Fedora with GNOME, with KDE Plasma (the image-based Kinoite) and with COSMIC, Debian 12 and 13 with GNOME, KDE Plasma 5, Cinnamon, MATE and Xfce, Kubuntu, Xubuntu, Lubuntu, Linux Mint, openSUSE with KDE Plasma, elementary OS, Arch with Sway, Void with i3, and Omarchy with Hyprland. The Windows and macOS bounds are not checked on a machine yet.
 
 What the desk itself does, outside the library, and what the table does not count:
 
