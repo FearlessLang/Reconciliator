@@ -200,13 +200,39 @@ Limits on Linux:
 - A file in a hidden folder, or outside the home folder, that an open folder window shows while its program changes, keeps its old icon in that window until the person opens the folder again. This does not apply to KDE Plasma and COSMIC.
 - A file manager that is not named in the table shows the new icons when it starts again.
 
-PLACEHOLDER_FOOTPRINT
+## What the library leaves on the machine
+
+The numbers below are upper bounds.
+`E` is the number of extensions of the program.
+`T` is the number of those extensions that another program opened before.
+"Back in its earlier state" means the same content for the desk: the time of a file and the order of entries whose order has no meaning can differ.
+
+| Desk | Files added | Existing files edited | Added files left after `eradicateAll` | Edited files not back in their earlier state after `eradicateAll` |
+|---|---|---|---|---|
+| Linux, every desk of the table above | at most 17 + 3 x E, in at most 11 new folders | at most 25 | 0 | 0 |
+| Windows | at most 1 + E, in 1 new folder; at most 3 + 6 x E new entries in the settings of the desk | at most E entries in the settings of the desk | 0 | at most 2 x T entries in the settings of the desk |
+| macOS | at most 7 + E, in at most 6 new folders | at most 1 | 0 | 0 |
+
+Notes:
+
+- While a call runs, one more file exists; it is gone when the call returns.
+- On Linux most of the added files are index files that the desk keeps about kinds of files and programs. On a machine where the person already has such index files they are edited instead of added, and the count of added files is 4 + 3 x E. The library removes an index file at the end only when the library added it.
+- On Linux the count of edited files includes up to 8 files that hold the person's own choice of program for a kind of file; such a file is edited only when it names the program. A desk whose name has more than three parts can have more such files.
+- For each extension the library keeps the current icon and at most the one before it, so a program that calls `reconcile` over and over does not add files.
+- Windows: when the program takes an extension for which the person had chosen a program by hand, that choice is removed, and `eradicateAll` can not put it back, because Windows does not let a program write such a choice. The program that opened the extension before the person chose it opens it again.
+
+What the desk itself does, outside the library, and what the table does not count:
+
+- KDE Plasma: when the panel starts again, the desk rewrites the settings of the panel and counts one more start of the panel in its own usage statistics. The rewritten settings can list the items of the system tray in another way.
+- Every desk: a window manager or a file indexer can remember a program that had a window, or the files in the folder of a program. The library does not touch what those remember.
+- The Java runtime of a program with a window can write a small file about fonts into the home folder of the person. The example program puts that folder back as it was when the person presses "Unregister".
+- The Linux numbers are measured with the example program on 19 desks: Ubuntu 22.04 and 24.04, Fedora with GNOME, with KDE Plasma (the image-based Kinoite) and with COSMIC, Debian 12 and 13 with GNOME, KDE Plasma 5, Cinnamon, MATE and Xfce, Kubuntu, Xubuntu, Lubuntu, Linux Mint, openSUSE with KDE Plasma, elementary OS, Arch with Sway, Void with i3, and Omarchy with Hyprland. The Windows and macOS numbers come from reading the code; they are not measured yet.
 
 ## The example program
 
 `csv_example` is a window with a table, the buttons "Open", "Save", "Add row", "Add column" and "Unregister".
 It registers itself at every start, takes `.csv`, and gives `.csv` back when the person presses "Unregister".
-On Linux the Java runtime of a program with a window writes one small file about fonts into the home folder of the person; the example deletes that file too, when the example was the program that caused it.
+"Unregister" also ends every other window of the example, and puts back the font folder of its Java runtime.
 
 To build the library, run its tests, and build the example, from the top folder of the repository:
 
