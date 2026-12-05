@@ -79,6 +79,7 @@ final class Editor{
   private void unregister(){
     try{ Main.unregister(); }
     catch (Main.Refused e){ JOptionPane.showMessageDialog(frame, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
+    Main.withoutFonts();
     System.exit(0);
   }
   private static String quoted(String cell){
