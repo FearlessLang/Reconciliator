@@ -38,7 +38,7 @@ final class Build{
     fresh(classes);
     tool("javac", with(List.of("--release", "22", "-d", classes.toString()), sources(Path.of("reconciliator", "src"))));
     libraryJar.toFile().delete();
-    tool("jar", List.of("--create", "--file", libraryJar.toString(), "-C", classes.toString(), "."));
+    tool("jar", List.of("--create", "--date", "2000-01-01T00:00:02Z", "--file", libraryJar.toString(), "-C", classes.toString(), "."));
   }
   static int java(List<String> args){
     var java= Path.of(System.getProperty("java.home"), "bin", "java").toString();

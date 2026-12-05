@@ -1,4 +1,4 @@
 module reconciliator{
-  requires java.desktop;
+  requires transitive java.desktop;
   exports reconciliator;
 }

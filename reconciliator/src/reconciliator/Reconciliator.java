@@ -17,12 +17,14 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 
 public final class Reconciliator{
@@ -59,7 +61,7 @@ public final class Reconciliator{
     foreign.values().removeIf(belongsToFamily);
     if (!foreign.isEmpty()){ throw notOurs.apply(Collections.unmodifiableMap(foreign)); }
     var takenOver= names.stream().filter(e -> taken.contains(e) || !holders.getOrDefault(e, identity).equals(identity)).toList();
-    if (Util.isWindows()){ WindowsAssociations.reconcile(identity, name, belongsToFamily, command, extensions, existing, takenOver, replaced, notTaken, notWritable, halfDone); return; }
+    if (Util.isWindows()){ WindowsAssociations.reconcile(identity, name, belongsToFamily, command, extensions, existing, takenOver, programPng, replaced, notTaken, notWritable, halfDone); return; }
     if (Util.isLinux()){ LinuxAssociations.reconcile(identity, name, belongsToFamily, command, extensions, existing, takenOver, programPng, replaced, notTaken, notWritable, halfDone); return; }
     MacAssociations.reconcile(identity, name, command, extensions, existing, takenOver, programPng, replaced, notTaken, notWritable, halfDone);
   }
@@ -92,9 +94,11 @@ public final class Reconciliator{
     return MacAssociations.commandOf(identity);
   }
   static void locked(Runnable body, Function<String,RuntimeException> notWritable){
+    var missing= Stream.iterate(lockFolder, Objects::nonNull, Path::getParent).takeWhile(d -> !Files.exists(d)).toList();
     try{ Files.createDirectories(lockFolder); }
     catch (IOException _){ throw notWritable.apply(lockFolder.toString()); }
-    while (!lockedOnce(body, notWritable)){}
+    try{ while (!lockedOnce(body, notWritable)){} }
+    finally{ missing.stream().takeWhile(d -> Util.entries(d).isEmpty()).forEach(d -> d.toFile().delete()); }
   }
   private static boolean lockedOnce(Runnable body, Function<String,RuntimeException> notWritable){
     var file= lockFolder.resolve("reconciliator.lock");

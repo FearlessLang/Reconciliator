@@ -47,7 +47,7 @@ final class WindowsAssociations{
   private static final Pattern opened= Pattern.compile("\"([^\"]*)\" \"%1\"");
   public static Runnable notifyShell= WindowsAssociations::notifyShellOfChange;
   static void reconcile(String identity, String name, Predicate<String> belongsToFamily, Path command,
-      List<Icon> extensions, List<String> existing, List<String> takenOver, Consumer<Path> replaced,
+      List<Icon> extensions, List<String> existing, List<String> takenOver, byte[] programPng, Consumer<Path> replaced,
       Function<Map<String,String>,RuntimeException> notTaken,
       Function<String,RuntimeException> notWritable,
       Function<String,RuntimeException> halfDone){
@@ -56,7 +56,7 @@ final class WindowsAssociations{
     Reconciliator.refuseUntaken(locked, notTaken);
     takenOver.stream().flatMap(WindowsAssociations::choices).forEach(k -> deleteKey(k, notWritable));
     var left= leftovers(existing, belongsToFamily);
-    if (left.isEmpty() && alreadyMatches(existing, identity, name, command, extensions)){ return; }
+    if (left.isEmpty() && alreadyMatches(existing, identity, name, command, extensions, programPng)){ return; }
     existing.forEach(s -> commandOf(s).filter(c -> !c.equals(command)).ifPresent(replaced));
     existing.forEach(s -> eradicate(s, belongsToFamily, halfDone));
     left.forEach(p -> dropClaim("."+p.substring(p.lastIndexOf('.') + 1), p, belongsToFamily, halfDone));
@@ -64,8 +64,8 @@ final class WindowsAssociations{
       extensions.forEach(icon -> forgetOpenWithHistory(icon.extension(), belongsToFamily, halfDone));
       var previous= new LinkedHashMap<String,String>();
       extensions.forEach(icon -> value(classes+icon.extension(), "").ifPresent(p -> previous.put(icon.extension(), p)));
-      extensions.forEach(icon -> Util.write(ico(identity, icon), Images.ico(icon.png())));
-      setup(identity, name, command, extensions, previous).forEach(e -> set(e, halfDone));
+      Stream.concat(Stream.of(programPng), extensions.stream().map(Icon::png)).forEach(png -> Util.write(ico(identity, png), Images.ico(png)));
+      setup(identity, name, command, extensions, programPng, previous).forEach(e -> set(e, halfDone));
     }
     notifyShell.run();
   }
@@ -106,7 +106,7 @@ final class WindowsAssociations{
     var suffix= "."+ext.substring(1);
     return progId.endsWith(suffix) ? progId.substring(0, progId.length() - suffix.length()) : progId;
   }
-  private static boolean alreadyMatches(List<String> existing, String identity, String name, Path command, List<Icon> extensions){
+  private static boolean alreadyMatches(List<String> existing, String identity, String name, Path command, List<Icon> extensions, byte[] programPng){
     if (extensions.isEmpty()){ return existing.isEmpty(); }
     if (!existing.equals(List.of(identity))){ return false; }
     var declared= values(fileAssociations(identity));
@@ -115,12 +115,12 @@ final class WindowsAssociations{
       var progId= progId(identity, icon.extension());
       var same= progId.equals(declared.get(icon.extension()))
         && value(classes+icon.extension(), "").equals(Optional.of(progId))
-        && value(classes+progId+"\\DefaultIcon", "").equals(Optional.of(ico(identity, icon)+",0")) && Files.isRegularFile(ico(identity, icon))
+        && value(classes+progId+"\\DefaultIcon", "").equals(Optional.of(ico(identity, icon.png())+",0")) && Files.isRegularFile(ico(identity, icon.png()))
         && value(classes+progId+"\\shell\\open\\command", "").equals(Optional.of(openCommand(command)));
       if (!same){ return false; }
     }
     var sameName= value(capabilities(identity), "ApplicationName").equals(Optional.of(name));
-    return sameName && value(capabilities(identity), "ApplicationIcon").equals(Optional.of(command+",0"));
+    return sameName && value(capabilities(identity), "ApplicationIcon").equals(Optional.of(ico(identity, programPng)+",0")) && Files.isRegularFile(ico(identity, programPng));
   }
   static List<String> declared(String identity){ return List.copyOf(values(fileAssociations(identity)).keySet()); }
   static Optional<Path> commandOf(String identity){
@@ -135,7 +135,7 @@ final class WindowsAssociations{
     Util.rmTree(icons(identity));
   }
   private static Path icons(String identity){ return Reconciliator.lockFolder.resolve(identity+"_icons"); }
-  private static Path ico(String identity, Icon icon){ return icons(identity).resolve(Util.hash(icon.png())+".ico"); }
+  private static Path ico(String identity, byte[] png){ return icons(identity).resolve(Util.hash(png)+".ico"); }
   private static void dropClaim(String ext, String progId, Predicate<String> belongsToFamily, Function<String,RuntimeException> halfDone){
     deleteKey(classes+progId, halfDone);
     var extKey= classes+ext;
@@ -158,10 +158,10 @@ final class WindowsAssociations{
     names(progIdsKey).stream().filter(p -> belongsToFamily.test(owner(p, ext))).forEach(p -> deleteValue(progIdsKey, p, halfDone));
     if (names(progIdsKey).isEmpty()){ deleteKey(progIdsKey, halfDone); }
   }
-  public static List<Entry> setup(String identity, String name, Path command, List<Icon> extensions, Map<String,String> previous){
+  public static List<Entry> setup(String identity, String name, Path command, List<Icon> extensions, byte[] programPng, Map<String,String> previous){
     var res= new ArrayList<Entry>();
     res.add(new Entry(capabilities(identity), "ApplicationName", name));
-    res.add(new Entry(capabilities(identity), "ApplicationIcon", command+",0"));
+    res.add(new Entry(capabilities(identity), "ApplicationIcon", ico(identity, programPng)+",0"));
     extensions.forEach(icon -> res.addAll(oneKind(identity, command, icon)));
     previous.forEach((ext, p) -> res.add(new Entry(previousDefaults(identity), ext, p)));
     res.add(new Entry(registeredApplications, identity, "Software\\"+identity+"\\Capabilities"));
@@ -170,7 +170,7 @@ final class WindowsAssociations{
   private static List<Entry> oneKind(String identity, Path command, Icon icon){
     var ext= icon.extension();
     var progId= progId(identity, ext);
-    return List.of(new Entry(classes+progId+"\\DefaultIcon", "", ico(identity, icon)+",0"),
+    return List.of(new Entry(classes+progId+"\\DefaultIcon", "", ico(identity, icon.png())+",0"),
       new Entry(classes+progId+"\\shell\\open\\command", "", openCommand(command)),
       new Entry(classes+ext, "", progId),
       new Entry(classes+ext+"\\OpenWithProgids", progId, ""),

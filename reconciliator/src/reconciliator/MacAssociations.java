@@ -11,7 +11,6 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
-import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,6 +27,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 final class MacAssociations{
@@ -46,7 +46,7 @@ final class MacAssociations{
       Function<Map<String,String>,RuntimeException> notTaken,
       Function<String,RuntimeException> notWritable,
       Function<String,RuntimeException> halfDone){
-    var choices= Path.of(System.getProperty("user.home"), "Library", "Preferences", preferences+".plist");
+    var choices= choices();
     var untaken= new LinkedHashMap<String,List<String>>();
     var blocked= LinuxAssociations.writableForCreation(choices) ? List.<String>of() : List.of(choices.toString());
     takenOver.forEach(e -> untaken.put(e, blocked));
@@ -57,19 +57,21 @@ final class MacAssociations{
     var targets= extensions.isEmpty() && existing.isEmpty() ? Stream.<Path>of() : Stream.of(home).filter(d -> !LinuxAssociations.writableForCreation(d));
     var refused= Stream.concat(unwritable, targets).map(Path::toString).toList();
     if (!refused.isEmpty()){ throw notWritable.apply(Util.join(refused, "", "\n", "")); }
-    if (!takenOver.isEmpty()){ choose(choices, takenOver.stream().map(e -> typeOf(identity, others, e)).toList(), identity.replace('_', '-'), notWritable); }
     var wanted= extensions.isEmpty() ? Map.<Path,byte[]>of() : wanted(identity, name, command, extensions, programPng, others);
-    if (!same(existing, identity, files(bundle(identity)), wanted)){
-      existing.forEach(s -> commandOf(s).filter(c -> !c.equals(command)).ifPresent(replaced));
-      existing.stream().filter(s -> wanted.isEmpty() || !s.equals(identity)).forEach(s -> remove(s, halfDone));
-      if (wanted.isEmpty()){ return; }
-      Util.cleanDir(bundle(identity));
-      wanted.keySet().forEach(f -> Util.ofV(() -> Files.createDirectories(f.getParent())));
-      wanted.forEach((f,bytes) -> Util.ofV(() -> Files.write(f, bytes)));
-      var executable= bundle(identity).resolve("Contents").resolve("MacOS").resolve(identity).toFile().setExecutable(true);
-      assert executable;
+    if (!wanted.isEmpty()){ existing.stream().filter(s -> !s.equals(identity)).forEach(s -> inherited(s, identity)); }
+    var chose= !takenOver.isEmpty() && choose(identity, takenOver.stream().map(e -> typeOf(identity, others, e)).toList(), existing, halfDone);
+    if (same(existing, identity, files(bundle(identity)), wanted)){
+      if (chose){ refresh(identity, halfDone); }
+      return;
     }
+    existing.forEach(s -> commandOf(s).filter(c -> !c.equals(command)).ifPresent(replaced));
+    existing.stream().filter(s -> wanted.isEmpty() || !s.equals(identity)).forEach(s -> remove(s, halfDone));
     if (wanted.isEmpty()){ return; }
+    Util.cleanDir(bundle(identity));
+    wanted.keySet().forEach(f -> Util.ofV(() -> Files.createDirectories(f.getParent())));
+    wanted.forEach((f,bytes) -> Util.ofV(() -> Files.write(f, bytes)));
+    var executable= bundle(identity).resolve("Contents").resolve("MacOS").resolve(identity).toFile().setExecutable(true);
+    assert executable;
     refresh(identity, halfDone);
   }
   static Map<String,String> holders(List<String> extensions){
@@ -77,32 +79,94 @@ final class MacAssociations{
     extensions.forEach(e -> holder.apply(e).ifPresent(h -> res.put(e, Reconciliator.baseName(h))));
     return res;
   }
+  private static Path choices(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences", preferences+".plist"); }
+  private static Path previous(String identity){ return home.resolve(identity+".previous.plist"); }
+  private static String bundleIdentifier(String identity){ return identity.replace('_', '-'); }
   @SuppressWarnings("restricted")
-  private static void choose(Path choices, List<String> types, String bundleIdentifier, Function<String,RuntimeException> notWritable){
-    var bytes= Files.exists(choices) ? Util.of(() -> Files.readAllBytes(choices)) : new byte[0];
+  private static MemorySegment read(Path file){
+    var bytes= Files.exists(file) ? Util.of(() -> Files.readAllBytes(file)) : new byte[0];
     var read= ptr("CFPropertyListCreateWithData", MemorySegment.NULL, ptr("CFDataCreate", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length), 1L, MemorySegment.NULL, MemorySegment.NULL);
     var isMap= !read.equals(MemorySegment.NULL) && (long)call("CFGetTypeID", ValueLayout.JAVA_LONG, read) == (long)call("CFDictionaryGetTypeID", ValueLayout.JAVA_LONG);
-    var file= isMap ? read : ptr("CFDictionaryCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeDictionaryKeyCallBacks"), symbol("kCFTypeDictionaryValueCallBacks"));
-    var old= ptr("CFDictionaryGetValue", file, cfString("LSHandlers"));
-    var all= old.equals(MemorySegment.NULL) ? ptr("CFArrayCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeArrayCallBacks")) : old;
-    for (var i= count(all) - 1; i >= 0; i -= 1){ if (type(all, i).filter(t -> types.stream().anyMatch(t::equalsIgnoreCase)).isPresent()){ call("CFArrayRemoveValueAtIndex", null, all, i); } }
+    return isMap ? read : ptr("CFDictionaryCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeDictionaryKeyCallBacks"), symbol("kCFTypeDictionaryValueCallBacks"));
+  }
+  @SuppressWarnings("restricted")
+  private static void write(Path file, MemorySegment map){
+    var written= ptr("CFPropertyListCreateData", MemorySegment.NULL, map, 200L, 0L, MemorySegment.NULL);
+    long size= call("CFDataGetLength", ValueLayout.JAVA_LONG, written);
+    Util.write(file, ptr("CFDataGetBytePtr", written).reinterpret(size).toArray(ValueLayout.JAVA_BYTE));
+  }
+  private static MemorySegment handlers(MemorySegment map){
+    var old= ptr("CFDictionaryGetValue", map, cfString("LSHandlers"));
+    if (!old.equals(MemorySegment.NULL)){ return old; }
+    var res= ptr("CFArrayCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeArrayCallBacks"));
+    call("CFDictionarySetValue", null, map, cfString("LSHandlers"), res);
+    return res;
+  }
+  private static boolean absent(MemorySegment map){ return !ptr("CFDictionaryGetValue", map, cfString("Absent")).equals(MemorySegment.NULL); }
+  private static void markAbsent(MemorySegment map){ call("CFDictionarySetValue", null, map, cfString("Absent"), cfString("yes")); }
+  private static boolean choose(String identity, List<String> types, List<String> existing, Function<String,RuntimeException> halfDone){
+    var mine= bundleIdentifier(identity);
+    var family= existing.stream().map(MacAssociations::bundleIdentifier).toList();
+    var file= read(choices());
+    var all= handlers(file);
+    var listed= LongStream.range(0, count(all)).filter(i -> type(all, i).filter(t -> types.stream().anyMatch(t::equalsIgnoreCase)).isPresent()).boxed().toList();
+    var already= listed.size() == types.size() && listed.stream().allMatch(i -> role(all, i).filter(mine::equalsIgnoreCase).isPresent());
+    if (already){ return false; }
+    var kept= read(previous(identity));
+    var keptAll= handlers(kept);
+    if (!Files.exists(choices()) && !Files.exists(previous(identity))){ markAbsent(kept); }
+    for (var i : listed.reversed()){
+      var own= role(all, i).filter(r -> family.stream().anyMatch(r::equalsIgnoreCase) || r.equalsIgnoreCase(mine)).isPresent();
+      if (!own){ call("CFArrayAppendValue", null, keptAll, ptr("CFArrayGetValueAtIndex", all, i)); }
+      call("CFArrayRemoveValueAtIndex", null, all, i);
+    }
     for (var t : types){
       var choice= ptr("CFDictionaryCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeDictionaryKeyCallBacks"), symbol("kCFTypeDictionaryValueCallBacks"));
       call("CFDictionarySetValue", null, choice, cfString("LSHandlerContentType"), cfString(t));
-      call("CFDictionarySetValue", null, choice, cfString("LSHandlerRoleAll"), cfString(bundleIdentifier));
+      call("CFDictionarySetValue", null, choice, cfString("LSHandlerRoleAll"), cfString(mine));
       call("CFArrayAppendValue", null, all, choice);
     }
-    call("CFDictionarySetValue", null, file, cfString("LSHandlers"), all);
-    var written= ptr("CFPropertyListCreateData", MemorySegment.NULL, file, 200L, 0L, MemorySegment.NULL);
-    long size= call("CFDataGetLength", ValueLayout.JAVA_LONG, written);
-    Util.ofV(() -> Files.createDirectories(choices.getParent()));
-    Util.ofV(() -> Files.write(choices, ptr("CFDataGetBytePtr", written).reinterpret(size).toArray(ValueLayout.JAVA_BYTE)));
-    LinuxAssociations.req(reload, notWritable);
+    write(previous(identity), kept);
+    write(choices(), file);
+    LinuxAssociations.req(reload, halfDone);
+    return true;
+  }
+  private static void inherited(String old, String identity){
+    if (!Files.exists(previous(old))){ return; }
+    var from= read(previous(old));
+    var to= read(previous(identity));
+    var fromAll= handlers(from);
+    var toAll= handlers(to);
+    LongStream.range(0, count(fromAll)).forEach(i -> call("CFArrayAppendValue", null, toAll, ptr("CFArrayGetValueAtIndex", fromAll, i)));
+    if (absent(from) && !Files.exists(previous(identity))){ markAbsent(to); }
+    write(previous(identity), to);
+    Util.ofV(() -> Files.delete(previous(old)));
+  }
+  private static void restored(String identity, Function<String,RuntimeException> halfDone){
+    var mine= bundleIdentifier(identity);
+    var file= read(choices());
+    var all= handlers(file);
+    var named= LongStream.range(0, count(all)).filter(i -> role(all, i).filter(mine::equalsIgnoreCase).isPresent()).boxed().toList();
+    named.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
+    var kept= read(previous(identity));
+    var keptAll= handlers(kept);
+    LongStream.range(0, count(keptAll)).forEach(i -> call("CFArrayAppendValue", null, all, ptr("CFArrayGetValueAtIndex", keptAll, i)));
+    var created= absent(kept);
+    Util.ofV(() -> Files.deleteIfExists(previous(identity)));
+    if (named.isEmpty() && count(keptAll) == 0 && !created){ return; }
+    var nothingElse= count(all) == 0 && (long)call("CFDictionaryGetCount", ValueLayout.JAVA_LONG, file) == 1;
+    if (created && nothingElse){ Util.ofV(() -> Files.deleteIfExists(choices())); }
+    else{ write(choices(), file); }
+    LinuxAssociations.req(reload, halfDone);
   }
   private static long count(MemorySegment array){ return call("CFArrayGetCount", ValueLayout.JAVA_LONG, array); }
   private static Optional<String> type(MemorySegment array, long i){
-    var type= ptr("CFDictionaryGetValue", ptr("CFArrayGetValueAtIndex", array, i), cfString("LSHandlerContentType"));
-    return type.equals(MemorySegment.NULL) ? Optional.empty() : Optional.of(text(type));
+    return field(array, i, "LSHandlerContentType");
+  }
+  private static Optional<String> role(MemorySegment array, long i){ return field(array, i, "LSHandlerRoleAll"); }
+  private static Optional<String> field(MemorySegment array, long i, String key){
+    var value= ptr("CFDictionaryGetValue", ptr("CFArrayGetValueAtIndex", array, i), cfString(key));
+    return value.equals(MemorySegment.NULL) ? Optional.empty() : Optional.of(text(value));
   }
   private static String text(MemorySegment cf){
     var buffer= Arena.ofAuto().allocate(4096);
@@ -130,6 +194,7 @@ final class MacAssociations{
     Util.write(plist(identity), plist(identity, "", "", ""));
     refresh(identity, halfDone);
     Util.rmTree(bundle(identity));
+    restored(identity, halfDone);
     if (Util.entries(home).isEmpty()){ Util.ofV(() -> Files.deleteIfExists(home)); }
   }
   private static Path extensions(String identity){ return bundle(identity).resolve("Contents").resolve("Resources").resolve("extensions.txt"); }
@@ -172,9 +237,7 @@ final class MacAssociations{
     res.put(resources.resolve(name), bytes);
     return name;
   }
-  private static byte[] icns(byte[] image){
-    return ByteBuffer.allocate(16 + image.length).put("icns".getBytes(UTF_8)).putInt(16 + image.length).put("ic08".getBytes(UTF_8)).putInt(8 + image.length).put(image).array();
-  }
+  private static byte[] icns(byte[] image){ return Images.icns(image); }
   private static String string(String value){ return "<string>"+value+"</string>"; }
   private static String document(String icon, List<String> types, String rank){
     return "<dict><key>CFBundleTypeRole</key>"+string("Viewer")+"<key>CFBundleTypeIconFile</key>"+string(icon)

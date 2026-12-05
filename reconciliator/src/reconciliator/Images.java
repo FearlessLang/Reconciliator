@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +18,10 @@ public final class Images{
   public static final List<Integer> sizes= List.of(16, 20, 24, 32, 40, 48, 64, 256);
   public static byte[] png(Path image, BiFunction<Path,Integer,BufferedImage> svg){ return png(scaled(read(image, svg), 256)); }
   public static byte[] ico(Path image, BiFunction<Path,Integer,BufferedImage> svg){ return ico(read(image, svg)); }
+  public static byte[] icns(Path image, BiFunction<Path,Integer,BufferedImage> svg){ return icns(png(image, svg)); }
+  static byte[] icns(byte[] png){
+    return ByteBuffer.allocate(16 + png.length).put("icns".getBytes(StandardCharsets.UTF_8)).putInt(16 + png.length).put("ic08".getBytes(StandardCharsets.UTF_8)).putInt(8 + png.length).put(png).array();
+  }
   static byte[] ico(byte[] png){ return ico(Util.of(() -> ImageIO.read(new ByteArrayInputStream(png)))); }
   private static byte[] ico(BufferedImage src){
     var frames= sizes.stream().map(s -> frame(scaled(src, s))).toList();

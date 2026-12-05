@@ -62,7 +62,7 @@ nudge(){
   flock 9
   bump org.gnome.nautilus.preferences; bump org.mate.caja.preferences; bump org.nemo.preferences
   flip org.gnome.shell.extensions.ding check-x11wayland; flip io.elementary.files.preferences show-local-thumbnails
-  if pgrep -xi thunar; then
+  if pgrep -x thunar || pgrep -x Thunar; then
     p=/misc-change-window-icon; v=$(xfconf-query -c thunar -p $p)
     if [ "$v" = true ]; then xfconf-query -c thunar -p $p -s false; xfconf-query -c thunar -p $p -s true
     else xfconf-query -c thunar -p $p -n -t bool -s true; xfconf-query -c thunar -p $p -s false; [ -n "$v" ] || xfconf-query -c thunar -p $p -r; fi
@@ -172,7 +172,7 @@ sleep 6; nudge "$1"
   private static void told(TreeSet<String> extensions){
     var theme= home("icons/hicolor");
     if (Files.isDirectory(theme)){ Util.ofV(() -> Files.setLastModifiedTime(theme, FileTime.fromMillis(Math.max(System.currentTimeMillis(), Files.getLastModifiedTime(theme).toMillis() + 1000)))); }
-    start.accept(List.of("sh", "-c", nudges, "sh", Util.join(extensions.stream().map(e -> e.replaceAll("[.+]", "[$0]")), "(", "|", ")$")));
+    start.accept(List.of("sh", "-c", nudges, "sh", extensions.isEmpty() ? "^$" : Util.join(extensions.stream().map(e -> e.replaceAll("[.+]", "[$0]")), "(", "|", ")$")));
   }
   private static void written(Path file, byte[] bytes, Path image) throws IOException{
     var kept= image == null
@@ -427,18 +427,19 @@ MimeType=%s;
   }
   static void indexed(Path dir, List<Path> gone){
     if (!Files.isDirectory(dir)){ return; }
-    var ours= listed(dir, ".desktop").stream().filter(f -> lines(f).contains(mark)).toList();
+    var all= listed(dir, ".desktop");
+    var ours= all.stream().filter(f -> lines(f).contains(mark)).toList();
     var names= Stream.concat(ours.stream(), gone.stream().filter(f -> f.getParent().equals(dir))).map(f -> f.getFileName().toString()).collect(Collectors.toUnmodifiableSet());
     var cache= dir.resolve("mimeinfo.cache");
+    var mine= lines(made()).contains("index") || !Files.exists(cache);
+    if (mine && ours.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(cache)); made("index", false); return; }
     var byType= new TreeMap<String,List<String>>();
-    for (var l : lines(cache)){
+    for (var l : mine ? List.<String>of() : lines(cache)){
       var eq= l.indexOf('=');
       var kept= eq <= 0 ? List.<String>of() : split(l.substring(eq + 1)).filter(n -> !names.contains(n)).toList();
       if (!kept.isEmpty()){ byType.put(l.substring(0, eq), new ArrayList<>(kept)); }
     }
-    ours.forEach(f -> opens(f).distinct().forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
-    var mine= lines(made()).contains("index");
-    if (byType.isEmpty() && (mine || !Files.exists(cache))){ Util.ofV(() -> Files.deleteIfExists(cache)); made("index", false); return; }
+    (mine ? all : ours).forEach(f -> opens(f).distinct().forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
     if (!Files.exists(cache)){ made("index", true); }
     Util.write(cache, byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")));
   }

@@ -58,7 +58,7 @@ X-Reconciliator=true
     var opened= "\"C:\\sampleProgram0_001\\sampleProgram0_001.exe\" \"%1\"";
     assertEquals(List.of(
       new Entry(capabilities, "ApplicationName", "Sample Program"),
-      new Entry(capabilities, "ApplicationIcon", "C:\\sampleProgram0_001\\sampleProgram0_001.exe,0"),
+      new Entry(capabilities, "ApplicationIcon", ico(png(64))),
       new Entry(classes+"sampleProgram0_001.sample\\DefaultIcon", "", ico(png(48))),
       new Entry(classes+"sampleProgram0_001.sample\\shell\\open\\command", "", opened),
       new Entry(classes+".sample", "", "sampleProgram0_001.sample"),
@@ -75,13 +75,13 @@ X-Reconciliator=true
     assertEquals("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.sample\\UserChoice", WindowsAssociations.userChoiceKey(".sample"));
   }
   @Test void theRegistryKeepsTheDefaultOfAnExtensionTakenFromAnotherProgram(){
-    var entries= WindowsAssociations.setup(identity, name, winLauncher, winIcons(), Map.of(".fproof", "SomeApp.fproof"));
+    var entries= WindowsAssociations.setup(identity, name, winLauncher, winIcons(), png(64), Map.of(".fproof", "SomeApp.fproof"));
     assertEquals(List.of(new Entry("HKEY_CURRENT_USER\\Software\\sampleProgram0_001\\PreviousDefaults", ".fproof", "SomeApp.fproof")), entries.stream().filter(e -> !setup().contains(e)).toList());
     assertEquals(setup().size()+1, entries.size());
   }
   private static List<Icon> winIcons(){ return List.of(new Icon(".sample", png(48)), new Icon(".fproof", png(32))); }
   private static String ico(byte[] png){ return Reconciliator.lockFolder.resolve(identity+"_icons").resolve(Util.hash(png)+".ico")+",0"; }
-  private static List<Entry> setup(){ return WindowsAssociations.setup(identity, name, winLauncher, winIcons(), Map.of()); }
+  private static List<Entry> setup(){ return WindowsAssociations.setup(identity, name, winLauncher, winIcons(), png(64), Map.of()); }
   private static byte[] png(int side){
     var res= new byte[24];
     write(res, 16, side);

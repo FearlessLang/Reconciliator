@@ -19,9 +19,15 @@ final class DeployExample{
     var jar= Build.out.resolve("csv_example.jar");
     jar.toFile().delete();
     Build.tool("jar", List.of("--create", "--file", jar.toString(), "--main-class", "csvExample.Main", "-C", classes.toString(), "."));
+    var icons= Build.out.resolve("icons");
+    var made= Build.java(List.of("--module-path", modules, "--add-modules", "reconciliator,com.github.weisj.jsvg", Path.of("build", "IconFiles.java").toString(),
+      Path.of("csv_example", "src", "csvExample", "spreadsheet.svg").toString(), icons.toString()));
+    if (made != 0){ throw new Error("build/IconFiles.java ended with "+made); }
+    var os= System.getProperty("os.name");
+    var icon= icons.resolve(os.startsWith("Windows") ? "icon.ico" : os.startsWith("Mac") ? "icon.icns" : "icon.png");
     Build.fresh(Build.out.resolve("csv_example"));
     Build.out.resolve("csv_example").toFile().delete();
-    Build.tool("jpackage", List.of("--type", "app-image", "--name", "csv_example", "--dest", Build.out.toString(),
+    Build.tool("jpackage", List.of("--type", "app-image", "--name", "csv_example", "--dest", Build.out.toString(), "--icon", icon.toString(),
       "--module-path", jar+File.pathSeparator+modules, "--module", "csv_example/csvExample.Main"));
   }
 }

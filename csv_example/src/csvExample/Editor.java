@@ -80,6 +80,8 @@ final class Editor{
     try{ Main.unregister(); }
     catch (Main.Refused e){ JOptionPane.showMessageDialog(frame, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
     Main.withoutFonts();
+    var self= ProcessHandle.current();
+    ProcessHandle.allProcesses().filter(p -> !p.equals(self) && p.info().command().equals(self.info().command())).forEach(ProcessHandle::destroy);
     System.exit(0);
   }
   private static String quoted(String cell){

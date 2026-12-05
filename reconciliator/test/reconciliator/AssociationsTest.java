@@ -871,14 +871,14 @@ final class AssociationsTest{
       "-ffile001\"><glob pattern=\"*.ffile001\" weight=\"50\"/>",
       "-qux\"><glob pattern=\"*.qux\" weight=\"51\"/><sub-class-of type=\"text/x-qux\"/>"), Util.of(() -> Files.readString(packageFile())));
   }
-  @Test void anUnchangedSetWritesNothingAndRefreshesTheDesktopAgain(){
+  @Test void anUnchangedSetWritesNothingAndTellsTheDeskNothing(){
     if (Util.isWindows()){
       reconcile(".ffile901", ".fassochtm");
       importReg(regKey(user+identity, "kept", "by the test"));
       ran.clear();
       reconcile(".ffile901", ".fassochtm");
       assertEquals(Optional.of("by the test"), value(user+identity, "kept"));
-      assertEquals(rebuilt(), ran);
+      assertEquals(List.of(), ran);
       return;
     }
     if (Util.isMac()){
@@ -886,7 +886,7 @@ final class AssociationsTest{
       var written= Util.of(() -> Files.getLastModifiedTime(contents("Info.plist")));
       reconcile(".fapp123");
       assertEquals(written, Util.of(() -> Files.getLastModifiedTime(contents("Info.plist"))));
-      assertEquals(List.of(bundle(), bundle()), registered);
+      assertEquals(List.of(bundle()), registered);
       return;
     }
     reconcile(".sample", ".htm");
@@ -1303,7 +1303,7 @@ final class AssociationsTest{
     var line= LinuxAssociations.typeOf(identity, ".ffile901")+"="+identity+".desktop;\n";
     Util.write(apps.resolve("other.desktop"), "[Desktop Entry]\nMimeType=text/x-other;\n");
     reconcile(".ffile901");
-    assertEquals("[MIME Cache]\n"+line, Util.of(() -> Files.readString(cache)));
+    assertEquals("[MIME Cache]\n"+line+"text/x-other=other.desktop;\n", Util.of(() -> Files.readString(cache)));
     Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
     assertFalse(Files.exists(cache));
     Util.write(cache, "[MIME Cache]\ntext/x-other=other.desktop;\n");
@@ -1325,6 +1325,26 @@ final class AssociationsTest{
     empty.forEach(d -> assertTrue(Files.isDirectory(d), d.toString()));
     assertEquals(List.of(), Util.entries(home.resolve("icons").resolve("hicolor")));
     assertFalse(Files.exists(home.resolve("reconciliator.made")));
+  }
+  @Test void leavingPutsBackTheChoicesOfThePersonThatTakingReplaced(){
+    if (!Util.isMac()){ return; }
+    types.put("htm", List.of(html));
+    ReconcileTest.pick("public.plain-text", "other");
+    ReconcileTest.pick("public.html", "browser");
+    var before= ReconcileTest.choicesOfTheDesk();
+    taking(List.of(".htm"), ".htm");
+    Err.strCmp("[{\"LSHandlerContentType\":\"public.plain-text\",\"LSHandlerRoleAll\":\"other\"},"+choices("public.html").substring(1), ReconcileTest.choicesOfTheDesk());
+    taking(List.of(".htm"), ".htm");
+    Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
+    assertEquals(before, ReconcileTest.choicesOfTheDesk());
+  }
+  @Test void leavingDeletesTheFileOfChoicesThatTakingCreated(){
+    if (!Util.isMac()){ return; }
+    assertFalse(Files.exists(preferencesFile()));
+    taking(List.of(".fapp123"), ".fapp123");
+    assertTrue(Files.exists(preferencesFile()));
+    Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
+    assertFalse(Files.exists(preferencesFile()));
   }
   @Test void aCallThatChangesNothingRunsNothingOnceTheDatabasesAreBuilt(){
     if (!Util.isLinux()){ return; }
