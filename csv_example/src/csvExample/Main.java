@@ -24,7 +24,9 @@ import reconciliator.Reconciliator;
 public final class Main{
   static final String identity= "csv_example";
   @SuppressWarnings("serial") static final class Refused extends RuntimeException{ Refused(String text){ super(text); } }
-  public static void main(String[] args){
+  private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts", System.getProperty("java.version"));
+  public static void main(String[] args) throws IOException{
+    if (System.getProperty("os.name").startsWith("Linux") && !Files.exists(fonts)){ Files.createFile(Files.createDirectories(fonts).resolve("csv_example")); }
     try{ register(); }
     catch (Refused e){ JOptionPane.showMessageDialog(null, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); }
     if (args.length == 1 && args[0].equals(Reconciliator.openedByDesk)){
@@ -52,11 +54,10 @@ public final class Main{
     Reconciliator.eradicateAll(identity::equals,
       places -> new Refused("CSV Example can not write here:\n"+places),
       step -> new Refused("The removal of CSV Example stopped half way:\n"+step));
-    var java= Path.of(System.getProperty("user.home"), ".java");
-    var fonts= java.resolve("fonts").resolve(System.getProperty("java.version"));
-    if (Files.isDirectory(fonts)){ deleted(fonts); }
-    java.resolve("fonts").toFile().delete();
-    java.toFile().delete();
+    if (!Files.exists(fonts.resolve("csv_example"))){ return; }
+    deleted(fonts);
+    fonts.getParent().toFile().delete();
+    fonts.getParent().getParent().toFile().delete();
   }
   static BufferedImage svg(Path file, int size){
     try{ return rendered(file.toUri().toURL(), size); }
