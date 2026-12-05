@@ -1273,7 +1273,7 @@ final class AssociationsTest{
     assertEquals(1, icons().size());
   }
   private static List<String> nudge(String... extensions){
-    return List.of("sh", "-c", LinuxAssociations.nudges, "sh", "("+String.join("|", Stream.of(extensions).map(e -> e.replace(".", "[.]")).toList())+")$");
+    return List.of("sh", "-c", LinuxAssociations.nudges, "sh", "("+String.join("|", Stream.of(extensions).map(e -> e.replace(".", "[.]")).toList())+")$", "");
   }
   @Test void extensionsWithTheSameImageShareOneIconFile(){
     var png= icon(0x0000ff);
@@ -1371,17 +1371,12 @@ final class AssociationsTest{
     reconcile(List.of(Map.entry(".ffile901", icon(0x00ffff))));
     assertEquals(2, icons().size());
   }
-  @Test void leavingRemovesWhatTheLauncherOfTheDeskRememberedAboutTheProgram(){
+  @Test void theRefreshIsToldWhichProgramsLeft(){
     if (!Util.isLinux()){ return; }
-    var state= root.resolve("state").resolve("kickerstaterc");
-    var vars= new HashMap<String,String>();
-    Stream.of("XDG_DATA_HOME", "XDG_DATA_DIRS", "XDG_CONFIG_HOME", "XDG_CONFIG_DIRS", "XDG_CURRENT_DESKTOP").forEach(k -> vars.put(k, LinuxAssociations.env.apply(k)));
-    vars.put("XDG_STATE_HOME", state.getParent().toString());
-    LinuxAssociations.env = vars::get;
     reconcile(".ffile901");
-    Util.write(state, "[Favorites]\nlist=a.desktop\n\n[Application]["+identity+".desktop]\nFirstSeen=2026,12,5\n\n[Application][other.desktop]\nFirstSeen=2026,1,1\n");
     Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
-    assertEquals("[Favorites]\nlist=a.desktop\n\n[Application][other.desktop]\nFirstSeen=2026,1,1\n", Util.of(() -> Files.readString(state)));
+    assertEquals(identity+".desktop", started.getLast().getLast());
+    assertEquals("", started.getFirst().getLast());
   }
   @Test void leavingRemovesTheChoicesOfThePersonAboutTheProgram(){
     if (!Util.isLinux()){ return; }
@@ -1451,7 +1446,7 @@ final class AssociationsTest{
     assertEquals("notOurs {.fassoctake=otherTaker}", refused(".fassoctake"));
     Reconciliator.eradicateAll(other::equals, IllegalStateException::new, IllegalStateException::new);
     assertEquals(Map.of(".fassoctake", identity), Reconciliator.holders(List.of(".fassoctake")));
-    assertEquals(List.of(nudge(".fassoctake"), nudge(".fassoctake"), nudge(".fassoctake")), started);
+    assertEquals(List.of(nudge(".fassoctake"), nudge(".fassoctake"), Util.push(nudge(".fassoctake").subList(0, 5), "otherTaker.desktop")), started);
   }
   @Test void anExtensionWithATypeOfTheHighestWeightIsNotTaken(){
     if (!Util.isLinux()){ return; }

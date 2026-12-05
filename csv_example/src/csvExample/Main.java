@@ -10,10 +10,11 @@ import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
-import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -28,17 +29,21 @@ public final class Main{
   static final String identity= "csv_example";
   @SuppressWarnings("serial") static final class Refused extends RuntimeException{ Refused(String text){ super(text); } }
   private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
-  private static final Map<Path,byte[]> fontsBefore= contents(fonts);
-  private static Map<Path,byte[]> contents(Path dir){
-    var res= new HashMap<Path,byte[]>();
-    if (!Files.exists(dir)){ return res; }
-    try (var all= Files.walk(dir)){ all.forEach(f -> res.put(f, Files.isRegularFile(f) ? read(f) : new byte[0])); }
+  private static final Path before= fonts.resolve("csv_example.before");
+  static{
+    try{
+      if (System.getProperty("os.name").startsWith("Linux") && !Files.exists(before)){
+        var lines= new ArrayList<String>();
+        for (var f : tree(fonts)){ lines.add(Files.isDirectory(f) ? "D\t"+f : "F\t"+f+"\t"+Base64.getEncoder().encodeToString(Files.readAllBytes(f))); }
+        Files.createDirectories(fonts);
+        Files.write(before, lines);
+      }
+    }
     catch (IOException e){ throw new UncheckedIOException(e); }
-    return res;
   }
-  private static byte[] read(Path file){
-    try{ return Files.readAllBytes(file); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
+  private static List<Path> tree(Path dir) throws IOException{
+    if (!Files.exists(dir)){ return List.of(); }
+    try (var all= Files.walk(dir)){ return all.sorted(Comparator.reverseOrder()).toList(); }
   }
   public static void main(String[] args){
     try{ register(); }
@@ -70,13 +75,18 @@ public final class Main{
       step -> new Refused("The removal of CSV Example stopped half way:\n"+step));
   }
   static void withoutFonts(){
-    var now= contents(fonts).keySet().stream().sorted(Comparator.reverseOrder()).toList();
+    if (!Files.exists(before)){ return; }
     try{
-      for (var f : now){
-        if (!fontsBefore.containsKey(f)){ Files.delete(f); continue; }
-        if (Files.isRegularFile(f) && !Arrays.equals(fontsBefore.get(f), read(f))){ Files.write(f, fontsBefore.get(f)); }
+      var kept= new HashMap<Path,String>();
+      Files.readAllLines(before).forEach(l -> kept.put(Path.of(l.split("\t")[1]), l));
+      Files.delete(before);
+      for (var f : tree(fonts)){
+        var was= kept.get(f);
+        if (was == null){ Files.delete(f); continue; }
+        if (was.startsWith("F")){ Files.write(f, Base64.getDecoder().decode(was.split("\t")[2])); }
       }
-      if (fontsBefore.isEmpty() && Files.isDirectory(fonts.getParent()) && Files.list(fonts.getParent()).findAny().isEmpty()){ Files.delete(fonts.getParent()); }
+      var java= fonts.getParent();
+      if (Files.exists(java)){ try (var left= Files.list(java)){ if (left.findAny().isEmpty()){ Files.delete(java); } } }
     }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }

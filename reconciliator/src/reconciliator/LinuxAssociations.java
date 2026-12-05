@@ -76,8 +76,14 @@ nudge(){
   flock -u 9
 }
 nudge "$1"
-if systemctl --user is-active plasma-plasmashell.service; then systemctl --user reset-failed plasma-plasmashell.service; systemctl --user restart plasma-plasmashell.service
-elif pgrep -x plasmashell; then pkill -x plasmashell; ended plasmashell; setsid plasmashell </dev/null & fi
+forget(){
+  s=$XDG_STATE_HOME; [ -n "$s" ] || s=$HOME/.local/state; k=$s/kickerstaterc
+  for n in $1; do if grep -qxF "[Application][$n]" "$k"; then awk -v g="[Application][$n]" '/^\\[/{skip=($0==g)} !skip' "$k" > "$k.new" && mv "$k.new" "$k"; fi; done
+}
+if systemctl --user is-active plasma-plasmashell.service; then
+  systemctl --user reset-failed plasma-plasmashell.service; systemctl --user stop plasma-plasmashell.service; forget "$2"; systemctl --user start plasma-plasmashell.service
+elif pgrep -x plasmashell; then pkill -x plasmashell; ended plasmashell; forget "$2"; setsid plasmashell </dev/null &
+else forget "$2"; fi
 pkill -x cosmic-files-ap
 for p in $(pgrep -x cosmic-files); do
   a=$(tr '\\0' '\\n' < /proc/$p/cmdline | sed -n 2p); kill $p
@@ -145,28 +151,15 @@ sleep 6; nudge "$1"
     var images= new IdentityHashMap<byte[],Path>();
     wanted.forEach((f,bytes) -> Util.ofV(() -> written(f, bytes, images.putIfAbsent(bytes, f))));
     rebuild(gone, halfDone);
-    told(shown);
+    told(shown, existing.stream().filter(s -> !s.equals(identity) || extensions.isEmpty()).toList());
   }
   private static Stream<String> types(List<String> identities){ return identities.stream().flatMap(s -> declared(s).stream().map(e -> typeOf(s, e))); }
   private static void forgotten(Set<String> types, Set<String> programs){
-    unseen(programs);
     for (var f : choiceFiles()){
       var before= lines(f);
       var after= before.stream().map(l -> without(l, types, programs)).flatMap(Optional::stream).toList();
       if (!after.equals(before) && Files.isWritable(f)){ Util.ofV(() -> Files.writeString(f, Util.join(after.stream(), "", "\n", "\n", ""))); }
     }
-  }
-  private static void unseen(Set<String> programs){
-    var file= dir("XDG_STATE_HOME", userHome().resolve(".local").resolve("state")).resolve("kickerstaterc");
-    var before= lines(file);
-    var after= new ArrayList<String>();
-    var skip= false;
-    for (var l : before){
-      if (l.startsWith("[")){ skip= programs.stream().anyMatch(p -> l.strip().equals("[Application]["+p+"]")); }
-      if (!skip){ after.add(l); }
-    }
-    if (after.equals(before) || !Files.isWritable(file)){ return; }
-    Util.write(file, Util.join(after.stream(), "", "\n", "\n", ""));
   }
   private static Optional<String> without(String line, Set<String> types, Set<String> programs){
     var eq= line.indexOf('=');
@@ -183,10 +176,10 @@ sleep 6; nudge "$1"
   private static boolean newer(Path made, Path source){
     return Files.exists(made) && Util.of(() -> Files.getLastModifiedTime(made).compareTo(Files.getLastModifiedTime(source)) >= 0);
   }
-  private static void told(TreeSet<String> extensions){
+  private static void told(TreeSet<String> extensions, List<String> left){
     var theme= home("icons/hicolor");
     if (Files.isDirectory(theme)){ Util.ofV(() -> Files.setLastModifiedTime(theme, FileTime.fromMillis(Math.max(System.currentTimeMillis(), Files.getLastModifiedTime(theme).toMillis() + 1000)))); }
-    start.accept(List.of("sh", "-c", nudges, "sh", extensions.isEmpty() ? "^$" : Util.join(extensions.stream().map(e -> e.replaceAll("[.+]", "[$0]")), "(", "|", ")$")));
+    start.accept(List.of("sh", "-c", nudges, "sh", extensions.isEmpty() ? "^$" : Util.join(extensions.stream().map(e -> e.replaceAll("[.+]", "[$0]")), "(", "|", ")$"), Util.join(left.stream().map(s -> s+".desktop"), "", " ", "")));
   }
   private static void written(Path file, byte[] bytes, Path image) throws IOException{
     var kept= image == null
@@ -205,7 +198,7 @@ sleep 6; nudge "$1"
     gone.forEach(f -> Util.ofV(() -> Files.delete(f)));
     if (existing.isEmpty()){ return; }
     rebuild(gone, halfDone);
-    told(shown);
+    told(shown, existing);
   }
   static Map<String,String> holders(List<String> extensions){
     var database= globs(_ -> false);
