@@ -78,7 +78,10 @@ nudge(){
 nudge "$1"
 forget(){
   s=$XDG_STATE_HOME; [ -n "$s" ] || s=$HOME/.local/state; k=$s/kickerstaterc
-  for n in $1; do if grep -qxF "[Application][$n]" "$k"; then awk -v g="[Application][$n]" '/^\\[/{skip=($0==g)} !skip' "$k" > "$k.new" && mv "$k.new" "$k"; fi; done
+  for n in $1; do
+    grep -qF "$n" "$k" || continue
+    awk -v n="$n" -v g="[Application][$n]" '/^\\[/{skip=($0==g)} skip{next} /^InstalledApps=/{r=""; m=split(substr($0,15),a,","); for(i=1;i<=m;i++) if(a[i]!=n) r=r (r==""?"":",") a[i]; print "InstalledApps=" r; next} {print}' "$k" > "$k.new" && mv "$k.new" "$k"
+  done
 }
 if systemctl --user is-active plasma-plasmashell.service; then
   systemctl --user reset-failed plasma-plasmashell.service; systemctl --user stop plasma-plasmashell.service; forget "$2"; systemctl --user start plasma-plasmashell.service
@@ -90,6 +93,7 @@ for p in $(pgrep -x cosmic-files); do
   if [ -n "$a" ]; then setsid cosmic-files "$a" </dev/null & else setsid cosmic-files </dev/null & fi
 done
 sleep 6; nudge "$1"; forget "$2"
+if [ -n "$2" ]; then sleep 30; forget "$2"; fi
 """;
   private static final Map<String,Pattern> regexes= new ConcurrentHashMap<>();
   private static final Pattern declared= Pattern.compile("<mime-type type=[\"']([^\"']*)[\"']");
