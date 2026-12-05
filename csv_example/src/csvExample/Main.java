@@ -11,6 +11,9 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Comparator;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -24,9 +27,17 @@ import reconciliator.Reconciliator;
 public final class Main{
   static final String identity= "csv_example";
   @SuppressWarnings("serial") static final class Refused extends RuntimeException{ Refused(String text){ super(text); } }
-  private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts", System.getProperty("java.version"));
-  static{
-    try{ if (System.getProperty("os.name").startsWith("Linux") && !Files.exists(fonts)){ Files.createFile(Files.createDirectories(fonts).resolve("csv_example")); } }
+  private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
+  private static final Map<Path,byte[]> fontsBefore= contents(fonts);
+  private static Map<Path,byte[]> contents(Path dir){
+    var res= new HashMap<Path,byte[]>();
+    if (!Files.exists(dir)){ return res; }
+    try (var all= Files.walk(dir)){ all.forEach(f -> res.put(f, Files.isRegularFile(f) ? read(f) : new byte[0])); }
+    catch (IOException e){ throw new UncheckedIOException(e); }
+    return res;
+  }
+  private static byte[] read(Path file){
+    try{ return Files.readAllBytes(file); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   public static void main(String[] args){
@@ -59,10 +70,15 @@ public final class Main{
       step -> new Refused("The removal of CSV Example stopped half way:\n"+step));
   }
   static void withoutFonts(){
-    if (!Files.exists(fonts.resolve("csv_example"))){ return; }
-    deleted(fonts);
-    fonts.getParent().toFile().delete();
-    fonts.getParent().getParent().toFile().delete();
+    var now= contents(fonts).keySet().stream().sorted(Comparator.reverseOrder()).toList();
+    try{
+      for (var f : now){
+        if (!fontsBefore.containsKey(f)){ Files.delete(f); continue; }
+        if (Files.isRegularFile(f) && !Arrays.equals(fontsBefore.get(f), read(f))){ Files.write(f, fontsBefore.get(f)); }
+      }
+      if (fontsBefore.isEmpty() && Files.isDirectory(fonts.getParent()) && Files.list(fonts.getParent()).findAny().isEmpty()){ Files.delete(fonts.getParent()); }
+    }
+    catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static BufferedImage svg(Path file, int size){
     try{ return rendered(file.toUri().toURL(), size); }

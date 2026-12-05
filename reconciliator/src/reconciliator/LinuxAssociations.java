@@ -148,11 +148,24 @@ sleep 6; nudge "$1"
   }
   private static Stream<String> types(List<String> identities){ return identities.stream().flatMap(s -> declared(s).stream().map(e -> typeOf(s, e))); }
   private static void forgotten(Set<String> types, Set<String> programs){
+    unseen(programs);
     for (var f : choiceFiles()){
       var before= lines(f);
       var after= before.stream().map(l -> without(l, types, programs)).flatMap(Optional::stream).toList();
       if (!after.equals(before) && Files.isWritable(f)){ Util.ofV(() -> Files.writeString(f, Util.join(after.stream(), "", "\n", "\n", ""))); }
     }
+  }
+  private static void unseen(Set<String> programs){
+    var file= dir("XDG_STATE_HOME", userHome().resolve(".local").resolve("state")).resolve("kickerstaterc");
+    var before= lines(file);
+    var after= new ArrayList<String>();
+    var skip= false;
+    for (var l : before){
+      if (l.startsWith("[")){ skip= programs.stream().anyMatch(p -> l.strip().equals("[Application]["+p+"]")); }
+      if (!skip){ after.add(l); }
+    }
+    if (after.equals(before) || !Files.isWritable(file)){ return; }
+    Util.write(file, Util.join(after.stream(), "", "\n", "\n", ""));
   }
   private static Optional<String> without(String line, Set<String> types, Set<String> programs){
     var eq= line.indexOf('=');

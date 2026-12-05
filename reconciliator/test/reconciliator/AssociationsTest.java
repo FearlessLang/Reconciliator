@@ -1371,6 +1371,18 @@ final class AssociationsTest{
     reconcile(List.of(Map.entry(".ffile901", icon(0x00ffff))));
     assertEquals(2, icons().size());
   }
+  @Test void leavingRemovesWhatTheLauncherOfTheDeskRememberedAboutTheProgram(){
+    if (!Util.isLinux()){ return; }
+    var state= root.resolve("state").resolve("kickerstaterc");
+    var vars= new HashMap<String,String>();
+    Stream.of("XDG_DATA_HOME", "XDG_DATA_DIRS", "XDG_CONFIG_HOME", "XDG_CONFIG_DIRS", "XDG_CURRENT_DESKTOP").forEach(k -> vars.put(k, LinuxAssociations.env.apply(k)));
+    vars.put("XDG_STATE_HOME", state.getParent().toString());
+    LinuxAssociations.env = vars::get;
+    reconcile(".ffile901");
+    Util.write(state, "[Favorites]\nlist=a.desktop\n\n[Application]["+identity+".desktop]\nFirstSeen=2026,12,5\n\n[Application][other.desktop]\nFirstSeen=2026,1,1\n");
+    Reconciliator.eradicateAll(family, IllegalStateException::new, IllegalStateException::new);
+    assertEquals("[Favorites]\nlist=a.desktop\n\n[Application][other.desktop]\nFirstSeen=2026,1,1\n", Util.of(() -> Files.readString(state)));
+  }
   @Test void leavingRemovesTheChoicesOfThePersonAboutTheProgram(){
     if (!Util.isLinux()){ return; }
     reconcile(".ffile901");
