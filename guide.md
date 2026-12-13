@@ -126,7 +126,7 @@ The call goes in this order:
 2. The call ends, with no change, when every Objective already holds.
 3. The call ends with NotAble when the desk does not let the library make the Objectives that do not hold yet hold.
 4. The person is asked one question about the Objectives of the list `asked` that do not hold yet. When the answer is no, the call ends with Refused, with no change.
-5. The call checks the Objectives and the desk again: it ends, with no change, with NoProgram or NoPicture when a program or a picture changed during the question, and with NotAble when the desk changed so that the library can not make the change any more.
+5. The call checks the desk again: it ends, with no change, with NotAble when the desk changed so that the library can not make the change any more.
 6. The library makes every Objective of both lists that does not hold yet hold, and the desk shows the new icons.
 
 While the person is asked, other calls of the library do not wait.

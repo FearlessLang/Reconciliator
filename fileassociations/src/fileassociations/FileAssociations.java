@@ -46,26 +46,30 @@ public record FileAssociations(
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);
     distinct(all.stream().map(Objective::extension).toList());
-    var todo= locked(() -> todo(familyId, all, desk::obstacles));
-    if (todo.isEmpty()){ return; }
-    var question= asked.stream().filter(todo::contains).toList();
+    var icons= locked(() -> todo(familyId, made(familyId, all), desk::obstacles));
+    if (icons.isEmpty()){ return; }
+    var question= asked.stream().filter(icons::containsKey).toList();
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
-    locked(() -> todo(familyId, todo, desk::commit));
+    locked(() -> todo(familyId, icons, desk::commit));
   }
-  private interface Step{ Desk.Obstacles of(FamilyId familyId, Map<Objective,List<byte[]>> icons, List<Objective> inEffect); }
-  private List<Objective> todo(FamilyId familyId, List<Objective> objectives, Step step){
+  private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
     objectives.stream().filter(o -> !runnable(o.program())).findFirst().ifPresent(o -> { throw noProgram.of(familyId, o); });
-    var inEffect= desk.inEffect(familyId);
-    var icons= new LinkedHashMap<Objective,List<byte[]>>();
+    var res= new LinkedHashMap<Objective,List<byte[]>>();
     for (var o : objectives){
       var icon= desk.madeIcon(this, o.picture());
       if (icon.isEmpty()){ throw noPicture.of(familyId, o, Images.wrong(o.picture()).orElse("can not be turned into an icon")); }
-      if (!inEffect.contains(o) || !Arrays.equals(Util.joined(icon.get()), desk.icon(familyId, o))){ icons.put(o, icon.get()); }
+      res.put(o, icon.get());
     }
-    var todo= List.copyOf(icons.keySet());
-    if (!todo.isEmpty()){ able(familyId, todo, step.of(familyId, icons, inEffect)); }
-    return todo;
+    return res;
+  }
+  private interface Step{ Desk.Obstacles of(FamilyId familyId, Map<Objective,List<byte[]>> icons, List<Objective> inEffect); }
+  private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made, Step step){
+    var inEffect= desk.inEffect(familyId);
+    var icons= new LinkedHashMap<>(made);
+    icons.keySet().removeIf(o -> inEffect.contains(o) && Arrays.equals(Util.joined(made.get(o)), desk.icon(familyId, o)));
+    if (!icons.isEmpty()){ able(familyId, List.copyOf(icons.keySet()), step.of(familyId, icons, inEffect)); }
+    return icons;
   }
   private static boolean runnable(Path program){ return Files.isRegularFile(program) && Files.isExecutable(program); }
   private void able(FamilyId familyId, List<Objective> objectives, Desk.Obstacles obstacles){

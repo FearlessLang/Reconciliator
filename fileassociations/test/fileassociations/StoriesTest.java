@@ -502,15 +502,15 @@ final class StoriesTest{
     assertEquals(List.of(), rig.fa(true).associations(familyId));
     assertTrue(o.program().toFile().setExecutable(true));
   }
-  @Test void aPictureOrAProgramThatChangesWhileThePersonIsAskedIsCheckedAgain(){
+  @Test void aPictureOrAProgramThatChangesWhileThePersonIsAskedIsNotCheckedAgain(){
     var o= rig.objective(one, "editor", 1);
-    var before= rig.snapshot();
-    assertEquals("NoPicture fassoctest 1.png is not a file", refused(rig.fa(_ -> deleted(o.picture())), List.of(), List.of(o)));
-    assertEquals(before, rig.snapshot());
-    if (Util.isWindows()){ fail("check on Windows: which file Windows does not start as a program, made so while the person is asked; setExtensions must end with NoProgram and the desk must not change"); }
-    var o2= rig.objective(one, "editor", 1);
-    assertEquals("NoProgram fassoctest "+o2.program(), refused(rig.fa(_ -> o2.program().toFile().setExecutable(false)), List.of(), List.of(o2)));
-    assertEquals(before, rig.snapshot());
+    rig.fa(_ -> deleted(o.picture())).setExtensions(familyId, List.of(), List.of(o));
+    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    rig.fa(true).eradicateAll(familyId);
+    var o2= rig.objective(one, "editor", 2);
+    rig.fa(_ -> o2.program().toFile().setExecutable(false)).setExtensions(familyId, List.of(), List.of(o2));
+    assertEquals(List.of(o2), rig.fa(true).associations(familyId));
+    rig.fa(true).eradicateAll(familyId);
     assertTrue(o2.program().toFile().setExecutable(true));
   }
   private static boolean deleted(Path file){
