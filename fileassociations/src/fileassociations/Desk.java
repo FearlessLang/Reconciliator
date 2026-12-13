@@ -19,4 +19,5 @@ interface Desk{
   Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles release(FamilyId familyId, Predicate<Extension> gone, Set<Path> programs);
+  default Obstacles eradicate(FamilyId familyId, Set<Path> programs){ return release(familyId, _ -> true, programs); }
 }
