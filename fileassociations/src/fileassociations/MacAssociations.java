@@ -45,7 +45,7 @@ final class MacAssociations implements Desk{
   }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.icns(fa, picture).map(List::of); }
   public List<Objective> stored(FamilyId f){ return declared(f).stream().map(Item::objective).toList(); }
-  public List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).toList(); }
+  public List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
   static Path own(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", library); }
   private static List<Path> bundles(){ return Util.entries(own()).stream().filter(p -> familyIn(p).isPresent()).toList(); }
   private static Optional<FamilyId> familyIn(Path bundle){
@@ -285,12 +285,14 @@ final class MacAssociations implements Desk{
   private static void restored(FamilyId f, Set<String> types, Set<String> roles, Set<String> emptied, boolean whole){
     var all= handlersCopy();
     var named= LongStream.range(0, count(all)).boxed().filter(i -> whole && role(all, i).filter(r -> roleOf(f, r)).isPresent() || leaves(all, i, types, roles, emptied)).toList();
+    var removed= named.stream().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
     named.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
     var saved= read(previous(f));
     var savedAll= handlers(saved);
-    var back= LongStream.range(0, count(savedAll)).boxed().filter(i -> typeIn(savedAll, i, types)).toList();
+    var back= LongStream.range(0, count(savedAll)).boxed().filter(i -> typeIn(savedAll, i, removed)).toList();
+    var spent= LongStream.range(0, count(savedAll)).boxed().filter(i -> typeIn(savedAll, i, removed) || typeIn(savedAll, i, types)).toList();
     back.forEach(i -> call("CFArrayAppendValue", null, all, ptr("CFArrayGetValueAtIndex", savedAll, i)));
-    back.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, savedAll, i));
+    spent.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, savedAll, i));
     var finished= count(savedAll) == 0 && LongStream.range(0, count(all)).noneMatch(i -> role(all, i).filter(r -> roleOf(f, r)).isPresent());
     if (finished){ Util.ofV(() -> Files.deleteIfExists(previous(f))); }
     else{ write(previous(f), saved); }
