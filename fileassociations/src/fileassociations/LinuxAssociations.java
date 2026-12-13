@@ -37,7 +37,7 @@ hm=$(realpath "$HOME")
 nl='
 '
 c=${XDG_CONFIG_HOME:-$HOME/.config}
-mine(){ pgrep -u "$me" "$@"; }
+mine(){ mn=1; for p in $(pgrep -u "$me" "$@"); do environ $p | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" && { echo $p; mn=0; }; done; return $mn; }
 implicit(){ [ -z "$(echo user-db:user | DCONF_PROFILE=/dev/stdin dconf read "$(gsettings list-schemas --print-paths | awk -v s="$1" '$1 == s { print $2 }')$2")" ]; }
 back(){ if [ "$4" = unset ]; then gsettings reset "$1" "$2"; else gsettings set "$1" "$2" "$3"; fi; }
 idle(){
@@ -306,26 +306,31 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var globs= globs();
     var remaining= losing(i -> gone.test(i.objective().extension()) && programs.contains(i.objective().program()));
     remaining.put(f, current.stream().filter(i -> !gone.test(i.objective().extension())).toList());
-    var leaving= Stream.concat(departing(remaining).stream(), declaredTypes(f).keySet().stream().filter(gone).map(e -> typeOf(f, e))).collect(Collectors.toUnmodifiableSet());
-    var strays= strays(f, gone);
+    var leaving= departing(remaining);
+    Predicate<String> ours= t -> leaving.contains(Util.lower(t)) || named(f, t).anyMatch(gone);
+    var released= remaining.keySet().stream().flatMap(g -> declared(g).stream().filter(i -> gone.test(i.objective().extension()) && (g.equals(f) || programs.contains(i.objective().program())))).toList();
+    var strays= new LinkedHashMap<Path,byte[]>();
+    for (var g : remaining.keySet()){
+      var lost= released.stream().filter(declared(g)::contains).map(i -> i.objective().extension()).toList();
+      strays.putAll(strays(g, g.equals(f) ? gone : lost::contains));
+    }
     var runners= runners(f, remaining.keySet(), programs);
     var handMade= appDirs().stream().flatMap(d -> listed(d, ".desktop").stream()).filter(p -> !familyFile.matcher(p.getFileName().toString()).matches() && runs(p).filter(programs::contains).isPresent()).toList();
     handMade.forEach(p -> runners.putIfAbsent(p.getFileName().toString(), runs(p).orElseThrow()));
     var editable= handMade.stream().filter(p -> p.getParent().equals(data("applications"))).toList();
-    var exts= current.stream().map(i -> i.objective().extension()).filter(gone).distinct().toList();
+    var exts= released.stream().map(i -> i.objective().extension()).distinct().toList();
     var systemTypes= globs.stream().filter(g -> exts.stream().anyMatch(g::matches)).map(Glob::type).collect(Collectors.toUnmodifiableSet());
     Predicate<String> system= t -> systemTypes.contains(Util.lower(t)) || !extensionsOf(Util.lower(t), globs).isEmpty() && extensionsOf(Util.lower(t), globs).stream().allMatch(gone);
-    Predicate<String> leaves= t -> leaving.contains(Util.lower(t)) || system.test(t);
+    Predicate<String> leaves= t -> ours.test(t) || system.test(t);
     var edits= new LinkedHashMap<Path,byte[]>();
     for (var p : editable){ retyped(p, leaves).ifPresent(b -> edits.put(p, b)); }
     var dropped= new HashSet<>(editable.stream().flatMap(LinuxAssociations::opens).filter(leaves).map(Util::lower).toList());
     var entriesLeft= Stream.concat(entryNames(remaining), strays.keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString())).collect(Collectors.toUnmodifiableSet());
     var named= Stream.concat(runners.keySet().stream(), choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)));
     var deleted= named.filter(n -> entryShape.matcher(n).matches() && !entriesLeft.contains(n)).collect(Collectors.toUnmodifiableSet());
-    Predicate<String> ours= t -> leaving.contains(t) || named(f, t).anyMatch(gone);
     var off= Stream.concat(runners.keySet().stream(), deleted.stream()).collect(Collectors.toUnmodifiableSet());
     Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, system, off, deleted);
-    choices().stream().filter(c -> system.test(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).forEach(c -> dropped.add(c.key()));
+    choices().stream().filter(c -> c.names() && system.test(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).forEach(c -> dropped.add(c.key()));
     edits.putAll(rewritten(unchosen));
     Predicate<String> stuck= t -> dropped.contains(t) && !extensionsOf(t, globs).stream().allMatch(gone) || picked(t, programs, unchosen, editable);
     var blocked= exts.stream().filter(e -> globs.stream().filter(g -> g.matches(e)).map(Glob::type).anyMatch(stuck)).toList();
@@ -365,7 +370,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Stream<String> entryNames(Map<FamilyId,List<Item>> families){ return families.entrySet().stream().flatMap(g -> g.getValue().stream().map(i -> entryName(g.getKey(), i.objective().program()))); }
   private static Optional<String> unchosen(Choice c, Predicate<String> ours, Predicate<String> system, Set<String> runners, Set<String> deleted){
     if (ours.test(c.key())){ return Optional.empty(); }
-    return c.without(c.names() && system.test(c.key()) ? runners : deleted);
+    if (!system.test(c.key())){ return Optional.of(c.line()); }
+    return c.without(c.names() ? runners : deleted);
   }
   private static boolean picked(String type, Set<Path> programs, Function<Choice,Optional<String>> unchosen, List<Path> editable){
     var chosen= choices().stream().filter(c -> c.key().equals(type) && c.names()).map(unchosen).anyMatch(Optional::isPresent);
@@ -596,8 +602,12 @@ MimeType=%s
   private static void reindexed(){
     var dir= data("applications");
     var byType= new TreeMap<String,ArrayList<String>>();
-    listed(dir, ".desktop").forEach(f -> opens(f).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
+    for (var f : Util.tree(dir).stream().filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".desktop")).sorted().toList()){
+      var id= dir.relativize(f).toString().replace('/', '-');
+      opens(f).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(id));
+    }
     Util.write(dir.resolve("mimeinfo.cache"), byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")));
   }
+
 
 }
