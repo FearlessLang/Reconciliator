@@ -1103,6 +1103,14 @@ X-FileAssociations-Picture-fassoctwo=%s
       assertEquals(home.resolve("fb").toRealPath()+"\n", out);
     }
   }
+  @Test void aFolderThePersonDoesNotOwnDoesNotOpenAgain() throws Exception{
+    var home= Files.createDirectories(tmp.resolve("home"));
+    try (var w= home.getFileSystem().newWatchService()){
+      Files.createDirectories(home.resolve("fb")).register(w, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE);
+      assertEquals(home.resolve("fb").toRealPath()+"\n", script("folders "+ProcessHandle.current().pid(), "HOME", home.toString(), "XDG_CONFIG_HOME", tmp.resolve("config").toString()));
+      assertEquals("", script("me=0; folders "+ProcessHandle.current().pid(), "HOME", home.toString(), "XDG_CONFIG_HOME", tmp.resolve("config").toString()));
+    }
+  }
   @Test void noFolderOpensAgainWhenTheSidePaneShowsATree() throws Exception{
     var bin= Files.createDirectories(tmp.resolve("bin"));
     var fakes= Map.of("xfconf-query", "echo ThunarTreePane", "gsettings", "case \"$3\" in start-with-sidebar) echo true;; *) echo \"'tree'\";; esac");

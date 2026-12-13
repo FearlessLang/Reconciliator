@@ -21,7 +21,7 @@ After a calling program has set the extension `csv`:
 - a file whose name ends with `.CSV` or `.Csv` shows the same icon;
 - a double click on a file whose name ends with `.csv`, `.CSV` or `.Csv` starts the program that the calling program chose.
 
-After the calling program has released `csv`, the files show the icon they had before where the desk gives the earlier association back: on Linux; on Windows only when the person had not chosen a program by hand, since the release deletes that choice; on macOS this is to be checked. "Releasing" says which program a double click starts then.
+After the calling program has released `csv`, the files show the icon they had before where the desk gives the earlier association back: on Linux; on Windows the release deletes a choice that the person made by hand, and the icon of before when the person had made none is to be checked; on macOS this is to be checked. "Releasing" says which program a double click starts then.
 
 The desk asks the person no question about these changes, except on Windows after a release when the person had chosen a program by hand, see "Releasing"; whether Windows asks the first time a file is opened is to be checked; on macOS this is to be checked.
 The library asks the person through the calling program, at most once for each call; see "The question".
@@ -58,7 +58,7 @@ A wrong `FamilyId` or `Extension`, such as `new Extension("CSV")`, throws an `Il
 
 ## Making a `FileAssociations`
 
-A `FileAssociations` object keeps what the library needs from the calling program: five functions that make the exceptions of the five errors, three functions that convert pictures, and the question to the person.
+A `FileAssociations` object keeps what the library needs from the calling program: five functions that make the exceptions of the five errors, one function that converts pictures, and the question to the person.
 This is the one of the example program:
 
 ```java
@@ -245,6 +245,7 @@ Bugs of other programs break some of these promises on some desks:
 - KDE Frameworks 5.103 (Plasma 5.27.5): a plasmashell that starts can rebuild the database of programs of KDE while a program is added; then a double click on a file of that type asks the person which program to start, until a later change of the folders of programs. Two calls a few seconds apart can meet this, since the refresh starts plasmashell again.
 - GNOME Files 48.3: after a refresh, hidden files can show for about 1.5 seconds, and a Ctrl+H that the person presses then is lost.
 - GTK 3.24 and GTK 4.14: an open window to pick a file keeps the earlier icon until the person opens another folder in that window, or closes that window and opens it again.
+- elementary Files 7.2.0: when two views show the same folder, a placeholder can stay in place of each icon of that folder.
 
 The seconds until the screen shows the new icons, measured after the first `setExtensions` of an extension and after a change of its picture:
 
@@ -293,4 +294,6 @@ java build/DeployExample.java
 ```
 
 The first command writes `fileassociations.jar`.
+On Windows the tests write the registry of the person running them (`HKEY_CURRENT_USER`) and the folder `%LOCALAPPDATA%\fileassociations`; on macOS they use a home folder of their own.
+On Windows and macOS each test that ends with a failure "check on Windows" or "check on macOS" is a check left for a person at that desk.
 The second writes a program that runs on the machine it was built on with no Java installed: the folder `out/csv_example` on Linux and Windows, the bundle `out/csv_example.app` on macOS; its launcher is inside.

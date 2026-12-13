@@ -70,6 +70,8 @@ final class Rig implements AutoCloseable{
     if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = () -> shellNotified.add("SHChangeNotify"); return; }
     if (Rig.isMac()){
       System.setProperty("user.home", path("home"));
+      Util.ofV(() -> Files.createDirectories(root.resolve("home/Library/Application Support")));
+      Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
       MacAssociations.systemTypes = e -> systemTypes.getOrDefault(e, List.of());
       MacAssociations.tags = t -> tags.getOrDefault(t, List.of());
       MacAssociations.register = b -> { registered.add(b); return 0; };
@@ -190,7 +192,7 @@ final class Rig implements AutoCloseable{
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
     var places= Rig.isMac() ? List.of(root.resolve("home")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
-    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() || !rebuilt(p)).sorted().map(this::line), "\n", "");
+    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !rebuilt(p)).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "") : "");
   }
   private boolean rebuilt(Path p){
     var home= root.resolve("home");
@@ -240,27 +242,28 @@ final class Rig implements AutoCloseable{
     var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("plutil"), List.of(args))).redirectErrorStream(true)::start);
     return new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
   }
-  static void pick(String type, String program){
-    var file= choicesFile().toString();
-    if (!Files.exists(choicesFile())){ plutil("-create", "binary1", file); }
-    plutil("-insert", "LSHandlers", "-array", file);
-    assertEquals("", plutil("-insert", "LSHandlers", "-json", "{\"LSHandlerContentType\":\""+type+"\",\"LSHandlerRoleAll\":\""+program+"\"}", "-append", file));
+  static String domain(){ return choicesFile().toString().replaceFirst("[.]plist$", ""); }
+  static String defaults(String... args){
+    var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("defaults"), List.of(args))).redirectErrorStream(true)::start);
+    var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
+    return p.onExit().join().exitValue() == 0 ? out.strip() : "";
   }
+  static void pick(String type, String program){ defaults("write", domain(), "LSHandlers", "-array-add", "{LSHandlerContentType = \""+type+"\"; LSHandlerRoleAll = \""+program+"\";}"); }
   static void unpick(String program){
-    var json= plutil("-extract", "LSHandlers", "json", "-o", "-", choicesFile().toString());
-    var roles= Pattern.compile("\"LSHandlerRoleAll\":\"([^\"]*)\"").matcher(json).results().map(r -> r.group(1)).toList();
-    assertEquals("", plutil("-remove", "LSHandlers."+roles.lastIndexOf(program), choicesFile().toString()));
+    var kept= Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).filter(h -> !h.matches("(?s).*LSHandlerRoleAll = \"?"+Pattern.quote(program)+"\"?;.*")).toList();
+    defaults(Util.<String>push(List.of("write", domain(), "LSHandlers", "-array"), kept).toArray(String[]::new));
   }
-  static Optional<Path> windowsOpener(String extension){
+  static Optional<Path> windowsOpener(String extension){ return assoc(extension, 2).flatMap(Util::path); }
+  static Optional<String> assoc(String extension, int kind){
     var size= java.lang.foreign.Arena.ofAuto().allocate(java.lang.foreign.ValueLayout.JAVA_INT);
     size.set(java.lang.foreign.ValueLayout.JAVA_INT, 0, 1024);
     var out= java.lang.foreign.Arena.ofAuto().allocate(2048);
     var wide= (Function<String,java.lang.foreign.MemorySegment>) t -> java.lang.foreign.Arena.ofAuto().allocateFrom(java.lang.foreign.ValueLayout.JAVA_BYTE, Util.windowsBytes(t+"\0"));
     var a= java.lang.foreign.ValueLayout.ADDRESS;
     var i= java.lang.foreign.ValueLayout.JAVA_INT;
-    var res= (int)Util.call(Util.library("shlwapi.dll"), "AssocQueryStringW", i, new java.lang.foreign.MemoryLayout[]{i, i, a, a, a, a}, 0, 2, wide.apply(extension), wide.apply("open"), out, size);
+    var res= (int)Util.call(Util.library("shlwapi.dll"), "AssocQueryStringW", i, new java.lang.foreign.MemoryLayout[]{i, i, a, a, a, a}, 0, kind, wide.apply(extension), wide.apply("open"), out, size);
     var text= Util.windowsString(out.toArray(java.lang.foreign.ValueLayout.JAVA_BYTE));
-    return res == 0 ? Util.path(text.substring(0, text.indexOf('\0'))) : Optional.empty();
+    return res == 0 ? Optional.of(text.substring(0, text.indexOf('\0'))) : Optional.empty();
   }
   static String reg(String... args){
     var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("reg"), List.of(args))).redirectErrorStream(true)::start);
@@ -278,6 +281,7 @@ final class Rig implements AutoCloseable{
     return "\r\n["+key+"]\r\n"+valueName+"=\""+data.replace("\\", "\\\\").replace("\"", "\\\"")+"\"\r\n";
   }
   private static void cleanWindows(){
+    Util.rmTree(Path.of(System.getenv("LOCALAPPDATA"), "fileassociations"));
     for (var e : extensions){
       reg("delete", hkcu+"Classes\\."+e.name(), "/f");
       reg("delete", fileExts+"."+e.name(), "/f");

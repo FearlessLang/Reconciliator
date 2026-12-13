@@ -403,7 +403,12 @@ final class StoriesTest{
     assertEquals(List.of(o), rig.fa(true).associations(familyId));
   }
   private Path readOnlyPlace(){
-    var p= Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations") : Rig.isMac() ? Rig.macOwn() : rig.root.resolve("home/applications");
+    if (Util.isWindows()){
+      var p= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassocother_0000000000000000.ico");
+      Util.write(p, "x");
+      return p;
+    }
+    var p= Rig.isMac() ? Rig.macOwn() : rig.root.resolve("home/applications");
     Util.ofV(() -> Files.createDirectories(p));
     return p;
   }
@@ -576,7 +581,10 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Optional.of(o.program()), rig.opener(one));
-    if (Util.isWindows()){ assertEquals(Optional.of(o.program()), Rig.windowsOpener(".FASSOCONE")); }
+    if (Util.isWindows()){
+      assertEquals(Optional.of(o.program()), Rig.windowsOpener(".FASSOCONE"));
+      Err.strCmp("[###]"+Rig.assoc(".FASSOCONE", 15).orElseThrow()+"[###]", Rig.reg("query", Rig.hkcu+"Classes\\fassoctest.fassocone\\DefaultIcon", "/ve"));
+    }
     if (Rig.isMac()){ fail("check on macOS: a double click on a file whose name ends with .FASSOCONE starts the program, and the Finder shows its icon"); }
   }
   @Test void aReplacedPictureThenEradicateAllRemovesTheAssociation(){
