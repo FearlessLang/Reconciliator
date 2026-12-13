@@ -82,7 +82,7 @@ final class WindowsAssociations implements Desk{
   public List<Objective> stored(FamilyId f){ return declared(f).stream().map(Item::objective).toList(); }
   public List<FamilyId> families(){ return libraryProgIds().stream().map(k -> new FamilyId(k.substring(0, k.indexOf('.')))).distinct().toList(); }
   static Optional<Path> runs(String key){ return value(key+"\\shell\\open\\command", "").map(command::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))); }
-  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){
+  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var blocked= icons.keySet().stream().map(Objective::extension).filter(e -> !ableToChange(f, e)).toList();
     return new Obstacles(ownNotWritable(f), blocked);
   }
@@ -99,8 +99,8 @@ final class WindowsAssociations implements Desk{
     return icons(f).stream().filter(p -> !used.contains(p+",0")).toList();
   }
   private static boolean plain(String ext){ return type(classes+ext, "").filter(t -> t != regSz).isEmpty(); }
-  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){
-    var res= obstacles(f, icons, inEffect);
+  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
+    var res= obstacles(f, icons);
     if (res.none()){ committed(f, icons); }
     return res;
   }

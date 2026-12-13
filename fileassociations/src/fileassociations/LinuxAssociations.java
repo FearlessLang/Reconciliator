@@ -256,7 +256,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.pngs(fa, picture, sizes); }
   static List<Path> openers(String type){ return appDirs().stream().flatMap(d -> listed(d, ".desktop").stream()).filter(p -> opens(p).map(Util::lower).anyMatch(type::equals)).toList(); }
   static Optional<Path> programOf(List<String> text){ return text.stream().map(programLine::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.unhex(m.group(1))); }
-  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){ return obstacles(commitPlan(f, icons)); }
+  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return obstacles(commitPlan(f, icons)); }
   private static Obstacles obstacles(Plan plan){
     var fixed= Stream.of(data("mime"), data("mime/application"), data("applications/mimeinfo.cache"));
     var paths= Stream.concat(plan.write().keySet().stream(), plan.delete().stream()).flatMap(p -> Stream.of(p, p.getParent()));
@@ -264,7 +264,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var undecodable= choiceFiles().stream().filter(p -> !decodable(p));
     return new Obstacles(Stream.concat(notWritable, undecodable).distinct().toList(), plan.blocked());
   }
-  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){ return carried(commitPlan(f, icons)); }
+  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(commitPlan(f, icons)); }
   public Obstacles release(FamilyId f, Predicate<Extension> gone, Set<Path> programs){
     var plan= releasePlan(f, gone, programs);
     if (plan.write().isEmpty() && plan.delete().isEmpty()){ return new Obstacles(List.of(), List.of()); }

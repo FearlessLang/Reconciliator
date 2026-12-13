@@ -87,8 +87,9 @@ final class MacAssociations implements Desk{
     }
     return res;
   }
-  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){ return obstacles(f, List.copyOf(icons.keySet()), inEffect, losing(f, icons.keySet())); }
-  private static Obstacles obstacles(FamilyId f, List<Objective> objectives, List<Objective> inEffect, Map<Path,List<Item>> losing){
+  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return obstacles(f, List.copyOf(icons.keySet()), losing(f, icons.keySet())); }
+  private Obstacles obstacles(FamilyId f, List<Objective> objectives, Map<Path,List<Item>> losing){
+    var inEffect= inEffect(f);
     var shaped= handlersShaped(storedHandlers());
     var blocked= objectives.stream().filter(o -> !shaped || covered(o, objectives, inEffect)).map(Objective::extension).toList();
     return new Obstacles(notWritable(f, losing.keySet()), blocked);
@@ -127,9 +128,9 @@ final class MacAssociations implements Desk{
     return Stream.concat(Stream.of(own(), previous(f)), bundles).filter(p -> !Util.changeable(p)).distinct().toList();
   }
   private static Optional<SystemType> systemType(Extension e){ return systemTypes.apply(e.name()).stream().filter(d -> !d.bundle().startsWith(own())).findFirst(); }
-  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){
+  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
     var losing= losing(f, icons.keySet());
-    var res= obstacles(f, List.copyOf(icons.keySet()), inEffect, losing);
+    var res= obstacles(f, List.copyOf(icons.keySet()), losing);
     if (res.none()){ committed(f, icons, losing); }
     return res;
   }

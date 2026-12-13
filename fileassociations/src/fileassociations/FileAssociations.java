@@ -46,11 +46,11 @@ public record FileAssociations(
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);
     distinct(all.stream().map(Objective::extension).toList());
-    var icons= locked(() -> todo(familyId, made(familyId, all), desk::obstacles));
+    var icons= locked(() -> todo(familyId, made(familyId, all)));
     if (icons.isEmpty()){ return; }
     var question= asked.stream().filter(icons::containsKey).toList();
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
-    locked(() -> able(familyId, List.copyOf(icons.keySet()), desk.commit(familyId, icons, desk.inEffect(familyId))));
+    locked(() -> able(familyId, List.copyOf(icons.keySet()), desk.commit(familyId, icons)));
   }
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
@@ -63,12 +63,11 @@ public record FileAssociations(
     }
     return res;
   }
-  private interface Step{ Desk.Obstacles of(FamilyId familyId, Map<Objective,List<byte[]>> icons, List<Objective> inEffect); }
-  private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made, Step step){
+  private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made){
     var inEffect= desk.inEffect(familyId);
     var icons= new LinkedHashMap<>(made);
     icons.keySet().removeIf(o -> inEffect.contains(o) && Arrays.equals(Util.joined(made.get(o)), desk.icon(familyId, o)));
-    if (!icons.isEmpty()){ able(familyId, List.copyOf(icons.keySet()), step.of(familyId, icons, inEffect)); }
+    if (!icons.isEmpty()){ able(familyId, List.copyOf(icons.keySet()), desk.obstacles(familyId, icons)); }
     return icons;
   }
   private static boolean runnable(Path program){ return Files.isRegularFile(program) && Files.isExecutable(program); }

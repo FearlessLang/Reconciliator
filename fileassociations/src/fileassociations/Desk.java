@@ -16,7 +16,7 @@ interface Desk{
   Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture);
   List<Objective> stored(FamilyId familyId);
   List<FamilyId> families();
-  Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons, List<Objective> inEffect);
-  Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons, List<Objective> inEffect);
+  Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
+  Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles release(FamilyId familyId, Predicate<Extension> gone, Set<Path> programs);
 }
