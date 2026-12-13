@@ -575,8 +575,9 @@ final class StoriesTest{
     if (Util.isLinux()){ return; }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(rig.holder(one.name()), rig.holder("FASSOCONE"));
     assertEquals(Optional.of(o.program()), rig.opener(one));
+    if (Util.isWindows()){ assertEquals(Optional.of(o.program()), Rig.windowsOpener(".FASSOCONE")); }
+    if (Rig.isMac()){ fail("check on macOS: a double click on a file whose name ends with .FASSOCONE starts the program, and the Finder shows its icon"); }
   }
   @Test void aReplacedPictureThenEradicateAllRemovesTheAssociation(){
     var o= rig.objective(one, "editor", 1);
@@ -626,6 +627,7 @@ final class StoriesTest{
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
     rig.fa(true).eradicateAll(familyId);
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
+    if (Rig.isMac()){ Rig.unpick("Winner"); }
     if (Util.isLinux()){
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
       Util.ofV(() -> Files.delete(winner));

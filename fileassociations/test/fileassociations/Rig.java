@@ -246,6 +246,22 @@ final class Rig implements AutoCloseable{
     plutil("-insert", "LSHandlers", "-array", file);
     assertEquals("", plutil("-insert", "LSHandlers", "-json", "{\"LSHandlerContentType\":\""+type+"\",\"LSHandlerRoleAll\":\""+program+"\"}", "-append", file));
   }
+  static void unpick(String program){
+    var json= plutil("-extract", "LSHandlers", "json", "-o", "-", choicesFile().toString());
+    var roles= Pattern.compile("\"LSHandlerRoleAll\":\"([^\"]*)\"").matcher(json).results().map(r -> r.group(1)).toList();
+    assertEquals("", plutil("-remove", "LSHandlers."+roles.lastIndexOf(program), choicesFile().toString()));
+  }
+  static Optional<Path> windowsOpener(String extension){
+    var size= java.lang.foreign.Arena.ofAuto().allocate(java.lang.foreign.ValueLayout.JAVA_INT);
+    size.set(java.lang.foreign.ValueLayout.JAVA_INT, 0, 1024);
+    var out= java.lang.foreign.Arena.ofAuto().allocate(2048);
+    var wide= (Function<String,java.lang.foreign.MemorySegment>) t -> java.lang.foreign.Arena.ofAuto().allocateFrom(java.lang.foreign.ValueLayout.JAVA_BYTE, Util.windowsBytes(t+"\0"));
+    var a= java.lang.foreign.ValueLayout.ADDRESS;
+    var i= java.lang.foreign.ValueLayout.JAVA_INT;
+    var res= (int)Util.call(Util.library("shlwapi.dll"), "AssocQueryStringW", i, new java.lang.foreign.MemoryLayout[]{i, i, a, a, a, a}, 0, 2, wide.apply(extension), wide.apply("open"), out, size);
+    var text= Util.windowsString(out.toArray(java.lang.foreign.ValueLayout.JAVA_BYTE));
+    return res == 0 ? Util.path(text.substring(0, text.indexOf('\0'))) : Optional.empty();
+  }
   static String reg(String... args){
     var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("reg"), List.of(args))).redirectErrorStream(true)::start);
     var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
