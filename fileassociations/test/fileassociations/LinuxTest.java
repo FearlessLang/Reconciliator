@@ -876,9 +876,24 @@ X-FileAssociations-Picture-fassoctwo=%s
     var out= quitting("echo $p > $d/owner; n=0; quit(){ n=$((n+1)); echo \"quit $n, owner $(cat $d/owner)\" >> $d/log; [ $n = 1 ] || { kill $p; return 0; }; : > $d/owner; (sleep 1; echo $p > $d/owner) & return 1; }");
     Err.strCmp("quit 1, owner [###]\nquit 2, owner [###]\n", out);
   }
-  @Test void plasmashellStartsAgainAlsoAfterManyRefreshesCloseTogether(){
-    var out= script("exec 3>&1 >/dev/null; nudge(){ :; }; reopened(){ :; }; restarted(){ :; }; forget(){ :; }; mine(){ [ \"$2\" = plasmashell ] && echo 4242; }; quitted(){ echo \"quit $1 $2\" >&3; }; systemctl(){ echo \"systemctl $*\" >&3; [ \"$2\" = is-active ] && echo active; }; refresh x");
-    assertEquals("systemctl --user is-active plasma-plasmashell.service\nquit 4242 org.kde.StatusNotifierHost-4242\nsystemctl --user reset-failed plasma-plasmashell.service\nsystemctl --user start plasma-plasmashell.service\n", out);
+  private String plasma(String monitor, String shell) throws Exception{
+    var bin= Files.createDirectories(tmp.resolve("bin"));
+    Util.write(bin.resolve("dbus-monitor"), "#!/bin/sh\necho ready\n"+monitor+"\nexec sleep 100\n");
+    Files.setPosixFilePermissions(bin.resolve("dbus-monitor"), java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+    return script("exec 3>&1 >/dev/null; nudge(){ :; }; reopened(){ :; }; restarted(){ :; }; forget(){ :; }; mine(){ [ \"$2\" = plasmashell ] && echo 4242; }; quitted(){ echo \"quit $1 $2\" >&3; }; "+shell+" 3>&- & q=$!; systemctl(){ echo \"systemctl $*\" >&3; [ \"$2\" = is-active ] && echo active; [ \"$2\" = show ] && echo $q; }; refresh x; kill $q; echo returned >&3", "PATH", bin+":"+System.getenv("PATH"), "XDG_RUNTIME_DIR", tmp.toString());
+  }
+  @Test void plasmashellStartsAgainAlsoAfterManyRefreshesCloseTogether() throws Exception{
+    var out= plasma("echo 'method call member=setStage'", "sleep 100");
+    assertEquals("systemctl --user is-active plasma-plasmashell.service\nquit 4242 org.kde.plasmashell\nsystemctl --user reset-failed plasma-plasmashell.service\nsystemctl --user start plasma-plasmashell.service\nsystemctl --user show -p MainPID --value plasma-plasmashell.service\nreturned\n", out);
+  }
+  @Test void theRefreshEndsOnlyOncePlasmashellCompletedItsStart() throws Exception{
+    var out= plasma("sleep 1; echo stage >> '"+tmp.resolve("log")+"'; echo 'method call member=setStage'", "sleep 100");
+    assertTrue(out.endsWith("returned\n"));
+    assertEquals("stage\n", Files.readString(tmp.resolve("log")));
+  }
+  @Test void theRefreshEndsWhenPlasmashellEndsBeforeCompletingItsStart() throws Exception{
+    var out= plasma("", "sleep 1");
+    assertTrue(out.endsWith("returned\n"));
   }
   @Test void onlyTheDeepestWatchedFoldersOpenAgain() throws Exception{
     var home= Files.createDirectories(tmp.resolve("home"));

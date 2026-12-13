@@ -160,9 +160,15 @@ refresh(){
   fi
   if mine -x pcmanfm-qt; then reopened pcmanfm-qt org.pcmanfm.PCManFM 'pcmanfm-qt --quit'; sleep 2; pkill -USR1 -u "$me" -x picom; fi
   s=$(systemctl --user is-active plasma-plasmashell.service); p=
-  for p in $(mine -x plasmashell); do e=$(environ $p); a=$(arguments $p); quitted $p org.kde.StatusNotifierHost-$p 'kquitapp6 plasmashell || kquitapp5 plasmashell'; done
+  for p in $(mine -x plasmashell); do e=$(environ $p); a=$(arguments $p); quitted $p org.kde.plasmashell 'kquitapp6 plasmashell || kquitapp5 plasmashell'; done
   forget "$1"
-  if [ "$s" = active ]; then systemctl --user reset-failed plasma-plasmashell.service; systemctl --user start plasma-plasmashell.service; elif [ -n "$p" ]; then started plasmashell "$e" "$a"; fi
+  [ "$s" = active ] || [ -n "$p" ] || return
+  k=$XDG_RUNTIME_DIR/fileassociations.stage; : > "$k"
+  dbus-monitor --session "type='method_call',interface='org.kde.KSplash',member='setStage'" > "$k" 9<&- & m=$!
+  until [ -s "$k" ] || ! kill -0 $m; do sleep 0.1; done
+  if [ "$s" = active ]; then systemctl --user reset-failed plasma-plasmashell.service; systemctl --user start plasma-plasmashell.service; n=$(systemctl --user show -p MainPID --value plasma-plasmashell.service); else started plasmashell "$e" "$a"; n=$!; fi
+  until grep -q setStage "$k" || ! kill -0 ${n#0} || ! kill -0 $m; do sleep 0.1; done
+  kill $m; rm -f "$k"
 }
 latest(){ [ "$(cat "$queue")" = "$ticket" ]; }
 queue=$XDG_RUNTIME_DIR/fileassociations.refresh; ticket="$$ $(date +%s%N)"; echo "$ticket" > "$queue"
