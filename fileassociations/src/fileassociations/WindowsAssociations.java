@@ -110,8 +110,10 @@ final class WindowsAssociations implements Desk{
     var leavingProgIds= leavingProgIds(f, gone, programs);
     var userChoiceKeys= userChoiceKeys(gone, choiceNames(leavingProgIds, programs));
     var opened= openedWith(gone, programs);
-    if (leavingProgIds.isEmpty() && userChoiceKeys.isEmpty() && opened.isEmpty() && unused(f).isEmpty()){ return new Obstacles(List.of(), List.of()); }
-    var res= releaseObstacles(f, leavingProgIds, userChoiceKeys, opened);
+    var machine= subkeys(machineClasses.substring(0, machineClasses.length() - 1)).stream().filter(k -> libraryName(k) && Util.lower(k).startsWith(f.name()+".") && gone.test(extensionOf(k))).toList();
+    if (leavingProgIds.isEmpty() && userChoiceKeys.isEmpty() && opened.isEmpty() && unused(f).isEmpty() && machine.isEmpty()){ return new Obstacles(List.of(), List.of()); }
+    var found= releaseObstacles(f, leavingProgIds, userChoiceKeys, opened);
+    var res= new Obstacles(found.notWritable(), Stream.concat(found.blocked().stream(), machine.stream().map(WindowsAssociations::extensionOf)).distinct().toList());
     if (res.none()){ released(f, leavingProgIds, userChoiceKeys, opened); }
     return res;
   }
@@ -173,7 +175,7 @@ final class WindowsAssociations implements Desk{
   private static void dropped(String progId){
     var low= Util.lower(progId);
     var own= Util.lower(classes+"."+extensionOf(progId).name());
-    var previous= value(classes+progId, previousValue).filter(p -> status("HKEY_CLASSES_ROOT\\"+p, keyRead) != notFound);
+    var previous= value(classes+progId, previousValue);
     var exts= subkeys(classes.substring(0, classes.length() - 1)).stream().filter(k -> k.startsWith(".")).toList();
     for (var extKey : exts.stream().map(e -> classes+e).toList()){
       var named= value(extKey, "").map(Util::lower).equals(Optional.of(low));
