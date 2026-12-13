@@ -18,6 +18,7 @@ import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
@@ -909,6 +910,22 @@ X-FileAssociations-Picture-fassoctwo=%s
     var out= script("exec 3>&1 >/dev/null; d(){ '"+program+"' -c 'while :; do sleep 1; done' & }; d; started(){ echo started >&3; }; bySession(){ d; sleep 0.5; kill $p; }; alone(){ kill $p; }; restarted fakedesk '' bySession; echo next >&3; restarted fakedesk '' alone");
     assertEquals("next\nstarted\n", out);
   }
+  private String nudged(String owner) throws Exception{
+    var bin= Files.createDirectories(tmp.resolve("bin"));
+    var log= tmp.resolve("gdbus.log");
+    var fakes= Map.of("gdbus", "echo \"$1 $8\" >> '"+log+"'; [ \"$1\" = introspect ] && echo '  node 1 {'; [ \"$8\" = org.gtk.Actions.List ] && echo \"(['reload'],)\"; :",
+      "dbus-send", "case \"$*\" in *GetConnectionUnixProcessID*) [ -n '"+owner+"' ] && echo '   uint32 "+owner+"';; esac; :", "gsettings", ":", "dconf", ":");
+    for (var f : fakes.entrySet()){
+      Util.write(bin.resolve(f.getKey()), "#!/bin/sh\n"+f.getValue()+"\n");
+      Files.setPosixFilePermissions(bin.resolve(f.getKey()), java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+    }
+    script("nudge", "PATH", bin+":"+System.getenv("PATH"));
+    return Files.exists(log) ? Files.readString(log) : "";
+  }
+  @Test void theRefreshDoesNotStartGnomeFiles() throws Exception{ assertEquals("", nudged("")); }
+  @Test void theRefreshReloadsEachWindowOfGnomeFilesAndListsTheWindowsOnce() throws Exception{
+    assertEquals("introspect \ncall org.gtk.Actions.List\ncall org.gtk.Actions.Activate\n", nudged("4242"));
+  }
   private String quitting(String body) throws Exception{
     var program= tmp.resolve("fakeprog");
     Files.copy(Path.of("/bin/sh"), program);
@@ -993,7 +1010,7 @@ X-FileAssociations-Picture-fassoctwo=%s
       }
       dconf(){ f=$(stored "$2"); [ -f "$f" ] && cat "$f"; }
       sleep(){ :; }
-      mkdir "$D/bin"; printf '#!/bin/sh\n' > "$D/bin/dbus-send"; chmod +x "$D/bin/dbus-send"; PATH="$D/bin:$PATH"
+      mkdir "$D/bin"; printf '#!/bin/sh\necho "   uint32 1"\n' > "$D/bin/dbus-send"; chmod +x "$D/bin/dbus-send"; PATH="$D/bin:$PATH"
       gdbus(){ case "$1" in introspect) printf 'node /org/gnome/Nautilus/window {\n  node 1 {\n  };\n  node 3 {\n  };\n};\n';; call) echo "$*" >> "$D/written"; case "$*" in *Actions.List*) [ -n "$noreload" ] || echo "(['close', 'reload'],)";; *Actions.Activate*) [ -z "$writeback" ] || gsettings set org.mate.caja.preferences show-backup-files true;; esac;; esac; }
       """;
     var keys= List.of("org.gtk.gtk4.Settings.FileChooser show-hidden", "org.gtk.Settings.FileChooser show-hidden", "org.mate.caja.preferences show-backup-files", "org.gnome.shell.extensions.ding show-link-emblem", "io.elementary.files.preferences show-local-thumbnails");
