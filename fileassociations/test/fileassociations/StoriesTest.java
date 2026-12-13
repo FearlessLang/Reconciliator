@@ -435,7 +435,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var refreshes= refreshes();
-    var place= readOnlyPlace();
+    var place= Util.isWindows() ? Util.entries(Path.of(System.getenv("LOCALAPPDATA"), "fileassociations")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest_")).findFirst().orElseThrow() : readOnlyPlace();
     Rig.withReadOnly(place, () -> rig.fa(true).setExtensions(familyId, List.of(o), List.of()));
     assertEquals(refreshes, refreshes());
   }
@@ -477,6 +477,10 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(o2), rig.fa(true).associations(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
+  }
+  @Test void dataOfTheFamilyIdForTheMachineOnWindowsIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.fassocone with a command; releaseExtensions of fassocone must end with NotAble with the blocked extension fassocone and change nothing");
   }
   @Test void aDeskThatChangesWhileThePersonIsAskedEndsWithNotAbleAndChangesNothing(){
     if (Util.isWindows()){ fail("check on Windows: deny the writing of the key .fassocone while the person is asked; setExtensions must end with NotAble and the desk must not change"); }
@@ -634,7 +638,7 @@ final class StoriesTest{
     }
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
     rig.fa(true).eradicateAll(familyId);
-    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
+    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
     if (Rig.isMac()){ Rig.unpick("Winner"); }
     if (Util.isLinux()){
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
@@ -671,7 +675,7 @@ final class StoriesTest{
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
       Util.ofV(() -> Files.delete(rig.root.resolve("sys/applications/winner.desktop")));
     }
-    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
+    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(List.of(), rig.fa(true).associations(familyId));
     assertEquals(List.of(), rig.fa(true).associations(otherFamilyId));
@@ -706,7 +710,7 @@ final class StoriesTest{
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
       Util.ofV(() -> Files.delete(rig.root.resolve("sys/applications/winner.desktop")));
     }
-    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
+    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(List.of(b), rig.fa(true).associations(familyId));
     assertEquals(expected, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");

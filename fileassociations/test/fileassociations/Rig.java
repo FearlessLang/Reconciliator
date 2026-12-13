@@ -225,28 +225,28 @@ final class Rig implements AutoCloseable{
   Optional<Path> holder(String e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)); }
     var types= Stream.concat(Stream.of(familyId.name()+"."+e, otherFamilyId.name()+"."+e), systemTypes.getOrDefault(e, List.of()).stream().map(SystemType::type)).toList();
-    var json= Files.exists(choicesFile()) ? plutil("-extract", "LSHandlers", "json", "-o", "-", choicesFile().toString()) : "";
-    var m= Pattern.compile("\\{\"LSHandlerContentType\":\"([^\"]*)\",\"LSHandlerRoleAll\":\"([^\"]*)\"\\}").matcher(json);
     var res= Optional.ofNullable(holders.get(e));
-    while (m.find()){
-      if (types.stream().noneMatch(m.group(1)::equalsIgnoreCase)){ continue; }
-      var bundle= macOwn().resolve(m.group(2).replace('.', '_')+".app");
+    for (var h : Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).toList()){
+      var type= field(h, "LSHandlerContentType");
+      var role= field(h, "LSHandlerRoleAll");
+      if (type.isEmpty() || role.isEmpty() || types.stream().noneMatch(type.get()::equalsIgnoreCase)){ continue; }
+      var bundle= macOwn().resolve(role.get().replace('.', '_')+".app");
       if (registered.contains(bundle) && Files.exists(bundle)){ res = Optional.of(bundle); }
-      else if (!m.group(2).matches("[a-z]+[.][0-9a-f]{16}")){ res = Optional.of(Path.of("/Applications/"+m.group(2)+".app")); }
+      else if (!role.get().matches("[a-z]+[.][0-9a-f]{16}")){ res = Optional.of(Path.of("/Applications/"+role.get()+".app")); }
     }
     return res;
   }
   static Path choicesFile(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences", "com.apple.LaunchServices", "com.apple.launchservices.secure.plist"); }
   static Path macOwn(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", "fileassociations"); }
-  static String plutil(String... args){
-    var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("plutil"), List.of(args))).redirectErrorStream(true)::start);
-    return new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
-  }
+
   static String domain(){ return choicesFile().toString().replaceFirst("[.]plist$", ""); }
+  private static Optional<String> field(String dict, String key){ return Pattern.compile(key+" = \"?([^\";]*)\"?;").matcher(dict).results().map(r -> r.group(1)).findFirst(); }
   static String defaults(String... args){
     var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("defaults"), List.of(args))).redirectErrorStream(true)::start);
     var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
-    return p.onExit().join().exitValue() == 0 ? out.strip() : "";
+    var ok= p.onExit().join().exitValue() == 0;
+    assertTrue(ok || args[0].equals("read"), out);
+    return ok ? out.strip() : "";
   }
   static void pick(String type, String program){ defaults("write", domain(), "LSHandlers", "-array-add", "{LSHandlerContentType = \""+type+"\"; LSHandlerRoleAll = \""+program+"\";}"); }
   static void unpick(String program){
@@ -267,7 +267,8 @@ final class Rig implements AutoCloseable{
   }
   static String reg(String... args){
     var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("reg"), List.of(args))).redirectErrorStream(true)::start);
-    var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
+    var oem= (int)Util.call(Util.library("kernel32.dll"), "GetOEMCP", java.lang.foreign.ValueLayout.JAVA_INT, new java.lang.foreign.MemoryLayout[]{});
+    var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), oem == 65001 ? StandardCharsets.UTF_8 : java.nio.charset.Charset.forName("Cp"+oem));
     return p.onExit().join().exitValue() == 0 ? out : "";
   }
   void importReg(String keys){

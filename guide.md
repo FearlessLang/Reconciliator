@@ -222,6 +222,7 @@ The two calls end with NotAble, with no change, in these cases:
 - the desk does not let a program delete a choice the person made by hand;
 - one setting of the desk covers the released extension and other extensions that the call does not release;
 - after the release, the desk would choose by itself a program of the `FamilyId` through a file of the system that the library can not change.
+- on Windows, the machine part of the registry (`HKEY_LOCAL_MACHINE`) holds data under the name `FamilyId` for a released extension: the library does not change that part.
 
 ## Reading: `associations`
 
