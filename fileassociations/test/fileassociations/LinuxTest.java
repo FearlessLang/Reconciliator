@@ -718,13 +718,6 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(new Extension("csv"), "editor", 1)), List.of());
     Err.strCmp("[###]<sub-class-of type=\"text/csv\"/>[###]", read(pack()));
   }
-  @Test void settingWhatHoldsEndsWithDoneAlsoWhereTheDeskCanNotBeWritten(){
-    var o= rig.objective(one, "editor", 1);
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var refreshes= rig.started.size();
-    Rig.withReadOnly(home("mime"), () -> rig.fa(true).setExtensions(familyId, List.of(o), List.of()));
-    assertEquals(refreshes, rig.started.size());
-  }
   @Test void aReleaseThatWouldRemoveAChoiceForATypeOfTheDeskOfAnotherExtensionIsNotAble(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassocone\n50:text/x-pair:*.fassoctwo\n");
     var o= rig.objective(one, "editor", 1);
@@ -762,11 +755,11 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals(List.of(), rig.fa(true).associations(familyId));
     Util.ofV(() -> Files.delete(system));
   }
-  @Test void anEmptyPackageOfTheFamilyIdIsDamagedDataOfTheLibrary(){ damagedPart(false, _ -> ""); }
-  @Test void aPackageOfTheFamilyIdWithNoTypeIsDamagedDataOfTheLibrary(){ damagedPart(false, _ -> "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n</mime-info>\n"); }
-  @Test void aPackageOfTheFamilyIdWithAByteThatIsNotUtf8IsDamagedDataOfTheLibrary(){ damagedPart(false, t -> t+"\u00ff"); }
-  @Test void anEntryOfTheFamilyIdWithoutTheLineOfItsProgramIsDamagedDataOfTheLibrary(){ damagedPart(true, t -> t.replaceFirst("X-FileAssociations-Program=.*\n", "")); }
-  @Test void anEntryOfTheFamilyIdWithAByteThatIsNotUtf8IsDamagedDataOfTheLibrary(){ damagedPart(true, t -> t+"\u00ff"); }
+  @Test void anEmptyPackageOfTheFamilyIdIsDamagedDataOfTheFamilyId(){ damagedPart(false, _ -> ""); }
+  @Test void aPackageOfTheFamilyIdWithNoTypeIsDamagedDataOfTheFamilyId(){ damagedPart(false, _ -> "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n</mime-info>\n"); }
+  @Test void aPackageOfTheFamilyIdWithAByteThatIsNotUtf8IsDamagedDataOfTheFamilyId(){ damagedPart(false, t -> t+"\u00ff"); }
+  @Test void anEntryOfTheFamilyIdWithoutTheLineOfItsProgramIsDamagedDataOfTheFamilyId(){ damagedPart(true, t -> t.replaceFirst("X-FileAssociations-Program=.*\n", "")); }
+  @Test void anEntryOfTheFamilyIdWithAByteThatIsNotUtf8IsDamagedDataOfTheFamilyId(){ damagedPart(true, t -> t+"\u00ff"); }
   @Test void eradicateAllRemovesTheTypeInUppercaseOfAnEarlierStateOfTheFamilyId(){
     var before= rig.snapshot();
     var o= rig.objective(two, "editor", 1);
@@ -809,7 +802,7 @@ X-FileAssociations-Picture-fassoctwo=%s
       Util.write(list, "");
     }
   }
-  @Test void anEntryWithANameOfTheLibraryLeavesWithEradicateAll(){
+  @Test void anEntryNamedAfterTheFamilyIdLeavesWithEradicateAll(){
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Util.write(home("applications/fassoctest_0123456789abcdef.desktop"), "[Desktop Entry]\nType=Application\nName=other\nExec=other %f\n");
@@ -882,20 +875,6 @@ X-FileAssociations-Picture-fassoctwo=%s
     Util.write(globs, "");
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(built, read(globs));
-  }
-  @Test void associationsWaitsForTheLock() throws Exception{
-    var held= new java.util.concurrent.CountDownLatch(1);
-    var release= new java.util.concurrent.CountDownLatch(1);
-    var holder= new Thread(() -> FileAssociations.locked(() -> { held.countDown(); try{ return release.await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e){ throw new Error(e); } }));
-    holder.start();
-    held.await();
-    var reader= new Thread(() -> rig.fa(true).associations(familyId));
-    reader.start();
-    reader.join(500);
-    assertTrue(reader.isAlive());
-    release.countDown();
-    reader.join();
-    holder.join();
   }
   @Test void eachWindowOfAFileManagerOpensAgainOnlyAfterEachOfItsProcessesEndedThroughItsCommandToQuit() throws Exception{
     var program= tmp.resolve("fakefm");
@@ -1107,10 +1086,5 @@ X-FileAssociations-Picture-fassoctwo=%s
     Util.write(list, "[Added Associations]\ntext/plain="+entry(o2.program())+";\n");
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Added Associations]\n", read(list));
-  }
-  @Test void aFolderIsNoProgram(){
-    var folder= rig.root.resolve("programs/folder");
-    Util.ofV(() -> Files.createDirectories(folder));
-    assertEquals("NoProgram fassoctest "+folder, refused(() -> rig.fa(true).setExtensions(familyId, List.of(new Objective(one, folder, rig.picture(1))), List.of())));
   }
 }

@@ -50,7 +50,7 @@ public record FileAssociations(
     if (icons.isEmpty()){ return; }
     var question= asked.stream().filter(icons::containsKey).toList();
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
-    locked(() -> todo(familyId, icons, desk::commit));
+    locked(() -> able(familyId, List.copyOf(icons.keySet()), desk.commit(familyId, icons, desk.inEffect(familyId))));
   }
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
@@ -72,8 +72,9 @@ public record FileAssociations(
     return icons;
   }
   private static boolean runnable(Path program){ return Files.isRegularFile(program) && Files.isExecutable(program); }
-  private void able(FamilyId familyId, List<Objective> objectives, Desk.Obstacles obstacles){
+  private List<Objective> able(FamilyId familyId, List<Objective> objectives, Desk.Obstacles obstacles){
     if (!obstacles.none()){ throw notAble.of(familyId, objectives, obstacles.notWritable(), obstacles.blocked()); }
+    return objectives;
   }
   public void releaseExtensions(FamilyId familyId, List<Extension> extensions){
     distinct(extensions);

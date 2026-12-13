@@ -43,12 +43,12 @@ The lines with `jsvg` and `exports` are only for the example program of this rep
 
 ## The words of the library
 
-- A `FamilyId` is the name under which the desk keeps the changes of a calling program: 1 to 24 lowercase letters from `a` to `z`. The example uses `new FamilyId("csvexample")`. Choose a name that no other program uses: the library takes all that the desk keeps under that name as data of that `FamilyId`, whoever wrote it.
+- A `FamilyId` is a plain name chosen by the calling program, under which the desk keeps the changes: 1 to 24 lowercase letters from `a` to `z`. A calling program may act for any program: for example, an uninstaller calls `eradicateAll` with the `FamilyId` that an installer used. The example uses `new FamilyId("csvexample")`. Choose a name that no other program uses: the library takes all that the desk keeps under that name as data of that `FamilyId`, whoever wrote it.
 - An `Extension` is an extension as above: 1 to 14 lowercase letters and digits. `new Extension("csv")`.
 - An `Objective` is one wish made of an `Extension`, the path of a program and the path of a picture: for the files with the extension, a double click starts the program, and the screen shows an icon made from the picture. Both paths are absolute. On Linux a path can hold bytes that are not valid Unicode text; on Windows and macOS such paths are to be checked.
 
 An Objective 'holds' when a double click on a file with its extension starts its program and the screen shows its icon for that file.
-The desk 'keeps' an Objective of a `FamilyId` from the `setExtensions` that set it under that `FamilyId` until a release removes it: also after its program was deleted or is not executable any more, after its picture was deleted or replaced, and while another program wins the double click.
+The desk 'keeps' an Objective of a `FamilyId` while the desk stores that Objective under the name `FamilyId`: also after its program was deleted or is not executable any more, after its picture was deleted or replaced, and while another program wins the double click.
 The 'programs of a `FamilyId`' are the programs of the Objectives that the desk keeps for that `FamilyId`.
 To 'set' an extension is to make an Objective for that extension hold.
 To 'release' an extension is to make the desk keep no Objective for that extension and a program of the `FamilyId`, and to delete the choices for that extension that name one of those programs.
@@ -205,9 +205,9 @@ private static void opened(List<File> files, CountDownLatch arrived){
 ## Releasing: `releaseExtensions` and `eradicateAll`
 
 `releaseExtensions(familyId, extensions)` releases the extensions in the list from the programs of the `FamilyId`.
-Afterwards the desk keeps nothing that the library made for the `FamilyId` only for those extensions; what still serves another extension, such as the launcher of a program, stays.
+Afterwards the desk keeps nothing under the name `FamilyId` only for those extensions; what still serves another extension, such as the launcher of a program, stays.
 `eradicateAll(familyId)` releases every extension of the Objectives that the desk keeps, under any `FamilyId`, for the programs of the `FamilyId`.
-Afterwards the desk keeps nothing that the library made for the `FamilyId`.
+Afterwards the desk keeps nothing under the name `FamilyId`.
 The button "Unregister" of the example calls `eradicateAll`:
 
 ```java
@@ -215,13 +215,13 @@ static void unregister(){ fileAssociations().eradicateAll(familyId); }
 ```
 
 For each extension that `releaseExtensions` or `eradicateAll` releases, the call also deletes the choices that the person made by hand for that extension and a program of the `FamilyId`.
-The call also releases that extension from the Objectives that another `FamilyId` set with those programs.
+The call also releases that extension from the Objectives that the desk keeps under another `FamilyId` with those programs.
 Afterwards a double click on such a file starts none of those programs.
 On Linux a double click starts the program that opened those files before any `FamilyId` set the extension.
 On Windows, when the person had chosen a program by hand before, the desk asks the person which program to start instead.
 On macOS this is to be checked.
-`eradicateAll` ends with no change when the desk keeps nothing that the library made for the `FamilyId`.
-`releaseExtensions` ends with no change when the desk keeps nothing that the library made for the `FamilyId` for an extension of the list, and, under another `FamilyId`, no Objective for an extension of the list and a program of the `FamilyId`.
+`eradicateAll` ends with no change when the desk keeps nothing under the name `FamilyId`.
+`releaseExtensions` ends with no change when the desk keeps nothing under the name `FamilyId` for an extension of the list, and, under another `FamilyId`, no Objective for an extension of the list and a program of the `FamilyId`.
 The two calls end with NotAble, with no change, in these cases:
 
 - a file or folder that they must change can not be written;

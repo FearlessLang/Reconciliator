@@ -105,8 +105,11 @@ final class StoriesTest{
     if (Util.isLinux()){
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassocone\n50:text/x-pair:*.fassoctwo\n");
       var o= rig.objective(one, "editor", 1);
+      var other= rig.opener(two);
       rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
       assertEquals(List.of(o), rig.fa(true).associations(familyId));
+      assertEquals(Optional.of(o.program()), rig.opener(one));
+      assertEquals(other, rig.opener(two));
       return;
     }
     rig.systemTypes.put(one.name(), List.of(new SystemType("com.example.both", Path.of("/Applications/Other.app"))));
@@ -389,13 +392,41 @@ final class StoriesTest{
   }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
-      var p= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassoctest_0000000000000000.ico");
+      var p= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassocother_0000000000000000.ico");
       Util.write(p, "x");
       return p;
     }
     var p= Rig.isMac() ? Rig.macOwn() : rig.root.resolve("home/applications");
     Util.ofV(() -> Files.createDirectories(p));
     return p;
+  }
+  @Test void associationsWaitsForTheLock() throws Exception{
+    var held= new java.util.concurrent.CountDownLatch(1);
+    var release= new java.util.concurrent.CountDownLatch(1);
+    var holder= new Thread(() -> FileAssociations.locked(() -> { held.countDown(); try{ return release.await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e){ throw new Error(e); } }));
+    holder.start();
+    held.await();
+    var reader= new Thread(() -> rig.fa(true).associations(familyId));
+    reader.start();
+    reader.join(500);
+    assertTrue(reader.isAlive());
+    release.countDown();
+    reader.join();
+    holder.join();
+  }
+  @Test void aFolderIsNoProgram(){
+    var folder= tmp.resolve("programs/folder");
+    Util.ofV(() -> Files.createDirectories(folder));
+    assertEquals("NoProgram fassoctest "+folder, refused(rig.fa(true), List.of(new Objective(one, folder, rig.picture(1))), List.of()));
+  }
+  @Test void settingWhatHoldsEndsWithDoneAlsoWhereTheDeskCanNotBeWritten(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var refreshes= refreshes();
+    var place= readOnlyPlace();
+    Rig.withReadOnly(place, () -> rig.fa(true).setExtensions(familyId, List.of(o), List.of()));
+    if (Util.isWindows()){ Util.ofV(() -> Files.delete(place)); }
+    assertEquals(refreshes, refreshes());
   }
   private void released(){
     rig.fa(true).releaseExtensions(familyId, List.of(one, three));
@@ -464,7 +495,7 @@ final class StoriesTest{
     catch (InterruptedException e){ throw new AssertionError(e); }
     return !t.isAlive();
   }
-  @Test void aFileWithANameOfTheLibraryButWithoutItsMarkIsDamagedDataOfTheLibrary(){
+  @Test void aFileUnderTheFamilyIdWrittenByAnotherProgramLeavesWithEradicateAll(){
     var o= rig.objective(one, "editor", 1);
     if (Util.isLinux()){ Util.ofV(() -> Files.createDirectories(rig.root.resolve("home/mime/packages"))); }
     var before= rig.snapshot();
@@ -520,10 +551,10 @@ final class StoriesTest{
     Util.ofV(() -> Files.delete(file));
     return true;
   }
-  @Test void anObjectiveSetByAnotherCallWhileThePersonIsAskedIsNotSetAgain(){
+  @Test void afterThePermissionTheChangeIsCommittedAndRefreshedAlsoWhenAnotherCallSetItMeanwhile(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(_ -> set(o)).setExtensions(familyId, List.of(), List.of(o));
-    assertEquals(1, refreshes());
+    assertEquals(2, refreshes());
     assertEquals(List.of(o), rig.fa(true).associations(familyId));
   }
   private boolean set(Objective o){
