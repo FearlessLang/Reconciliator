@@ -168,7 +168,7 @@ final class MacAssociations implements Desk{
     losing.forEach((b, rest) -> bundled(familyOf(b), b, rest, Map.of()));
     var handlers= new LinkedHashMap<String,String>();
     fresh.forEach(i -> handlers.put(i.type(), identifier(bundle(f, i.objective().program()))));
-    choose(f, handlers);
+    choose(f, handlers, exts);
   }
   private void released(FamilyId f, Map<Path,List<Item>> remaining, List<Item> leaving, Predicate<Extension> gone, boolean everything){
     var saved= handlers(read(previous(f)));
@@ -253,11 +253,11 @@ final class MacAssociations implements Desk{
     assert stored;
   }
   private static boolean typeIn(MemorySegment array, long i, Set<String> types){ return type(array, i).map(Util::lower).filter(types::contains).isPresent(); }
-  private static void choose(FamilyId f, Map<String,String> chosen){
+  private static void choose(FamilyId f, Map<String,String> chosen, List<Extension> exts){
     var absentBefore= storedHandlers().equals(MemorySegment.NULL);
     var all= handlersCopy();
     var types= chosen.keySet().stream().map(Util::lower).collect(Collectors.toUnmodifiableSet());
-    var present= LongStream.range(0, count(all)).filter(i -> typeIn(all, i, types)).boxed().toList();
+    var present= LongStream.range(0, count(all)).filter(i -> typeIn(all, i, types) || ofFamilies(all, i, exts)).boxed().toList();
     var saved= read(previous(f));
     var savedAll= handlers(saved);
     if (absentBefore && !Files.exists(previous(f))){ markAbsent(saved); }
@@ -273,6 +273,10 @@ final class MacAssociations implements Desk{
     store(all);
     Util.req(reload);
   }
+  private static boolean ofFamilies(MemorySegment all, long i, List<Extension> exts){
+    var named= type(all, i).filter(t -> exts.stream().anyMatch(e -> Util.lower(t).matches("[a-z]+[.]"+e.name())));
+    return named.isPresent() && role(all, i).filter(r -> r.matches("[a-z]+[.][0-9a-f]{16}")).isPresent();
+  }
   private static List<MemorySegment> taken(FamilyId f, String role, String type){
     var g= FamilyId.read(role.replaceFirst("[.].*", ""));
     if (g.isEmpty() || g.get().equals(f) || !Files.exists(previous(g.get()))){ return List.of(); }
@@ -282,7 +286,8 @@ final class MacAssociations implements Desk{
     if (mine.isEmpty()){ return List.of(); }
     var res= mine.stream().map(i -> ptr("CFRetain", ptr("CFArrayGetValueAtIndex", all, i))).toList();
     mine.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
-    write(previous(g.get()), saved);
+    if (count(all) == 0){ Util.ofV(() -> Files.delete(previous(g.get()))); }
+    else{ write(previous(g.get()), saved); }
     return res;
   }
   private static MemorySegment handler(String type, String identifier){
@@ -295,7 +300,9 @@ final class MacAssociations implements Desk{
     var all= handlersCopy();
     var named= LongStream.range(0, count(all)).boxed().filter(i -> ofRelease(f, gone, everything, all, i) || leaves(all, i, types, roles, emptied)).toList();
     var removed= named.stream().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
+    var others= named.stream().flatMap(i -> role(all, i).filter(r -> r.matches("[a-z]+[.][0-9a-f]{16}")).flatMap(r -> type(all, i).map(t -> taken(f, r, Util.lower(t)))).stream()).flatMap(List::stream).toList();
     named.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
+    others.forEach(h -> call("CFArrayAppendValue", null, all, h));
     var saved= read(previous(f));
     var savedAll= handlers(saved);
     var held= LongStream.range(0, count(all)).boxed().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
@@ -306,7 +313,7 @@ final class MacAssociations implements Desk{
     var finished= count(savedAll) == 0 && LongStream.range(0, count(all)).noneMatch(i -> role(all, i).filter(r -> roleOf(f, r)).isPresent());
     if (finished){ Util.ofV(() -> Files.deleteIfExists(previous(f))); }
     else{ write(previous(f), saved); }
-    if (named.isEmpty() && back.isEmpty()){ return; }
+    if (named.isEmpty() && back.isEmpty() && others.isEmpty()){ return; }
     store(finished && absent(saved) && count(all) == 0 ? MemorySegment.NULL : all);
   }
   private static boolean leaves(MemorySegment all, long i, Set<String> types, Set<String> roles, Set<String> emptied){

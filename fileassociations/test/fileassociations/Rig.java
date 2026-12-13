@@ -281,7 +281,9 @@ final class Rig implements AutoCloseable{
     return "\r\n["+key+"]\r\n"+valueName+"=\""+data.replace("\\", "\\\\").replace("\"", "\\\"")+"\"\r\n";
   }
   private static void cleanWindows(){
-    Util.rmTree(Path.of(System.getenv("LOCALAPPDATA"), "fileassociations"));
+    var own= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations");
+    Util.entries(own).stream().filter(p -> p.getFileName().toString().matches("(fassoctest|fassocother)_.*")).forEach(p -> Util.ofV(() -> Files.delete(p)));
+    if (Files.isDirectory(own) && Util.entries(own).isEmpty()){ Util.ofV(() -> Files.delete(own)); }
     for (var e : extensions){
       reg("delete", hkcu+"Classes\\."+e.name(), "/f");
       reg("delete", fileExts+"."+e.name(), "/f");
