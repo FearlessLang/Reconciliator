@@ -60,7 +60,7 @@ final class WindowsAssociations implements Desk{
     if (program.isEmpty() || picture.isEmpty() || icon.isEmpty()){ return Optional.empty(); }
     return Optional.of(new Item(new Objective(extensionOf(progId), program.get(), picture.get()), progId, icon.get()));
   }
-  private static List<String> libraryProgIds(){ return subkeys(classes.substring(0, classes.length() - 1)).stream().filter(k -> libraryName(k) && marked(k)).map(Util::lower).toList(); }
+  private static List<String> libraryProgIds(){ return subkeys(classes.substring(0, classes.length() - 1)).stream().filter(WindowsAssociations::libraryName).map(Util::lower).toList(); }
   private static boolean libraryName(String key){
     var m= progIdName.matcher(Util.lower(key));
     return m.matches() && FamilyId.read(m.group(1)).isPresent() && Extension.read(m.group(2)).isPresent();
@@ -76,7 +76,6 @@ final class WindowsAssociations implements Desk{
     return names.filter(n -> n.startsWith(f.name()+".") && libraryName(n)).distinct().toList();
   }
   private static List<String> rivals(FamilyId f, Extension e){ return libraryProgIds().stream().filter(k -> k.endsWith("."+e.name()) && !k.startsWith(f.name()+".")).toList(); }
-  private static boolean marked(String progId){ return valueNames(classes+progId).stream().map(Util::lower).anyMatch(Util.lower(pictureValue)::equals); }
   private static Extension extensionOf(String progId){ return Extension.read(progId.substring(progId.indexOf('.') + 1)).orElseThrow(); }
   private static Extension extensionAt(String key){ return Extension.read(key.substring(fileExts.length() + 1, key.indexOf('\\', fileExts.length()))).orElseThrow(); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
@@ -118,7 +117,7 @@ final class WindowsAssociations implements Desk{
       var current= value(classes+e, "").filter(p -> !p.isEmpty());
       var previous= current.filter(p -> !libraryProgIds().contains(Util.lower(p))).or(() -> current.flatMap(p -> value(classes+p, previousValue))).or(() -> value(classes+progId, previousValue));
       var ico= icons.get(o).getFirst();
-      var file= own().resolve(library+"_"+f.name()+"_"+Util.hash(ico)+".ico");
+      var file= own().resolve(f.name()+"_"+Util.hash(ico)+".ico");
       Util.write(file, ico);
       deleteKey(classes+progId);
       entries(o, progId, file, previous).forEach(WindowsAssociations::set);

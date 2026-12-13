@@ -178,7 +178,7 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
-    var stored= Rig.isMac() ? MacAssociations.own().resolve("fileassociations_fassoctest_"+Util.hash(Util.bytes(o1.program()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1.program());
+    var stored= Rig.isMac() ? MacAssociations.own().resolve("fassoctest_"+Util.hash(Util.bytes(o1.program()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1.program());
     var text= Util.of(() -> Files.readString(stored)).replace(Util.hex(o1.program()), Util.hex(o2.program()));
     var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
     Util.write(stored, text+last+"\n");
@@ -389,7 +389,7 @@ final class StoriesTest{
   }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
-      var p= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fileassociations_fassoctest_0000000000000000.ico");
+      var p= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassoctest_0000000000000000.ico");
       Util.write(p, "x");
       return p;
     }
@@ -469,13 +469,13 @@ final class StoriesTest{
     if (Util.isLinux()){ Util.ofV(() -> Files.createDirectories(rig.root.resolve("home/mime/packages"))); }
     var before= rig.snapshot();
     if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "", "foreign")); }
-    if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fileassociations_fassoctest_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Info.plist"), "foreign"); }
-    if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fileassociations_fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
+    if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fassoctest_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Info.plist"), "foreign"); }
+    if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
     if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "", "foreign")); }
-    if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fileassociations_fassoctest_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Info.plist"), "foreign"); }
-    if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fileassociations_fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
+    if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fassoctest_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Info.plist"), "foreign"); }
+    if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     assertEquals(List.of(o), rig.fa(true).associations(familyId));
     rig.fa(true).eradicateAll(familyId);

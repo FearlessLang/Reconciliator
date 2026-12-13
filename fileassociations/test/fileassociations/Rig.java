@@ -182,7 +182,7 @@ final class Rig implements AutoCloseable{
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)); }
     if (Rig.isMac()){ return holder(e.name()).flatMap(b -> b.startsWith(MacAssociations.own()) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)) : Optional.of(b)); }
     var type= LinuxAssociations.allGlobs().stream().filter(g -> g.matches(e)).max(Comparator.comparingInt(LinuxAssociations.Glob::weight)).map(LinuxAssociations.Glob::type);
-    return type.flatMap(Rig::defaultEntry).flatMap(p -> LinuxAssociations.marked(p) ? LinuxAssociations.programOf(Util.lines(p)) : Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0])));
+    return type.flatMap(Rig::defaultEntry).flatMap(p -> LinuxAssociations.programOf(Util.lines(p)).isPresent() ? LinuxAssociations.programOf(Util.lines(p)) : Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0])));
   }
   private static Optional<Path> defaultEntry(String type){
     var lines= LinuxAssociations.choices().stream().filter(c -> c.key().equals(type)).toList();
@@ -191,7 +191,7 @@ final class Rig implements AutoCloseable{
     var found= LinuxAssociations.openers(type).stream().map(p -> p.getFileName().toString()).filter(n -> !removed.contains(n));
     return Stream.concat(named, found).flatMap(n -> LinuxAssociations.appDirs().stream().map(d -> d.resolve(n)).filter(Files::isRegularFile).limit(1)).findFirst();
   }
-  Path entry(FamilyId f, Path program){ return root.resolve("home/applications/fileassociations_"+f.name()+"_"+Util.hash(Util.bytes(program))+".desktop"); }
+  Path entry(FamilyId f, Path program){ return root.resolve("home/applications/"+f.name()+"_"+Util.hash(Util.bytes(program))+".desktop"); }
   Objective objective(Extension e, String program, int rgb){ return new Objective(e, program(program), picture(rgb)); }
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
@@ -220,9 +220,9 @@ final class Rig implements AutoCloseable{
     Util.write(root.resolve("sys/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec="+program+" %f\nMimeType="+systemType(e)+";\n");
   }
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name(); }
-  String typeOf(Extension e){ return systemTypes.getOrDefault(e.name(), List.of()).stream().map(SystemType::type).findFirst().orElse("fileassociations."+familyId.name()+"."+e.name()); }
+  String typeOf(Extension e){ return systemTypes.getOrDefault(e.name(), List.of()).stream().map(SystemType::type).findFirst().orElse(familyId.name()+"."+e.name()); }
   private Optional<Path> holder(String e){
-    var types= Stream.concat(Stream.of("fileassociations."+familyId.name()+"."+e, "fileassociations."+otherFamilyId.name()+"."+e), systemTypes.getOrDefault(e, List.of()).stream().map(SystemType::type)).toList();
+    var types= Stream.concat(Stream.of(familyId.name()+"."+e, otherFamilyId.name()+"."+e), systemTypes.getOrDefault(e, List.of()).stream().map(SystemType::type)).toList();
     var json= Files.exists(choicesFile()) ? plutil("-extract", "LSHandlers", "json", "-o", "-", choicesFile().toString()) : "";
     var m= Pattern.compile("\\{\"LSHandlerContentType\":\"([^\"]*)\",\"LSHandlerRoleAll\":\"([^\"]*)\"\\}").matcher(json);
     var res= Optional.ofNullable(holders.get(e));

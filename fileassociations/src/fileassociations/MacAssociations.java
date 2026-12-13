@@ -32,7 +32,7 @@ final class MacAssociations implements Desk{
   static List<String> reload= List.of("killall", "lsd");
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final String library= "fileassociations";
-  private static final Pattern bundleName= Pattern.compile(library+"_([a-z]+)_[0-9a-f]{16}[.]app");
+  private static final Pattern bundleName= Pattern.compile("([a-z]+)_[0-9a-f]{16}[.]app");
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns) ((?:[0-9a-f]{2})+)");
   private static final int cfUtf8= 0x08000100;
@@ -56,9 +56,9 @@ final class MacAssociations implements Desk{
   private static FamilyId familyOf(Path bundle){ return familyIn(bundle).orElseThrow(); }
   private static Path objectivesFile(Path bundle){ return bundle.resolve("Contents/Resources/objectives.txt"); }
   static List<String> objectiveLines(Path bundle){ return Util.lines(objectivesFile(bundle)); }
-  private static Path bundle(FamilyId f, Path program){ return own().resolve(library+"_"+f.name()+"_"+Util.hash(Util.bytes(program))+".app"); }
-  private static String identifier(Path bundle){ return library+"."+familyOf(bundle).name()+"."+bundle.getFileName().toString().replaceFirst("[.]app$", "").replaceFirst(".*_", ""); }
-  private static String identifiers(FamilyId f){ return library+"."+f.name()+"."; }
+  private static Path bundle(FamilyId f, Path program){ return own().resolve(f.name()+"_"+Util.hash(Util.bytes(program))+".app"); }
+  private static String identifier(Path bundle){ return familyOf(bundle).name()+"."+bundle.getFileName().toString().replaceFirst("[.]app$", "").replaceFirst(".*_", ""); }
+  private static String identifiers(FamilyId f){ return f.name()+"."; }
   static Optional<Path> programIn(List<String> lines){ return lines.stream().map(programLine::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.unhex(m.group(1))); }
   private static List<Item> items(Path bundle){
     var lines= objectiveLines(bundle);
@@ -136,7 +136,7 @@ final class MacAssociations implements Desk{
   public Obstacles release(FamilyId f, Predicate<Extension> gone, Set<Path> programs){
     var remaining= remaining(f, gone, programs);
     var whole= whole(f, gone);
-    var handled= whole && (Files.exists(previous(f)) || roleIn(handlersCopy(), identifiers(f)));
+    var handled= whole && (Files.exists(previous(f)) || roleIn(handlersCopy(), f));
     if (remaining.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
     var leaving= leaving(remaining);
     var res= releaseObstacles(f, remaining, leaving);
@@ -196,7 +196,7 @@ final class MacAssociations implements Desk{
     Util.rmTree(bundle);
   }
   private static void registered(Path bundle){ if (register.applyAsInt(bundle) != 0){ throw new Error("Broken Environment"); } }
-  private static Path previous(FamilyId f){ return own().resolve(library+"_"+f.name()+"_previous.plist"); }
+  private static Path previous(FamilyId f){ return own().resolve(f.name()+"_previous.plist"); }
   private static boolean shaped(Path file){
     var map= parsed(file);
     return !map.equals(MemorySegment.NULL) && typed(map, "CFDictionaryGetTypeID") && handlersShaped(ptr("CFDictionaryGetValue", map, cfString("LSHandlers")));
@@ -254,7 +254,7 @@ final class MacAssociations implements Desk{
     if (absentBefore && !Files.exists(previous(f))){ markAbsent(saved); }
     for (var i : present.reversed()){
       var type= Util.lower(type(all, i).orElseThrow());
-      var kept= role(all, i).filter(r -> r.startsWith(library+".")).map(r -> taken(f, r, type)).orElse(List.of(ptr("CFArrayGetValueAtIndex", all, i)));
+      var kept= role(all, i).filter(r -> r.matches("[a-z]+[.][0-9a-f]{16}")).map(r -> taken(f, r, type)).orElse(List.of(ptr("CFArrayGetValueAtIndex", all, i)));
       if (!kept.isEmpty()){ LongStream.range(0, count(savedAll)).boxed().filter(j -> typeIn(savedAll, j, Set.of(type))).toList().reversed().forEach(j -> call("CFArrayRemoveValueAtIndex", null, savedAll, j)); }
       kept.forEach(h -> call("CFArrayAppendValue", null, savedAll, h));
       call("CFArrayRemoveValueAtIndex", null, all, i);
@@ -265,7 +265,7 @@ final class MacAssociations implements Desk{
     Util.req(reload);
   }
   private static List<MemorySegment> taken(FamilyId f, String role, String type){
-    var g= FamilyId.read(role.substring(library.length() + 1).replaceFirst("[.].*", ""));
+    var g= FamilyId.read(role.replaceFirst("[.].*", ""));
     if (g.isEmpty() || g.get().equals(f) || !Files.exists(previous(g.get()))){ return List.of(); }
     var saved= read(previous(g.get()));
     var all= handlers(saved);
@@ -284,14 +284,14 @@ final class MacAssociations implements Desk{
   }
   private static void restored(FamilyId f, Set<String> types, Set<String> roles, Set<String> emptied, boolean whole){
     var all= handlersCopy();
-    var named= LongStream.range(0, count(all)).boxed().filter(i -> whole && role(all, i).filter(r -> r.startsWith(identifiers(f))).isPresent() || leaves(all, i, types, roles, emptied)).toList();
+    var named= LongStream.range(0, count(all)).boxed().filter(i -> whole && role(all, i).filter(r -> roleOf(f, r)).isPresent() || leaves(all, i, types, roles, emptied)).toList();
     named.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
     var saved= read(previous(f));
     var savedAll= handlers(saved);
     var back= LongStream.range(0, count(savedAll)).boxed().filter(i -> typeIn(savedAll, i, types)).toList();
     back.forEach(i -> call("CFArrayAppendValue", null, all, ptr("CFArrayGetValueAtIndex", savedAll, i)));
     back.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, savedAll, i));
-    var finished= count(savedAll) == 0 && LongStream.range(0, count(all)).noneMatch(i -> role(all, i).filter(r -> r.startsWith(identifiers(f))).isPresent());
+    var finished= count(savedAll) == 0 && LongStream.range(0, count(all)).noneMatch(i -> role(all, i).filter(r -> roleOf(f, r)).isPresent());
     if (finished){ Util.ofV(() -> Files.deleteIfExists(previous(f))); }
     else{ write(previous(f), saved); }
     if (named.isEmpty() && back.isEmpty()){ return; }
@@ -301,7 +301,8 @@ final class MacAssociations implements Desk{
     var role= role(all, i).filter(roles::contains);
     return role.isPresent() && (emptied.contains(role.get()) || typeIn(all, i, types));
   }
-  private static boolean roleIn(MemorySegment all, String prefix){ return LongStream.range(0, count(all)).anyMatch(i -> role(all, i).filter(r -> r.startsWith(prefix)).isPresent()); }
+  private static boolean roleIn(MemorySegment all, FamilyId f){ return LongStream.range(0, count(all)).anyMatch(i -> role(all, i).filter(r -> roleOf(f, r)).isPresent()); }
+  private static boolean roleOf(FamilyId f, String role){ return role.matches(f.name()+"[.][0-9a-f]{16}"); }
   private static long count(MemorySegment array){ return call("CFArrayGetCount", ValueLayout.JAVA_LONG, array); }
   private static Optional<String> type(MemorySegment array, long i){ return field(array, i, "LSHandlerContentType"); }
   private static Optional<String> role(MemorySegment array, long i){ return field(array, i, "LSHandlerRoleAll"); }

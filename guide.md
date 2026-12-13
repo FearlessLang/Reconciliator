@@ -43,7 +43,7 @@ The lines with `jsvg` and `exports` are only for the example program of this rep
 
 ## The words of the library
 
-- A `FamilyId` is the name under which the desk keeps the changes of a calling program: 1 to 24 lowercase letters from `a` to `z`. The example uses `new FamilyId("csvexample")`. Choose a name that no other calling program uses.
+- A `FamilyId` is the name under which the desk keeps the changes of a calling program: 1 to 24 lowercase letters from `a` to `z`. The example uses `new FamilyId("csvexample")`. Choose a name that no other program uses: the library takes all that the desk keeps under that name as data of that `FamilyId`, whoever wrote it.
 - An `Extension` is an extension as above: 1 to 14 lowercase letters and digits. `new Extension("csv")`.
 - An `Objective` is one wish made of an `Extension`, the path of a program and the path of a picture: for the files with the extension, a double click starts the program, and the screen shows an icon made from the picture. Both paths are absolute. On Linux a path can hold bytes that are not valid Unicode text; on Windows and macOS such paths are to be checked.
 
