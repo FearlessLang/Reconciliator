@@ -285,7 +285,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     for (var o : objectives){
       var pngs= icons.get(o);
       var iconName= f.name()+"_"+o.extension().name()+"_"+Util.hash(pngs.getLast());
-      var earlier= current.stream().filter(i -> i.objective().extension().equals(o.extension()) && !i.iconName().equals(iconName)).map(Item::iconName);
+      var earlier= current.stream().filter(i -> i.objective().extension().equals(o.extension()) && !i.iconName().equals(iconName)).map(Item::iconName).filter(n -> n.matches(f.name()+"_"+o.extension().name()+"_[0-9a-f]{16}"));
       for (var n : Stream.concat(Stream.of(iconName), earlier).toList()){ sizes.forEach(s -> iconFiles.put(iconFile(s, n), pngs.get(sizes.indexOf(s)))); }
       next.add(new Item(o, typeOf(f, o.extension()), iconName, mimeType(f, o.extension(), iconName, globs)));
     }

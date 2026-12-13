@@ -781,6 +781,16 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals(Optional.of(Path.of("viewer")), rig.opener(one));
     assertEquals(before, rig.snapshot());
   }
+  @Test void aNewPictureIsWrittenOnlyUnderIconNamesOfTheFamilyId(){
+    for (var icon : List.of("<icon name=\"text-plain\"/>", "")){
+      rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+      Util.write(pack(), read(pack()).replaceFirst("<icon name=\"[^\"]*\"/>", icon));
+      rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 2)), List.of());
+      var icons= Util.tree(home("icons")).stream().filter(Files::isRegularFile).map(p -> p.getFileName().toString()).filter(n -> !n.startsWith("fassoctest_fassocone_")).toList();
+      assertEquals(List.of(), icons, icon);
+      rig.fa(true).eradicateAll(familyId);
+    }
+  }
   @Test void anEntryWithANameOfTheLibraryLeavesWithEradicateAll(){
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
