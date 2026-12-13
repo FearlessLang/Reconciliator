@@ -78,7 +78,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.launchServices = choicesFile().toString().replaceFirst("[.]plist$", "");
       return;
     }
-    variables.putAll(Map.of("XDG_DATA_HOME", path("home"), "XDG_DATA_DIRS", path("sys"), "XDG_CONFIG_HOME", path("config"), "XDG_CONFIG_DIRS", path("etc"), "XDG_CURRENT_DESKTOP", ""));
+    variables.putAll(Map.of("XDG_DATA_HOME", path("home"), "XDG_DATA_DIRS", path("sys"), "XDG_CONFIG_HOME", path("config"), "XDG_CONFIG_DIRS", path("etc"), "XDG_CURRENT_DESKTOP", "", "HOME", path("user")));
     LinuxAssociations.env = variables::get;
     LinuxAssociations.start = started::add;
     LinuxAssociations.run = this::ran;

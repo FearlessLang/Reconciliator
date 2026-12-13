@@ -464,20 +464,16 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Files.exists(pack()));
   }
-  @Test void aFolderOfTheDeskThatIsNotAbsoluteIsIgnored(){
-    var home= System.getProperty("user.home");
-    System.setProperty("user.home", rig.root.resolve("user").toString());
-    try{
-      rig.variables.put("XDG_CONFIG_HOME", "relative");
-      Util.write(rig.root.resolve("relative/mime/globs2"), "80:text/x-heavy:*.fassocone\n");
-      rig.variables.put("XDG_DATA_DIRS", Path.of("").toAbsolutePath().relativize(rig.root.resolve("relative"))+":"+rig.root.resolve("sys"));
-      var list= rig.root.resolve("user/.config/mimeapps.list");
-      Util.write(list, "[Default Applications]\napplication/x-fileassociations-fassoctest-fassocone=viewer.desktop\n");
-      rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-      assertEquals("[Default Applications]\n", read(list));
-      Err.strCmp("[###]weight=\"51\"/><sub-class-of type=\"text/x-fassocone\"/>[###]", read(pack()));
-    }
-    finally{ System.setProperty("user.home", home); }
+  @Test void aFolderOfTheDeskThatIsNotAbsoluteIsIgnoredAndTheFolderOfTheDeskComesFromHome(){
+    rig.variables.put("HOME", rig.root.resolve("user").toString());
+    rig.variables.put("XDG_CONFIG_HOME", "relative");
+    Util.write(rig.root.resolve("relative/mime/globs2"), "80:text/x-heavy:*.fassocone\n");
+    rig.variables.put("XDG_DATA_DIRS", Path.of("").toAbsolutePath().relativize(rig.root.resolve("relative"))+":"+rig.root.resolve("sys"));
+    var list= rig.root.resolve("user/.config/mimeapps.list");
+    Util.write(list, "[Default Applications]\napplication/x-fileassociations-fassoctest-fassocone=viewer.desktop\n");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals("[Default Applications]\n", read(list));
+    Err.strCmp("[###]weight=\"51\"/><sub-class-of type=\"text/x-fassocone\"/>[###]", read(pack()));
   }
   @Test void aFolderOfTheLibraryThatThePersonTurnedIntoALinkStays(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());

@@ -590,7 +590,7 @@ MimeType=%s
   }
   private static Path dataHome(){ return dir("XDG_DATA_HOME", userHome().resolve(".local").resolve("share")); }
   private static Path configHome(){ return dir("XDG_CONFIG_HOME", userHome().resolve(".config")); }
-  private static Path userHome(){ return Path.of(System.getProperty("user.home")); }
+  private static Path userHome(){ return Path.of(env.apply("HOME")); }
   private static List<Path> dataDirs(){ return dirs("XDG_DATA_DIRS", List.of(Path.of("/usr/local/share"), Path.of("/usr/share"))); }
   private static List<Path> configDirs(){ return dirs("XDG_CONFIG_DIRS", List.of(Path.of("/etc/xdg"))); }
   static List<Path> appDirs(){ return dataRoots().stream().map(d -> d.resolve("applications")).toList(); }
