@@ -120,18 +120,12 @@ final class Rig implements AutoCloseable{
       (f, o) -> new IllegalStateException("ReservedExtension "+f.name()+" "+o.extension().name()),
       (f, o) -> new IllegalStateException("NoProgram "+f.name()+" "+o.program()),
       (f, o, wrong) -> new IllegalStateException("NoPicture "+f.name()+" "+o.picture().getFileName()+" "+wrong),
-      Rig::svgToPng, Rig::toIco, Rig::toIco, ask);
+      Rig::svgToPng, ask);
   }
   static String extensions(List<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).collect(Collectors.joining(",", "[", "]")); }
   static Optional<byte[]> svgToPng(Path svg, int size){
     var text= Util.of(() -> Files.readString(svg));
     return Optional.of(text).filter(t -> t.contains("fill=")).map(t -> png(Integer.parseInt(t.replaceAll("(?s).*fill=\"#([0-9a-f]{6})\".*", "$1"), 16), size));
-  }
-  static Optional<byte[]> toIco(Path picture, List<Integer> sizes){
-    var out= new ByteArrayOutputStream();
-    out.writeBytes(("ico "+sizes+" ").getBytes(StandardCharsets.UTF_8));
-    out.writeBytes(Util.of(() -> Files.readAllBytes(picture)));
-    return Optional.of(out.toByteArray());
   }
   static byte[] png(int rgb, int size){
     var img= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);

@@ -27,8 +27,6 @@ public record FileAssociations(
     NoProgram noProgram,
     NoPicture noPicture,
     BiFunction<Path,Integer,Optional<byte[]>> svgToPng,
-    BiFunction<Path,List<Integer>,Optional<byte[]>> svgToIco,
-    BiFunction<Path,List<Integer>,Optional<byte[]>> pngToIco,
     Predicate<List<Objective>> ask){
   public interface Refused{ RuntimeException of(FamilyId familyId, List<Objective> asked); }
   public interface NotAble{ RuntimeException of(FamilyId familyId, List<Objective> objectives, List<Path> notWritable, List<Extension> blocked); }
@@ -36,7 +34,6 @@ public record FileAssociations(
   public interface NoProgram{ RuntimeException of(FamilyId familyId, Objective objective); }
   public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, String wrong); }
   public static final String openedByDesk= "OpenedByDesk";
-  public static final List<Integer> windowsIconSizes= List.of(16, 20, 24, 32, 40, 48, 64, 256);
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg").map(Extension::new).toList();
   static Path lockFile= Util.isLinux() ? Path.of(Optional.ofNullable(System.getenv("XDG_RUNTIME_DIR")).orElseThrow(() -> new Error("Broken Environment")), "fileassociations.lock")
     : Path.of(System.getProperty("java.io.tmpdir"), "fileassociations.lock");

@@ -69,7 +69,7 @@ static FileAssociations fileAssociations(){
     (_, o) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": the extension "+o.extension().name()+" is reserved."),
     (_, o) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": there is no program at "+o.program()),
     (_, o, wrong) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": the picture "+o.picture()+" "+wrong+"."),
-    Icons::svgToPng, Icons::svgToIco, Icons::pngToIco, Main::allowed);
+    Icons::svgToPng, Main::allowed);
 }
 private static String notAble(List<Objective> objectives, List<Path> notWritable, List<Extension> blocked){
   var places= notWritable.stream().map(p -> "\n"+p+" can not be written.").collect(Collectors.joining());
@@ -147,23 +147,18 @@ On Windows this is to be checked.
 
 A picture is an SVG file or a square PNG file.
 The library makes from it each icon file in each size that the desk uses.
-Java can not read SVG by itself, so the calling program gives three conversions to the library:
+Java can not read SVG by itself, so the calling program gives one conversion to the library:
 
 ```java
 public static Optional<byte[]> svgToPng(Path svg, int size){ return loaded(url(svg)).map(d -> png(drawn(d, size))); }
-public static Optional<byte[]> svgToIco(Path svg, List<Integer> sizes){ return loaded(url(svg)).map(d -> ico(sizes, s -> drawn(d, s))); }
-public static Optional<byte[]> pngToIco(Path png, List<Integer> sizes){
-  try (var in= Files.newInputStream(png)){ return Optional.ofNullable(ImageIO.read(in)).map(image -> ico(sizes, s -> scaled(image, s))); }
-  catch (IOException _){ return Optional.empty(); }
-}
 ```
 
 - `svgToPng` returns a PNG image of `size` by `size` pixels.
-- `svgToIco` and `pngToIco` return a Windows icon file holding one image for each of the `sizes`.
-- Each returns an empty `Optional` when it can not convert that file; then `setExtensions` ends with NoPicture.
+- It returns an empty `Optional` when it can not convert that file; then `setExtensions` ends with NoPicture.
 
 The library asks for the sizes it needs.
-The example draws SVG files with the small library JSVG; its class `Icons` also writes the Windows icon files.
+The example draws SVG files with the small library JSVG.
+The library writes the icon files of each desk itself.
 
 Two rules hold for the pictures:
 

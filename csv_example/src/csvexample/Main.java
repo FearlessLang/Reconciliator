@@ -69,7 +69,7 @@ public final class Main{
       (_, o) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": the extension "+o.extension().name()+" is reserved."),
       (_, o) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": there is no program at "+o.program()),
       (_, o, wrong) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": the picture "+o.picture()+" "+wrong+"."),
-      Icons::svgToPng, Icons::svgToIco, Icons::pngToIco, Main::allowed);
+      Icons::svgToPng, Main::allowed);
   }
   private static String notAble(List<Objective> objectives, List<Path> notWritable, List<Extension> blocked){
     var places= notWritable.stream().map(p -> "\n"+p+" can not be written.").collect(Collectors.joining());

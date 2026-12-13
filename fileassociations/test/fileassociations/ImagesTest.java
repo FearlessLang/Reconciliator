@@ -38,18 +38,25 @@ final class ImagesTest{
     assertArrayEquals(Images.pngs(rig.fa(true), picture, List.of(48)).map(List::getFirst).orElseThrow(), Images.pngs(rig.fa(true), picture, List.of(48)).map(List::getFirst).orElseThrow());
     assertArrayEquals(Images.icns(rig.fa(true), picture).orElseThrow(), Images.icns(rig.fa(true), picture).orElseThrow());
   }
-  @Test void anSvgPictureAndAnIcoAreMadeByTheLambdasOfTheCaller(){
-    var svg= rig.svg(0x0000ff);
-    var png= rig.picture(0x0000ff);
+  @Test void anSvgPictureIsDrawnByTheLambdaOfTheCaller(){
     var asked= new ArrayList<String>();
     var fa= new FileAssociations((_, _) -> null, (_, _, _, _) -> null, (_, _) -> null, (_, _) -> null, (_, _, _) -> null,
-      (p, s) -> { asked.add("svgToPng "+p.getFileName()+" "+s); return Optional.of(new byte[]{1}); },
-      (p, s) -> { asked.add("svgToIco "+p.getFileName()+" "+s); return Optional.of(new byte[]{2}); },
-      (p, s) -> { asked.add("pngToIco "+p.getFileName()+" "+s); return Optional.of(new byte[]{3}); }, _ -> true);
-    assertArrayEquals(new byte[]{1}, Images.pngs(fa, svg, List.of(22)).map(List::getFirst).orElseThrow());
-    assertArrayEquals(new byte[]{2}, Images.ico(fa, svg).orElseThrow());
-    assertArrayEquals(new byte[]{3}, Images.ico(fa, png).orElseThrow());
-    assertEquals(List.of("svgToPng ff.svg 22", "svgToIco ff.svg [16, 20, 24, 32, 40, 48, 64, 256]", "pngToIco ff.png [16, 20, 24, 32, 40, 48, 64, 256]"), asked);
+      (p, s) -> { asked.add("svgToPng "+p.getFileName()+" "+s); return Optional.of(new byte[]{1}); }, _ -> true);
+    assertArrayEquals(new byte[]{1}, Images.pngs(fa, rig.svg(0x0000ff), List.of(22)).map(List::getFirst).orElseThrow());
+    assertEquals(List.of("svgToPng ff.svg 22"), asked);
+  }
+  @Test void anIcoHoldsOnePngForEachSizeOfWindows(){
+    var b= ByteBuffer.wrap(Images.ico(rig.fa(true), rig.picture(0x123456)).orElseThrow()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+    assertEquals(List.of(0, 1, 8), List.of((int)b.getShort(0), (int)b.getShort(2), (int)b.getShort(4)));
+    var sizes= new ArrayList<Integer>();
+    for (var i= 0; i < 8; i += 1){
+      var e= 6 + 16*i;
+      sizes.add(Byte.toUnsignedInt(b.get(e)));
+      var png= new byte[b.getInt(e + 8)];
+      b.get(b.getInt(e + 12), png);
+      assertEquals(sizes.getLast() == 0 ? 256 : sizes.getLast(), Util.of(() -> javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png))).getWidth());
+    }
+    assertEquals(List.of(16, 20, 24, 32, 40, 48, 64, 0), sizes);
   }
   @Test void anIcnsHoldsOnePngForEachTypeOfIcon(){
     var b= ByteBuffer.wrap(Images.icns(rig.fa(true), rig.picture(0x123456)).orElseThrow());

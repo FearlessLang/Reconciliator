@@ -5,6 +5,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,8 +36,20 @@ final class Images{
     return Optional.of(res).filter(r -> r.stream().allMatch(Optional::isPresent)).map(r -> r.stream().map(Optional::orElseThrow).toList());
   }
   static Optional<byte[]> ico(FileAssociations fa, Path picture){
-    if (isSvg(picture)){ return fa.svgToIco().apply(picture, FileAssociations.windowsIconSizes); }
-    return square(picture).flatMap(_ -> fa.pngToIco().apply(picture, FileAssociations.windowsIconSizes));
+    var sizes= List.of(16, 20, 24, 32, 40, 48, 64, 256);
+    var pngs= pngs(fa, picture, sizes);
+    if (pngs.isEmpty()){ return Optional.empty(); }
+    var header= ByteBuffer.allocate(6 + 16*sizes.size()).order(ByteOrder.LITTLE_ENDIAN).putShort((short)0).putShort((short)1).putShort((short)sizes.size());
+    var offset= header.capacity();
+    for (var i= 0; i < sizes.size(); i += 1){
+      var png= pngs.get().get(i);
+      header.put((byte)sizes.get(i).intValue()).put((byte)sizes.get(i).intValue()).put((byte)0).put((byte)0).putShort((short)1).putShort((short)32).putInt(png.length).putInt(offset);
+      offset += png.length;
+    }
+    var out= new ByteArrayOutputStream();
+    out.writeBytes(header.array());
+    pngs.get().forEach(out::writeBytes);
+    return Optional.of(out.toByteArray());
   }
   static Optional<byte[]> icns(FileAssociations fa, Path picture){
     var sizes= icnsTypes.stream().map(Map.Entry::getValue).distinct().toList();
