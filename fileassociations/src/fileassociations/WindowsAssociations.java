@@ -84,7 +84,8 @@ final class WindowsAssociations implements Desk{
   static Optional<Path> runs(String key){ return value(key+"\\shell\\open\\command", "").map(command::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var blocked= icons.keySet().stream().map(Objective::extension).filter(e -> !ableToChange(f, e)).toList();
-    return new Obstacles(ownNotWritable(f), blocked);
+    var rivals= icons.keySet().stream().flatMap(o -> rivals(f, o.extension()).stream());
+    return new Obstacles(ownNotWritable(Stream.concat(Stream.of(f), rivals.map(WindowsAssociations::familyOf))), blocked);
   }
   private static boolean ableToChange(FamilyId f, Extension e){
     var ext= dotted(e);
@@ -92,7 +93,8 @@ final class WindowsAssociations implements Desk{
     var keys= Stream.concat(Stream.of(classes+ext, classes+progId, toasts), rivals(f, e).stream().map(k -> classes+k)).allMatch(WindowsAssociations::writable);
     return keys && plain(ext) && userChoices(ext).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
   }
-  private static List<Path> ownNotWritable(FamilyId f){ return Stream.concat(Stream.of(own()), icons(f).stream()).filter(p -> !Util.changeable(p)).toList(); }
+  private static List<Path> ownNotWritable(Stream<FamilyId> families){ return Stream.concat(Stream.of(own()), families.distinct().flatMap(g -> icons(g).stream())).filter(p -> !Util.changeable(p)).toList(); }
+  private static FamilyId familyOf(String progId){ return new FamilyId(Util.lower(progId.substring(0, progId.indexOf('.')))); }
   private static List<Path> icons(FamilyId f){ return Util.entries(own()).stream().filter(p -> p.getFileName().toString().matches(f.name()+"_[0-9a-f]{16}[.]ico")).toList(); }
   private static List<Path> unused(FamilyId f){
     var used= libraryProgIds().stream().flatMap(p -> value(classes+p+"\\DefaultIcon", "").stream()).toList();
@@ -145,7 +147,7 @@ final class WindowsAssociations implements Desk{
     var keys= Stream.concat(userChoiceKeys.stream(), opened.stream().map(Entry::key)).map(WindowsAssociations::extensionAt);
     var exts= Stream.concat(leavingProgIds.stream().map(WindowsAssociations::extensionOf), keys).distinct();
     var blocked= exts.filter(e -> !ableToRelease(e, leavingProgIds, userChoiceKeys)).toList();
-    return new Obstacles(ownNotWritable(f), blocked);
+    return new Obstacles(ownNotWritable(Stream.concat(Stream.of(f), leavingProgIds.stream().map(WindowsAssociations::familyOf))), blocked);
   }
   private static boolean ableToRelease(Extension e, List<String> leavingProgIds, List<String> userChoiceKeys){
     var ext= dotted(e);
@@ -170,12 +172,14 @@ final class WindowsAssociations implements Desk{
   private static String application(Path program){ return "Applications\\"+program.getFileName(); }
   private static void dropped(String progId){
     var low= Util.lower(progId);
+    var own= Util.lower(classes+"."+extensionOf(progId).name());
     var previous= value(classes+progId, previousValue).filter(p -> status("HKEY_CLASSES_ROOT\\"+p, keyRead) != notFound);
     var exts= subkeys(classes.substring(0, classes.length() - 1)).stream().filter(k -> k.startsWith(".")).toList();
     for (var extKey : exts.stream().map(e -> classes+e).toList()){
       var named= value(extKey, "").map(Util::lower).equals(Optional.of(low));
       var opened= valueNames(extKey+"\\OpenWithProgids").stream().filter(n -> Util.lower(n).equals(low)).toList();
-      if (named){ previous.ifPresentOrElse(p -> set(new Entry(extKey, "", p)), () -> deleteValue(extKey, "")); }
+      var back= previous.filter(_ -> Util.lower(extKey).equals(own));
+      if (named){ back.ifPresentOrElse(p -> set(new Entry(extKey, "", p)), () -> deleteValue(extKey, "")); }
       opened.forEach(n -> deleteValue(extKey+"\\OpenWithProgids", n));
       if (!opened.isEmpty() && valueNames(extKey+"\\OpenWithProgids").isEmpty()){ deleteKey(extKey+"\\OpenWithProgids"); }
       if ((named || !opened.isEmpty()) && subkeys(extKey).isEmpty() && valueNames(extKey).isEmpty()){ deleteKey(extKey); }
@@ -184,6 +188,7 @@ final class WindowsAssociations implements Desk{
     valueNames(toasts).stream().filter(n -> Util.lower(n).startsWith(low+"_")).forEach(n -> deleteValue(toasts, n));
     var explorer= subkeys(fileExts.substring(0, fileExts.length() - 1)).stream().map(e -> fileExts+e+"\\OpenWithProgids");
     explorer.forEach(k -> valueNames(k).stream().filter(n -> Util.lower(n).equals(low)).forEach(n -> deleteValue(k, n)));
+    tidyIcons(familyOf(progId));
   }
 
   private static List<String> extKeys(Predicate<Extension> gone){
