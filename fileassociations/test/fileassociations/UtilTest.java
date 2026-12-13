@@ -19,6 +19,12 @@ final class UtilTest{
     assertEquals("abcdefghijklm4", new Extension("abcdefghijklm4").name());
     assertEquals("abcdefghijklmnopqrstuvwx", new FamilyId("abcdefghijklmnopqrstuvwx").name());
   }
+  @Test void aPathRoundTripsThroughItsStoredBytes(){
+    var p= Util.isWindows() ? Path.of("C:\\pictures\\a b.png") : Path.of("/pictures/a b.png");
+    assertEquals(Optional.of(p), Util.path(Util.bytes(p)));
+    assertEquals("C:\\a.png", Util.windowsString(Util.windowsBytes("C:\\a.png")));
+    assertEquals(0, Util.windowsBytes("C:\\a.png")[1]);
+  }
   @Test void aToolOfTheDeskThatFailsIsABrokenEnvironment(){
     assertEquals("Broken Environment", assertThrows(Error.class, () -> Util.req(List.of("false"))).getMessage());
     assertEquals("Broken Environment", assertThrows(Error.class, () -> Util.req(List.of(Path.of("missing").toAbsolutePath().toString()))).getMessage());

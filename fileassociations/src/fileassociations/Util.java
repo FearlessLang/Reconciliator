@@ -56,9 +56,9 @@ final class Util{
     return out.toByteArray();
   }
   static Optional<Path> path(byte[] bytes){
+    if (isWindows()){ return Optional.of(windowsString(bytes)).filter(t -> t.indexOf(0) < 0).flatMap(Util::path); }
     var nul= IntStream.range(0, bytes.length).anyMatch(i -> bytes[i] == 0);
     if (nul || bytes.length == 0){ return Optional.empty(); }
-    if (isWindows()){ return path(windowsString(bytes)); }
     if (bytes[0] != '/'){ return Optional.empty(); }
     var raw= IntStream.range(0, bytes.length).mapToObj(i -> bytes[i] == '/' ? "/" : "%%%02X".formatted(bytes[i] & 0xff));
     return Optional.of(Path.of(URI.create("file://"+join(raw, "", ""))));

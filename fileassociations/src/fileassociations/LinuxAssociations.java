@@ -4,7 +4,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -191,7 +190,6 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static final Pattern familyFile= Pattern.compile("([a-z]+)(?:_[0-9a-f]{16}[.]desktop|[.]xml)");
   private static final Pattern entryShape= Pattern.compile("[a-z]+_[0-9a-f]{16}[.]desktop");
   private static final Pattern quoted= Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\".*");
-  private static final List<String> generated= List.of("aliases", "generic-icons", "globs", "globs2", "icons", "magic", "mime.cache", "subclasses", "treemagic", "types", "version", "XMLnamespaces");
   record Glob(int weight, String type, String pattern, boolean suffix){
     static Glob of(int weight, String type, String desk){
       var pattern= Util.lower(desk);
@@ -260,10 +258,10 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   static Optional<Path> programOf(List<String> text){ return text.stream().map(programLine::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.unhex(m.group(1))); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){ return obstacles(commitPlan(f, icons)); }
   private static Obstacles obstacles(Plan plan){
-    var fixed= Stream.of(data("mime"), data("mime/application"), data("applications/mimeinfo.cache"), madeFile());
+    var fixed= Stream.of(data("mime"), data("mime/application"), data("applications/mimeinfo.cache"));
     var paths= Stream.concat(plan.write().keySet().stream(), plan.delete().stream()).flatMap(p -> Stream.of(p, p.getParent()));
     var notWritable= Stream.concat(fixed, paths).filter(p -> !Util.changeable(p));
-    var undecodable= Stream.concat(choiceFiles().stream(), Stream.of(data("applications/mimeinfo.cache")).filter(_ -> !made().contains("index"))).filter(p -> !decodable(p));
+    var undecodable= choiceFiles().stream().filter(p -> !decodable(p));
     return new Obstacles(Stream.concat(notWritable, undecodable).distinct().toList(), plan.blocked());
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){ return carried(commitPlan(f, icons)); }
@@ -412,9 +410,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static void applied(Plan plan){
     Predicate<Path> early= p -> p.startsWith(data("mime")) || p.startsWith(data("icons"));
     plan.delete().stream().filter(early).forEach(p -> Util.ofV(() -> Files.delete(p)));
-    plan.write().keySet().forEach(p -> folder(p.getParent()));
-    if (!Files.exists(data("mime/mime.cache"))){ recorded("database"); }
-    if (!Files.isDirectory(data("mime/application"))){ recorded("mime/application"); }
+    plan.write().keySet().forEach(p -> Util.ofV(() -> Files.createDirectories(p.getParent())));
     plan.write().forEach((p, b) -> { if (early.test(p)){ Util.write(p, b); } });
     run.accept(List.of("update-mime-database", data("mime").toString()));
     var theme= data("icons/hicolor");
@@ -423,8 +419,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     plan.write().forEach((p, b) -> { if (!early.test(p)){ Util.write(p, b); } });
     plan.write().keySet().stream().filter(p -> p.getParent().equals(own())).forEach(p -> Util.ofV(() -> Files.setPosixFilePermissions(p, PosixFilePermissions.fromString("rwx------"))));
     var deleted= plan.delete().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString()).toList();
-    reindexed(Util.push(plan.write().keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString()).toList(), deleted));
-    tidy();
+    reindexed();
     kde().ifPresent(k -> run.accept(List.of(k)));
     start.accept(List.of("setsid", "sh", "-c", refreshScript, "sh", String.join(" ", deleted)));
   }
@@ -515,31 +510,6 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Stream<String> opens(Path entry){
     return Util.lines(entry).stream().filter(l -> l.startsWith("MimeType=")).findFirst().stream().flatMap(l -> split(l.substring("MimeType=".length())));
   }
-  private static Path madeFile(){ return own().resolve("made.txt"); }
-  private static void recorded(String what){
-    folder(own());
-    var all= made();
-    if (!all.contains(what)){ Util.write(madeFile(), Util.join(Util.push(all, what), "\n", "\n")); }
-  }
-  private static List<String> made(){ return Util.lines(madeFile()).stream().filter(l -> !l.isEmpty() && l.indexOf(0) < 0 && !Path.of(l).isAbsolute() && Path.of(l).normalize().toString().equals(l) && !l.startsWith("..")).toList(); }
-  private static void folder(Path dir){
-    if (Files.isDirectory(dir)){ return; }
-    if (dir.equals(dataHome())){ Util.ofV(() -> Files.createDirectories(dir)); return; }
-    folder(dir.getParent());
-    Util.ofV(() -> Files.createDirectory(dir));
-    recorded(dataHome().relativize(dir).toString());
-  }
-  private static void tidy(){
-    if (!new LinuxAssociations().families().isEmpty()){ return; }
-    var mime= data("mime");
-    var made= made();
-    if (made.contains("database") && Util.entries(mime.resolve("packages")).isEmpty()){ generated.forEach(n -> Util.ofV(() -> Files.deleteIfExists(mime.resolve(n)))); }
-    Util.ofV(() -> Files.deleteIfExists(madeFile()));
-    made.reversed().forEach(d -> emptied(dataHome().resolve(d)));
-  }
-  private static void emptied(Path dir){
-    if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS) && Util.entries(dir).isEmpty()){ Util.ofV(() -> Files.delete(dir)); }
-  }
   private static Path data(String folder){ return dataHome().resolve(folder); }
   private static Path own(){ return data(library); }
   private static Path packageFile(FamilyId f){ return data("mime/packages").resolve(f.name()+".xml"); }
@@ -620,22 +590,11 @@ MimeType=%s
   private static List<String> indexed(String type){
     return Util.lines(data("applications/mimeinfo.cache")).stream().filter(l -> l.startsWith(type+"=")).flatMap(l -> split(l.substring(type.length() + 1))).toList();
   }
-  private static void reindexed(List<String> touched){
+  private static void reindexed(){
     var dir= data("applications");
-    var all= listed(dir, ".desktop");
-    var redone= all.stream().filter(f -> entryShape.matcher(f.getFileName().toString()).matches() || touched.contains(f.getFileName().toString())).toList();
-    var names= Stream.concat(redone.stream().map(f -> f.getFileName().toString()), touched.stream()).collect(Collectors.toUnmodifiableSet());
-    var cache= dir.resolve("mimeinfo.cache");
-    var ownIndex= made().contains("index") || !Files.exists(cache);
-    if (ownIndex && all.stream().noneMatch(f -> entryShape.matcher(f.getFileName().toString()).matches())){ Util.ofV(() -> Files.deleteIfExists(cache)); return; }
     var byType= new TreeMap<String,ArrayList<String>>();
-    for (var l : ownIndex ? List.<String>of() : Util.lines(cache)){
-      var eq= l.indexOf('=');
-      var left= eq < 0 ? List.<String>of() : split(l.substring(eq + 1)).filter(n -> !names.contains(n)).toList();
-      if (!left.isEmpty()){ byType.put(l.substring(0, eq), new ArrayList<>(left)); }
-    }
-    (ownIndex ? all : redone).forEach(f -> opens(f).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
-    if (!Files.exists(cache)){ recorded("index"); }
-    Util.write(cache, byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")));
+    listed(dir, ".desktop").forEach(f -> opens(f).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(f.getFileName().toString())));
+    Util.write(dir.resolve("mimeinfo.cache"), byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")));
   }
+
 }

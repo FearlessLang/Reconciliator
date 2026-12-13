@@ -336,39 +336,22 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of("update-mime-database", "update-mime-database"), rig.ran);
   }
-  @Test void theIndexOfProgramsGetsAndLosesOnlyTheLinesOfTheLibrary(){
+  @Test void theIndexOfProgramsIsMadeFromAllTheEntriesOfItsFolder(){
     var o= rig.objective(two, "editor", 1);
     var cache= home("applications/mimeinfo.cache");
-    var line= "application/x-fassoctest.fassoctwo="+entry(o.program())+";\n";
     Util.write(home("applications/other.desktop"), "[Desktop Entry]\nMimeType=text/x-other;\n");
+    Util.write(cache, "[MIME Cache]\ntext/x-gone=gone.desktop;\n");
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals("[MIME Cache]\n"+line+"text/x-other=other.desktop;\n", read(cache));
-    rig.fa(true).eradicateAll(familyId);
-    assertFalse(Files.exists(cache));
-    Util.write(cache, "[MIME Cache]\ntext/x-other=other.desktop;\n");
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals("[MIME Cache]\n"+line+"text/x-other=other.desktop;\n", read(cache));
+    assertEquals("[MIME Cache]\napplication/x-fassoctest.fassoctwo="+entry(o.program())+";\ntext/x-other=other.desktop;\n", read(cache));
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[MIME Cache]\ntext/x-other=other.desktop;\n", read(cache));
   }
-  @Test void theFolderOfTheLibraryLeavesWithItsLastFile(){
-    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    assertTrue(Files.isDirectory(home("fileassociations")));
-    rig.fa(true).eradicateAll(familyId);
-    assertFalse(Files.exists(home("fileassociations")));
-  }
-  @Test void whatTheDeskHadBeforeIsThereAfterTheLastFamilyIdLeft(){
-    var files= List.of(home("mime/mime.cache"), home("mime/globs2"), home("applications/mimeinfo.cache"));
-    files.forEach(f -> Util.write(f, ""));
-    var folders= List.of(home("mime/packages"), home("mime/application"), home("icons/hicolor"));
-    folders.forEach(d -> Util.ofV(() -> Files.createDirectories(d)));
+  @Test void theFoldersTheDatabaseAndTheIndexStayAfterTheLastFamilyIdLeft(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
-    assertTrue(Files.exists(home("fileassociations/made.txt")));
     rig.fa(true).eradicateAll(familyId);
-    files.forEach(f -> assertTrue(Files.isRegularFile(f), f.toString()));
-    folders.forEach(d -> assertTrue(Files.isDirectory(d), d.toString()));
-    assertEquals(List.of(), Util.entries(home("icons/hicolor")));
-    assertFalse(Files.exists(home("fileassociations")));
+    List.of(home("mime/mime.cache"), home("mime/globs2"), home("applications/mimeinfo.cache")).forEach(f -> assertTrue(Files.isRegularFile(f), f.toString()));
+    List.of(home("mime/packages"), home("icons/hicolor/16x16/mimetypes"), home("fileassociations")).forEach(d -> assertTrue(Files.isDirectory(d), d.toString()));
+    assertEquals(List.of(), Util.tree(rig.root.resolve("home")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest")).toList());
   }
   @Test void aDatabaseOfTypesThatWasNotRebuiltEndsTheObjective(){
     var o= rig.objective(one, "editor", 1);
@@ -413,12 +396,10 @@ X-FileAssociations-Picture-fassoctwo=%s
     Err.strCmp("[###]weight=\"51\"/><sub-class-of type=\"text/x-c\"/><icon [###]", read(pack()));
   }
   @Test void aChangeWhereTheFolderOfTheLibraryCanNotBeWrittenIsNotAble(){
-    var o= rig.objective(one, "editor", 1);
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Util.rmTree(home("icons/hicolor/16x16"));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     var own= home("fileassociations");
     var before= rig.snapshot();
-    Rig.withReadOnly(own, () -> Err.strCmp("NotAble fassoctest [fassocone] [[###]"+own.resolve("made.txt")+"[###]] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 2)), List.of()))));
+    Rig.withReadOnly(own, () -> Err.strCmp("NotAble fassoctest [fassocone] [[###]"+own+"[###]] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "viewer", 2)), List.of()))));
     assertEquals(before, rig.snapshot());
   }
   @Test void anIndexOfProgramsThatCanNotBeWrittenIsNotAble(){
@@ -679,20 +660,12 @@ X-FileAssociations-Picture-fassoctwo=%s
     Util.write(rig.root.resolve("sys/applications/viewer.desktop"), "[Desktop Entry]\nType=Application\nName=Viewer\nExec=viewer %f\nMimeType=Text/X-FassocOne;\n");
     assertEquals(Optional.of(Path.of("viewer")), rig.opener(one));
   }
-  @Test void anIndexOfProgramsThatIsNotUtf8IsNotAble(){
+  @Test void anIndexOfProgramsThatIsNotUtf8IsMadeAgain(){
+    var before= rig.snapshot();
     var cache= home("applications/mimeinfo.cache");
     Util.write(cache, new byte[]{'[', 'A', ']', '\n', (byte)0xff, '\n'});
-    var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [fassocone] ["+cache+"] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of())));
-    assertEquals(before, rig.snapshot());
-  }
-  @Test void anIndexOfProgramsMadeByTheLibraryThatIsNotUtf8IsMadeAgain(){
-    var before= rig.snapshot();
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var cache= home("applications/mimeinfo.cache");
-    Util.write(cache, new byte[]{'[', 'A', ']', '\n', (byte)0xff, '\n'});
-    rig.fa(true).setExtensions(familyId, List.of(o, rig.objective(two, "editor", 2)), List.of());
     Err.strCmp("[MIME Cache]\n[###]", read(cache));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
@@ -729,7 +702,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(o), rig.fa(true).associations(familyId));
   }
-  @Test void aFolderOfDataWithAPercentSignThatDidNotExistStaysAfterTheLastFamilyIdLeft(){
+  @Test void aFolderOfDataWithAPercentSignThatDidNotExistHoldsNothingOfTheFamilyIdAfterEradicateAll(){
     var data= rig.root.resolve("new/da%ta");
     rig.variables.put("XDG_DATA_HOME", data.toString());
     var o= rig.objective(one, "editor", 1);
@@ -739,8 +712,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     Err.strCmp("[###]\nExec=\""+own.toString().replace("%", "%%")+"\" %f\n[###]", read(e));
     assertEquals(List.of("ran /tmp/a.fassocone"), rig.launched(e, "/tmp/a.fassocone"));
     rig.fa(true).eradicateAll(familyId);
-    assertTrue(Files.isDirectory(data));
-    assertEquals(List.of(), Util.entries(data));
+    assertEquals(List.of(), Util.tree(data).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest")).toList());
   }
   @Test void anEmptyListOfFoldersOfDataMeansTheFoldersOfTheSystem(){
     rig.variables.put("XDG_DATA_DIRS", "");
@@ -873,16 +845,6 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(), rig.fa(true).associations(familyId));
     Util.ofV(() -> Files.delete(home("applications/userapp-nul.desktop")));
-  }
-  @Test void onlyRelativeNormalizedLinesOfTheMadeFileAreUsed() throws Exception{
-    var outside= Files.createDirectories(tmp.resolve("outside"));
-    var up= Files.createDirectories(rig.root.resolve("up"));
-    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    var made= home("fileassociations/made.txt");
-    Util.write(made, read(made)+outside+"\n../../up\n");
-    rig.fa(true).eradicateAll(familyId);
-    assertTrue(Files.isDirectory(outside));
-    assertTrue(Files.isDirectory(up));
   }
   @Test void aSetWhoseFilesAreInPlaceButNotInEffectIsAppliedAgain(){
     var o= rig.objective(one, "editor", 1);
