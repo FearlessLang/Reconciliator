@@ -869,8 +869,62 @@ X-FileAssociations-Picture-fassoctwo=%s
   @Test void onlyProgramsOfTheLoginSessionOfTheRefreshAreItsPrograms() throws Exception{
     var program= tmp.resolve("sessionprog");
     Files.copy(Path.of("/bin/sh"), program);
-    var out= script("export DBUS_SESSION_BUS_ADDRESS=ours; env DBUS_SESSION_BUS_ADDRESS=other '"+program+"' -c 'sleep 30; :' & a=$!; '"+program+"' -c 'sleep 30; :' & b=$!; sleep 0.5; [ \"$(mine -x sessionprog)\" = $b ] && echo ours; kill $a $b");
+    var out= script("env DBUS_SESSION_BUS_ADDRESS=unix:path=/other '"+program+"' -c 'sleep 30; :' & a=$!; env DBUS_SESSION_BUS_ADDRESS=unix:path=/ours,guid=1 '"+program+"' -c 'sleep 30; :' & b=$!; sleep 0.5; [ \"$(mine -x sessionprog)\" = $b ] && echo ours; kill $a $b", "DBUS_SESSION_BUS_ADDRESS", "unix:path=/ours");
     assertEquals("ours\n", out);
+  }
+  @Test void aRefreshWithNoPlasmashellOfItsSessionDoesNotWaitForIt(){
+    var out= script("exec 3>&1 >/dev/null; nudge(){ :; }; reopened(){ :; }; restarted(){ :; }; forget(){ :; }; mine(){ return 1; }; systemctl(){ echo \"systemctl $*\" >&3; [ \"$2\" = is-active ] && echo active; }; refresh x; echo returned >&3");
+    assertEquals("systemctl --user is-active plasma-plasmashell.service\nreturned\n", out);
+  }
+  @Test void aPackageIsEditedTypeByType(){
+    for (var shape : List.of("</mime-type><mime-type", "one child per line")){
+      var o1= rig.objective(one, "editor", 1);
+      var o2= rig.objective(two, "editor", 2);
+      rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+      var text= read(pack());
+      Util.write(pack(), shape.startsWith("<") ? text.replace("</mime-type>\n  <mime-type", shape) : text.replace("><", ">\n<"));
+      rig.fa(true).releaseExtensions(familyId, List.of(one));
+      assertEquals(List.of(o2), rig.fa(true).associations(familyId), shape);
+      assertFalse(read(pack()).contains("fassocone"), shape);
+      rig.fa(true).eradicateAll(familyId);
+    }
+  }
+  @Test void theChoiceOfThePersonOfAProgramOfTheFamilyIdForATypeOfAnotherFamilyIdLeavesWithThatExtension(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(list, "[Default Applications]\napplication/x-fassocother.fassoctwo="+entry(o.program())+"\n");
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertEquals("[Default Applications]\n", read(list));
+    Util.write(list, "");
+  }
+  @Test void aReleaseOfAnExtensionTheFamilyIdNeverSetIsBlockedByAChoiceOfThePersonForATypeOfTwoExtensions(){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassoctwo\n50:text/x-pair:*.fassocthree\n");
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.write(home("applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=text/x-pair;\n");
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-pair=userapp-editor-A1B2C3.desktop\n");
+    Err.strCmp("NotAble fassoctest [] [] [fassoctwo]", refused(() -> rig.fa(true).releaseExtensions(familyId, List.of(two))));
+    Util.write(rig.root.resolve("config/mimeapps.list"), "");
+  }
+  @Test void anEntryByHandInASubfolderLosesTheReleasedType(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var hand= home("applications/sub/editor.desktop");
+    Util.write(hand, "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=text/x-fassocone;text/plain;\n");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    Err.strCmp("[###]MimeType=text/plain;\n", read(hand));
+  }
+  @Test void aSubfolderThatCanNotBeReadIsLeftOutOfTheIndex(){
+    var closed= home("applications/closed");
+    Util.ofV(() -> Files.createDirectories(closed));
+    assertTrue(closed.toFile().setReadable(false));
+    try{
+      rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+      assertEquals(1, rig.fa(true).associations(familyId).size());
+    }
+    finally{ closed.toFile().setReadable(true); }
   }
   @Test void theIndexOfProgramsNamesTheEntriesOfSubfoldersAsTheDeskDoes(){
     Util.write(home("applications/sub/x.desktop"), "[Desktop Entry]\nType=Application\nName=x\nExec=x %f\nMimeType=text/x-sub;\n");
