@@ -497,6 +497,16 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     Err.strCmp("[###]MimeType=\n", read(hand));
   }
+  @Test void aReleaseKeepsTheLinesOfThePersonThatHideAProgram(){
+    var o= rig.objective(one, "editor", 1);
+    var list= rig.root.resolve("config/mimeapps.list");
+    var hidden= "[Removed Associations]\ntext/x-fassocone="+entry(o.program())+";\n";
+    Util.write(list, hidden);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(hidden, read(list));
+    Util.write(list, "");
+  }
   @Test void aReleaseWhereTheDeskWouldPickAnEntryOfTheSystemForAProgramOfTheFamilyIdIsNotAble(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());

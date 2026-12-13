@@ -368,6 +368,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Stream<String> entryNames(Map.Entry<FamilyId,List<Item>> family){ return family.getValue().stream().map(i -> entryName(family.getKey(), i.objective().program()));
   }
   private static Optional<String> unchosen(Choice c, Set<String> leaving, Set<String> systemTypes, Set<String> runners, Set<String> deleted){
+    if (!c.names()){ return Optional.of(c.line()); }
     if (leaving.contains(c.key())){ return Optional.empty(); }
     return c.without(systemTypes.contains(c.key()) ? runners : deleted);
   }
