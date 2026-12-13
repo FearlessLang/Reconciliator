@@ -314,7 +314,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var editable= handMade.stream().filter(p -> p.getParent().equals(data("applications"))).toList();
     var exts= current.stream().map(i -> i.objective().extension()).filter(gone).distinct().toList();
     var systemTypes= globs.stream().filter(g -> exts.stream().anyMatch(g::matches)).map(Glob::type).collect(Collectors.toUnmodifiableSet());
-    Predicate<String> leaves= t -> leaving.contains(Util.lower(t)) || systemTypes.contains(Util.lower(t));
+    Predicate<String> system= t -> systemTypes.contains(Util.lower(t)) || !extensionsOf(Util.lower(t), globs).isEmpty() && extensionsOf(Util.lower(t), globs).stream().allMatch(gone);
+    Predicate<String> leaves= t -> leaving.contains(Util.lower(t)) || system.test(t);
     var edits= new LinkedHashMap<Path,byte[]>();
     for (var p : editable){ retyped(p, leaves).ifPresent(b -> edits.put(p, b)); }
     var dropped= new HashSet<>(editable.stream().flatMap(LinuxAssociations::opens).filter(leaves).map(Util::lower).toList());
@@ -322,8 +323,9 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var named= Stream.concat(runners.keySet().stream(), choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)));
     var deleted= named.filter(n -> entryShape.matcher(n).matches() && !entriesLeft.contains(n)).collect(Collectors.toUnmodifiableSet());
     Predicate<String> ours= t -> leaving.contains(t) || named(f, t).anyMatch(gone);
-    Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, systemTypes, runners.keySet(), deleted);
-    choices().stream().filter(c -> systemTypes.contains(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).forEach(c -> dropped.add(c.key()));
+    var off= Stream.concat(runners.keySet().stream(), deleted.stream()).collect(Collectors.toUnmodifiableSet());
+    Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, system, off, deleted);
+    choices().stream().filter(c -> system.test(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).forEach(c -> dropped.add(c.key()));
     edits.putAll(rewritten(unchosen));
     Predicate<String> stuck= t -> dropped.contains(t) && !extensionsOf(t, globs).stream().allMatch(gone) || picked(t, programs, unchosen, editable);
     var blocked= exts.stream().filter(e -> globs.stream().filter(g -> g.matches(e)).map(Glob::type).anyMatch(stuck)).toList();
@@ -361,9 +363,9 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     return Optional.of(Util.utf8(Util.join(Util.lines(entry).stream().map(x -> x.startsWith("MimeType=") ? line : x), "\n", "\n")));
   }
   private static Stream<String> entryNames(Map<FamilyId,List<Item>> families){ return families.entrySet().stream().flatMap(g -> g.getValue().stream().map(i -> entryName(g.getKey(), i.objective().program()))); }
-  private static Optional<String> unchosen(Choice c, Predicate<String> ours, Set<String> systemTypes, Set<String> runners, Set<String> deleted){
+  private static Optional<String> unchosen(Choice c, Predicate<String> ours, Predicate<String> system, Set<String> runners, Set<String> deleted){
     if (ours.test(c.key())){ return Optional.empty(); }
-    return c.without(c.names() && systemTypes.contains(c.key()) ? runners : deleted);
+    return c.without(c.names() && system.test(c.key()) ? runners : deleted);
   }
   private static boolean picked(String type, Set<Path> programs, Function<Choice,Optional<String>> unchosen, List<Path> editable){
     var chosen= choices().stream().filter(c -> c.key().equals(type) && c.names()).map(unchosen).anyMatch(Optional::isPresent);

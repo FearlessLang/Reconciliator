@@ -206,7 +206,7 @@ private static void opened(List<File> files, CountDownLatch arrived){
 
 `releaseExtensions(familyId, extensions)` releases the extensions in the list from the programs of the `FamilyId`.
 Afterwards the desk keeps nothing under the name `FamilyId` only for those extensions; what still serves another extension, such as the launcher of a program, stays.
-`eradicateAll(familyId)` releases every extension of the Objectives that the desk keeps, under any `FamilyId`, for the programs of the `FamilyId`.
+`eradicateAll(familyId)` releases every extension that the desk associates with a program of the `FamilyId`, under any `FamilyId` or by a choice of the person.
 Afterwards the desk keeps nothing under the name `FamilyId`.
 The button "Unregister" of the example calls `eradicateAll`:
 
@@ -221,7 +221,7 @@ On Linux a double click starts the program that opened those files before any `F
 On Windows, when the person had chosen a program by hand before, the desk asks the person which program to start instead.
 On macOS this is to be checked.
 `eradicateAll` ends with no change when the desk keeps nothing under the name `FamilyId`.
-`releaseExtensions` ends with no change when the desk keeps nothing under the name `FamilyId` for an extension of the list, and, under another `FamilyId`, no Objective for an extension of the list and a program of the `FamilyId`.
+`releaseExtensions` ends with no change when the desk keeps nothing under the name `FamilyId` for an extension of the list, and the desk associates no program of the `FamilyId` with an extension of the list, under another `FamilyId` or by a choice of the person.
 The two calls end with NotAble, with no change, in these cases:
 
 - a file or folder that they must change can not be written;

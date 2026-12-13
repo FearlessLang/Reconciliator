@@ -629,8 +629,10 @@ final class StoriesTest{
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void eradicateAllLeavesNothingOfTheFamilyIdFromADirtyDesk(){
-    if (Util.isLinux()){ Util.write(rig.root.resolve("home/applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n"); }
+    var hand= rig.root.resolve("home/applications/userapp-editor-A1B2C3.desktop");
+    if (Util.isLinux()){ Util.write(hand, "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=\n"); }
     var before= rig.snapshot();
+    if (Util.isLinux()){ Util.write(hand, "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n"); }
     for (var i= 1; i < 6; i += 1){
       rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", i)), List.of());
       rig.fa(true).releaseExtensions(familyId, List.of(one));
@@ -669,6 +671,7 @@ final class StoriesTest{
     var expected= rig.snapshot();
     rig.fa(true).eradicateAll(familyId);
     rig.fa(true).eradicateAll(otherFamilyId);
+    if (Util.isLinux()){ Util.write(rig.root.resolve("home/applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n"); }
     for (var i= 4; i < 9; i += 1){
       rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", i)), List.of());
       rig.fa(true).releaseExtensions(familyId, List.of(one));

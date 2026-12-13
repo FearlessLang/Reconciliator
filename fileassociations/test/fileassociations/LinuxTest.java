@@ -272,19 +272,17 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals("[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=text/plain\n", read(plain));
     assertEquals("[Default Applications]\ntext/plain=userapp-editor-A1B2C3.desktop\n", read(config));
     rig.fa(true).eradicateAll(familyId);
-    assertEquals("[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=text/plain;\nNoDisplay=true\n", read(both));
+    assertEquals("[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=\nNoDisplay=true\n", read(both));
     assertTrue(Files.exists(other));
-    assertEquals("[Default Applications]\ntext/plain=userapp-editor-A1B2C3.desktop\n", read(config));
+    assertEquals("[Default Applications]\n", read(config));
   }
-  @Test void anEntryByHandForAnExtensionWithNothingStoredStaysWhenThatExtensionIsReleased(){
+  @Test void anEntryByHandOfAProgramOfTheFamilyIdLosesAnExtensionThatIsReleased(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var hand= home("applications/userapp-editor-A1B2C3.desktop");
     Util.write(hand, "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=text/plain;\n");
-    var refreshes= rig.started.size();
     rig.fa(true).releaseExtensions(familyId, List.of(new Extension("txt")));
-    assertEquals("[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=text/plain;\n", read(hand));
-    assertEquals(refreshes, rig.started.size());
+    assertEquals("[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=\n", read(hand));
     assertEquals(List.of(o), rig.fa(true).associations(familyId));
   }
   @Test void aReleaseThatWouldChangeAnotherExtensionOfTheSameDeskTypeIsNotAble(){
@@ -801,6 +799,29 @@ X-FileAssociations-Picture-fassoctwo=%s
       rig.fa(true).eradicateAll(familyId);
       Util.write(list, "");
     }
+  }
+  @Test void eradicateAllRemovesTheChoiceOfThePersonOfAProgramOfTheFamilyIdForAnotherExtension(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var hand= home("applications/userapp-editor-A1B2C3.desktop");
+    Util.write(hand, "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=text/plain;\n");
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(list, "[Default Applications]\ntext/plain=userapp-editor-A1B2C3.desktop;\n");
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals("[Default Applications]\n", read(list));
+    Err.strCmp("[###]MimeType=\n", read(hand));
+    Util.write(list, "");
+  }
+  @Test void eradicateAllWithATypeOfTheDeskForTwoExtensionsEndsWithDone(){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassocone\n50:text/x-pair:*.fassoctwo\n");
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(list, "[Default Applications]\ntext/x-pair="+entry(o.program())+"\n");
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals("[Default Applications]\n", read(list));
+    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    Util.write(list, "");
   }
   @Test void anEntryNamedAfterTheFamilyIdLeavesWithEradicateAll(){
     var before= rig.snapshot();
