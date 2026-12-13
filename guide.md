@@ -288,4 +288,4 @@ java build/DeployExample.java
 ```
 
 The first command writes `fileassociations.jar`.
-The second writes the folder `out/csv_example`, a program that runs on the machine it was built on with no Java installed; its launcher is in that folder.
+The second writes a program that runs on the machine it was built on with no Java installed: the folder `out/csv_example` on Linux and Windows, the bundle `out/csv_example.app` on macOS; its launcher is inside.

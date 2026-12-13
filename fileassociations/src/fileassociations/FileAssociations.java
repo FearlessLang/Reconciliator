@@ -36,7 +36,7 @@ public record FileAssociations(
   public static final String openedByDesk= "OpenedByDesk";
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg").map(Extension::new).toList();
   static Path lockFile= Util.isLinux() ? Path.of(Optional.ofNullable(System.getenv("XDG_RUNTIME_DIR")).orElseThrow(() -> new Error("Broken Environment")), "fileassociations.lock")
-    : Path.of(System.getProperty("java.io.tmpdir"), "fileassociations.lock");
+    : Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations.lock") : Path.of(System.getProperty("user.home"), "Library", "Caches", "fileassociations.lock");
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
   public FileAssociations{ if (GraphicsEnvironment.isHeadless()){ throw new Error("FileAssociations needs a desk with a screen, and this Java runtime is headless."); } }
@@ -76,8 +76,7 @@ public record FileAssociations(
     distinct(extensions);
     locked(() -> released(familyId, programs(familyId), extensions::contains));
   }
-  public void eradicateAll(FamilyId familyId){ locked(() -> eradicated(familyId)); }
-  private List<Objective> eradicated(FamilyId familyId){ return released(familyId, programs(familyId), _ -> true); }
+  public void eradicateAll(FamilyId familyId){ locked(() -> released(familyId, programs(familyId), _ -> true)); }
   private List<Objective> released(FamilyId familyId, Set<Path> programs, Predicate<Extension> gone){
     var leaving= shared(programs, gone);
     able(familyId, leaving, desk.release(familyId, gone, programs));
