@@ -926,6 +926,27 @@ X-FileAssociations-Picture-fassoctwo=%s
     }
     finally{ closed.toFile().setReadable(true); }
   }
+  @Test void anEntryOfTheHomeHidesTheEntryOfTheSystemWithTheSameName(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var text= "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=text/x-fassocone;\n";
+    Util.write(rig.root.resolve("sys/applications/editor.desktop"), text);
+    Util.write(home("applications/editor.desktop"), text);
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    Err.strCmp("[###]MimeType=\n", read(home("applications/editor.desktop")));
+    Util.ofV(() -> Files.delete(rig.root.resolve("sys/applications/editor.desktop")));
+  }
+  @Test void aChoiceOfAnEntryOfAnotherFamilyIdThatRunsAProgramOfTheFamilyIdLeavesWithTheExtension(){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/csv:*.csv\n50:text/x-fassocone:*.fassocone\n");
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(two, "editor", 2)), List.of());
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(list, "[Added Associations]\ntext/csv="+rig.entry(Rig.otherFamilyId, o.program()).getFileName()+";\n");
+    rig.fa(true).releaseExtensions(familyId, List.of(new Extension("csv")));
+    assertEquals("[Added Associations]\n", read(list));
+    Util.write(list, "");
+  }
   @Test void theIndexOfProgramsNamesTheEntriesOfSubfoldersAsTheDeskDoes(){
     Util.write(home("applications/sub/x.desktop"), "[Desktop Entry]\nType=Application\nName=x\nExec=x %f\nMimeType=text/x-sub;\n");
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());

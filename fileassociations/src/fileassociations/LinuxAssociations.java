@@ -259,7 +259,12 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.pngs(fa, picture, sizes); }
   private static Stream<Path> desktopFiles(Path dir){ return Util.entries(dir).stream().flatMap(p -> Files.isDirectory(p) ? desktopFiles(p) : Stream.of(p).filter(q -> q.getFileName().toString().endsWith(".desktop"))); }
-  static List<Path> openers(String type){ return appDirs().stream().flatMap(LinuxAssociations::desktopFiles).filter(p -> opens(p).map(Util::lower).anyMatch(type::equals)).toList(); }
+  private static Map<String,Path> entries(){
+    var res= new LinkedHashMap<String,Path>();
+    appDirs().forEach(d -> desktopFiles(d).forEach(p -> res.putIfAbsent(d.relativize(p).toString().replace('/', '-'), p)));
+    return res;
+  }
+  static List<Path> openers(String type){ return entries().values().stream().filter(p -> opens(p).map(Util::lower).anyMatch(type::equals)).toList(); }
   static Optional<Path> programOf(List<String> text){ return text.stream().map(programLine::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.unhex(m.group(1))); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return obstacles(commitPlan(f, icons)); }
   private static Obstacles obstacles(Plan plan){
@@ -320,10 +325,11 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       strays.putAll(strays(g, g.equals(f) ? gone : lost::contains));
     }
     var runners= runners(remaining.keySet(), programs);
-    var handMade= appDirs().stream().flatMap(d -> desktopFiles(d).map(p -> Map.entry(d.relativize(p).toString().replace('/', '-'), p))).filter(e -> !familyFile.matcher(e.getKey()).matches() && runs(e.getValue()).filter(programs::contains).isPresent()).toList();
+    var handMade= entries().entrySet().stream().filter(e -> !familyFile.matcher(e.getKey()).matches() && runs(e.getValue()).filter(programs::contains).isPresent()).toList();
     handMade.forEach(e -> runners.putIfAbsent(e.getKey(), runs(e.getValue()).orElseThrow()));
     var editable= handMade.stream().map(Map.Entry::getValue).filter(p -> p.startsWith(data("applications"))).toList();
-    var chosen= Stream.concat(choices().stream().filter(c -> c.names() && c.values().stream().anyMatch(runners::containsKey)).map(Choice::key), editable.stream().flatMap(LinuxAssociations::opens).map(Util::lower));
+    var every= runners(Set.copyOf(new LinuxAssociations().families()), programs).keySet();
+    var chosen= Stream.concat(choices().stream().filter(c -> c.names() && c.values().stream().anyMatch(n -> runners.containsKey(n) || every.contains(n))).map(Choice::key), editable.stream().flatMap(LinuxAssociations::opens).map(Util::lower));
     var exts= Stream.concat(released.stream().map(i -> i.objective().extension()), chosen.flatMap(t -> extensionsOf(t, globs).stream()).filter(gone)).distinct().toList();
     var systemTypes= globs.stream().filter(g -> exts.stream().anyMatch(g::matches)).map(Glob::type).collect(Collectors.toUnmodifiableSet());
     Predicate<String> system= t -> systemTypes.contains(Util.lower(t)) || !extensionsOf(Util.lower(t), globs).isEmpty() && extensionsOf(Util.lower(t), globs).stream().allMatch(gone);
@@ -334,7 +340,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var entriesLeft= Stream.concat(entryNames(remaining), strays.keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString())).collect(Collectors.toUnmodifiableSet());
     var named= Stream.concat(runners.keySet().stream(), choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)));
     var deleted= named.filter(n -> entryShape.matcher(n).matches() && !entriesLeft.contains(n)).collect(Collectors.toUnmodifiableSet());
-    var off= Stream.concat(runners.keySet().stream(), deleted.stream()).collect(Collectors.toUnmodifiableSet());
+    var off= Stream.of(runners.keySet(), every, deleted).flatMap(Set::stream).collect(Collectors.toUnmodifiableSet());
     Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, system, off, deleted);
     choices().stream().filter(c -> c.names() && system.test(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).forEach(c -> dropped.add(c.key()));
     edits.putAll(rewritten(unchosen));
