@@ -20,7 +20,7 @@ final class LockTest{
   @TempDir Path tmp;
   private final Path lockFile= FileAssociations.lockFile;
   @AfterEach void restore(){ FileAssociations.lockFile = lockFile; }
-  static void main(String[] args){
+  public static void main(String[] args){
     var folder= Path.of(args[0]);
     FileAssociations.lockFile = folder.resolve("fileassociations.lock");
     FileAssociations.locked(() -> heldUntilReleased(folder));

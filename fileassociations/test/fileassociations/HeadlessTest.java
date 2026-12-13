@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 final class HeadlessTest{
-  static void main(String[] args){ new FileAssociations(null, null, null, null, null, null, null, null, null); }
+  public static void main(String[] args){ new FileAssociations(null, null, null, null, null, null, null, null, null); }
   @Test void aHeadlessJavaRuntimeCanNotMakeFileAssociations(){
     var java= Path.of(System.getProperty("java.home"), "bin", "java").toString();
     var p= Util.of(new ProcessBuilder(java, "-ea", "-Djava.awt.headless=true", "-cp", System.getProperty("java.class.path"), HeadlessTest.class.getName()).redirectErrorStream(true)::start);
