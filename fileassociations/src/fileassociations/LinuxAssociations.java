@@ -321,7 +321,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var entriesLeft= Stream.concat(entryNames(remaining), strays.keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString())).collect(Collectors.toUnmodifiableSet());
     var named= Stream.concat(runners.keySet().stream(), choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)));
     var deleted= named.filter(n -> entryShape.matcher(n).matches() && !entriesLeft.contains(n)).collect(Collectors.toUnmodifiableSet());
-    Function<Choice,Optional<String>> unchosen= c -> unchosen(c, leaving, systemTypes, runners.keySet(), deleted);
+    Predicate<String> ours= t -> leaving.contains(t) || named(f, t).anyMatch(gone);
+    Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, systemTypes, runners.keySet(), deleted);
     choices().stream().filter(c -> systemTypes.contains(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).forEach(c -> dropped.add(c.key()));
     edits.putAll(rewritten(unchosen));
     Predicate<String> stuck= t -> dropped.contains(t) && !extensionsOf(t, globs).stream().allMatch(gone) || picked(t, programs, unchosen, editable);
@@ -360,10 +361,9 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     return Optional.of(Util.utf8(Util.join(Util.lines(entry).stream().map(x -> x.startsWith("MimeType=") ? line : x), "\n", "\n")));
   }
   private static Stream<String> entryNames(Map<FamilyId,List<Item>> families){ return families.entrySet().stream().flatMap(g -> g.getValue().stream().map(i -> entryName(g.getKey(), i.objective().program()))); }
-  private static Optional<String> unchosen(Choice c, Set<String> leaving, Set<String> systemTypes, Set<String> runners, Set<String> deleted){
-    if (!c.names()){ return Optional.of(c.line()); }
-    if (leaving.contains(c.key())){ return Optional.empty(); }
-    return c.without(systemTypes.contains(c.key()) ? runners : deleted);
+  private static Optional<String> unchosen(Choice c, Predicate<String> ours, Set<String> systemTypes, Set<String> runners, Set<String> deleted){
+    if (ours.test(c.key())){ return Optional.empty(); }
+    return c.without(c.names() && systemTypes.contains(c.key()) ? runners : deleted);
   }
   private static boolean picked(String type, Set<Path> programs, Function<Choice,Optional<String>> unchosen, List<Path> editable){
     var chosen= choices().stream().filter(c -> c.key().equals(type) && c.names()).map(unchosen).anyMatch(Optional::isPresent);
@@ -412,6 +412,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     plan.delete().stream().filter(early).forEach(p -> Util.ofV(() -> Files.delete(p)));
     plan.write().keySet().forEach(p -> Util.ofV(() -> Files.createDirectories(p.getParent())));
     plan.write().forEach((p, b) -> { if (early.test(p)){ Util.write(p, b); } });
+    Util.ofV(() -> Files.createDirectories(data("mime/packages")));
     run.accept(List.of("update-mime-database", data("mime").toString()));
     var theme= data("icons/hicolor");
     if (Files.isDirectory(theme)){ Util.ofV(() -> Files.setLastModifiedTime(theme, FileTime.fromMillis(Math.max(System.currentTimeMillis(), Files.getLastModifiedTime(theme).toMillis() + 1000)))); }

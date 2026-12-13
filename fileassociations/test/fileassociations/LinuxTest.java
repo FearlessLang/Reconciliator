@@ -476,14 +476,13 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     Err.strCmp("[###]MimeType=\n", read(hand));
   }
-  @Test void aReleaseKeepsTheLinesOfThePersonThatHideAProgram(){
+  @Test void aReleaseKeepsTheLinesOfThePersonThatHideAnotherProgram(){
     var o= rig.objective(one, "editor", 1);
     var list= rig.root.resolve("config/mimeapps.list");
-    var hidden= "[Removed Associations]\ntext/x-fassocone="+entry(o.program())+";\n";
-    Util.write(list, hidden);
+    Util.write(list, "[Removed Associations]\ntext/x-fassocone="+entry(o.program())+";other.desktop;\n");
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(hidden, read(list));
+    assertEquals("[Removed Associations]\ntext/x-fassocone=other.desktop;\n", read(list));
     Util.write(list, "");
   }
   @Test void aReleaseWhereTheDeskWouldPickAnEntryOfTheSystemForAProgramOfTheFamilyIdIsNotAble(){
@@ -789,6 +788,25 @@ X-FileAssociations-Picture-fassoctwo=%s
       var icons= Util.tree(home("icons")).stream().filter(Files::isRegularFile).map(p -> p.getFileName().toString()).filter(n -> !n.startsWith("fassoctest_fassocone_")).toList();
       assertEquals(List.of(), icons, icon);
       rig.fa(true).eradicateAll(familyId);
+    }
+  }
+  @Test void aLineOfTheChoicesForATypeOfTheFamilyIdLeavesFromEverySection(){
+    for (var release : List.of(true, false)){
+      var o= rig.objective(two, "editor", 1);
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      var list= rig.root.resolve("config/mimeapps.list");
+      Util.write(list, "[Removed Associations]\napplication/x-fassoctest.fassoctwo="+entry(o.program())+";\ntext/plain="+entry(o.program())+";other.desktop;\n");
+      if (release){ rig.fa(true).releaseExtensions(familyId, List.of(two)); }
+      else{ rig.fa(true).eradicateAll(familyId); }
+      assertEquals("[Removed Associations]\ntext/plain=other.desktop;\n", read(list), "removed, release "+release);
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassoctwo=viewer.desktop\n");
+      Util.ofV(() -> Files.delete(pack()));
+      if (release){ rig.fa(true).releaseExtensions(familyId, List.of(two)); }
+      else{ rig.fa(true).eradicateAll(familyId); }
+      assertEquals("[Default Applications]\n", read(list), "default, release "+release);
+      rig.fa(true).eradicateAll(familyId);
+      Util.write(list, "");
     }
   }
   @Test void anEntryWithANameOfTheLibraryLeavesWithEradicateAll(){
