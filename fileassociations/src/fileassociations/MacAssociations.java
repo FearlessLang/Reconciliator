@@ -38,7 +38,7 @@ final class MacAssociations implements Desk{
   private static final int cfUtf8= 0x08000100;
   private static final Path nowhere= Path.of("/");
   public List<Objective> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().objective().program())) && holds(e.getValue())).map(e -> e.getValue().objective()).toList(); }
-  private static boolean holds(Item i){ return holder.apply(i.objective().extension().name()).stream().flatMap(h -> items(h).stream()).map(Item::objective).anyMatch(i.objective()::equals); }
+  private static boolean holds(Item i){ return holder.apply(i.objective().extension().name()).stream().flatMap(h -> items(h).stream()).anyMatch(x -> x.type().equalsIgnoreCase(i.type()) && x.objective().program().equals(i.objective().program()) && x.objective().picture().equals(i.objective().picture())); }
   public byte[] icon(FamilyId f, Objective o){
     var e= Util.one(held(f).values().stream().filter(x -> x.getValue().objective().equals(o)));
     return Util.content(e.getKey().resolve("Contents/Resources").resolve(e.getValue().iconName()));
@@ -140,6 +140,7 @@ final class MacAssociations implements Desk{
   public Obstacles eradicate(FamilyId f, Set<Path> programs){ return release(f, _ -> true, programs, true); }
   private Obstacles release(FamilyId f, Predicate<Extension> gone, Set<Path> programs, boolean everything){
     var remaining= remaining(f, gone, programs);
+    if (!handlersShaped(storedHandlers())){ return new Obstacles(List.of(), leaving(remaining).stream().map(i -> i.objective().extension()).distinct().toList()); }
     Predicate<String> released= t -> everything || releasedType(f, gone, Util.lower(t));
     var all= handlersCopy();
     var saved= handlers(read(previous(f)));
