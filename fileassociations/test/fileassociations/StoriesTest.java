@@ -164,15 +164,28 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    for (var o : List.of(o1, o2)){
-      if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+familyId.name()+"."+o.extension().name()+"\\shell\\open\\command", "", "not a program")); continue; }
-      var e= Rig.isMac() ? MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o.program());
-      var program= Rig.isMac() ? "program .*" : "X-FileAssociations-Program=.*";
-      Util.write(e, Util.of(() -> Files.readString(e)).replaceFirst(program, Rig.isMac() ? "program 41" : "X-FileAssociations-Program=41"));
-    }
+    List.of(o1, o2).forEach(this::unreadable);
     assertEquals(List.of(), rig.fa(true).associations(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
+  }
+  private void unreadable(Objective o){
+    if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+familyId.name()+"."+o.extension().name()+"\\shell\\open\\command", "", "not a program")); return; }
+    var e= Rig.isMac() ? MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o.program());
+    var program= Rig.isMac() ? "program .*" : "X-FileAssociations-Program=.*";
+    Util.write(e, Util.of(() -> Files.readString(e)).replaceFirst(program, Rig.isMac() ? "program 41" : "X-FileAssociations-Program=41"));
+  }
+  @Test void storedDataOfTheFamilyIdThatCanNotBeReadLeavesWithTheReleaseOfItsExtension(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
+    var expected= rig.snapshot();
+    rig.fa(true).eradicateAll(familyId);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    unreadable(o1);
+    assertEquals(List.of(o2), rig.fa(true).associations(familyId));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(expected, rig.snapshot());
   }
   @Test void storedDataEditedByHandEndsNoCallWithAnError(){
     if (Util.isWindows()){ fail("check on Windows: the stored program of an Objective of F changed by hand to the program of another Objective; then associations, setExtensions and eradicateAll end with no error and eradicateAll gives back the desk"); }
@@ -213,7 +226,7 @@ final class StoriesTest{
     assertEquals(List.of(o), rig.fa(true).associations(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
-    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); return; }
+    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
     fail("check on macOS: after the release, a double click on a file .fassocone makes the desk ask which program to start; write here what this test can check of that");
   }
   @Test void aChoiceOfThePersonComesBackOnLinuxAndIsGoneElsewhereAfterEradicateAll(){
@@ -222,7 +235,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).eradicateAll(familyId);
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
-    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); return; }
+    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
     fail("check on macOS: after eradicateAll, a double click on a file .fassocone makes the desk ask which program to start; write here what this test can check of that");
   }
   @Test void anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease(){
@@ -383,19 +396,14 @@ final class StoriesTest{
     try{
       assertFalse(Files.isWritable(locked), "This test needs a user that the permission denies: run the tests as a normal user, not as root.");
       var e= assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one)));
-      assertEquals("NotAble fassoctest [fassocone] ["+locked+"] []", e.getMessage());
+      Err.strCmp("NotAble fassoctest [fassocone] [[###]"+locked+"[###]] []", e.getMessage());
     }
     finally{ locked.toFile().setWritable(true); }
     assertEquals(before, rig.snapshot());
     assertEquals(List.of(o), rig.fa(true).associations(familyId));
   }
   private Path readOnlyPlace(){
-    if (Util.isWindows()){
-      var p= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassocother_0000000000000000.ico");
-      Util.write(p, "x");
-      return p;
-    }
-    var p= Rig.isMac() ? Rig.macOwn() : rig.root.resolve("home/applications");
+    var p= Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations") : Rig.isMac() ? Rig.macOwn() : rig.root.resolve("home/applications");
     Util.ofV(() -> Files.createDirectories(p));
     return p;
   }
@@ -424,7 +432,6 @@ final class StoriesTest{
     var refreshes= refreshes();
     var place= readOnlyPlace();
     Rig.withReadOnly(place, () -> rig.fa(true).setExtensions(familyId, List.of(o), List.of()));
-    if (Util.isWindows()){ Util.ofV(() -> Files.delete(place)); }
     assertEquals(refreshes, refreshes());
   }
   private void released(){
@@ -435,7 +442,6 @@ final class StoriesTest{
     var place= readOnlyPlace();
     var before= rig.snapshot();
     Rig.withReadOnly(place, this::released);
-    if (Util.isWindows()){ Util.ofV(() -> Files.delete(place)); }
     assertEquals(before, rig.snapshot());
     assertEquals(0, refreshes());
   }
@@ -540,10 +546,9 @@ final class StoriesTest{
     assertEquals(List.of(o), rig.fa(true).associations(familyId));
     rig.fa(true).eradicateAll(familyId);
     var o2= rig.objective(one, "editor", 2);
-    rig.fa(_ -> o2.program().toFile().setExecutable(false)).setExtensions(familyId, List.of(), List.of(o2));
+    rig.fa(_ -> deleted(o2.program())).setExtensions(familyId, List.of(), List.of(o2));
     assertEquals(List.of(o2), rig.fa(true).associations(familyId));
     rig.fa(true).eradicateAll(familyId);
-    assertTrue(o2.program().toFile().setExecutable(true));
   }
   private static boolean deleted(Path file){
     Util.ofV(() -> Files.delete(file));

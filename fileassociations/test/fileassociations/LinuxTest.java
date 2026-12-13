@@ -434,7 +434,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertTrue(Files.isSymbolicLink(list));
     assertEquals("[Default Applications]\ntext/plain=viewer.desktop\n", read(target));
   }
-  @Test void aDeclarationWithoutIconOrWeightIsNotInEffectAndLeavesWithTheRelease(){
+  @Test void aDeclarationWithoutIconOrWeightIsNotInEffectAndLeavesWithEradicateAll(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
@@ -495,7 +495,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     Util.write(rig.root.resolve("config/mimeapps.list"), "");
     Util.ofV(() -> Files.delete(rig.root.resolve("sys/applications/editor.desktop")));
   }
-  @Test void anEntryOfTheLibraryWithDataThatCanNotBeReadIsNotInEffectAndLeavesWithTheRelease(){
+  @Test void anEntryOfTheFamilyIdWithDataThatCanNotBeReadIsNotInEffectAndLeavesWithEradicateAll(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     var o3= rig.objective(three, "third", 3);
@@ -683,7 +683,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 2)), List.of());
     assertEquals(later.toMillis() + 1000, Util.of(() -> Files.getLastModifiedTime(theme)).toMillis());
   }
-  @Test void aPictureOfAnEntryWithoutItsTypeInThePackageEndsTheObjectiveAndLeavesWithTheRelease(){
+  @Test void aPictureOfAnEntryWithoutItsTypeInThePackageEndsTheObjectiveAndLeavesWithEradicateAll(){
     var o= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());

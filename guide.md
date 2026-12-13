@@ -21,9 +21,9 @@ After a calling program has set the extension `csv`:
 - a file whose name ends with `.CSV` or `.Csv` shows the same icon;
 - a double click on a file whose name ends with `.csv`, `.CSV` or `.Csv` starts the program that the calling program chose.
 
-After the calling program has released `csv`, the files show the icon they had before; "Releasing" says which program a double click starts then.
+After the calling program has released `csv`, the files show the icon they had before where the desk gives the earlier association back: on Linux; on Windows only when the person had not chosen a program by hand, since the release deletes that choice; on macOS this is to be checked. "Releasing" says which program a double click starts then.
 
-The desk asks the person no question about these changes, except on Windows after a release, see "Releasing"; on macOS this is to be checked.
+The desk asks the person no question about these changes, except on Windows after a release when the person had chosen a program by hand, see "Releasing"; whether Windows asks the first time a file is opened is to be checked; on macOS this is to be checked.
 The library asks the person through the calling program, at most once for each call; see "The question".
 
 ## Adding the library to a calling program
@@ -139,9 +139,8 @@ On Linux a later release of that extension by F2 does not give the extension bac
 When F2 sets exactly the Objective that the desk keeps for F1, the desk keeps it for both.
 
 On macOS one setting can cover several extensions, for example `jpg` and `jpeg`.
-There a call that sets only one of these extensions ends with NotAble; a call that sets all of these extensions to the same program and the same picture works.
-On Linux a call can set one of them alone.
-On Windows this is to be checked.
+There a call that sets only one of these extensions ends with NotAble, unless the other extensions of that setting already start the same program with the same picture; a call that sets all of these extensions to the same program and the same picture works.
+On Linux and on Windows a call can set one of them alone: on Windows each extension has a setting of its own.
 
 ## Pictures
 
@@ -236,10 +235,16 @@ A call that is not a change does not change the screen.
 |---|---|
 | Linux with GNOME Files (GNOME, Ubuntu, Files on Hyprland) or Caja (MATE) | The open windows of the file manager show nothing for a moment, then draw their icons again; they do not close. With GNOME Files 46 each window keeps its place in the folder and its selection; with other versions and with Caja each window shows the top of the folder with no file selected. With Caja, the icons of the desktop also disappear for a moment and then come back. |
 | Linux with Pantheon | The open windows of the file manager show nothing for a moment, then show a placeholder in place of each icon for a moment, then draw their icons again; they do not close. |
-| Linux with Thunar (Xfce, Sway, i3), Nemo (Cinnamon), PCManFM-Qt (LXQt) or COSMIC Files | The file manager quits through its own command to quit (COSMIC Files has no command to quit: it ends at once), then starts again, and each folder that was open opens again, in a window or in a tab. A copy, move or delete that the file manager runs when it quits stops, and a partial file stays; with COSMIC Files, files can also be lost. When a copy of Thunar waits for an answer of the person, Thunar quits only after the person answers, and that copy does not finish: the file keeps its earlier content and a hidden partial file stays. When a copy of Nemo waits for an answer of the person, Nemo closes its windows, or nemo-desktop removes the icons of the desktop, and the question stays alone on the screen. PCManFM-Qt closes the question and stops the copy. A folder does not open again when it is the home folder, a folder of the side pane (Desktop, Documents, Downloads, Music, Pictures, Videos, Templates, Public, the bookmarks, the roots of mounted removable volumes), a hidden folder, a folder that the person does not own, the Trash, or a folder that holds another folder that was open, directly or inside other folders; no folder opens again when the side pane of the file manager shows a tree of folders. A window may open at another position. With Nemo, PCManFM-Qt and COSMIC Files, the icons of the desktop disappear for up to about 2 seconds and then come back. With PCManFM-Qt, the whole screen goes black for a moment. With Xfce the icons on the desktop change in place. |
+| Linux with Thunar (Xfce, Sway, i3), Nemo (Cinnamon), PCManFM-Qt (LXQt) or COSMIC Files | The file manager quits through its own command to quit (COSMIC Files has no command to quit: it ends at once), then starts again, and each folder that was open opens again, in a window or in a tab. A copy that Thunar, Nemo or PCManFM-Qt runs when it quits stops; a copy, move or delete that COSMIC Files runs stops, and files can be lost. When a copy of Thunar waits for an answer of the person, Thunar quits only after the person answers, and that copy does not finish: the file keeps its earlier content and a hidden partial file stays. When a copy of Nemo waits for an answer of the person, Nemo closes its windows, or nemo-desktop removes the icons of the desktop, and the question stays alone on the screen. PCManFM-Qt closes the question and stops the copy. A folder does not open again when it is the home folder, a folder of the side pane (Desktop, Documents, Downloads, Music, Pictures, Videos, Templates, Public, the bookmarks, the roots of mounted removable volumes), a hidden folder, a folder that the person does not own, the Trash, or a folder that holds another folder that was open, directly or inside other folders; no folder opens again when the side pane of the file manager shows a tree of folders. A window may open at another position. With Nemo, PCManFM-Qt and COSMIC Files, the icons of the desktop disappear for up to about 2 seconds and then come back. With PCManFM-Qt, the whole screen goes black for a moment. With Xfce the icons on the desktop change in place. |
 | Linux with KDE Plasma 5 or 6 | The picture of the desktop, the panels and the icons of the desktop disappear for a few seconds and then come back. With Plasma 6, a copy onto the desktop goes on for up to about 30 seconds, then stops, and its partial file is deleted. When a copy waits for an answer of the person, the question closes and the copy stops. The open windows of Dolphin draw their icons again without closing. The menu of programs marks no program of the change as new: the programs that the library sets are not in that menu. |
 | Windows | To be checked: the icons on the desktop and in the open windows of the file manager are drawn again, and the screen flickers while they are. |
 | macOS | To be checked: the icons in the open windows of the Finder are drawn again, and the screen flickers while they are. |
+
+Bugs of other programs break some of these promises on some desks:
+
+- KDE Frameworks 5.103 (Plasma 5.27.5): a plasmashell that starts can rebuild the database of programs of KDE while a program is added; then a double click on a file of that type asks the person which program to start, until a later change of the folders of programs. Two calls a few seconds apart can meet this, since the refresh starts plasmashell again.
+- GNOME Files 48.3: after a refresh, hidden files can show for about 1.5 seconds, and a Ctrl+H that the person presses then is lost.
+- GTK 3.24 and GTK 4.14: an open window to pick a file keeps the earlier icon until the person opens another folder in that window, or closes that window and opens it again.
 
 The seconds until the screen shows the new icons, measured after the first `setExtensions` of an extension and after a change of its picture:
 
