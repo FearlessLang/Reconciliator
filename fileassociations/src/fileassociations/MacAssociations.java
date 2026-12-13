@@ -114,8 +114,10 @@ final class MacAssociations implements Desk{
     var res= losing(f, i -> gone.test(i.objective().extension()) && programs.contains(i.objective().program()));
     var whole= whole(f, gone);
     for (var b : bundles(f)){
-      var rest= items(b).stream().filter(i -> !gone.test(i.objective().extension())).toList();
-      if (whole || named(b).anyMatch(gone)){ res.put(b, rest); }
+      var items= items(b);
+      var rest= items.stream().filter(i -> !gone.test(i.objective().extension())).toList();
+      var kept= items.isEmpty() && named(b).anyMatch(gone.negate());
+      if (whole || named(b).anyMatch(gone) && !kept){ res.put(b, rest); }
     }
     return res;
   }
@@ -136,12 +138,14 @@ final class MacAssociations implements Desk{
   }
   public Obstacles release(FamilyId f, Predicate<Extension> gone, Set<Path> programs){
     var remaining= remaining(f, gone, programs);
-    var whole= whole(f, gone);
-    var handled= whole && (Files.exists(previous(f)) || roleIn(handlersCopy(), f));
+    Predicate<String> released= t -> releasedType(f, gone, Util.lower(t));
+    var all= handlersCopy();
+    var saved= handlers(read(previous(f)));
+    var handled= LongStream.range(0, count(all)).anyMatch(i -> role(all, i).filter(r -> roleOf(f, r)).isPresent() && type(all, i).filter(released).isPresent()) || LongStream.range(0, count(saved)).anyMatch(i -> type(saved, i).filter(released).isPresent());
     if (remaining.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
     var leaving= leaving(remaining);
     var res= releaseObstacles(f, remaining, leaving);
-    if (res.none()){ released(f, remaining, leaving, whole); }
+    if (res.none()){ released(f, remaining, leaving, released); }
     return res;
   }
   private static Item fresh(FamilyId f, Objective o, byte[] icns){ return new Item(o, systemType(o.extension()).map(SystemType::type).orElse(identifiers(f)+o.extension().name()), Util.hash(icns)+".icns"); }
@@ -159,14 +163,14 @@ final class MacAssociations implements Desk{
     fresh.forEach(i -> handlers.put(i.type(), identifier(bundle(f, i.objective().program()))));
     choose(f, handlers);
   }
-  private void released(FamilyId f, Map<Path,List<Item>> remaining, List<Item> leaving, boolean whole){
+  private void released(FamilyId f, Map<Path,List<Item>> remaining, List<Item> leaving, Predicate<String> released){
     var saved= handlers(read(previous(f)));
-    var savedTypes= whole ? LongStream.range(0, count(saved)).boxed().flatMap(i -> type(saved, i).stream()) : Stream.<String>empty();
+    var savedTypes= LongStream.range(0, count(saved)).boxed().flatMap(i -> type(saved, i).stream()).filter(released);
     var types= Stream.concat(leaving.stream().map(Item::type), savedTypes).map(Util::lower).collect(Collectors.toUnmodifiableSet());
     var roles= remaining.keySet().stream().map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
     var emptied= remaining.keySet().stream().filter(b -> remaining.get(b).isEmpty()).map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
     remaining.forEach((b, rest) -> bundled(familyOf(b), b, rest, Map.of()));
-    restored(f, types, roles, emptied, whole);
+    restored(f, types, roles, emptied, released);
     if (Files.isDirectory(own()) && Util.entries(own()).isEmpty()){ Util.ofV(() -> Files.delete(own())); }
     Util.req(reload);
   }
@@ -283,9 +287,9 @@ final class MacAssociations implements Desk{
     call("CFDictionarySetValue", null, res, cfString("LSHandlerRoleAll"), cfString(identifier));
     return res;
   }
-  private static void restored(FamilyId f, Set<String> types, Set<String> roles, Set<String> emptied, boolean whole){
+  private static void restored(FamilyId f, Set<String> types, Set<String> roles, Set<String> emptied, Predicate<String> released){
     var all= handlersCopy();
-    var named= LongStream.range(0, count(all)).boxed().filter(i -> whole && role(all, i).filter(r -> roleOf(f, r)).isPresent() || leaves(all, i, types, roles, emptied)).toList();
+    var named= LongStream.range(0, count(all)).boxed().filter(i -> role(all, i).filter(r -> roleOf(f, r)).isPresent() && type(all, i).filter(released).isPresent() || leaves(all, i, types, roles, emptied)).toList();
     var removed= named.stream().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
     named.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
     var saved= read(previous(f));
@@ -304,7 +308,10 @@ final class MacAssociations implements Desk{
     var role= role(all, i).filter(roles::contains);
     return role.isPresent() && (emptied.contains(role.get()) || typeIn(all, i, types));
   }
-  private static boolean roleIn(MemorySegment all, FamilyId f){ return LongStream.range(0, count(all)).anyMatch(i -> role(all, i).filter(r -> roleOf(f, r)).isPresent()); }
+  private static boolean releasedType(FamilyId f, Predicate<Extension> gone, String type){
+    var own= type.startsWith(identifiers(f)) && Extension.read(type.substring(identifiers(f).length())).filter(gone).isPresent();
+    return own || tags.apply(type).stream().flatMap(x -> Extension.read(x).stream()).anyMatch(gone);
+  }
   private static boolean roleOf(FamilyId f, String role){ return role.matches(f.name()+"[.][0-9a-f]{16}"); }
   private static long count(MemorySegment array){ return call("CFArrayGetCount", ValueLayout.JAVA_LONG, array); }
   private static Optional<String> type(MemorySegment array, long i){ return field(array, i, "LSHandlerContentType"); }
