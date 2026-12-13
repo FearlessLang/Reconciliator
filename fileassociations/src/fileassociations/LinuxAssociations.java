@@ -295,8 +295,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var leaving= departing(remaining);
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension()), o -> entryName(f, o.program())));
     var edits= rewritten(c -> chosenLine(c, leaving, entries));
-    var foreign= Files.exists(packageFile(f)) && !ownPackage(f, packageFile(f));
-    var blocked= exts.stream().filter(e -> foreign || globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(e))).toList();
+    var blocked= exts.stream().filter(e -> globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(e))).toList();
     return plan(remaining, iconFiles, edits, blocked);
   }
   private static Optional<String> chosenLine(Choice c, Set<String> leaving, Map<String,String> entries){
@@ -311,7 +310,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var leaving= Stream.concat(departing(remaining).stream(), declaredTypes(f).keySet().stream().filter(gone).map(e -> typeOf(f, e))).collect(Collectors.toUnmodifiableSet());
     var strays= strays(f, gone);
     var runners= runners(f, remaining.keySet(), programs);
-    var handMade= appDirs().stream().flatMap(d -> listed(d, ".desktop").stream()).filter(p -> !marked(p) && runs(p).filter(programs::contains).isPresent()).toList();
+    var handMade= appDirs().stream().flatMap(d -> listed(d, ".desktop").stream()).filter(p -> !familyFile.matcher(p.getFileName().toString()).matches() && runs(p).filter(programs::contains).isPresent()).toList();
     handMade.forEach(p -> runners.putIfAbsent(p.getFileName().toString(), runs(p).orElseThrow()));
     var editable= handMade.stream().filter(p -> p.getParent().equals(data("applications"))).toList();
     var exts= current.stream().map(i -> i.objective().extension()).filter(gone).distinct().toList();
@@ -332,16 +331,15 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   private static Map<Path,byte[]> strays(FamilyId f, Predicate<Extension> gone){
     var res= new LinkedHashMap<Path,byte[]>();
-    var stays= declaredTypes(f).keySet().stream().filter(gone.negate()).toList();
+    var stays= Stream.concat(Stream.of(packageFile(f)), entryFiles(f).stream()).flatMap(p -> bytes(p).stream()).flatMap(l -> named(f, l)).filter(gone.negate()).distinct().toList();
     if (stays.isEmpty()){ return res; }
-    Predicate<String> leaves= t -> Util.lower(t).startsWith(typesOf(f)) && Extension.read(Util.lower(t).substring(typesOf(f).length())).filter(gone).isPresent();
-    res.put(packageFile(f), Util.utf8(Util.join(Util.lines(packageFile(f)).stream().filter(l -> declaredExtension(f, l).filter(gone).isEmpty()).map(l -> l+"\n"), "", "")));
+    res.put(packageFile(f), latin(Util.join(bytes(packageFile(f)).stream().filter(l -> named(f, l).noneMatch(gone)).map(l -> l+"\n"), "", "")));
     for (var e : entryFiles(f)){
-      var types= opens(e).toList();
-      if (!types.isEmpty() && types.stream().allMatch(leaves)){ continue; }
-      var lines= Util.lines(e).stream().filter(l -> pictureLine.matcher(l).results().flatMap(m -> Extension.read(m.group(1)).stream()).noneMatch(gone));
-      var text= lines.map(l -> l.startsWith("MimeType=") ? "MimeType="+Util.join(types.stream().filter(leaves.negate()).map(t -> t+";"), "", "") : l).toList();
-      res.put(e, text.isEmpty() ? Util.content(e) : Util.utf8(Util.join(text, "\n", "\n")));
+      var lines= bytes(e);
+      var names= lines.stream().flatMap(l -> named(f, l)).toList();
+      if (!names.isEmpty() && names.stream().allMatch(gone)){ continue; }
+      var text= lines.stream().filter(l -> l.startsWith("MimeType=") || named(f, l).noneMatch(gone)).map(l -> l.startsWith("MimeType=") ? "MimeType="+Util.join(split(l.substring("MimeType=".length())).filter(t -> named(f, t).noneMatch(gone)).map(t -> t+";"), "", "") : l).toList();
+      res.put(e, latin(Util.join(text, "\n", "\n")));
       var l= own().resolve(e.getFileName().toString().replace(".desktop", ""));
       res.put(l, Util.content(l));
     }
@@ -478,29 +476,32 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Item item(Objective o, String line){ return new Item(o, Util.one(typeAttribute.matcher(line).results()).group(1), iconAttribute.matcher(line).results().map(r -> r.group(1)).findFirst().orElse(""), line); }
   private static Map<Extension,String> declaredTypes(FamilyId f){
     var res= new LinkedHashMap<Extension,String>();
-    for (var l : ownPackage(f, packageFile(f)) ? Util.lines(packageFile(f)) : List.<String>of()){
+    for (var l : Util.lines(packageFile(f))){
       declaredExtension(f, l).ifPresent(e -> res.put(e, l));
     }
     return res;
   }
+  private static Stream<Extension> named(FamilyId f, String line){
+    var types= Pattern.compile("(?i)"+Pattern.quote(typesOf(f))+"([a-z0-9]+)").matcher(line).results().map(r -> r.group(1));
+    var pictures= pictureLine.matcher(line).results().map(r -> r.group(1));
+    return Stream.concat(types, pictures).flatMap(n -> Extension.read(n).stream());
+  }
+  private static List<String> bytes(Path file){ return new String(Util.content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
+  private static byte[] latin(String text){ return text.getBytes(StandardCharsets.ISO_8859_1); }
   private static Optional<Extension> declaredExtension(FamilyId f, String line){
     return typeAttribute.matcher(line).results().map(r -> Util.lower(r.group(1))).filter(t -> t.startsWith(typesOf(f))).flatMap(t -> Extension.read(t.substring(typesOf(f).length())).stream()).findFirst();
   }
   private static int weightOf(String line){ return weightAttribute.matcher(line).results().map(r -> Integer.parseInt(r.group(1))).findFirst().orElse(0); }
-  private static boolean ownPackage(FamilyId f, Path pack){
-    var types= typeAttribute.matcher(Util.join(Util.lines(pack), "\n", "")).results().map(r -> Util.lower(r.group(1))).toList();
-    return !types.isEmpty() && types.stream().allMatch(t -> t.startsWith(typesOf(f)));
-  }
   static boolean marked(Path entry){ return new String(Util.content(entry), StandardCharsets.ISO_8859_1).lines().anyMatch(l -> l.startsWith(programKey)); }
   private static List<Path> entryFiles(FamilyId f){
-    return listed(data("applications"), ".desktop").stream().filter(p -> entryOf(f, p.getFileName().toString()) && marked(p)).toList();
+    return listed(data("applications"), ".desktop").stream().filter(p -> entryOf(f, p.getFileName().toString())).toList();
   }
   private static boolean entryOf(FamilyId f, String name){ return name.matches(library+"_"+f.name()+"_[0-9a-f]{16}[.]desktop"); }
   private static List<Path> filesOf(FamilyId f){
     var start= library+"_"+f.name()+"_";
     var icons= sizes.stream().flatMap(s -> listed(iconFile(s, "x").getParent(), ".png").stream()).filter(p -> p.getFileName().toString().startsWith(start));
     var launchers= listed(own(), "").stream().filter(p -> p.getFileName().toString().startsWith(start));
-    return Stream.of(Stream.of(packageFile(f)).filter(p -> ownPackage(f, p)), entryFiles(f).stream(), icons, launchers).flatMap(s -> s).toList();
+    return Stream.of(Stream.of(packageFile(f)).filter(Files::exists), entryFiles(f).stream(), icons, launchers).flatMap(s -> s).toList();
   }
   static List<Glob> allGlobs(){
     var res= new ArrayList<Glob>();
@@ -534,7 +535,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     recorded(dataHome().relativize(dir).toString());
   }
   private static void tidy(){
-    if (listed(data("applications"), ".desktop").stream().anyMatch(LinuxAssociations::marked) || !new LinuxAssociations().families().isEmpty()){ return; }
+    if (!new LinuxAssociations().families().isEmpty()){ return; }
     var mime= data("mime");
     var made= made();
     if (made.contains("database") && Util.entries(mime.resolve("packages")).isEmpty()){ generated.forEach(n -> Util.ofV(() -> Files.deleteIfExists(mime.resolve(n)))); }

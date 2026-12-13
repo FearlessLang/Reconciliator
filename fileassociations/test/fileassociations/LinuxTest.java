@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -714,11 +715,11 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Files.exists(e));
   }
-  @Test void aPackageWithoutTypesIsNotOfTheLibrary(){
+  @Test void aPackageWithoutTypesIsReplacedBySetExtensions(){
     Util.write(pack(), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"/>\n");
-    var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of())));
-    assertEquals(before, rig.snapshot());
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(o), rig.fa(true).associations(familyId));
   }
   @Test void aFolderOfDataWithAPercentSignThatDidNotExistStaysAfterTheLastFamilyIdLeft(){
     var data= rig.root.resolve("new/da%ta");
@@ -782,12 +783,39 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals(List.of(), rig.fa(true).associations(familyId));
     Util.ofV(() -> Files.delete(system));
   }
-  @Test void anEntryWithANameOfTheLibraryButWithoutItsMarkStays(){
+  @Test void anEmptyPackageOfTheFamilyIdIsDamagedDataOfTheLibrary(){ damagedPart(false, _ -> ""); }
+  @Test void aPackageOfTheFamilyIdWithNoTypeIsDamagedDataOfTheLibrary(){ damagedPart(false, _ -> "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n</mime-info>\n"); }
+  @Test void aPackageOfTheFamilyIdWithAByteThatIsNotUtf8IsDamagedDataOfTheLibrary(){ damagedPart(false, t -> t+"\u00ff"); }
+  @Test void anEntryOfTheFamilyIdWithoutTheLineOfItsProgramIsDamagedDataOfTheLibrary(){ damagedPart(true, t -> t.replaceFirst("X-FileAssociations-Program=.*\n", "")); }
+  @Test void anEntryOfTheFamilyIdWithAByteThatIsNotUtf8IsDamagedDataOfTheLibrary(){ damagedPart(true, t -> t+"\u00ff"); }
+  @Test void anEntryWithANameOfTheLibraryLeavesWithEradicateAll(){
+    var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    var foreign= home("applications/fileassociations_fassoctest_0123456789abcdef.desktop");
-    Util.write(foreign, "[Desktop Entry]\nType=Application\nName=foreign\nExec=foreign %f\n");
+    Util.write(home("applications/fileassociations_fassoctest_0123456789abcdef.desktop"), "[Desktop Entry]\nType=Application\nName=other\nExec=other %f\n");
     rig.fa(true).eradicateAll(familyId);
-    assertTrue(Files.exists(foreign));
+    assertEquals(before, rig.snapshot());
+  }
+  private void damagedPart(boolean entry, java.util.function.UnaryOperator<String> damage){
+    var before= rig.snapshot();
+    for (var release : List.of(true, false)){
+      var o1= rig.objective(one, "editor", 1);
+      var o2= rig.objective(two, "editor", 2);
+      rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+      var damaged= entry ? home("applications/"+entry(o1.program())) : pack();
+      Util.write(damaged, damage.apply(new String(Util.content(damaged), StandardCharsets.ISO_8859_1)).getBytes(StandardCharsets.ISO_8859_1));
+      if (!release){
+        rig.fa(true).eradicateAll(familyId);
+        assertEquals(before, rig.snapshot(), "eradicateAll");
+        continue;
+      }
+      rig.fa(true).releaseExtensions(familyId, List.of(one));
+      var left= rig.snapshot().lines().filter(l -> l.contains("fileassociations_fassoctest")).toList();
+      assertEquals(List.of(), left.stream().filter(l -> l.contains("fassocone")).toList(), "releaseExtensions");
+      var text= new String(Util.content(home("applications/"+entry(o1.program()))), StandardCharsets.ISO_8859_1);
+      assertTrue(text.contains("fassoctwo") && !text.contains("fassocone"), text);
+      assertFalse(new String(Util.content(pack()), StandardCharsets.ISO_8859_1).contains("fassocone"));
+      rig.fa(true).eradicateAll(familyId);
+    }
   }
   @Test void theRefreshIsStillTheLatestAfterItEndedAProgramAndReadItsSidePane(){
     var functions= LinuxAssociations.refreshScript.substring(LinuxAssociations.refreshScript.indexOf('\n') + 1, LinuxAssociations.refreshScript.indexOf("\nqueue="));

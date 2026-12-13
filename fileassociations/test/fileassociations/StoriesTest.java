@@ -463,17 +463,22 @@ final class StoriesTest{
     catch (InterruptedException e){ throw new AssertionError(e); }
     return !t.isAlive();
   }
-  @Test void aFileWithANameOfTheLibraryButWithoutItsMarkIsNotAbleAndIsNeverTouched(){
+  @Test void aFileWithANameOfTheLibraryButWithoutItsMarkIsDamagedDataOfTheLibrary(){
     var o= rig.objective(one, "editor", 1);
+    if (Util.isLinux()){ Util.ofV(() -> Files.createDirectories(rig.root.resolve("home/mime/packages"))); }
+    var before= rig.snapshot();
     if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "", "foreign")); }
     if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fileassociations_fassoctest_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Info.plist"), "foreign"); }
     if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fileassociations_fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
-    var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", refused(rig.fa(true), List.of(), List.of(o)));
-    rig.fa(true).releaseExtensions(familyId, List.of(one));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
-    assertEquals(List.of(), rig.asked);
+    if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "", "foreign")); }
+    if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fileassociations_fassoctest_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Info.plist"), "foreign"); }
+    if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fileassociations_fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
+    rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
+    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(before, rig.snapshot());
   }
   @Test void eachChangeRefreshesTheDesk(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
