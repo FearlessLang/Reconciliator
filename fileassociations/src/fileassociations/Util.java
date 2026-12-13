@@ -13,6 +13,7 @@ import java.net.URI;
 import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
@@ -57,7 +58,7 @@ final class Util{
   static Optional<Path> path(byte[] bytes){
     var nul= IntStream.range(0, bytes.length).anyMatch(i -> bytes[i] == 0);
     if (nul || bytes.length == 0){ return Optional.empty(); }
-    if (isWindows()){ return Optional.of(Path.of(windowsString(bytes))).filter(Path::isAbsolute); }
+    if (isWindows()){ return path(windowsString(bytes)); }
     if (bytes[0] != '/'){ return Optional.empty(); }
     var raw= IntStream.range(0, bytes.length).mapToObj(i -> bytes[i] == '/' ? "/" : "%%%02X".formatted(bytes[i] & 0xff));
     return Optional.of(Path.of(URI.create("file://"+join(raw, "", ""))));
@@ -83,6 +84,10 @@ final class Util{
     return res.getFirst();
   }
   static String hex(Path p){ return HexFormat.of().formatHex(bytes(p)); }
+  static Optional<Path> path(String text){
+    try{ return Optional.of(Path.of(text)).filter(Path::isAbsolute); }
+    catch (InvalidPathException _){ return Optional.empty(); }
+  }
   static Optional<Path> unhex(String hex){ return path(HexFormat.of().parseHex(hex)); }
   static byte[] launcher(Path program, String arguments){
     var out= new ByteArrayOutputStream();
