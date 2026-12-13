@@ -320,7 +320,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var edits= new LinkedHashMap<Path,byte[]>();
     for (var p : editable){ retyped(p, leaves).ifPresent(b -> edits.put(p, b)); }
     var dropped= new HashSet<>(editable.stream().flatMap(LinuxAssociations::opens).filter(leaves).map(Util::lower).toList());
-    var entriesLeft= Stream.concat(entryNames(remaining).stream(), strays.keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString())).collect(Collectors.toUnmodifiableSet());
+    var entriesLeft= Stream.concat(entryNames(remaining), strays.keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString())).collect(Collectors.toUnmodifiableSet());
     var named= Stream.concat(runners.keySet().stream(), choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)));
     var deleted= named.filter(n -> n.startsWith(library+"_") && !entriesLeft.contains(n)).collect(Collectors.toUnmodifiableSet());
     Function<Choice,Optional<String>> unchosen= c -> unchosen(c, leaving, systemTypes, runners.keySet(), deleted);
@@ -361,11 +361,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var line= "MimeType="+Util.join(left.stream().map(t -> t+";"), "", "");
     return Optional.of(Util.utf8(Util.join(Util.lines(entry).stream().map(x -> x.startsWith("MimeType=") ? line : x), "\n", "\n")));
   }
-  private static Set<String> entryNames(Map<FamilyId,List<Item>> families){
-    return families.entrySet().stream().flatMap(LinuxAssociations::entryNames).collect(Collectors.toUnmodifiableSet());
-  }
-  private static Stream<String> entryNames(Map.Entry<FamilyId,List<Item>> family){ return family.getValue().stream().map(i -> entryName(family.getKey(), i.objective().program()));
-  }
+  private static Stream<String> entryNames(Map<FamilyId,List<Item>> families){ return families.entrySet().stream().flatMap(g -> g.getValue().stream().map(i -> entryName(g.getKey(), i.objective().program()))); }
   private static Optional<String> unchosen(Choice c, Set<String> leaving, Set<String> systemTypes, Set<String> runners, Set<String> deleted){
     if (!c.names()){ return Optional.of(c.line()); }
     if (leaving.contains(c.key())){ return Optional.empty(); }
