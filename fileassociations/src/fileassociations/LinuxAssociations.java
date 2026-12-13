@@ -262,7 +262,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var fixed= Stream.of(data("mime"), data("mime/application"), data("applications/mimeinfo.cache"), madeFile());
     var paths= Stream.concat(plan.write().keySet().stream(), plan.delete().stream()).flatMap(p -> Stream.of(p, p.getParent()));
     var notWritable= Stream.concat(fixed, paths).filter(p -> !Util.changeable(p));
-    var undecodable= Stream.concat(choiceFiles().stream(), Stream.of(data("applications/mimeinfo.cache"))).filter(p -> !decodable(p));
+    var undecodable= Stream.concat(choiceFiles().stream(), Stream.of(data("applications/mimeinfo.cache")).filter(_ -> !made().contains("index"))).filter(p -> !decodable(p));
     return new Obstacles(Stream.concat(notWritable, undecodable).distinct().toList(), plan.blocked());
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons, List<Objective> inEffect){ return carried(commitPlan(f, icons)); }

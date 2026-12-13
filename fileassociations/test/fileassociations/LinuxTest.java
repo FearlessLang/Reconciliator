@@ -689,6 +689,17 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals("NotAble fassoctest [fassocone] ["+cache+"] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of())));
     assertEquals(before, rig.snapshot());
   }
+  @Test void anIndexOfProgramsMadeByTheLibraryThatIsNotUtf8IsMadeAgain(){
+    var before= rig.snapshot();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var cache= home("applications/mimeinfo.cache");
+    Util.write(cache, new byte[]{'[', 'A', ']', '\n', (byte)0xff, '\n'});
+    rig.fa(true).setExtensions(familyId, List.of(o, rig.objective(two, "editor", 2)), List.of());
+    Err.strCmp("[MIME Cache]\n[###]", read(cache));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void aFileThatWouldGetTheSameBytesIsNotWritten(){
     var o1= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
