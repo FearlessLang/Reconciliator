@@ -182,6 +182,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static final String library= "fileassociations";
   private static final String programKey= "X-FileAssociations-Program=";
   private static final String pictureKey= "X-FileAssociations-Picture-";
+  private static final Pattern element= Pattern.compile("<mime-type\\b[^>]*/>|<mime-type\\b.*?</mime-type>", Pattern.DOTALL);
   private static final Pattern typeAttribute= Pattern.compile("<mime-type type=[\"']([^\"']*)[\"']");
   private static final Pattern iconAttribute= Pattern.compile("<icon name=\"([^\"]*)\"");
   private static final Pattern weightAttribute= Pattern.compile(" weight=\"([0-9]+)\"");
@@ -477,7 +478,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Item item(Objective o, String line){ return new Item(o, Util.one(typeAttribute.matcher(line).results()).group(1), iconAttribute.matcher(line).results().map(r -> r.group(1)).findFirst().orElse(""), line); }
   private static Map<Extension,String> declaredTypes(FamilyId f){
     var res= new LinkedHashMap<Extension,String>();
-    for (var l : Util.lines(packageFile(f))){
+    for (var l : element.matcher(Util.join(Util.lines(packageFile(f)), "\n", "")).results().map(r -> "  "+r.group()).toList()){
       declaredExtension(f, l).ifPresent(e -> res.put(e, l));
     }
     return res;

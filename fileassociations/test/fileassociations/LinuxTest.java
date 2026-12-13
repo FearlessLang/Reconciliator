@@ -877,6 +877,16 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Err.strCmp("[###]text/x-sub=sub-x.desktop;\n", read(home("applications/mimeinfo.cache")));
   }
+  @Test void twoTypesOnOneLineOfThePackageAreReadEachOnItsOwn(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    Util.write(pack(), read(pack()).replace("</mime-type>\n  <mime-type", "</mime-type><mime-type"));
+    assertEquals(List.of(o1, o2), rig.fa(true).associations(familyId));
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(three, "viewer", 3)), List.of());
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(List.of(), rig.fa(true).associations(familyId));
+  }
   @Test void anEntryNamedAfterTheFamilyIdLeavesWithEradicateAll(){
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
