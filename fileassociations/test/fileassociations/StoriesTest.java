@@ -304,6 +304,7 @@ final class StoriesTest{
     assertTrue(Arrays.equals(Util.joined(FileAssociations.desk.madeIcon(rig.fa(true), o.picture()).orElseThrow()), FileAssociations.desk.icon(familyId, o)));
   }
   @Test void aPictureThatCanNotBeReadIsNoPicture(){
+    if (Util.isWindows()){ fail("check on Windows: which picture file Windows does not let a program read; then write here a NoPicture that ends with can not be read for that file"); }
     var picture= rig.picture(0x123456);
     assertTrue(picture.toFile().setReadable(false));
     try{
@@ -483,11 +484,13 @@ final class StoriesTest{
   @Test void eachChangeRefreshesTheDesk(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    rig.fa(true).eradicateAll(familyId);
     if (Util.isWindows()){ fail("check on Windows: whether SHChangeNotify after each change makes Explorer show the new icon and start the new program; then write here what this test checks"); }
     if (Rig.isMac()){ fail("check on macOS: whether registering the bundles and restarting lsd after each change makes Finder show the new icon and start the new program; then write here what this test checks"); }
-    assertEquals(2, rig.started.size());
-    assertEquals(List.of("setsid", "sh", "-c", LinuxAssociations.refreshScript, "sh", ""), rig.started.getFirst());
-    assertEquals(List.of("setsid", "sh", "-c", LinuxAssociations.refreshScript, "sh", rig.entry(familyId, rig.program("editor")).getFileName().toString()), rig.started.getLast());
+    var script= List.of("setsid", "sh", "-c", LinuxAssociations.refreshScript, "sh");
+    var deleted= List.of("", rig.entry(familyId, rig.program("editor")).getFileName().toString(), "", rig.entry(familyId, rig.program("viewer")).getFileName().toString());
+    assertEquals(deleted.stream().map(d -> Util.push(script, d)).toList(), rig.started);
   }
   @Test void aProgramThatIsNotAnExecutableFileIsNoProgramAndItsAssociationLeavesWithEradicateAll(){
     if (Util.isWindows()){ fail("check on Windows: which file Windows does not start as a program; then write here a NoProgram for that file"); }

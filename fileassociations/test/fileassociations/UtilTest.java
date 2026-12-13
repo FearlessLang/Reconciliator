@@ -13,6 +13,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 final class UtilTest{
+  @Test void aWrongFamilyIdOrExtensionIsAnIllegalArgument(){
+    for (var n : List.of("CSV", "", "abcdefghijklmno", "tar.gz")){ assertThrows(IllegalArgumentException.class, () -> new Extension(n), n); }
+    for (var n : List.of("abcdefghijklmnopqrstuvwxy", "Fassoc", "", "fassoc1")){ assertThrows(IllegalArgumentException.class, () -> new FamilyId(n), n); }
+    assertEquals("abcdefghijklm4", new Extension("abcdefghijklm4").name());
+    assertEquals("abcdefghijklmnopqrstuvwx", new FamilyId("abcdefghijklmnopqrstuvwx").name());
+  }
   @Test void aToolOfTheDeskThatFailsIsABrokenEnvironment(){
     assertEquals("Broken Environment", assertThrows(Error.class, () -> Util.req(List.of("false"))).getMessage());
     assertEquals("Broken Environment", assertThrows(Error.class, () -> Util.req(List.of(Path.of("missing").toAbsolutePath().toString()))).getMessage());

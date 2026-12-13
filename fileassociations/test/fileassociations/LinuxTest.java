@@ -796,6 +796,19 @@ X-FileAssociations-Picture-fassoctwo=%s
   @Test void aPackageOfTheFamilyIdWithAByteThatIsNotUtf8IsDamagedDataOfTheLibrary(){ damagedPart(false, t -> t+"\u00ff"); }
   @Test void anEntryOfTheFamilyIdWithoutTheLineOfItsProgramIsDamagedDataOfTheLibrary(){ damagedPart(true, t -> t.replaceFirst("X-FileAssociations-Program=.*\n", "")); }
   @Test void anEntryOfTheFamilyIdWithAByteThatIsNotUtf8IsDamagedDataOfTheLibrary(){ damagedPart(true, t -> t+"\u00ff"); }
+  @Test void eradicateAllRemovesTheTypeInUppercaseOfAnEarlierStateOfTheFamilyId(){
+    var before= rig.snapshot();
+    var o= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.write(pack(), read(pack()).replace("</mime-info>", "  <mime-type type=\"application/x-fileassociations-fassoctest-FASSOCONE\"><glob pattern=\"*.FASSOCONE\" weight=\"80\" case-sensitive=\"true\"/></mime-type>\n</mime-info>"));
+    var e= home("applications/"+entry(o.program()));
+    Util.write(e, read(e).replace("MimeType=", "MimeType=application/x-fileassociations-fassoctest-FASSOCONE;"));
+    Util.req(List.of("update-mime-database", home("mime").toString()));
+    assertEquals(Optional.of(o.program()), rig.opener(one));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(Optional.of(Path.of("viewer")), rig.opener(one));
+    assertEquals(before, rig.snapshot());
+  }
   @Test void anEntryWithANameOfTheLibraryLeavesWithEradicateAll(){
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
@@ -968,6 +981,29 @@ X-FileAssociations-Picture-fassoctwo=%s
       var out= script("folders "+ProcessHandle.current().pid(), "HOME", home.toString(), "XDG_CONFIG_HOME", tmp.resolve("config").toString());
       assertEquals(List.of(deepest.toRealPath().toString(), other.toRealPath().toString()), out.lines().sorted().toList());
     }
+  }
+  @Test void noPlaceOfTheSidePaneNoHiddenFolderAndNoTrashOpenAgain() throws Exception{
+    var home= Files.createDirectories(tmp.resolve("home"));
+    var config= Files.createDirectories(tmp.resolve("config"));
+    Util.write(config.resolve("user-dirs.dirs"), "XDG_MUSIC_DIR=\"$HOME/Music\"\n");
+    Util.write(config.resolve("gtk-3.0/bookmarks"), home.toUri()+"bm%20x Bookmark\n");
+    var places= List.of("Desktop", "Music", "bm x", ".hidden/x", ".local/share/Trash/files", "fb");
+    try (var w= home.getFileSystem().newWatchService()){
+      home.register(w, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE);
+      for (var d : places){ Files.createDirectories(home.resolve(d)).register(w, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE); }
+      var out= script("folders "+ProcessHandle.current().pid(), "HOME", home.toString(), "XDG_CONFIG_HOME", config.toString());
+      assertEquals(home.resolve("fb").toRealPath()+"\n", out);
+    }
+  }
+  @Test void noFolderOpensAgainWhenTheSidePaneShowsATree() throws Exception{
+    var bin= Files.createDirectories(tmp.resolve("bin"));
+    var fakes= Map.of("xfconf-query", "echo ThunarTreePane", "gsettings", "case \"$3\" in start-with-sidebar) echo true;; *) echo \"'tree'\";; esac");
+    for (var f : fakes.entrySet()){
+      Util.write(bin.resolve(f.getKey()), "#!/bin/sh\n"+f.getValue()+"\n");
+      Files.setPosixFilePermissions(bin.resolve(f.getKey()), java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+    }
+    var out= script("tree thunar && echo thunar; tree nemo && echo nemo; tree caja || echo caja", "PATH", bin+":"+System.getenv("PATH"));
+    assertEquals("thunar\nnemo\ncaja\n", out);
   }
   @Test void theRefreshLocksItsRuntimeFolderEvenWithAHomeThatCanNotBeOpened() throws Exception{
     var first= LinuxAssociations.refreshScript.substring(0, LinuxAssociations.refreshScript.indexOf('\n') + 1);
