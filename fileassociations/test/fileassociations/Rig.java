@@ -226,14 +226,17 @@ final class Rig implements AutoCloseable{
   }
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name(); }
   String typeOf(Extension e){ return systemTypes.getOrDefault(e.name(), List.of()).stream().map(SystemType::type).findFirst().orElse(familyId.name()+"."+e.name()); }
-  private Optional<Path> holder(String e){
+  Optional<Path> holder(String e){
+    if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)); }
     var types= Stream.concat(Stream.of(familyId.name()+"."+e, otherFamilyId.name()+"."+e), systemTypes.getOrDefault(e, List.of()).stream().map(SystemType::type)).toList();
     var json= Files.exists(choicesFile()) ? plutil("-extract", "LSHandlers", "json", "-o", "-", choicesFile().toString()) : "";
     var m= Pattern.compile("\\{\"LSHandlerContentType\":\"([^\"]*)\",\"LSHandlerRoleAll\":\"([^\"]*)\"\\}").matcher(json);
     var res= Optional.ofNullable(holders.get(e));
     while (m.find()){
+      if (types.stream().noneMatch(m.group(1)::equalsIgnoreCase)){ continue; }
       var bundle= macOwn().resolve(m.group(2).replace('.', '_')+".app");
-      if (types.stream().anyMatch(m.group(1)::equalsIgnoreCase) && registered.contains(bundle) && Files.exists(bundle)){ res = Optional.of(bundle); }
+      if (registered.contains(bundle) && Files.exists(bundle)){ res = Optional.of(bundle); }
+      else if (!m.group(2).matches("[a-z]+[.][0-9a-f]{16}")){ res = Optional.of(Path.of("/Applications/"+m.group(2)+".app")); }
     }
     return res;
   }
