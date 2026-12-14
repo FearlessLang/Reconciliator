@@ -515,10 +515,10 @@ final class StoriesTest{
     Rig.reg("delete", Rig.toasts, "/v", "fassoctest.fassocone_b_.fassocone_b", "/f");
   }
   @Test void associationsAreOrderedByFamilyId(){
-    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    var names= rig.fa(true).associations().stream().map(a -> a.familyId().name()).toList();
-    assertEquals(names.stream().sorted().toList(), names);
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    var names= rig.fa(true).associations().stream().map(a -> a.familyId().name()).filter(n -> n.equals(familyId.name()) || n.equals(otherFamilyId.name())).toList();
+    assertEquals(List.of("fassocother", "fassoctest"), names);
   }
   @Test void onWindowsOrMacOsAWinnerWhoseCommandDoesNotStartTheProgramWithTheFileIsNoEffectOfTheFamilyId(){
     if (Util.isLinux()){ return; }
@@ -536,6 +536,17 @@ final class StoriesTest{
       Rig.pick(rig.typeOf(one), "fassocother."+Util.hash(Util.bytes(o.program())));
     }
     assertEquals(List.of(), rig.given(familyId));
+  }
+  @Test void onWindowsAReleaseKeepsTheKeysOfOtherExtensionsAndRemovesEveryChoiceOfTheFamilyIdForItsExtensions(){
+    if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocthree", "", "fassoctest.fassocone")+"\r\n["+Rig.hkcu+"Classes\\.fassocthree\\OpenWithProgids]\r\n"+"\r\n["+Rig.hkcu+"Classes\\.fassocthree\\OpenWithProgids\\sub]\r\n");
+    rig.importReg(Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "ProgId", "fassoctest.fassoctwo"));
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    Err.strCmp("[###]fassoctest.fassoctwo[###]", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+    Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocthree", "/s"));
   }
   @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
     if (!Util.isWindows()){ return; }
@@ -870,7 +881,7 @@ final class StoriesTest{
     if (Rig.isMac()){ fail("check on macOS: whether registering the bundles and restarting lsd after each change makes Finder show the new icon and start the new program; then write here what this test checks"); }
     var script= List.of("setsid", "sh", "-c", LinuxAssociations.refreshScript, "sh");
     var deleted= List.of("", rig.entry(familyId, rig.program("editor")).getFileName().toString(), "", rig.entry(familyId, rig.program("viewer")).getFileName().toString());
-    assertEquals(deleted.stream().map(d -> Util.push(script, d)).toList(), rig.started);
+    assertEquals(deleted.stream().map(d -> Util.push(script, List.of(d))).toList(), rig.started);
   }
   @Test void aProgramThatIsNotAnExecutableFileIsNoProgramAndItsAssociationLeavesWithEradicateAll(){
     if (Util.isWindows()){ fail("check on Windows: which file Windows does not start as a program; then write here a NoProgram for that file"); }

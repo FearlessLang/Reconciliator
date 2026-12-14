@@ -212,13 +212,13 @@ The button "Unregister" of the example calls `eradicateAll`:
 static void unregister(){ fileAssociations().eradicateAll(familyId); }
 ```
 
-For each extension that `releaseExtensions` or `eradicateAll` releases, the call also deletes each choice that the person made by hand for that extension of a program that the desk keeps under the name `FamilyId`.
+For each extension that `releaseExtensions` or `eradicateAll` releases, the call also deletes each choice that the person made by hand for that extension that names an entry of the `FamilyId`.
 What the desk keeps under another name stays, also when it names a program of the `FamilyId`.
 On Linux a double click then starts the program that the desk keeps for the extension under the other names, such as the program that opened those files before the `FamilyId` set the extension.
 On Windows, when the person had chosen a program by hand before, the desk asks the person which program to start instead.
 On macOS this is to be checked.
 `eradicateAll` ends with no change when the desk keeps nothing under the name `FamilyId`.
-`releaseExtensions` ends with no change when the desk keeps nothing under the name `FamilyId` for an extension of the list, and no choice of the person for an extension of the list names a program that the desk keeps under the name `FamilyId`.
+`releaseExtensions` ends with no change when the desk keeps nothing under the name `FamilyId` for an extension of the list, and no choice of the person for an extension of the list names an entry of the `FamilyId`.
 The two calls end with NotAble, with no change, in these cases:
 
 - a file or folder that they must change can not be written;

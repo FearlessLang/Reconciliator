@@ -116,7 +116,7 @@ final class Rig implements AutoCloseable{
     LinuxAssociations.run = run;
   }
   List<Objective> stored(FamilyId f){ return objectives(FileAssociations.desk.stored(f)); }
-  static List<Objective> objectives(List<Kept> kept){ return kept.stream().map(k -> new Objective(new Extension(k.extension()), k.program(), k.picture())).sorted(Comparator.comparing(Objective::extension)).toList(); }
+  static List<Objective> objectives(List<Kept> kept){ return kept.stream().map(k -> new Objective(new Extension(k.extension()), k.program(), k.picture())).sorted(Comparator.comparing(o -> o.extension().name())).toList(); }
   List<IconAssociation> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).toList(); }
   IconAssociation iconAssociation(FamilyId f, Objective o){ return new IconAssociation(f, o.extension().name(), o.program(), new AbstractIcon(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture()).orElseThrow()))); }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }
