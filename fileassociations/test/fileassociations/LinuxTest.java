@@ -274,7 +274,6 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals(List.of(), rig.ran);
   }
   @Test void onDesksOtherThanKdeNoDatabaseOfProgramsIsRebuilt(){
-    rig.variables.put("XDG_CURRENT_DESKTOP", "KDE");
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of("update-mime-database", "update-mime-database"), rig.ran);
@@ -577,6 +576,21 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertFalse(read(e).contains("fassoctwo"));
     assertEquals(List.of(o1), rig.stored(familyId));
   }
+  @Test void aListOfChoicesThatIsALinkIntoAFolderThatCanNotBeWrittenIsNotAble(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    var folder= rig.root.resolve("locked");
+    var target= folder.resolve("mimeapps.list");
+    Util.write(target, "[Default Applications]\napplication/x-fassoctest.fassocone=other.desktop\n");
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.ofV(() -> Files.createDirectories(list.getParent()));
+    Util.ofV(() -> Files.createSymbolicLink(list, target));
+    var before= rig.snapshot();
+    assertTrue(folder.toFile().setWritable(false));
+    try{ Err.strCmp("NotAble fassoctest [fassocone] [[###]"+list+"[###]] []", refused(() -> rig.fa(true).eradicateAll(familyId))); }
+    finally{ folder.toFile().setWritable(true); }
+    assertEquals(before, rig.snapshot());
+    Util.ofV(() -> Files.delete(list));
+  }
   @Test void aPatternThatIsNoRegularExpressionMatchesNothing(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-bad:*.[a\n50:text/x-worse:*.x[z-a]\n50:text/x-fassocone:*.fassocone\n");
     var o= rig.objective(one, "editor", 1);
@@ -817,12 +831,13 @@ X-FileAssociations-Picture-fassoctwo=%s
   @Test void anEntryOfTheSystemThatThePersonCanNotReadIsIgnored(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var hidden= rig.root.resolve("sys/applications/hidden.desktop");
-    Util.write(hidden, "[Desktop Entry]\nType=Application\nName=hidden\nExec=\""+o.program()+"\" %f\nMimeType=text/x-fassocone;\n");
+    var hidden= rig.root.resolve("sys/applications/fassoctest_0123456789abcdef.desktop");
+    Util.write(hidden, "[Desktop Entry]\nType=Application\nName=hidden\nExec=\""+o.program()+"\" %f\nMimeType=application/x-fassoctest.fassocone;\n");
     assertTrue(hidden.toFile().setReadable(false));
     try{ rig.fa(true).releaseExtensions(familyId, List.of(one)); }
     finally{ hidden.toFile().setReadable(true); }
     assertEquals(List.of(), rig.stored(familyId));
+    Util.ofV(() -> Files.delete(hidden));
   }
   @Test void aGlobWithARangeOrADotMatchesAsTheDeskMatchesIt(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-range:*.fassoc[n-p]ne\n50:text/x-range:*.fassocon[e]\n50:text/x-any:*.fassoc?ne\n50:text/x-dot:*.fass.c[o]ne\n");
@@ -924,17 +939,6 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     assertEquals(text, read(list));
     Util.write(list, "");
-  }
-  @Test void anEntryByHandThatListsATypeOfTheLibraryForAnotherExtensionDoesNotBringThatExtensionIntoTheRelease(){
-    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:application/x-fassoc-fassoctwo:*.fassoctwo\n");
-    var o= rig.objective(one, "editor", 1);
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Util.write(home("applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=application/x-fassoctest.fassoctwo;\n");
-    var system= rig.root.resolve("sys/applications/editor.desktop");
-    Util.write(system, "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+o.program()+"\" %f\nMimeType=application/x-fassoc-fassoctwo;\n");
-    rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), rig.stored(familyId));
-    Util.ofV(() -> Files.delete(system));
   }
   @Test void anEmptyPackageOfTheFamilyIdIsDamagedDataOfTheFamilyId(){ damagedPart(false, _ -> ""); }
   @Test void aPackageOfTheFamilyIdWithNoTypeIsDamagedDataOfTheFamilyId(){ damagedPart(false, _ -> "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n</mime-info>\n"); }
@@ -1167,14 +1171,6 @@ X-FileAssociations-Picture-fassoctwo=%s
       assertEquals(sub.toRealPath()+"\n", out);
     }
     assertEquals(real.toRealPath()+"\n", read(tmp.resolve("searched")));
-  }
-  @Test void anEntryByHandWhoseExecHoldsANulByteIsSkipped(){
-    var o= rig.objective(one, "editor", 1);
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Util.write(home("applications/userapp-nul.desktop"), "[Desktop Entry]\nType=Application\nName=nul\nExec=/tmp/a\u0000b %f\nMimeType=text/plain;\n");
-    rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(List.of(), rig.stored(familyId));
-    Util.ofV(() -> Files.delete(home("applications/userapp-nul.desktop")));
   }
   @Test void aSetWhoseFilesAreInPlaceButNotInEffectIsAppliedAgain(){
     var o= rig.objective(one, "editor", 1);

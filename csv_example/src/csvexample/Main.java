@@ -96,7 +96,7 @@ public final class Main{
       for (var f : tree(fonts)){
         var was= kept.get(f);
         if (was == null){ Files.delete(f); continue; }
-        if (was.startsWith("F")){ Files.write(f, Base64.getDecoder().decode(was.split("\t")[2])); }
+        if (was.startsWith("F")){ Files.write(f, Base64.getDecoder().decode(was.split("\t", -1)[2])); }
       }
       var java= fonts.getParent();
       if (Files.exists(java)){ try (var left= Files.list(java)){ if (left.findAny().isEmpty()){ Files.delete(java); } } }

@@ -121,7 +121,7 @@ final class Util{
     ofV(() -> Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE));
   }
   static boolean changeable(Path p){
-    if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(p.getParent()); }
+    if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }
     return Stream.iterate(p, Objects::nonNull, Path::getParent).filter(Files::exists).findFirst().filter(Files::isWritable).isPresent();
   }
   private static final Map<List<Object>,MethodHandle> handles= new ConcurrentHashMap<>();
@@ -139,11 +139,11 @@ final class Util{
     private static List<String> command(){
       var version= new String(Util.of(() -> new ProcessBuilder("systemd-run", "--version").start().getInputStream().readAllBytes()), StandardCharsets.UTF_8);
       var literal= Integer.parseInt(version.split("[^0-9]+")[1]) < 254 ? List.of("--") : List.of("--expand-environment=no", "--");
-      return Util.<String>push(List.of("systemd-run", "--user", "--scope", "--quiet", "--collect"), literal);
+      return Util.push(List.of("systemd-run", "--user", "--scope", "--quiet", "--collect"), literal);
     }
   }
   static ProcessBuilder processBuilder(List<String> cmd){
-    return new ProcessBuilder(Util.<String>push(OwnScope.prefix, cmd));
+    return new ProcessBuilder(Util.push(OwnScope.prefix, cmd));
   }
   static void req(List<String> cmd){
     Process p;

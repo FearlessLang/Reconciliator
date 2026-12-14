@@ -251,10 +251,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var inIndex= Util.lines(data("applications/mimeinfo.cache")).stream().filter(l -> l.startsWith(i.type()+"=")).flatMap(l -> split(l.substring(i.type().length() + 1))).anyMatch(name::equals);
     var chosen= choices().stream().allMatch(c -> keeps(c, Util.lower(i.type()), name));
     var shown= !i.iconName().isEmpty() && sizes.stream().allMatch(s -> Util.content(iconFile(s, i.iconName())).length > 0);
-    return wins && built && inIndex && chosen && shown && written(f, o.program(), items);
-  }
-  private static boolean written(FamilyId f, Path program, List<Item> items){
-    return Arrays.equals(Util.content(entryFile(f, program)), Util.utf8(entry(f, program, items))) && Arrays.equals(Util.content(launcher(f, program)), launcherText(program)) && Files.isExecutable(launcher(f, program));
+    var written= Arrays.equals(Util.content(entryFile(f, o.program())), Util.utf8(entry(f, o.program(), items))) && Arrays.equals(Util.content(launcher(f, o.program())), launcherText(o.program())) && Files.isExecutable(launcher(f, o.program()));
+    return wins && built && inIndex && chosen && shown && written;
   }
   private static boolean keeps(Choice c, String type, String entry){ return !c.key().equals(type) || c.names() && c.values().equals(List.of(entry)); }
   public byte[] icon(FamilyId f, Kept k){ return iconBytes(Util.one(declared(f).stream().filter(i -> i.kept().equals(k)))); }
@@ -268,7 +266,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     return new Obstacles(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)).distinct().toList(), plan.blocked());
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(commitPlan(f, icons), List.of()); }
-  public Obstacles release(FamilyId f, Predicate<String> gone){ return released(releasePlan(f, gone), systemFiles(f).stream().filter(p -> releases(f, p, gone)).toList()); }
+  public Obstacles release(FamilyId f, Predicate<String> gone){ return released(releasePlan(f, gone), systemFiles(f).stream().filter(p -> iconOf(f, p.getFileName().toString()).map(gone::test).orElseGet(() -> Util.lines(p).stream().flatMap(l -> named(f, l)).anyMatch(gone))).toList()); }
   public Obstacles eradicate(FamilyId f){
     var named= chosenEntries(f);
     var edits= rewritten(c -> c.key().startsWith(typesOf(f)) ? Optional.empty() : c.without(named));
@@ -290,9 +288,6 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var entries= dirs.stream().flatMap(d -> listed(d.resolve("applications"), ".desktop").stream()).filter(p -> entryOf(f, p.getFileName().toString()));
     var icons= dirs.stream().flatMap(d -> sizes.stream().flatMap(s -> listed(d.resolve("icons/hicolor/"+s+"x"+s+"/mimetypes"), ".png").stream())).filter(p -> iconOf(f, p.getFileName().toString()).isPresent());
     return Stream.of(packages, entries, icons).flatMap(s -> s).toList();
-  }
-  private static boolean releases(FamilyId f, Path file, Predicate<String> gone){
-    return iconOf(f, file.getFileName().toString()).map(gone::test).orElseGet(() -> Util.lines(file).stream().flatMap(l -> named(f, l)).anyMatch(gone));
   }
   private static Optional<String> iconOf(FamilyId f, String name){ return Optional.of(name).filter(n -> n.matches(f.name()+"_.+_[0-9a-f]{16}[.]png")).map(n -> Util.lower(n.substring(f.name().length() + 1, n.lastIndexOf('_')))); }
   private static Plan commitPlan(FamilyId f, Map<Objective,List<byte[]>> icons){
@@ -381,7 +376,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Map<Path,byte[]> files(FamilyId f, List<Item> items){
     var next= items.stream().sorted(Comparator.comparing(i -> i.kept().extension())).toList();
     var res= new LinkedHashMap<Path,byte[]>();
-    if (!next.isEmpty()){ res.put(packageFile(f), Util.utf8(packageText(next))); }
+    if (!next.isEmpty()){ res.put(packageFile(f), Util.utf8("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"+Util.join(next.stream().map(i -> i.line()+"\n"), "", "")+"</mime-info>\n")); }
     for (var p : next.stream().map(i -> i.kept().program()).toList()){
       res.put(entryFile(f, p), Util.utf8(entry(f, p, next)));
       res.put(launcher(f, p), launcherText(p));
@@ -415,13 +410,6 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     return res;
   }
   private static List<String> extensionsOf(String type, List<Glob> globs){ return globs.stream().filter(g -> g.type().equals(type)).flatMap(g -> g.extension().stream()).toList(); }
-  private static String packageText(List<Item> items){
-    return """
-<?xml version="1.0" encoding="UTF-8"?>
-<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-%s</mime-info>
-""".formatted(Util.join(items.stream().map(i -> i.line()+"\n"), "", ""));
-  }
   public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
   private static List<Item> declared(FamilyId f){
     var types= declaredTypes(f);
@@ -512,7 +500,7 @@ MimeType=%s
       Util.join(mine.stream().map(i -> pictureKey+i.kept().extension()+"="+Util.hex(i.kept().picture())+"\n"), "", ""));
   }
   private static List<Path> mimeDirs(){ return dataRoots().stream().map(d -> d.resolve("mime")).toList(); }
-  private static List<Path> dataRoots(){ return Util.<Path>push(List.of(dataHome()), dataDirs()); }
+  private static List<Path> dataRoots(){ return Util.push(List.of(dataHome()), dataDirs()); }
   private static Stream<String> split(String types){ return Stream.of(types.split(";")).filter(s -> !s.isEmpty()); }
   private static List<Path> listed(Path dir, String suffix){ return Util.entries(dir).stream().filter(p -> p.getFileName().toString().endsWith(suffix)).toList(); }
   private static Path dataHome(){ return dir("XDG_DATA_HOME", userHome().resolve(".local").resolve("share")); }
@@ -537,12 +525,7 @@ MimeType=%s
     }
     return List.copyOf(res);
   }
-  private static Path dir(String name, Path fallback){
-    var v= env.apply(name);
-    if (v == null){ return fallback; }
-    var res= Path.of(v);
-    return res.isAbsolute() ? res : fallback;
-  }
+  private static Path dir(String name, Path fallback){ return Optional.ofNullable(env.apply(name)).map(Path::of).filter(Path::isAbsolute).orElse(fallback); }
   private static List<Path> dirs(String name, List<Path> fallback){
     var v= env.apply(name);
     if (v == null || v.isBlank()){ return fallback; }

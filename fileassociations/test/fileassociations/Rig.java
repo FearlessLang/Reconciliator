@@ -247,7 +247,7 @@ final class Rig implements AutoCloseable{
   static String domain(){ return choicesFile().toString().replaceFirst("[.]plist$", ""); }
   private static Optional<String> field(String dict, String key){ return Pattern.compile(key+" = \"?([^\";]*)\"?;").matcher(dict).results().map(r -> r.group(1)).findFirst(); }
   static String defaults(String... args){
-    var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("defaults"), List.of(args))).redirectErrorStream(true)::start);
+    var p= Util.of(new ProcessBuilder(Util.push(List.of("defaults"), List.of(args))).redirectErrorStream(true)::start);
     var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
     var ok= p.onExit().join().exitValue() == 0;
     assertTrue(ok || args[0].equals("read"), out);
@@ -256,7 +256,7 @@ final class Rig implements AutoCloseable{
   static void pick(String type, String program){ defaults("write", domain(), "LSHandlers", "-array-add", "{LSHandlerContentType = \""+type+"\"; LSHandlerRoleAll = \""+program+"\";}"); }
   static void unpick(String program){
     var kept= Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).filter(h -> !h.matches("(?s).*LSHandlerRoleAll = \"?"+Pattern.quote(program)+"\"?;.*")).toList();
-    defaults(Util.<String>push(List.of("write", domain(), "LSHandlers", "-array"), kept).toArray(String[]::new));
+    defaults(Util.push(List.of("write", domain(), "LSHandlers", "-array"), kept).toArray(String[]::new));
   }
   static Optional<Path> windowsOpener(String extension){ return assoc(extension, 2).flatMap(Util::path); }
   static Optional<String> assoc(String extension, int kind){
@@ -271,7 +271,7 @@ final class Rig implements AutoCloseable{
     return res == 0 ? Optional.of(text.substring(0, text.indexOf('\0'))) : Optional.empty();
   }
   static String reg(String... args){
-    var p= Util.of(new ProcessBuilder(Util.<String>push(List.of("reg"), List.of(args))).redirectErrorStream(true)::start);
+    var p= Util.of(new ProcessBuilder(Util.push(List.of("reg"), List.of(args))).redirectErrorStream(true)::start);
     var oem= (int)Util.call(Util.library("kernel32.dll"), "GetOEMCP", java.lang.foreign.ValueLayout.JAVA_INT, new java.lang.foreign.MemoryLayout[]{});
     var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), oem == 65001 ? StandardCharsets.UTF_8 : java.nio.charset.Charset.forName("Cp"+oem));
     return p.onExit().join().exitValue() == 0 ? out : "";
