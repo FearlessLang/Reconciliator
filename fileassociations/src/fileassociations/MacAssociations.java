@@ -35,11 +35,11 @@ final class MacAssociations implements Desk{
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns) ((?:[0-9a-f]{2})+)");
-  public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().kept().program())) && holds(e)).map(e -> e.getValue().kept()).toList(); }
+  public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> e.getValue().kept()).toList(); }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
     var icon= iconOf(held.getKey(), i);
-    return icon.length > 0 && holder.apply(i.kept().extension()).filter(h -> familyIn(h).isPresent()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> x.kept().equals(i.kept()) && Arrays.equals(iconOf(h, x), icon) && starts(h, x)));
+    return icon.length > 0 && holder.apply(i.kept().extension()).filter(h -> familyIn(h).isPresent()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> x.kept().program().equals(i.kept().program()) && x.kept().picture().equals(i.kept().picture()) && (x.kept().extension().equals(i.kept().extension()) || x.type().equalsIgnoreCase(i.type())) && Arrays.equals(iconOf(h, x), icon) && starts(h, x)));
   }
   private static boolean starts(Path bundle, Item i){
     var g= familyOf(bundle);
@@ -250,13 +250,11 @@ final class MacAssociations implements Desk{
   }
   private static boolean typeIn(MemorySegment array, long i, Set<String> types){ return type(array, i).map(Util::lower).filter(types::contains).isPresent(); }
   private static void choose(FamilyId f, Map<String,String> chosen){
-    var absentBefore= storedHandlers().equals(MemorySegment.NULL);
     var all= handlersCopy();
     var types= chosen.keySet().stream().map(Util::lower).collect(Collectors.toUnmodifiableSet());
     var present= LongStream.range(0, count(all)).filter(i -> typeIn(all, i, types)).boxed().toList();
     var saved= read(previous(f));
     var savedAll= handlers(saved);
-    if (absentBefore && !Files.exists(previous(f))){ call("CFDictionarySetValue", null, saved, cfString("Absent"), cfString("yes")); }
     for (var i : present.reversed()){
       var type= Util.lower(type(all, i).orElseThrow());
       var earlier= LongStream.range(0, count(savedAll)).anyMatch(j -> typeIn(savedAll, j, Set.of(type)));
@@ -290,7 +288,7 @@ final class MacAssociations implements Desk{
     if (finished){ Util.ofV(() -> Files.deleteIfExists(previous(f))); }
     else{ write(previous(f), saved); }
     if (named.isEmpty() && back.isEmpty()){ return; }
-    store(finished && !value(saved, "Absent").equals(MemorySegment.NULL) && count(all) == 0 ? MemorySegment.NULL : all);
+    store(all);
   }
   private static boolean leaves(MemorySegment all, long i, Set<String> types, Set<String> roles, Set<String> emptied){
     var named= roles(all, i).filter(roles::contains).toList();

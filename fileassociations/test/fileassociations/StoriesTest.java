@@ -302,6 +302,7 @@ final class StoriesTest{
     rig.tags.put("com.example.both", List.of(one.name(), two.name()));
     rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1)), List.of());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals(List.of("fassocone", "fassoctwo"), rig.given(otherFamilyId).stream().map(IconAssociation::extension).toList());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(), rig.stored(familyId));
   }
@@ -411,8 +412,14 @@ final class StoriesTest{
     Util.ofV(() -> Files.createDirectories(Rig.macOwn()));
     var saved= Rig.macOwn().resolve("fassoctest_previous");
     Rig.defaults("write", saved.toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.x</string><key>LSHandlerRoleAll</key><string>fassocother.0123456789abcdef</string></dict>");
+    var other= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(otherFamilyId, List.of(other), List.of());
+    var existing= "fassocother."+Util.hash(Util.bytes(other.program()));
+    Rig.defaults("write", saved.toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.y</string><key>LSHandlerRoleAll</key><string>"+existing+"</string></dict>");
     rig.fa(true).eradicateAll(familyId);
-    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassocother."));
+    var left= Rig.defaults("read", Rig.domain(), "LSHandlers");
+    assertFalse(left.contains("fassocother.0123456789abcdef"));
+    assertTrue(left.contains("com.example.y"));
   }
   @Test void onMacOsSetExtensionsOnABundleWithADamagedProgramLineKeepsTheOtherLines(){
     if (!Rig.isMac()){ return; }
@@ -533,7 +540,9 @@ final class StoriesTest{
     }
     else{
       var copy= Rig.macOwn().resolve("fassocother_"+Util.hash(Util.bytes(o.program()))+".app");
-      Util.tree(macBundle(o)).forEach(p -> { if (Files.isRegularFile(p)){ Util.write(copy.resolve(macBundle(o).relativize(p)), Util.content(p)); } });
+      Util.tree(macBundle(o)).stream().filter(p -> Files.isRegularFile(p) && !p.getParent().getFileName().toString().equals("MacOS")).forEach(p -> Util.write(copy.resolve(macBundle(o).relativize(p)), new String(Util.content(p), java.nio.charset.StandardCharsets.ISO_8859_1).replace("fassoctest", "fassocother").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+      Util.write(copy.resolve("Contents/MacOS/fassocother"), Util.launcher(o.program(), ""));
+      assertTrue(copy.resolve("Contents/MacOS/fassocother").toFile().setExecutable(true));
       rig.registered.add(copy);
       Rig.pick(rig.typeOf(one), "fassocother."+Util.hash(Util.bytes(o.program())));
     }
