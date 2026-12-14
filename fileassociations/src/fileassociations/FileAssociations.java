@@ -53,7 +53,7 @@ public record FileAssociations(
   }
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
-    objectives.stream().filter(o -> !runnable(o.program())).findFirst().ifPresent(o -> { throw noProgram.of(familyId, o); });
+    objectives.stream().filter(o -> !Files.isRegularFile(o.program()) || !Files.isExecutable(o.program())).findFirst().ifPresent(o -> { throw noProgram.of(familyId, o); });
     var res= new LinkedHashMap<Objective,List<byte[]>>();
     for (var o : objectives){
       var icon= desk.madeIcon(this, o.picture());
@@ -69,7 +69,6 @@ public record FileAssociations(
     if (!icons.isEmpty()){ able(familyId, List.copyOf(icons.keySet()), desk.obstacles(familyId, icons)); }
     return icons;
   }
-  private static boolean runnable(Path program){ return Files.isRegularFile(program) && Files.isExecutable(program); }
   private List<Objective> able(FamilyId familyId, List<Objective> objectives, Desk.Obstacles obstacles){
     if (!obstacles.none()){ throw notAble.of(familyId, objectives, obstacles.notWritable(), obstacles.blocked()); }
     return objectives;

@@ -48,7 +48,7 @@ final class Rig implements AutoCloseable{
   final List<List<String>> started= new ArrayList<>();
   final List<String> shellNotified= new ArrayList<>();
   final List<Path> registered= new ArrayList<>();
-  final Map<String,List<SystemType>> systemTypes= new HashMap<>();
+  final Map<String,SystemType> systemTypes= new HashMap<>();
   final Map<String,List<String>> tags= new HashMap<>();
   final Map<String,Path> holders= new HashMap<>();
   final Map<String,String> variables= new HashMap<>();
@@ -73,7 +73,7 @@ final class Rig implements AutoCloseable{
       System.setProperty("user.home", path("home"));
       Util.ofV(() -> Files.createDirectories(root.resolve("home/Library/Application Support")));
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
-      MacAssociations.systemTypes = e -> systemTypes.getOrDefault(e, List.of()).stream().findFirst();
+      MacAssociations.systemTypes = e -> Optional.ofNullable(systemTypes.get(e));
       MacAssociations.tags = t -> tags.getOrDefault(t, List.of());
       MacAssociations.register = b -> { registered.add(b); return 0; };
       MacAssociations.holder = this::holder;
@@ -226,10 +226,10 @@ final class Rig implements AutoCloseable{
     Util.write(root.resolve("sys/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec="+program+" %f\nMimeType="+systemType(e)+";\n");
   }
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name(); }
-  String typeOf(Extension e){ return systemTypes.getOrDefault(e.name(), List.of()).stream().map(SystemType::type).findFirst().orElse(familyId.name()+"."+e.name()); }
+  String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(familyId.name()+"."+e.name()); }
   Optional<Path> holder(String e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)); }
-    var types= Stream.concat(Stream.of(familyId.name()+"."+e, otherFamilyId.name()+"."+e), systemTypes.getOrDefault(e, List.of()).stream().map(SystemType::type)).toList();
+    var types= Stream.concat(Stream.of(familyId.name()+"."+e, otherFamilyId.name()+"."+e), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).toList();
     var res= Optional.ofNullable(holders.get(e));
     for (var h : Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).toList()){
       var type= field(h, "LSHandlerContentType");

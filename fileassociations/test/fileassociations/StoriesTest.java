@@ -113,8 +113,8 @@ final class StoriesTest{
       assertEquals(other, rig.opener(two));
       return;
     }
-    rig.systemTypes.put(one.name(), List.of(new SystemType("com.example.both", Path.of("/Applications/Other.app"))));
-    rig.systemTypes.put(two.name(), List.of(new SystemType("com.example.both", Path.of("/Applications/Other.app"))));
+    rig.systemTypes.put(one.name(), new SystemType("com.example.both", Path.of("/Applications/Other.app")));
+    rig.systemTypes.put(two.name(), new SystemType("com.example.both", Path.of("/Applications/Other.app")));
     rig.tags.put("com.example.both", List.of(one.name(), two.name()));
     var before= rig.snapshot();
     assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
@@ -278,7 +278,7 @@ final class StoriesTest{
   }
   @Test void settingAgainWhileAnotherFamilyIdHoldsTheExtensionKeepsTheEarlierSetting(){
     if (Rig.isMac()){
-      rig.systemTypes.put(one.name(), List.of(new SystemType("com.example.one", Path.of("/Applications/otherProgram.app"))));
+      rig.systemTypes.put(one.name(), new SystemType("com.example.one", Path.of("/Applications/otherProgram.app")));
       rig.tags.put("com.example.one", List.of(one.name()));
       Rig.pick("com.example.one", "otherProgram");
     }
@@ -297,8 +297,8 @@ final class StoriesTest{
   @Test void onMacOsAReleaseIsBlockedOnlyByATypeThatTheFamilyIdKeeps(){
     if (!Rig.isMac()){ return; }
     var both= new SystemType("com.example.both", Path.of("/Applications/Other.app"));
-    rig.systemTypes.put(one.name(), List.of(both));
-    rig.systemTypes.put(two.name(), List.of(both));
+    rig.systemTypes.put(one.name(), both);
+    rig.systemTypes.put(two.name(), both);
     rig.tags.put("com.example.both", List.of(one.name(), two.name()));
     rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "editor", 1)), List.of());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
@@ -513,6 +513,29 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     Err.strCmp("[###]fassoctest.fassocone_b_.fassocone_b[###]", Rig.reg("query", Rig.toasts, "/v", "fassoctest.fassocone_b_.fassocone_b"));
     Rig.reg("delete", Rig.toasts, "/v", "fassoctest.fassocone_b_.fassocone_b", "/f");
+  }
+  @Test void associationsAreOrderedByFamilyId(){
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    var names= rig.fa(true).associations().stream().map(a -> a.familyId().name()).toList();
+    assertEquals(names.stream().sorted().toList(), names);
+  }
+  @Test void onWindowsOrMacOsAWinnerWhoseCommandDoesNotStartTheProgramWithTheFileIsNoEffectOfTheFamilyId(){
+    if (Util.isLinux()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    if (Util.isWindows()){
+      var key= Rig.hkcu+"Classes\\fassocother.fassocone";
+      var own= Rig.hkcu+"Classes\\fassoctest.fassocone";
+      rig.importReg(Rig.regKey(key, "FileAssociationsPicture", Util.hex(o.picture()))+Rig.regKey(key+"\\DefaultIcon", "", WindowsAssociations.value(own+"\\DefaultIcon", "").orElseThrow())+Rig.regKey(key+"\\shell\\open\\command", "", "\""+o.program()+"\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "fassocother.fassocone"));
+    }
+    else{
+      var copy= Rig.macOwn().resolve("fassocother_"+Util.hash(Util.bytes(o.program()))+".app");
+      Util.tree(macBundle(o)).forEach(p -> { if (Files.isRegularFile(p)){ Util.write(copy.resolve(macBundle(o).relativize(p)), Util.content(p)); } });
+      rig.registered.add(copy);
+      Rig.pick(rig.typeOf(one), "fassocother."+Util.hash(Util.bytes(o.program())));
+    }
+    assertEquals(List.of(), rig.given(familyId));
   }
   @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
     if (!Util.isWindows()){ return; }
@@ -953,7 +976,7 @@ final class StoriesTest{
     var winner= rig.root.resolve("sys/applications/winner.desktop");
     if (Util.isWindows()){ rig.opened(one, "otherProgram"); }
     if (Rig.isMac()){
-      rig.systemTypes.put(one.name(), List.of(new SystemType("com.example.winner", Path.of("/Applications/Winner.app"))));
+      rig.systemTypes.put(one.name(), new SystemType("com.example.winner", Path.of("/Applications/Winner.app")));
       Rig.pick("com.example.winner", "Winner");
     }
     if (Util.isLinux()){

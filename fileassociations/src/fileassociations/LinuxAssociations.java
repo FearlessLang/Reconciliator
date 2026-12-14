@@ -180,7 +180,6 @@ sleep 6; flock 9; latest && nudge; forget "$1"; flock -u 9
 if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
 """;
   static final List<Integer> sizes= List.of(16, 22, 24, 32, 48, 64, 128, 256);
-  private static final String library= "fileassociations";
   private static final String programKey= "X-FileAssociations-Program=";
   private static final String pictureKey= "X-FileAssociations-Picture-";
   private static final Pattern packaged= Pattern.compile("[ \\t]*(<mime-type\\b[^>]*/>|<mime-type\\b.*?</mime-type>)[ \\t]*\\n?", Pattern.DOTALL);
@@ -249,7 +248,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var weight= weightAttribute.matcher(i.line()).results().map(r -> Integer.parseInt(r.group(1))).findFirst().orElse(0);
     var wins= globs.stream().filter(g -> g.matches(o.extension())).allMatch(g -> g.weight() < weight);
     var built= Util.lines(data("mime/globs2")).contains(weight+":"+i.type()+":*."+o.extension());
-    var inIndex= indexed(i.type()).contains(name);
+    var inIndex= Util.lines(data("applications/mimeinfo.cache")).stream().filter(l -> l.startsWith(i.type()+"=")).flatMap(l -> split(l.substring(i.type().length() + 1))).anyMatch(name::equals);
     var chosen= choices().stream().allMatch(c -> keeps(c, Util.lower(i.type()), name));
     var shown= !i.iconName().isEmpty() && sizes.stream().allMatch(s -> Util.content(iconFile(s, i.iconName())).length > 0);
     return wins && built && inIndex && chosen && shown && written(f, o.program(), items);
@@ -478,11 +477,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Stream<List<String>> fields(Path file){
     return Util.lines(file).stream().filter(l -> !l.isBlank() && !l.startsWith("#")).map(l -> List.of(l.strip().split(":")));
   }
-  private static Stream<String> opens(Path entry){
-    return Util.lines(entry).stream().filter(l -> l.startsWith("MimeType=")).findFirst().stream().flatMap(l -> split(l.substring("MimeType=".length())));
-  }
   private static Path data(String folder){ return dataHome().resolve(folder); }
-  private static Path own(){ return data(library); }
+  private static Path own(){ return data("fileassociations"); }
   private static Path packageFile(FamilyId f){ return data("mime/packages").resolve(f.name()+".xml"); }
   private static String entryName(FamilyId f, Path program){ return entryFile(f, program).getFileName().toString(); }
   private static Path entryFile(FamilyId f, Path program){ return data("applications").resolve(f.name()+"_"+Util.hash(Util.bytes(program))+".desktop"); }
@@ -529,17 +525,15 @@ MimeType=%s
   private static Stream<String> split(String types){ return Stream.of(types.split(";")).filter(s -> !s.isEmpty()); }
   private static List<Path> listed(Path dir, String suffix){ return Util.entries(dir).stream().filter(p -> p.getFileName().toString().endsWith(suffix)).toList(); }
   private static Path dataHome(){ return dir("XDG_DATA_HOME", userHome().resolve(".local").resolve("share")); }
-  private static Path configHome(){ return dir("XDG_CONFIG_HOME", userHome().resolve(".config")); }
   private static Path userHome(){ return Path.of(env.apply("HOME")); }
   private static List<Path> dataDirs(){ return dirs("XDG_DATA_DIRS", List.of(Path.of("/usr/local/share"), Path.of("/usr/share"))); }
-  private static List<Path> configDirs(){ return dirs("XDG_CONFIG_DIRS", List.of(Path.of("/etc/xdg"))); }
   static List<Path> appDirs(){ return dataRoots().stream().map(d -> d.resolve("applications")).toList(); }
   private static List<String> listNames(){
     var desktops= Stream.of(Objects.requireNonNullElse(env.apply("XDG_CURRENT_DESKTOP"), "").split(":"));
     return Util.push(desktops.map(de -> Util.lower(de)+"-mimeapps.list").toList(), "mimeapps.list");
   }
   private static List<Path> choiceFiles(){
-    return Stream.of(List.of(configHome()), configDirs(), appDirs()).flatMap(List::stream).flatMap(root -> listNames().stream().map(root::resolve)).distinct().toList();
+    return Stream.of(List.of(dir("XDG_CONFIG_HOME", userHome().resolve(".config"))), dirs("XDG_CONFIG_DIRS", List.of(Path.of("/etc/xdg"))), appDirs()).flatMap(List::stream).flatMap(root -> listNames().stream().map(root::resolve)).distinct().toList();
   }
   static List<Choice> choices(){
     var res= new ArrayList<Choice>();
@@ -563,15 +557,12 @@ MimeType=%s
     if (v == null || v.isBlank()){ return fallback; }
     return Stream.of(v.split(":")).map(Path::of).filter(Path::isAbsolute).toList();
   }
-  private static List<String> indexed(String type){
-    return Util.lines(data("applications/mimeinfo.cache")).stream().filter(l -> l.startsWith(type+"=")).flatMap(l -> split(l.substring(type.length() + 1))).toList();
-  }
   private static void reindexed(){
     var dir= data("applications");
     var byType= new TreeMap<String,ArrayList<String>>();
     for (var f : desktopFiles(dir).sorted().toList()){
       var id= dir.relativize(f).toString().replace('/', '-');
-      opens(f).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(id));
+      Util.lines(f).stream().filter(l -> l.startsWith("MimeType=")).findFirst().stream().flatMap(l -> split(l.substring("MimeType=".length()))).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(id));
     }
     Util.write(dir.resolve("mimeinfo.cache"), byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")));
   }

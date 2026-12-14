@@ -110,8 +110,7 @@ final class Util{
     return of(() -> { try (var s= Files.walk(root)){ return s.toList(); } });
   }
   static void rmTree(Path root){ tree(root).stream().sorted(Comparator.reverseOrder()).forEach(f -> ofV(() -> Files.delete(f))); }
-  static byte[] content(Path file){ return readable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }
-  private static boolean readable(Path file){ return Files.isRegularFile(file) && Files.isReadable(file); }
+  static byte[] content(Path file){ return Files.isRegularFile(file) && Files.isReadable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
   static void write(Path file, byte[] content){
