@@ -1,5 +1,6 @@
 package fileassociations;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -38,6 +39,12 @@ final class UtilTest{
     assertEquals(Optional.empty(), Util.path(new byte[0]));
     var p= Path.of("/tmp/a b").toAbsolutePath();
     assertEquals(Optional.of(p), Util.unhex(Util.hex(p)));
+  }
+  @Test void theBytesOfAPathAreTheSameWhenItIsAFolder(@TempDir Path tmp){
+    var p= tmp.resolve("a.png");
+    var before= Util.bytes(p);
+    Util.ofV(() -> Files.createDirectories(p));
+    assertArrayEquals(before, Util.bytes(p));
   }
   @Test void aWrittenFileKeepsItsPermissions(@TempDir Path tmp){
     if (Util.isWindows()){ return; }

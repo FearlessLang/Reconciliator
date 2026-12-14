@@ -49,7 +49,7 @@ final class Util{
   }
   static byte[] bytes(Path p){
     if (isWindows()){ return windowsBytes(p.toString()); }
-    var raw= p.toUri().getRawPath();
+    var raw= p.toUri().getRawPath().replaceFirst("(.)/$", "$1");
     var out= new ByteArrayOutputStream();
     for (var i= 0; i < raw.length(); i += raw.charAt(i) == '%' ? 3 : 1){ out.write(raw.charAt(i) == '%' ? Integer.parseInt(raw.substring(i + 1, i + 3), 16) : raw.charAt(i)); }
     return out.toByteArray();
