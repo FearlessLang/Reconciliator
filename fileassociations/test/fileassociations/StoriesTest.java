@@ -248,18 +248,32 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(before, rig.snapshot());
   }
-  @Test void aSecondFamilyIdForTheSameExtensionEndsTheFirst(){
+  @Test void aReleaseOfTheSecondFamilyIdForTheSameExtensionGivesTheExtensionBackToTheFirst(){
     if (Util.isWindows()){ fail("check on Windows: the Story of two FamilyIds for the same extension is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
     if (Rig.isMac()){ fail("check on macOS: the Story of two FamilyIds for the same extension is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(Optional.of(o.program()), rig.opener(one));
     var other= rig.objective(one, "viewer", 2);
     rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(other));
-    assertEquals(List.of(other), rig.stored(otherFamilyId));
-    assertEquals(List.of(), rig.stored(familyId));
+    assertEquals(List.of(List.of(other)), rig.asked);
+    assertEquals(Optional.of(other.program()), rig.opener(one));
     rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
-    assertEquals(List.of(), rig.stored(otherFamilyId));
-    assertEquals(List.of(), rig.stored(familyId));
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+    assertEquals(Optional.of(o.program()), rig.opener(one));
+  }
+  @Test void aReleaseGivesBackTheAssociationThatAnotherNameKeepsForTheSameProgram(){
+    if (Util.isWindows()){ fail("check on Windows: the Story of a release that gives back the association that another name keeps for the program is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
+    if (Rig.isMac()){ fail("check on macOS: the Story of a release that gives back the association that another name keeps for the program is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
+    var kept= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(otherFamilyId, List.of(kept), List.of());
+    var before= rig.snapshot();
+    var o= rig.objective(one, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(rig.iconAssociation(otherFamilyId, kept)), rig.given(otherFamilyId));
+    assertEquals(before, rig.snapshot());
   }
   @Test void twoFamilyIdsSetInTurnHoldOneAssociationAtATime(){
     var before= rig.snapshot();
@@ -267,13 +281,15 @@ final class StoriesTest{
     var other= rig.objective(one, "viewer", 2);
     for (var i= 0; i < 6; i += 1){
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-      assertEquals(List.of(o), rig.stored(familyId));
-      assertEquals(List.of(), rig.stored(otherFamilyId));
+      assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+      assertEquals(List.of(), rig.given(otherFamilyId));
       rig.fa(true).setExtensions(otherFamilyId, List.of(other), List.of());
-      assertEquals(List.of(other), rig.stored(otherFamilyId));
-      assertEquals(List.of(), rig.stored(familyId));
+      assertEquals(List.of(rig.iconAssociation(otherFamilyId, other)), rig.given(otherFamilyId));
+      assertEquals(List.of(), rig.given(familyId));
     }
+    assertEquals(List.of(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(otherFamilyId);
+    rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
   @Test void aReleaseKeepsTheAssociationsOfItsProgramsUnderAnotherFamilyId(){

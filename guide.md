@@ -134,8 +134,9 @@ A calling program can call `setExtensions` at every start: after a yes, later ca
 An Objective of the list `silent` is made to hold with no question.
 
 One calling program can set several extensions, and one `FamilyId` can set several programs, one for each extension.
-When a `FamilyId` F2 sets for an extension an Objective that differs from the Objective that another `FamilyId` F1 had set for that extension, the desk stops keeping the Objective of F1.
-On Linux a later release of that extension by F2 does not give the extension back to F1; on Windows and macOS this is to be checked.
+When a `FamilyId` F2 sets for an extension an Objective that differs from the Objective that another `FamilyId` F1 had set for that extension, the Objective of F2 holds, and the desk still keeps the Objective of F1, which no longer holds.
+A later release of that extension by F2 makes the Objective of F1 hold again on Linux; on Windows and macOS this is to be checked.
+On Linux the library declares the extension with a pattern of a weight from 0 to 100, and the pattern of the highest weight gives the type of a file: the pattern of F2 weighs one more than the highest weight of the patterns that other names keep for that extension, and `setExtensions` ends with NotAble for that extension when one of those patterns has the weight 100.
 When F2 sets exactly the Objective that the desk keeps for F1, the desk keeps it for both.
 
 On macOS one setting can cover several extensions, for example `jpg` and `jpeg`.

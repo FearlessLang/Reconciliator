@@ -529,15 +529,32 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"51\"/>[###]", read(pack()));
   }
-  @Test void typesOfTheLibraryNeverCountEachOther(){
+  @Test void thePatternOfASecondFamilyIdWeighsOneMoreAndThePatternOfTheFirstStays(){
     var o= rig.objective(one, "editor", 1);
     var other= rig.objective(one, "viewer", 2);
-    for (var i= 0; i < 3; i += 1){
-      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-      rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(other), List.of());
-    }
-    Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"51\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(home("mime/packages/fassocother.xml")));
-    assertFalse(Files.exists(pack()));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(), List.of(other));
+    Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"51\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(pack()));
+    Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"52\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(home("mime/packages/fassocother.xml")));
+    assertEquals(List.of(rig.iconAssociation(Rig.otherFamilyId, other)), rig.given(Rig.otherFamilyId));
+    assertEquals(List.of(), rig.given(familyId));
+    assertEquals(Optional.of(other.program()), rig.opener(one));
+  }
+  @Test void aPatternOfAnotherFamilyIdWithWeight100IsNotAbleUntilThatFamilyIdIsEradicated(){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n");
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
+    var other= home("mime/packages/fassocother.xml");
+    Util.write(other, read(other).replace("weight=\"51\"", "weight=\"100\""));
+    Util.req(List.of("update-mime-database", home("mime").toString()));
+    var o= rig.objective(one, "editor", 1);
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(), List.of(o))));
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
+    rig.fa(true).eradicateAll(Rig.otherFamilyId);
+    rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+    Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"51\"/>[###]", read(pack()));
   }
   @Test void aFolderOfTheSystemThatThePersonCanNotReadIsIgnored(){
     var o= rig.objective(one, "editor", 1);
@@ -650,12 +667,14 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals(before, rig.snapshot());
     Util.write(rig.root.resolve("config/mimeapps.list"), "");
   }
-  @Test void aChangeRemovesTheChoicesForTheTypeOfAnotherFamilyIdThatLosesTheExtension(){
+  @Test void aChangeKeepsTheChoicesForTheTypeOfAnotherFamilyId(){
     rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Added Associations]\napplication/x-fassocother.fassocone=viewer.desktop;\ntext/plain=viewer.desktop;\n");
+    var text= "[Added Associations]\napplication/x-fassocother.fassocone=viewer.desktop;\ntext/plain=viewer.desktop;\n";
+    Util.write(list, text);
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    assertEquals("[Added Associations]\ntext/plain=viewer.desktop;\n", read(list));
+    assertEquals(text, read(list));
+    Util.write(list, "");
   }
   @Test void anEntryByHandThatListsATypeOfTheLibraryForAnotherExtensionDoesNotBringThatExtensionIntoTheRelease(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:application/x-fassoc-fassoctwo:*.fassoctwo\n");

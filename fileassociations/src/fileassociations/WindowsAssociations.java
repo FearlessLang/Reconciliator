@@ -74,7 +74,6 @@ final class WindowsAssociations implements Desk{
     var names= Stream.of(keys.stream(), defaults, opened, toasted, explorer).flatMap(n -> n).map(Util::lower);
     return names.filter(n -> n.startsWith(f.name()+".") && libraryName(n)).distinct().toList();
   }
-  private static List<String> rivals(FamilyId f, Extension e){ return libraryProgIds().stream().filter(k -> k.endsWith("."+e.name()) && !k.startsWith(f.name()+".")).toList(); }
   private static Extension extensionOf(String progId){ return Extension.read(progId.substring(progId.indexOf('.') + 1)).orElseThrow(); }
   private static Extension extensionAt(String key){ return Extension.read(key.substring(fileExts.length() + 1, key.indexOf('\\', fileExts.length()))).orElseThrow(); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
@@ -83,13 +82,12 @@ final class WindowsAssociations implements Desk{
   static Optional<Path> runs(String key){ return value(key+"\\shell\\open\\command", "").map(command::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var blocked= icons.keySet().stream().map(Objective::extension).filter(e -> !ableToChange(f, e)).toList();
-    var rivals= icons.keySet().stream().flatMap(o -> rivals(f, o.extension()).stream());
-    return new Obstacles(ownNotWritable(Stream.concat(Stream.of(f), rivals.map(WindowsAssociations::familyOf))), blocked);
+    return new Obstacles(ownNotWritable(Stream.of(f)), blocked);
   }
   private static boolean ableToChange(FamilyId f, Extension e){
     var ext= dotted(e);
     var progId= progId(f, e);
-    var keys= Stream.concat(Stream.of(classes+ext, classes+progId, toasts), rivals(f, e).stream().map(k -> classes+k)).allMatch(WindowsAssociations::writable);
+    var keys= Stream.of(classes+ext, classes+progId, toasts).allMatch(WindowsAssociations::writable);
     return keys && plain(ext) && userChoices(ext).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
   }
   private static List<Path> ownNotWritable(Stream<FamilyId> families){ return Stream.concat(Stream.of(own()), families.distinct().flatMap(g -> icons(g).stream())).filter(p -> !Util.changeable(p)).toList(); }
@@ -119,10 +117,9 @@ final class WindowsAssociations implements Desk{
     for (var o : icons.keySet()){
       var e= dotted(o.extension());
       var progId= progId(f, o.extension());
-      rivals(f, o.extension()).stream().filter(p -> item(p).map(Item::objective).filter(o::equals).isEmpty()).forEach(WindowsAssociations::dropped);
       userChoices(e).forEach(WindowsAssociations::deleteKey);
       var current= value(classes+e, "");
-      var previous= current.filter(p -> !libraryName(p)).or(() -> current.flatMap(p -> value(classes+p, previousValue))).or(() -> value(classes+progId, previousValue));
+      var previous= current.filter(p -> !Util.lower(p).equals(progId)).or(() -> value(classes+progId, previousValue));
       var ico= icons.get(o).getFirst();
       var file= own().resolve(f.name()+"_"+Util.hash(ico)+".ico");
       Util.write(file, ico);

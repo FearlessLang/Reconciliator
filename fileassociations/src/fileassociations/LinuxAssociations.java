@@ -233,7 +233,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<Extension> blocked){}
   public List<Objective> inEffect(FamilyId f){
-    var globs= globs();
+    var globs= others(f);
     var items= declared(f);
     return items.stream().filter(i -> inEffect(f, i, items, globs)).map(Item::objective).toList();
   }
@@ -280,7 +280,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Plan commitPlan(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
     var current= declared(f);
-    var globs= globs();
+    var globs= others(f);
     var exts= objectives.stream().map(Objective::extension).toList();
     var iconFiles= new LinkedHashMap<Path,byte[]>();
     var next= new ArrayList<>(current.stream().filter(i -> !exts.contains(i.objective().extension())).toList());
@@ -291,8 +291,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       for (var n : Stream.concat(Stream.of(iconName), earlier).toList()){ sizes.forEach(s -> iconFiles.put(iconFile(s, n), pngs.get(sizes.indexOf(s)))); }
       next.add(new Item(o, typeOf(f, o.extension()), iconName, mimeType(f, o.extension(), iconName, globs)));
     }
-    var remaining= losing(i -> exts.contains(i.objective().extension()) && !objectives.contains(i.objective()));
-    remaining.put(f, next);
+    var remaining= new LinkedHashMap<FamilyId,List<Item>>(Map.of(f, next));
     var leaving= departing(remaining);
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension()), o -> entryName(f, o.program())));
     var edits= rewritten(c -> chosenLine(c, leaving, entries));
@@ -305,7 +304,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   private static Plan releasePlan(FamilyId f, Predicate<Extension> gone){
     var current= declared(f);
-    var globs= allGlobs().stream().filter(g -> !g.type().startsWith(typesOf(f))).toList();
+    var globs= others(f);
     var remaining= new LinkedHashMap<FamilyId,List<Item>>(Map.of(f, current.stream().filter(i -> !gone.test(i.objective().extension())).toList()));
     var leaving= departing(remaining);
     Predicate<String> ours= t -> leaving.contains(Util.lower(t)) || named(f, t).anyMatch(gone);
@@ -346,15 +345,6 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     if (ours.test(c.key())){ return Optional.empty(); }
     if (!system.test(c.key())){ return Optional.of(c.line()); }
     return c.without(c.names() ? named : deleted);
-  }
-  private static LinkedHashMap<FamilyId,List<Item>> losing(Predicate<Item> leaves){
-    var res= new LinkedHashMap<FamilyId,List<Item>>();
-    for (var g : new LinuxAssociations().families()){
-      var items= declared(g);
-      var next= items.stream().filter(leaves.negate()).toList();
-      if (next.size() != items.size()){ res.put(g, next); }
-    }
-    return res;
   }
   private static Set<String> departing(Map<FamilyId,List<Item>> families){
     var remaining= families.values().stream().flatMap(List::stream).map(Item::key).collect(Collectors.toUnmodifiableSet());
@@ -473,7 +463,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     }
     return List.copyOf(res);
   }
-  private static List<Glob> globs(){ return allGlobs().stream().filter(g -> !g.type().matches("application/x-[a-z]+[.][a-z0-9]+")).toList(); }
+  private static List<Glob> others(FamilyId f){ return allGlobs().stream().filter(g -> !g.type().startsWith(typesOf(f))).toList(); }
   private static Stream<List<String>> fields(Path file){
     return Util.lines(file).stream().filter(l -> !l.isBlank() && !l.startsWith("#")).map(l -> List.of(l.strip().split(":")));
   }
@@ -493,7 +483,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static String mimeType(FamilyId f, Extension e, String iconName, List<Glob> globs){
     var matching= globs.stream().filter(g -> g.matches(e)).toList();
     var weight= 1 + matching.stream().mapToInt(Glob::weight).max().orElse(49);
-    var subclass= Util.join(matching.stream().map(Glob::type).distinct().map(t -> "<sub-class-of type=\"%s\"/>".formatted(t)), "", "");
+    var subclass= Util.join(matching.stream().map(Glob::type).filter(t -> !t.matches("application/x-[a-z]+[.][a-z0-9]+")).distinct().map(t -> "<sub-class-of type=\"%s\"/>".formatted(t)), "", "");
     return "  <mime-type type=\"%s\"><glob pattern=\"*.%s\" weight=\"%s\"/>%s<icon name=\"%s\"/><generic-icon name=\"%s\"/></mime-type>"
       .formatted(typeOf(f, e), e.name(), weight, subclass, iconName, iconName);
   }
