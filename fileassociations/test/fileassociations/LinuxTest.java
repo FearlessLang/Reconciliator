@@ -470,6 +470,29 @@ X-FileAssociations-Picture-fassoctwo=%s
     Err.strCmp("[###]application/x-fassoctest.fassoctwo[###]", read(pack()));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.stored(familyId));
+    rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
+    Util.write(pack(), read(pack()).replaceFirst("</mime-type>", ""));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertFalse(Files.exists(pack()));
+  }
+  @Test void aPackageWithNoTypeStaysWithEveryReleaseUntilEradicateAll(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
+    Util.write(pack(), "");
+    rig.fa(true).releaseExtensions(familyId, List.of(three));
+    assertTrue(Files.exists(pack()));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertTrue(Files.exists(pack()));
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Files.exists(pack()));
+  }
+  @Test void anIconOfTheFamilyIdInAFolderOfDataOfTheSystemBlocksOnlyTheReleaseOfItsExtension(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
+    var system= rig.root.resolve("sys/icons/hicolor/16x16/mimetypes/fassoctest_fassoctwo_0123456789abcdef.png");
+    Util.write(system, Rig.png(2, 16));
+    assertEquals("NotAble fassoctest [fassoctwo] ["+system+"] []", refused(() -> rig.fa(true).releaseExtensions(familyId, List.of(two))));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(rig.objective(two, "editor", 2)), rig.stored(familyId));
+    Util.ofV(() -> Files.delete(system));
   }
   @Test void aReleaseOfAnotherExtensionMakesNoLauncher(){
     var o1= rig.objective(one, "editor", 1);

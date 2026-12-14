@@ -342,25 +342,21 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Set<String> chosenEntries(FamilyId f){ return choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)).collect(Collectors.toUnmodifiableSet()); }
   private static Map<Path,byte[]> strays(FamilyId f, Predicate<String> gone){
     var res= new LinkedHashMap<Path,byte[]>();
-    var files= filesOf(f);
-    var icons= files.stream().flatMap(p -> iconOf(f, p.getFileName().toString()).stream());
-    var texts= Stream.concat(Stream.of(packageFile(f)), entryFiles(f).stream()).flatMap(p -> Util.lines(p).stream()).flatMap(l -> named(f, l));
-    if (Stream.concat(texts, icons).noneMatch(gone)){
-      files.forEach(p -> res.put(p, Util.content(p)));
-      return res;
-    }
-    files.stream().filter(p -> iconOf(f, p.getFileName().toString()).filter(gone.negate()).isPresent()).forEach(p -> res.put(p, Util.content(p)));
-    var pack= packaged.matcher(new String(Util.content(packageFile(f)), StandardCharsets.ISO_8859_1)).replaceAll(r -> released(f, r.group(), gone) ? "" : Matcher.quoteReplacement(r.group()));
-    if (pack.contains("<mime-type")){ res.put(packageFile(f), latin(pack)); }
-    var left= entryFiles(f).stream().filter(e -> !released(f, String.join("\n", Util.lines(e)), gone)).toList();
-    for (var e : left){
+    var text= new String(Util.content(packageFile(f)), StandardCharsets.ISO_8859_1);
+    var pack= packaged.matcher(text).replaceAll(r -> released(f, r.group(), gone) ? "" : Matcher.quoteReplacement(r.group()));
+    if (!(!pack.equals(text) && !pack.contains("<mime-type") || released(f, pack, gone))){ res.put(packageFile(f), latin(pack)); }
+    for (var e : entryFiles(f).stream().filter(e -> !released(f, String.join("\n", Util.lines(e)), gone)).toList()){
       var lines= Util.lines(e);
-      var text= lines.stream().filter(l -> l.startsWith("MimeType=") || named(f, l).noneMatch(gone)).map(l -> l.startsWith("MimeType=") && named(f, l).anyMatch(gone) ? "MimeType="+Util.join(split(l.substring("MimeType=".length())).filter(t -> named(f, t).noneMatch(gone)).map(t -> t+";"), "", "") : l).toList();
-      res.put(e, text.equals(lines) ? Util.content(e) : latin(Util.join(text, "\n", "\n")));
+      var edited= lines.stream().filter(l -> l.startsWith("MimeType=") || named(f, l).noneMatch(gone)).map(l -> l.startsWith("MimeType=") && named(f, l).anyMatch(gone) ? "MimeType="+Util.join(split(l.substring("MimeType=".length())).filter(t -> named(f, t).noneMatch(gone)).map(t -> t+";"), "", "") : l).toList();
+      res.put(e, edited.equals(lines) ? Util.content(e) : latin(Util.join(edited, "\n", "\n")));
     }
-    var leaving= entryFiles(f).stream().filter(e -> !left.contains(e)).map(e -> e.getFileName().toString().replace(".desktop", "")).toList();
-    files.stream().filter(p -> p.getParent().equals(own()) && !leaving.contains(p.getFileName().toString())).forEach(p -> res.put(p, Util.content(p)));
+    filesOf(f).stream().filter(p -> kept(f, p, gone)).forEach(p -> res.put(p, Util.content(p)));
     return res;
+  }
+  private static boolean kept(FamilyId f, Path file, Predicate<String> gone){
+    var name= file.getFileName().toString();
+    var entry= String.join("\n", Util.lines(data("applications").resolve(name+".desktop")));
+    return iconOf(f, name).map(e -> !gone.test(e)).orElse(file.getParent().equals(own()) && !released(f, entry, gone));
   }
   private static boolean released(FamilyId f, String element, Predicate<String> gone){
     var names= named(f, element).toList();
