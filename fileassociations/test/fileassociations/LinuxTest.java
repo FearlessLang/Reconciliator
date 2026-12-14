@@ -551,10 +551,18 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(), List.of(other));
     Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"51\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(pack()));
-    Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"52\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(home("mime/packages/fassocother.xml")));
+    Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"52\"/><sub-class-of type=\"application/x-fassoctest.fassocone\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(home("mime/packages/fassocother.xml")));
     assertEquals(List.of(rig.iconAssociation(Rig.otherFamilyId, other)), rig.given(Rig.otherFamilyId));
     assertEquals(List.of(), rig.given(familyId));
     assertEquals(Optional.of(other.program()), rig.opener(one));
+  }
+  @Test void theParentTypesAreTheTypesOfThePatternsOfOtherNamesThatMakeNoCycle(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
+    Err.strCmp("[###]weight=\"52\"/><sub-class-of type=\"application/x-fassoctest.fassocone\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(home("mime/packages/fassocother.xml")));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Err.strCmp("[###]weight=\"53\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(pack()));
   }
   @Test void aPatternOfAnotherFamilyIdWithWeight100IsNotAbleUntilThatFamilyIdIsEradicated(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n");

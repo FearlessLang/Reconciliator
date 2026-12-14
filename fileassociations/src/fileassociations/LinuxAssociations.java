@@ -491,9 +491,18 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static String mimeType(FamilyId f, Extension e, String iconName, List<Glob> globs){
     var matching= globs.stream().filter(g -> g.matches(e)).toList();
     var weight= 1 + matching.stream().mapToInt(Glob::weight).max().orElse(49);
-    var subclass= Util.join(matching.stream().map(Glob::type).filter(t -> !t.matches("application/x-[a-z]+[.][a-z0-9]+")).distinct().map(t -> "<sub-class-of type=\"%s\"/>".formatted(t)), "", "");
+    var subclass= Util.join(matching.stream().map(Glob::type).filter(t -> !ancestors(t).contains(typeOf(f, e))).distinct().map(t -> "<sub-class-of type=\"%s\"/>".formatted(t)), "", "");
     return "  <mime-type type=\"%s\"><glob pattern=\"*.%s\" weight=\"%s\"/>%s<icon name=\"%s\"/><generic-icon name=\"%s\"/></mime-type>"
       .formatted(typeOf(f, e), e.name(), weight, subclass, iconName, iconName);
+  }
+  private static Set<String> ancestors(String type){
+    var parents= mimeDirs().stream().flatMap(d -> Util.lines(d.resolve("subclasses")).stream()).map(l -> List.of(Util.lower(l).split(" "))).filter(p -> p.size() == 2).toList();
+    var res= new HashSet<>(Set.of(type));
+    for (var size= 0; size != res.size();){
+      size = res.size();
+      parents.stream().filter(p -> res.contains(p.get(0))).forEach(p -> res.add(p.get(1)));
+    }
+    return res;
   }
   private static String entry(FamilyId f, Path program, List<Item> items){
     var mine= items.stream().filter(i -> i.objective().program().equals(program)).toList();
