@@ -141,12 +141,12 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     assertEquals("[Added Associations]\ntext/plain=other.desktop;\n", read(list));
   }
-  @Test void aListOfChoicesThatIsNotUtf8IsNotAble(){
+  @Test void aListOfChoicesThatIsNotUtf8IsEditedByteByByte(){
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, new byte[]{'[', 'A', ']', '\n', (byte)0xff, '\n'});
-    var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [fassocone] ["+list+"] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of())));
-    assertEquals(before, rig.snapshot());
+    Util.write(list, new byte[]{'[', 'A', ']', '\n', (byte)0xff, '\n', 'a', 'p', 'p', 'l', 'i', 'c', 'a', 't', 'i', 'o', 'n', '/', 'x', '-', 'f', 'a', 's', 's', 'o', 'c', 't', 'e', 's', 't', '.', 'f', 'a', 's', 's', 'o', 'c', 'o', 'n', 'e', '=', 'x', '\n'});
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertArrayEquals(new byte[]{'[', 'A', ']', '\n', (byte)0xff, '\n'}, Util.content(list));
+    Util.write(list, "");
   }
   @Test void aChoiceThatCanNotBeChangedIsNotAble(){
     var etc= rig.root.resolve("etc/mimeapps.list");
@@ -427,14 +427,21 @@ X-FileAssociations-Picture-fassoctwo=%s
     var e1= home("applications/"+entry(o1.program()));
     Util.write(e1, read(e1).replaceFirst("X-FileAssociations-Program=.*", "X-FileAssociations-Program=41"));
     var e2= home("applications/"+entry(o2.program()));
-    Util.write(e2, joined(Util.content(e2), new byte[]{(byte)0xff}));
+    Util.write(e2, read(e2).replaceFirst("X-FileAssociations-Picture-fassoctwo=.*", "X-FileAssociations-Picture-fassoctwo=zz"));
     assertEquals(List.of(o3), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), Util.entries(home("applications")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest_")).toList());
   }
   @Test void theOnlyEntryOfTheFamilyIdDeletedLeavesNothingOfTheFamilyId(){ damaged(e -> Util.ofV(() -> Files.delete(e))); }
   @Test void theOnlyEntryOfTheFamilyIdWithAProgramThatIsNotAPathLeavesNothingOfTheFamilyId(){ damaged(e -> Util.write(e, read(e).replaceFirst("X-FileAssociations-Program=.*", "X-FileAssociations-Program=41"))); }
-  @Test void theOnlyEntryOfTheFamilyIdThatCanNotBeDecodedLeavesNothingOfTheFamilyId(){ damaged(e -> Util.write(e, joined(Util.content(e), new byte[]{(byte)0xff}))); }
+  @Test void anEntryOfTheFamilyIdWithAByteThatIsNotUtf8IsReadAndIsNotInEffect(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var e= home("applications/"+entry(o.program()));
+    Util.write(e, joined(Util.content(e), new byte[]{(byte)0xff}));
+    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(List.of(), rig.given(familyId));
+  }
   private void damaged(java.util.function.Consumer<Path> damage){
     var before= rig.snapshot();
     for (var release : List.of(false, true)){
@@ -514,7 +521,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     var e1= home("applications/"+entry(o1.program()));
     Util.write(e1, read(e1).replaceFirst("X-FileAssociations-Program=.*", "X-FileAssociations-Program=41"));
     var e2= home("applications/"+entry(o2.program()));
-    Util.write(e2, joined(Util.content(e2), new byte[]{(byte)0xff}));
+    Util.write(e2, read(e2).replaceFirst("X-FileAssociations-Picture-fassoctwo=.*", "X-FileAssociations-Picture-fassoctwo=zz"));
     Util.ofV(() -> Files.delete(home("applications/"+entry(o3.program()))));
     assertEquals(List.of(), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);

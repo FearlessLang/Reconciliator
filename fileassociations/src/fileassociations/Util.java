@@ -10,7 +10,6 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.net.URI;
-import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -113,12 +112,7 @@ final class Util{
   static void rmTree(Path root){ tree(root).stream().sorted(Comparator.reverseOrder()).forEach(f -> ofV(() -> Files.delete(f))); }
   static byte[] content(Path file){ return readable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }
   private static boolean readable(Path file){ return Files.isRegularFile(file) && Files.isReadable(file); }
-  static List<String> lines(Path file){
-    if (!readable(file)){ return List.of(); }
-    try{ return Files.readAllLines(file); }
-    catch (MalformedInputException _){ return List.of(); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-  }
+  static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
   static void write(Path file, byte[] content){
     var target= Files.exists(file) ? of(file::toRealPath) : file;

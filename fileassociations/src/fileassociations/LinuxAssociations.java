@@ -262,9 +262,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Obstacles obstacles(Plan plan){
     var fixed= Stream.of(data("mime"), data("mime/application"), data("applications/mimeinfo.cache"));
     var paths= Stream.concat(plan.write().keySet().stream(), plan.delete().stream()).flatMap(p -> Stream.of(p, p.getParent()));
-    var notWritable= Stream.concat(fixed, paths).filter(p -> !Util.changeable(p));
-    var undecodable= choiceFiles().stream().filter(p -> !decodable(p));
-    return new Obstacles(Stream.concat(notWritable, undecodable).distinct().toList(), plan.blocked());
+    return new Obstacles(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)).distinct().toList(), plan.blocked());
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(commitPlan(f, icons), List.of()); }
   public Obstacles release(FamilyId f, Predicate<Extension> gone){
@@ -287,7 +285,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     return Stream.of(packages, entries, icons).flatMap(s -> s).toList();
   }
   private static boolean releases(FamilyId f, Path file, Predicate<Extension> gone){
-    var names= Stream.concat(iconOf(f, file.getFileName().toString()).stream(), bytes(file).stream().flatMap(l -> named(f, l))).toList();
+    var names= Stream.concat(iconOf(f, file.getFileName().toString()).stream(), Util.lines(file).stream().flatMap(l -> named(f, l))).toList();
     return names.isEmpty() || names.stream().anyMatch(gone);
   }
   private static Optional<Extension> iconOf(FamilyId f, String name){ return Optional.of(name).filter(n -> n.matches(Pattern.quote(f.name())+"_[a-z0-9]+_[0-9a-f]{16}[.]png")).flatMap(n -> Extension.read(n.substring(f.name().length() + 1, n.lastIndexOf('_')))); }
@@ -338,11 +336,11 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   private static Map<Path,byte[]> strays(FamilyId f, Predicate<Extension> gone){
     var res= new LinkedHashMap<Path,byte[]>();
-    var stays= Stream.concat(Stream.of(packageFile(f)), entryFiles(f).stream()).flatMap(p -> bytes(p).stream()).flatMap(l -> named(f, l)).filter(gone.negate()).distinct().toList();
+    var stays= Stream.concat(Stream.of(packageFile(f)), entryFiles(f).stream()).flatMap(p -> Util.lines(p).stream()).flatMap(l -> named(f, l)).filter(gone.negate()).distinct().toList();
     if (stays.isEmpty()){ return res; }
     res.put(packageFile(f), latin(packaged.matcher(new String(Util.content(packageFile(f)), StandardCharsets.ISO_8859_1)).replaceAll(r -> named(f, r.group()).anyMatch(gone) ? "" : Matcher.quoteReplacement(r.group()))));
     for (var e : entryFiles(f)){
-      var lines= bytes(e);
+      var lines= Util.lines(e);
       var names= lines.stream().flatMap(l -> named(f, l)).toList();
       if (!names.isEmpty() && names.stream().allMatch(gone)){ continue; }
       var text= lines.stream().filter(l -> l.startsWith("MimeType=") || named(f, l).noneMatch(gone)).map(l -> l.startsWith("MimeType=") ? "MimeType="+Util.join(split(l.substring("MimeType=".length())).filter(t -> named(f, t).noneMatch(gone)).map(t -> t+";"), "", "") : l).toList();
@@ -409,7 +407,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     for (var file : choiceFiles()){
       var before= all.stream().filter(c -> c.file().equals(file)).toList();
       var after= before.stream().map(rewrite).flatMap(Optional::stream).toList();
-      if (!after.equals(before.stream().map(Choice::line).toList())){ res.put(file, Util.utf8(Util.join(after, "\n", "\n"))); }
+      if (!after.equals(before.stream().map(Choice::line).toList())){ res.put(file, latin(Util.join(after, "\n", "\n"))); }
     }
     return res;
   }
@@ -449,7 +447,6 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var pictures= pictureLine.matcher(line).results().map(r -> r.group(1));
     return Stream.concat(types, pictures).flatMap(n -> Extension.read(n).stream());
   }
-  private static List<String> bytes(Path file){ return new String(Util.content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   private static byte[] latin(String text){ return text.getBytes(StandardCharsets.ISO_8859_1); }
   private static Optional<Extension> declaredExtension(FamilyId f, String line){
     return typeAttribute.matcher(line).results().map(r -> Util.lower(r.group(1))).filter(t -> t.startsWith(typesOf(f))).flatMap(t -> Extension.read(t.substring(typesOf(f).length())).stream()).findFirst();
@@ -519,10 +516,6 @@ MimeType=%s
   private static List<Path> dataRoots(){ return Util.<Path>push(List.of(dataHome()), dataDirs()); }
   private static Stream<String> split(String types){ return Stream.of(types.split(";")).filter(s -> !s.isEmpty()); }
   private static List<Path> listed(Path dir, String suffix){ return Util.entries(dir).stream().filter(p -> p.getFileName().toString().endsWith(suffix)).toList(); }
-  private static boolean decodable(Path file){
-    try{ StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(Util.content(file))); return true; }
-    catch (CharacterCodingException _){ return false; }
-  }
   private static Path dataHome(){ return dir("XDG_DATA_HOME", userHome().resolve(".local").resolve("share")); }
   private static Path configHome(){ return dir("XDG_CONFIG_HOME", userHome().resolve(".config")); }
   private static Path userHome(){ return Path.of(env.apply("HOME")); }
