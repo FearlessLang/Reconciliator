@@ -157,7 +157,7 @@ final class Rig implements AutoCloseable{
   Path program(String name){ return executable(root.resolve("programs").resolve(Util.isWindows() ? name+".exe" : name)); }
   Path raw(String relative){ return Path.of(URI.create(root.toUri()+relative)); }
   Path executable(Path file){
-    Util.write(file, "#!/bin/sh\necho \"ran $*\" >> '"+root.resolve("launched.log")+"'\n");
+    Util.write(file, "#!/bin/sh\nprintf '[%s]\\n' \"$@\" >> '"+root.resolve("launched.log")+"'\n");
     if (!Util.isWindows()){ Util.ofV(() -> Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwx------"))); }
     return file;
   }

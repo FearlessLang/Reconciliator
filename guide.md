@@ -10,8 +10,8 @@ A 'desk' is an operating system with its file systems, its screen and its mouse:
 An 'extension' is the end of a file name after the last dot, written in lowercase letters and digits, with no dot: `csv` for `table.csv`.
 
 The library needs Java 22 or newer and the module `java.desktop`.
+It has no other Java dependency.
 On Linux the library needs the variable `XDG_RUNTIME_DIR`, which the login manager of the desk sets.
-It has no other dependency.
 On Windows and macOS the library calls the system directly; start the calling program with the Java option `--enable-native-access=fileassociations`, or Java prints a warning.
 
 ## What a person sees
@@ -227,7 +227,7 @@ The two calls end with NotAble, with no change, in these cases:
 
 - a file or folder that they must change can not be written;
 - the desk does not let a program delete a choice the person made by hand;
-- one setting of the desk holds data of the `FamilyId` both for a released extension and for an extension that the call does not release: on macOS, an extension that the `FamilyId` keeps with the same type; on Linux, a choice of the person of a program of the `FamilyId` for a type of the desk; `eradicateAll` never meets this case on macOS;
+- one setting of the desk holds data of the `FamilyId` both for a released extension and for an extension that the call does not release: on macOS, an extension that the `FamilyId` keeps with the same type; on Linux, a choice of the person of a program of the `FamilyId` for a type of the desk; `eradicateAll` never meets this case;
 - on macOS, the list of handlers of the desk is damaged and the `FamilyId` keeps data for a released extension: NotAble receives the file of that list among the files that can not be written;
 - on macOS, a bundle that the call must rewrite declares in its `Info.plist` an extension that the file `objectives.txt` of that bundle does not name and that the call does not release;
 - on Linux, a folder of data of the system (a folder of `XDG_DATA_DIRS`, such as `/usr/share`) holds a file under the name `FamilyId` for a released extension: the library does not change those folders, and NotAble receives that file among the files that can not be written;
