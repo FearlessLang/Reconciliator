@@ -466,9 +466,80 @@ X-FileAssociations-Picture-fassoctwo=%s
     Util.write(pack(), read(pack()).replaceFirst("</mime-type>", ""));
     assertEquals(List.of("fassocone"), rig.given(familyId).stream().map(IconAssociation::extension).toList());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertFalse(read(pack()).contains("fassocone"));
+    assertEquals(List.of(o2), rig.stored(familyId));
+    Err.strCmp("[###]application/x-fassoctest.fassoctwo[###]", read(pack()));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.stored(familyId));
+  }
+  @Test void aPatternThatIsNoRegularExpressionMatchesNothing(){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-bad:*.[a\n50:text/x-worse:*.x[z-a]\n50:text/x-fassocone:*.fassocone\n");
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(), rig.stored(familyId));
+  }
+  @Test void aLineOfChoicesWithNoEqualSignHasNoValues(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var list= rig.root.resolve("config/mimeapps.list");
+    var text= "[Default Applications]\n"+entry(o.program())+";other.desktop\n";
+    Util.write(list, text);
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(text, read(list));
+    Util.write(list, "");
+  }
+  @Test void aTypeOfTheFamilyIdIsReadUpToItsDelimiter(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var e= home("applications/"+entry(o.program()));
+    for (var p : List.of(pack(), e)){ Util.write(p, read(p).replace("fassocone", "a_b")); }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 2)), List.of());
+    var before= rig.snapshot();
+    var refreshes= rig.started.size();
+    rig.fa(true).releaseExtensions(familyId, List.of(new Extension("a")));
+    assertEquals(before, rig.snapshot());
+    assertEquals(refreshes, rig.started.size());
+  }
+  @Test void aFileOfTheSystemUnderTheFamilyIdThatNamesNoExtensionDoesNotBlockARelease(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var system= rig.root.resolve("sys/mime/packages/fassoctest.xml");
+    Util.write(system, "");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(), rig.stored(familyId));
+    assertEquals("NotAble fassoctest [] ["+system+"] []", refused(() -> rig.fa(true).eradicateAll(familyId)));
+    Util.ofV(() -> Files.delete(system));
+  }
+  @Test void anEntryOfTheFamilyIdWithLinesEndedByCarriageReturnsIsNotWrittenByAReleaseOfAnotherExtension(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var e= home("applications/"+entry(o.program()));
+    Util.write(e, read(e).replace("\n", "\r\n"));
+    var before= rig.snapshot();
+    var refreshes= rig.started.size();
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertEquals(before, rig.snapshot());
+    assertEquals(refreshes, rig.started.size());
+  }
+  @Test void aLauncherThatIsNotExecutableIsNotInEffectAndSetExtensionsMakesItExecutableAgain(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var launcher= home("fileassociations/"+entry(o.program()).replace(".desktop", ""));
+    assertTrue(launcher.toFile().setExecutable(false));
+    assertEquals(List.of(), rig.given(familyId));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertTrue(Files.isExecutable(launcher));
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+  }
+  @Test void anObjectiveThatHoldsThroughAnotherFamilyIdHoldsOnlyWithTheSameIcon(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(o), List.of());
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+    Util.tree(home("icons")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest_")).forEach(p -> Util.ofV(() -> Files.delete(p)));
+    assertEquals(List.of(), rig.given(familyId));
+    assertEquals(List.of(rig.iconAssociation(Rig.otherFamilyId, o)), rig.given(Rig.otherFamilyId));
   }
   @Test void anAssociationWithoutItsIconFilesIsNotInEffect(){
     var o= rig.objective(one, "editor", 1);
