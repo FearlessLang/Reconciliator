@@ -10,13 +10,13 @@ interface Desk{
   record Obstacles(List<Path> notWritable, List<Extension> blocked){
     boolean none(){ return notWritable.isEmpty() && blocked.isEmpty(); }
   }
-  List<Objective> inEffect(FamilyId familyId);
-  byte[] icon(FamilyId familyId, Objective objective);
+  List<Kept> inEffect(FamilyId familyId);
+  byte[] icon(FamilyId familyId, Kept kept);
   Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture);
-  List<Objective> stored(FamilyId familyId);
+  List<Kept> stored(FamilyId familyId);
   List<FamilyId> families();
   Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
-  Obstacles release(FamilyId familyId, Predicate<Extension> gone);
+  Obstacles release(FamilyId familyId, Predicate<String> gone);
   default Obstacles eradicate(FamilyId familyId){ return release(familyId, _ -> true); }
 }

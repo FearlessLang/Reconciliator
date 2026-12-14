@@ -115,9 +115,10 @@ final class Rig implements AutoCloseable{
     LinuxAssociations.start = start;
     LinuxAssociations.run = run;
   }
-  List<Objective> stored(FamilyId f){ return FileAssociations.desk.stored(f).stream().sorted(Comparator.comparing(Objective::extension)).toList(); }
+  List<Objective> stored(FamilyId f){ return objectives(FileAssociations.desk.stored(f)); }
+  static List<Objective> objectives(List<Kept> kept){ return kept.stream().map(k -> new Objective(new Extension(k.extension()), k.program(), k.picture())).sorted(Comparator.comparing(Objective::extension)).toList(); }
   List<IconAssociation> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).toList(); }
-  IconAssociation iconAssociation(FamilyId f, Objective o){ return new IconAssociation(f, o.extension(), o.program(), new AbstractIcon(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture()).orElseThrow()))); }
+  IconAssociation iconAssociation(FamilyId f, Objective o){ return new IconAssociation(f, o.extension().name(), o.program(), new AbstractIcon(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture()).orElseThrow()))); }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }
   FileAssociations fa(Predicate<List<Objective>> ask){
     return new FileAssociations(
@@ -181,7 +182,7 @@ final class Rig implements AutoCloseable{
   Optional<Path> opener(Extension e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)); }
     if (Rig.isMac()){ return holder(e.name()).flatMap(b -> b.startsWith(MacAssociations.own()) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)) : Optional.of(b)); }
-    var type= LinuxAssociations.allGlobs().stream().filter(g -> g.matches(e)).max(Comparator.comparingInt(LinuxAssociations.Glob::weight)).map(LinuxAssociations.Glob::type);
+    var type= LinuxAssociations.allGlobs().stream().filter(g -> g.matches(e.name())).max(Comparator.comparingInt(LinuxAssociations.Glob::weight)).map(LinuxAssociations.Glob::type);
     return type.flatMap(Rig::defaultEntry).flatMap(p -> LinuxAssociations.programOf(Util.lines(p)).isPresent() ? LinuxAssociations.programOf(Util.lines(p)) : Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0])));
   }
   private static Optional<Path> defaultEntry(String type){

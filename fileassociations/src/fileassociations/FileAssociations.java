@@ -65,7 +65,7 @@ public record FileAssociations(
   private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made){
     var inEffect= desk.inEffect(familyId);
     var icons= new LinkedHashMap<>(made);
-    icons.keySet().removeIf(o -> inEffect.contains(o) && Arrays.equals(Util.joined(made.get(o)), desk.icon(familyId, o)));
+    icons.keySet().removeIf(o -> inEffect.contains(Kept.of(o)) && Arrays.equals(Util.joined(made.get(o)), desk.icon(familyId, Kept.of(o))));
     if (!icons.isEmpty()){ able(familyId, List.copyOf(icons.keySet()), desk.obstacles(familyId, icons)); }
     return icons;
   }
@@ -76,13 +76,16 @@ public record FileAssociations(
   }
   public void releaseExtensions(FamilyId familyId, List<Extension> extensions){
     distinct(extensions);
-    locked(() -> able(familyId, under(familyId, extensions::contains), desk.release(familyId, extensions::contains)));
+    var names= extensions.stream().map(Extension::name).toList();
+    locked(() -> able(familyId, under(familyId, names::contains), desk.release(familyId, names::contains)));
   }
   public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, under(familyId, _ -> true), desk.eradicate(familyId))); }
-  private static List<Objective> under(FamilyId familyId, Predicate<Extension> gone){ return desk.stored(familyId).stream().filter(o -> gone.test(o.extension())).sorted(Comparator.comparing(Objective::extension)).toList(); }
+  private static List<Objective> under(FamilyId familyId, Predicate<String> gone){
+    return desk.stored(familyId).stream().filter(k -> gone.test(k.extension())).flatMap(k -> Extension.read(k.extension()).map(e -> new Objective(e, k.program(), k.picture())).stream()).sorted(Comparator.comparing(Objective::extension)).toList();
+  }
   public List<IconAssociation> associations(){ return locked(() -> desk.families().stream().flatMap(FileAssociations::iconAssociations).toList()); }
   private static Stream<IconAssociation> iconAssociations(FamilyId f){
-    return desk.inEffect(f).stream().sorted(Comparator.comparing(Objective::extension)).map(o -> new IconAssociation(f, o.extension(), o.program(), new AbstractIcon(desk.icon(f, o))));
+    return desk.inEffect(f).stream().sorted(Comparator.comparing(Kept::extension)).map(k -> new IconAssociation(f, k.extension(), k.program(), new AbstractIcon(desk.icon(f, k))));
   }
   private static void distinct(List<Extension> extensions){
     var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();

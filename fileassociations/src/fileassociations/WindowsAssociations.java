@@ -42,8 +42,8 @@ final class WindowsAssociations implements Desk{
   private static final Pattern command= Pattern.compile("\"([^\"<>|?*]*)\".*|([^ \"<>|?*]+)(?: .*)?");
   private static final Pattern progIdName= Pattern.compile("([a-z]+)[.]([a-z0-9]+)");
   static Runnable notifyShell= WindowsAssociations::notifyShellOfChange;
-  public List<Objective> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(Item::objective).toList(); }
-  public byte[] icon(FamilyId f, Objective o){ return Util.content(Util.one(declared(f).stream().filter(i -> i.objective().equals(o))).iconFile()); }
+  public List<Kept> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> Kept.of(i.objective())).toList(); }
+  public byte[] icon(FamilyId f, Kept k){ return Util.content(Util.one(declared(f).stream().filter(i -> Kept.of(i.objective()).equals(k))).iconFile()); }
   private static boolean inEffect(Item i){
     var command= value(classes+i.progId()+"\\shell\\open\\command", "").equals(Optional.of(openCommand(i.objective().program())));
     var choiceObjective= choice(dotted(i.objective().extension())).filter(WindowsAssociations::libraryName).flatMap(WindowsAssociations::item).map(Item::objective);
@@ -77,7 +77,7 @@ final class WindowsAssociations implements Desk{
   private static Extension extensionOf(String progId){ return Extension.read(progId.substring(progId.indexOf('.') + 1)).orElseThrow(); }
   private static Extension extensionAt(String key){ return Extension.read(key.substring(fileExts.length() + 1, key.indexOf('\\', fileExts.length()))).orElseThrow(); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
-  public List<Objective> stored(FamilyId f){ return declared(f).stream().map(Item::objective).toList(); }
+  public List<Kept> stored(FamilyId f){ return declared(f).stream().map(i -> Kept.of(i.objective())).toList(); }
   public List<FamilyId> families(){ return libraryProgIds().stream().map(k -> new FamilyId(k.substring(0, k.indexOf('.')))).distinct().toList(); }
   static Optional<Path> runs(String key){ return value(key+"\\shell\\open\\command", "").map(command::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
@@ -103,7 +103,8 @@ final class WindowsAssociations implements Desk{
     if (res.none()){ committed(f, icons); }
     return res;
   }
-  public Obstacles release(FamilyId f, Predicate<Extension> gone){
+  public Obstacles release(FamilyId f, Predicate<String> released){
+    Predicate<Extension> gone= e -> released.test(e.name());
     var leavingProgIds= progIds(f).stream().filter(p -> gone.test(extensionOf(p))).toList();
     var userChoiceKeys= userChoiceKeys(gone, leavingProgIds);
     var machine= subkeys(machineClasses.substring(0, machineClasses.length() - 1)).stream().filter(k -> libraryName(k) && Util.lower(k).startsWith(f.name()+".") && gone.test(extensionOf(k))).toList();

@@ -37,14 +37,14 @@ final class MacAssociations implements Desk{
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns) ((?:[0-9a-f]{2})+)");
   private static final int cfUtf8= 0x08000100;
   private static final Path nowhere= Path.of("/");
-  public List<Objective> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().objective().program())) && holds(e.getValue())).map(e -> e.getValue().objective()).toList(); }
+  public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().objective().program())) && holds(e.getValue())).map(e -> Kept.of(e.getValue().objective())).toList(); }
   private static boolean holds(Item i){ return holder.apply(i.objective().extension().name()).stream().flatMap(h -> items(h).stream()).anyMatch(x -> x.type().equalsIgnoreCase(i.type()) && x.objective().program().equals(i.objective().program()) && x.objective().picture().equals(i.objective().picture())); }
-  public byte[] icon(FamilyId f, Objective o){
-    var e= Util.one(held(f).values().stream().filter(x -> x.getValue().objective().equals(o)));
+  public byte[] icon(FamilyId f, Kept k){
+    var e= Util.one(held(f).values().stream().filter(x -> Kept.of(x.getValue().objective()).equals(k)));
     return Util.content(e.getKey().resolve("Contents/Resources").resolve(e.getValue().iconName()));
   }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.icns(fa, picture).map(List::of); }
-  public List<Objective> stored(FamilyId f){ return declared(f).stream().map(Item::objective).toList(); }
+  public List<Kept> stored(FamilyId f){ return declared(f).stream().map(i -> Kept.of(i.objective())).toList(); }
   public List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
   static Path own(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", library); }
   private static List<Path> bundles(){ return Util.entries(own()).stream().filter(p -> familyIn(p).isPresent()).toList(); }
@@ -80,14 +80,14 @@ final class MacAssociations implements Desk{
   }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
-    var inEffect= families().stream().flatMap(g -> inEffect(g).stream()).toList();
+    var inEffect= Stream.concat(objectives.stream().map(Kept::of), families().stream().flatMap(g -> inEffect(g).stream())).toList();
     var shaped= handlersShaped(storedHandlers());
-    var blocked= objectives.stream().filter(o -> !shaped || covered(o, objectives, inEffect)).map(Objective::extension).toList();
+    var blocked= objectives.stream().filter(o -> !shaped || covered(o, inEffect)).map(Objective::extension).toList();
     return new Obstacles(notWritable(f), blocked);
   }
-  private static boolean covered(Objective o, List<Objective> objectives, List<Objective> inEffect){
+  private static boolean covered(Objective o, List<Kept> held){
     var type= systemType(o.extension()).map(SystemType::type);
-    var set= Stream.concat(objectives.stream(), inEffect.stream()).filter(x -> x.program().equals(o.program()) && x.picture().equals(o.picture())).map(x -> x.extension().name()).toList();
+    var set= held.stream().filter(x -> x.program().equals(o.program()) && x.picture().equals(o.picture())).map(Kept::extension).toList();
     return type.map(t -> otherTags(t, o.extension())).orElse(List.of()).stream().anyMatch(t -> !set.contains(t));
   }
   private static List<String> otherTags(String type, Extension e){ return tags.apply(type).stream().map(Util::lower).filter(t -> !t.equals(e.name())).toList(); }
@@ -122,7 +122,7 @@ final class MacAssociations implements Desk{
     if (res.none()){ committed(f, icons); }
     return res;
   }
-  public Obstacles release(FamilyId f, Predicate<Extension> gone){ return release(f, gone, false); }
+  public Obstacles release(FamilyId f, Predicate<String> gone){ return release(f, e -> gone.test(e.name()), false); }
   public Obstacles eradicate(FamilyId f){ return release(f, _ -> true, true); }
   private Obstacles release(FamilyId f, Predicate<Extension> gone, boolean everything){
     var remaining= remaining(f, gone);
