@@ -647,6 +647,14 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(o), rig.stored(otherFamilyId));
     assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(List.of(rig.iconAssociation(otherFamilyId, o)), rig.given(otherFamilyId));
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+    var before= rig.snapshot();
+    var refreshes= refreshes();
+    rig.fa(true).setExtensions(otherFamilyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(before, rig.snapshot());
+    assertEquals(refreshes, refreshes());
   }
   @Test void anExtensionInUppercaseOnWindowsAndMacOs(){
     if (Util.isLinux()){ return; }

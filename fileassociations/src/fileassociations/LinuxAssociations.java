@@ -232,6 +232,10 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<Extension> blocked){}
   public List<Kept> inEffect(FamilyId f){
+    var shown= families().stream().flatMap(g -> winning(g).stream()).collect(Collectors.toUnmodifiableSet());
+    return declared(f).stream().map(Item::kept).filter(shown::contains).toList();
+  }
+  private static List<Kept> winning(FamilyId f){
     var globs= others(f);
     var items= declared(f);
     return items.stream().filter(i -> inEffect(f, i, items, globs)).map(Item::kept).toList();

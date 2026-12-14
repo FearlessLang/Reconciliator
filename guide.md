@@ -137,7 +137,7 @@ One calling program can set several extensions, and one `FamilyId` can set sever
 When a `FamilyId` F2 sets for an extension an Objective that differs from the Objective that another `FamilyId` F1 had set for that extension, the Objective of F2 holds, and the desk still keeps the Objective of F1, which no longer holds.
 A later release of that extension by F2 makes the Objective of F1 hold again on Linux; on Windows and macOS this is to be checked.
 On Linux the library declares the extension with a pattern of a weight from 0 to 100, and the pattern of the highest weight gives the type of a file: the pattern of F2 weighs one more than the highest weight of the patterns that other names keep for that extension, and `setExtensions` ends with NotAble for that extension when one of those patterns has the weight 100.
-When F2 sets exactly the Objective that the desk keeps for F1, the desk keeps it for both.
+When F2 sets exactly the Objective that the desk keeps for F1, the desk keeps it for both, and it holds for both.
 
 On macOS one setting can cover several extensions, for example `jpg` and `jpeg`.
 There a call that sets only one of these extensions ends with NotAble, unless the other extensions of that setting already start the same program with the same picture; a call that sets all of these extensions to the same program and the same picture works.
