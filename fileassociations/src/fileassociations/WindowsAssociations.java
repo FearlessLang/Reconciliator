@@ -156,10 +156,10 @@ final class WindowsAssociations implements Desk{
     return Stream.concat(named.flatMap(k -> Stream.of(k, k+"\\OpenWithProgids")), explorer).toList();
   }
   private void released(FamilyId f, List<String> leavingProgIds, List<String> userChoiceKeys, boolean everything){
-    var icons= leavingProgIds.stream().flatMap(p -> item(p).stream()).map(Item::iconFile).toList();
+    var orphans= unused(f);
     userChoiceKeys.forEach(WindowsAssociations::deleteKey);
     leavingProgIds.forEach(p -> dropped(f, p));
-    tidyIcons(unused(f).stream().filter(p -> everything || icons.contains(p)).toList());
+    tidyIcons(unused(f).stream().filter(p -> everything || !orphans.contains(p)).toList());
     notifyShell.run();
   }
   private static void dropped(FamilyId f, String progId){
