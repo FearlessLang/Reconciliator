@@ -59,7 +59,7 @@ final class Rig implements AutoCloseable{
   private final Consumer<List<String>> run= LinuxAssociations.run;
   private final Runnable notifyShell= WindowsAssociations.notifyShell;
   private final String userHome= System.getProperty("user.home");
-  private final Function<String,List<SystemType>> macSystemTypes= MacAssociations.systemTypes;
+  private final Function<String,Optional<SystemType>> macSystemTypes= MacAssociations.systemTypes;
   private final Function<String,List<String>> macTags= MacAssociations.tags;
   private final ToIntFunction<Path> macRegister= MacAssociations.register;
   private final Function<String,Optional<Path>> macHolder= MacAssociations.holder;
@@ -73,7 +73,7 @@ final class Rig implements AutoCloseable{
       System.setProperty("user.home", path("home"));
       Util.ofV(() -> Files.createDirectories(root.resolve("home/Library/Application Support")));
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
-      MacAssociations.systemTypes = e -> systemTypes.getOrDefault(e, List.of());
+      MacAssociations.systemTypes = e -> systemTypes.getOrDefault(e, List.of()).stream().findFirst();
       MacAssociations.tags = t -> tags.getOrDefault(t, List.of());
       MacAssociations.register = b -> { registered.add(b); return 0; };
       MacAssociations.holder = this::holder;

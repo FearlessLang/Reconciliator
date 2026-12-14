@@ -90,6 +90,7 @@ final class StoriesTest{
     var before= rig.snapshot();
     assertEquals("NoPicture fassoctest picture.txt is neither an SVG file nor a PNG file", refused(rig.fa(true), List.of(), List.of(new Objective(one, rig.program("editor"), text))));
     assertEquals("NoPicture fassoctest missing.png is not a file", refused(rig.fa(true), List.of(), List.of(new Objective(one, rig.program("editor"), tmp.resolve("missing.png")))));
+    assertEquals("NoPicture fassoctest missing.svg is not a file", refused(rig.fa(true), List.of(), List.of(new Objective(one, rig.program("editor"), tmp.resolve("missing.svg")))));
     Util.write(unreadable, "not an image");
     assertEquals("NoPicture fassoctest unreadable.png is a PNG file that can not be read", refused(rig.fa(true), List.of(), List.of(new Objective(one, rig.program("editor"), unreadable))));
     assertEquals(List.of(), rig.asked);
@@ -356,7 +357,10 @@ final class StoriesTest{
   @Test void onWindowsOrMacOsAnOrphanOfTheFamilyIdLeavesOnlyWithEradicateAll(){
     if (Util.isLinux()){ return; }
     var orphan= Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassoctest_0000000000000000.ico") : Rig.macOwn().resolve("fassoctest_0000000000000000.app/Contents/Resources/objectives.txt");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Util.write(orphan, Util.isWindows() ? "x" : "program 2f61\n");
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertTrue(Files.exists(orphan));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertTrue(Files.exists(orphan));
     rig.fa(true).eradicateAll(familyId);

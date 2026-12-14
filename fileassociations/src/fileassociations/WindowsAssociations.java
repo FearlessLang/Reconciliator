@@ -18,7 +18,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 final class WindowsAssociations implements Desk{
-  record Entry(String key, String name, String data){}
   record Item(Kept kept, String progId, Path iconFile){}
   private static final String library= "fileassociations";
   private static final String classes= "HKEY_CURRENT_USER\\Software\\Classes\\";
@@ -46,10 +45,10 @@ final class WindowsAssociations implements Desk{
   public List<Kept> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(Item::kept).toList(); }
   public byte[] icon(FamilyId f, Kept k){ return Util.content(Util.one(declared(f).stream().filter(i -> i.kept().equals(k))).iconFile()); }
   private static boolean inEffect(Item i){
-    var command= value(classes+i.progId()+"\\shell\\open\\command", "").equals(Optional.of(openCommand(i.kept().program())));
-    var chosen= choice(dotted(i.kept().extension())).filter(WindowsAssociations::libraryName).flatMap(WindowsAssociations::item);
+    var chosen= choice(dotted(i.kept().extension())).flatMap(WindowsAssociations::item);
     var icon= Util.content(i.iconFile());
-    return chosen.filter(c -> c.kept().equals(i.kept()) && Arrays.equals(Util.content(c.iconFile()), icon)).isPresent() && command && icon.length > 0;
+    Predicate<Item> runs= c -> value(classes+c.progId()+"\\shell\\open\\command", "").equals(Optional.of(openCommand(c.kept().program())));
+    return chosen.filter(c -> c.kept().equals(i.kept()) && Arrays.equals(Util.content(c.iconFile()), icon) && runs.test(c)).isPresent() && icon.length > 0;
   }
   static Optional<String> choice(String ext){ return userChoices(ext).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value("HKEY_CLASSES_ROOT\\"+ext, "")); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
@@ -128,21 +127,16 @@ final class WindowsAssociations implements Desk{
       var file= own().resolve(f.name()+"_"+Util.hash(ico)+".ico");
       Util.write(file, ico);
       deleteKey(classes+progId);
-      entries(o, progId, file, previous).forEach(WindowsAssociations::set);
+      set(classes+progId, pictureValue, Util.hex(o.picture()));
+      set(classes+progId+"\\DefaultIcon", "", file+",0");
+      set(classes+progId+"\\shell\\open\\command", "", openCommand(o.program()));
+      set(classes+e, "", progId);
+      set(classes+e+"\\OpenWithProgids", progId, "");
+      previous.ifPresent(p -> set(classes+progId, previousValue, p));
       setDword(toasts, progId+"_"+e);
     }
     tidyIcons(unused(f));
     notifyShell.run();
-  }
-  private static List<Entry> entries(Objective o, String progId, Path ico, Optional<String> previous){
-    var e= dotted(o.extension().name());
-    var res= new ArrayList<>(List.of(new Entry(classes+progId, pictureValue, Util.hex(o.picture())),
-      new Entry(classes+progId+"\\DefaultIcon", "", ico+",0"),
-      new Entry(classes+progId+"\\shell\\open\\command", "", openCommand(o.program())),
-      new Entry(classes+e, "", progId),
-      new Entry(classes+e+"\\OpenWithProgids", progId, "")));
-    previous.ifPresent(p -> res.add(new Entry(classes+progId, previousValue, p)));
-    return List.copyOf(res);
   }
   private static boolean ableToRelease(String e, List<String> leavingProgIds, List<String> userChoiceKeys){
     var progIds= leavingProgIds.stream().filter(p -> extensionOf(p).equals(e)).toList();
@@ -168,20 +162,15 @@ final class WindowsAssociations implements Desk{
     var low= Util.lower(progId);
     var own= Util.lower(classes+"."+extensionOf(progId));
     var previous= value(classes+progId, previousValue).filter(p -> !of(f, p));
-    var exts= subkeys(classes.substring(0, classes.length() - 1)).stream().filter(k -> k.startsWith(".")).toList();
-    for (var extKey : exts.stream().map(e -> classes+e).toList()){
-      var named= value(extKey, "").map(Util::lower).equals(Optional.of(low));
-      var opened= valueNames(extKey+"\\OpenWithProgids").stream().filter(n -> Util.lower(n).equals(low)).toList();
-      var back= previous.filter(_ -> Util.lower(extKey).equals(own));
-      if (named){ back.ifPresentOrElse(p -> set(new Entry(extKey, "", p)), () -> deleteValue(extKey, "")); }
-      opened.forEach(n -> deleteValue(extKey+"\\OpenWithProgids", n));
-      if (!opened.isEmpty() && valueNames(extKey+"\\OpenWithProgids").isEmpty()){ deleteKey(extKey+"\\OpenWithProgids"); }
-      if ((named || !opened.isEmpty()) && subkeys(extKey).isEmpty() && valueNames(extKey).isEmpty()){ deleteKey(extKey); }
+    var keys= touched(progId);
+    keys.stream().filter(k -> k.endsWith("\\OpenWithProgids")).forEach(k -> valueNames(k).stream().filter(n -> Util.lower(n).equals(low)).forEach(n -> deleteValue(k, n)));
+    for (var k : keys.stream().filter(k -> !k.endsWith("\\OpenWithProgids")).toList()){
+      if (value(k, "").map(Util::lower).equals(Optional.of(low))){ previous.filter(_ -> Util.lower(k).equals(own)).ifPresentOrElse(p -> set(k, "", p), () -> deleteValue(k, "")); }
+      if (valueNames(k+"\\OpenWithProgids").isEmpty()){ deleteKey(k+"\\OpenWithProgids"); }
+      if (subkeys(k).isEmpty() && valueNames(k).isEmpty()){ deleteKey(k); }
     }
     deleteKey(classes+progId);
     valueNames(toasts).stream().filter(n -> Util.lower(n).startsWith(low+"_.")).forEach(n -> deleteValue(toasts, n));
-    var explorer= subkeys(fileExts.substring(0, fileExts.length() - 1)).stream().map(e -> fileExts+e+"\\OpenWithProgids");
-    explorer.forEach(k -> valueNames(k).stream().filter(n -> Util.lower(n).equals(low)).forEach(n -> deleteValue(k, n)));
   }
   private static List<String> extKeys(Predicate<String> gone){
     return subkeys(fileExts.substring(0, fileExts.length() - 1)).stream().filter(k -> k.startsWith(".") && gone.test(Util.lower(k.substring(1)))).toList();
@@ -241,9 +230,9 @@ final class WindowsAssociations implements Desk{
     call("RegCloseKey", handle);
     return List.copyOf(res);
   }
-  private static void set(Entry e){
-    var data= wide(e.data());
-    succeeded(reg("RegSetKeyValueW", e.key(), wide(e.name()), regSz, data, (int)data.byteSize()));
+  private static void set(String key, String name, String value){
+    var data= wide(value);
+    succeeded(reg("RegSetKeyValueW", key, wide(name), regSz, data, (int)data.byteSize()));
   }
   private static void setDword(String key, String name){ succeeded(reg("RegSetKeyValueW", key, wide(name), regDword, Arena.ofAuto().allocate(ValueLayout.JAVA_INT), 4)); }
   private static void deleteKey(String key){ succeeded(reg("RegDeleteTreeW", key)); }

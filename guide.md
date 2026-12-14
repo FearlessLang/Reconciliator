@@ -140,6 +140,7 @@ A later release of that extension by F2 makes the Objective of F1 hold again on 
 On Linux the library declares the extension with a pattern of a weight from 0 to 100, and the pattern of the highest weight gives the type of a file: the pattern of F2 weighs one more than the highest weight of the patterns that other names keep for that extension, and `setExtensions` ends with NotAble for that extension when one of those patterns has the weight 100.
 When F2 sets exactly the Objective that the desk keeps for F1, the desk keeps it for both, and it holds for both.
 
+On macOS the library makes for each program a 'bundle', a folder that macOS starts as one program: `~/Library/Application Support/fileassociations/<FamilyId>_<hash>.app`. The file `Contents/Resources/objectives.txt` of the bundle lists the Objectives of that program, and the file `Contents/Info.plist` of the bundle is where macOS reads the extensions that the bundle declares.
 On macOS one setting can cover several extensions, for example `jpg` and `jpeg`.
 There a call that sets only one of these extensions ends with NotAble, unless the other extensions of that setting already start the same program with the same picture; a call that sets all of these extensions to the same program and the same picture works.
 On Linux and on Windows a call can set one of them alone: on Windows each extension has a setting of its own.
@@ -177,7 +178,6 @@ The example keeps its picture in the folder of its application.
 On Windows and on Linux the desk starts the program of the Objective with the path of the file as its one argument.
 
 On macOS the desk starts the program of the Objective with the one argument `FileAssociations.openedByDesk`, and hands over the files a moment later.
-On macOS the library makes for each program a 'bundle', a folder that macOS starts as one program: `~/Library/Application Support/fileassociations/<FamilyId>_<hash>.app`; the file `objectives.txt` in the bundle lists the Objectives of that program.
 The example covers the three desks in its `main`:
 
 ```java
