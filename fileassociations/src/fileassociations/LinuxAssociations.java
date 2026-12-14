@@ -305,12 +305,11 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       for (var n : Stream.concat(Stream.of(iconName), earlier).toList()){ sizes.forEach(s -> iconFiles.put(iconFile(s, n), pngs.get(sizes.indexOf(s)))); }
       next.add(new Item(o, typeOf(f, o.extension()), iconName, mimeType(f, o.extension(), iconName, globs)));
     }
-    var remaining= new LinkedHashMap<FamilyId,List<Item>>(Map.of(f, next));
-    var leaving= departing(remaining);
+    var leaving= departing(f, next);
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension()), o -> entryName(f, o.program())));
     var edits= rewritten(c -> chosenLine(c, leaving, entries));
     var blocked= exts.stream().filter(e -> globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(e))).toList();
-    return plan(remaining, iconFiles, edits, blocked);
+    return plan(f, next, iconFiles, edits, blocked);
   }
   private static Optional<String> chosenLine(Choice c, Set<String> leaving, Map<String,String> entries){
     var stays= !leaving.contains(c.key()) && (!entries.containsKey(c.key()) || keeps(c, c.key(), entries.get(c.key())));
@@ -319,8 +318,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Plan releasePlan(FamilyId f, Predicate<Extension> gone){
     var current= declared(f);
     var globs= others(f);
-    var remaining= new LinkedHashMap<FamilyId,List<Item>>(Map.of(f, current.stream().filter(i -> !gone.test(i.objective().extension())).toList()));
-    var leaving= departing(remaining);
+    var remaining= current.stream().filter(i -> !gone.test(i.objective().extension())).toList();
+    var leaving= departing(f, remaining);
     Predicate<String> ours= t -> leaving.contains(Util.lower(t)) || named(f, t).anyMatch(gone);
     var strays= strays(f, gone);
     var named= choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)).collect(Collectors.toUnmodifiableSet());
@@ -328,14 +327,14 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var exts= Stream.concat(current.stream().map(i -> i.objective().extension()).filter(gone), chosen.flatMap(t -> extensionsOf(t, globs).stream()).filter(gone)).distinct().toList();
     var systemTypes= globs.stream().filter(g -> exts.stream().anyMatch(g::matches)).map(Glob::type).collect(Collectors.toUnmodifiableSet());
     Predicate<String> system= t -> systemTypes.contains(Util.lower(t)) || !extensionsOf(Util.lower(t), globs).isEmpty() && extensionsOf(Util.lower(t), globs).stream().allMatch(gone);
-    var entriesLeft= Stream.concat(entryNames(remaining), strays.keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString())).collect(Collectors.toUnmodifiableSet());
+    var entriesLeft= Stream.concat(remaining.stream().map(i -> entryName(f, i.objective().program())), strays.keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString())).collect(Collectors.toUnmodifiableSet());
     var deleted= named.stream().filter(n -> !entriesLeft.contains(n)).collect(Collectors.toUnmodifiableSet());
     Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, system, named, deleted);
     var dropped= choices().stream().filter(c -> c.names() && system.test(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).map(Choice::key).collect(Collectors.toUnmodifiableSet());
     var edits= rewritten(unchosen);
     Predicate<String> stuck= t -> dropped.contains(t) && !extensionsOf(t, globs).stream().allMatch(gone);
     var blocked= exts.stream().filter(e -> globs.stream().filter(g -> g.matches(e)).map(Glob::type).anyMatch(stuck)).toList();
-    return plan(remaining, strays, edits, blocked);
+    return plan(f, remaining, strays, edits, blocked);
   }
   private static Map<Path,byte[]> strays(FamilyId f, Predicate<Extension> gone){
     var res= new LinkedHashMap<Path,byte[]>();
@@ -354,28 +353,26 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     filesOf(f).stream().filter(p -> stays.stream().anyMatch(x -> p.getFileName().toString().startsWith(f.name()+"_"+x.name()+"_"))).forEach(p -> res.put(p, Util.content(p)));
     return res;
   }
-  private static Stream<String> entryNames(Map<FamilyId,List<Item>> families){ return families.entrySet().stream().flatMap(g -> g.getValue().stream().map(i -> entryName(g.getKey(), i.objective().program()))); }
   private static Optional<String> unchosen(Choice c, Predicate<String> ours, Predicate<String> system, Set<String> named, Set<String> deleted){
     if (ours.test(c.key())){ return Optional.empty(); }
     if (!system.test(c.key())){ return Optional.of(c.line()); }
     return c.without(c.names() ? named : deleted);
   }
-  private static Set<String> departing(Map<FamilyId,List<Item>> families){
-    var remaining= families.values().stream().flatMap(List::stream).map(Item::key).collect(Collectors.toUnmodifiableSet());
-    return families.keySet().stream().flatMap(g -> declared(g).stream()).map(Item::key).filter(t -> !remaining.contains(t)).collect(Collectors.toUnmodifiableSet());
+  private static Set<String> departing(FamilyId f, List<Item> items){
+    var remaining= items.stream().map(Item::key).collect(Collectors.toUnmodifiableSet());
+    return declared(f).stream().map(Item::key).filter(t -> !remaining.contains(t)).collect(Collectors.toUnmodifiableSet());
   }
   public List<FamilyId> families(){
     var names= Stream.of(data("mime/packages"), data("applications")).flatMap(d -> Util.entries(d).stream()).map(p -> familyFile.matcher(p.getFileName().toString()));
     return names.filter(Matcher::matches).map(m -> new FamilyId(m.group(1))).distinct().toList();
   }
-  private static Plan plan(Map<FamilyId,List<Item>> families, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<Extension> blocked){
-    var wanted= new LinkedHashMap<Path,byte[]>();
-    families.forEach((g, items) -> wanted.putAll(files(g, items)));
+  private static Plan plan(FamilyId f, List<Item> items, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<Extension> blocked){
+    var wanted= new LinkedHashMap<Path,byte[]>(files(f, items));
     wanted.putAll(icons);
-    var keep= families.values().stream().flatMap(List::stream).flatMap(i -> sizes.stream().map(s -> iconFile(s, i.iconName()))).collect(Collectors.toUnmodifiableSet());
+    var keep= items.stream().flatMap(i -> sizes.stream().map(s -> iconFile(s, i.iconName()))).collect(Collectors.toUnmodifiableSet());
     var write= new LinkedHashMap<Path,byte[]>(edits);
     wanted.entrySet().stream().filter(e -> !Arrays.equals(Util.content(e.getKey()), e.getValue())).forEach(e -> write.put(e.getKey(), e.getValue()));
-    var delete= families.keySet().stream().flatMap(g -> filesOf(g).stream()).filter(p -> !wanted.containsKey(p) && !keep.contains(p)).toList();
+    var delete= filesOf(f).stream().filter(p -> !wanted.containsKey(p) && !keep.contains(p)).toList();
     return new Plan(write, delete, blocked);
   }
   private static Map<Path,byte[]> files(FamilyId f, List<Item> items){

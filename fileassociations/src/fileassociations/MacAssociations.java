@@ -83,7 +83,7 @@ final class MacAssociations implements Desk{
     var inEffect= families().stream().flatMap(g -> inEffect(g).stream()).toList();
     var shaped= handlersShaped(storedHandlers());
     var blocked= objectives.stream().filter(o -> !shaped || covered(o, objectives, inEffect)).map(Objective::extension).toList();
-    return new Obstacles(notWritable(f, Set.of()), blocked);
+    return new Obstacles(notWritable(f), blocked);
   }
   private static boolean covered(Objective o, List<Objective> objectives, List<Objective> inEffect){
     var type= systemType(o.extension()).map(SystemType::type);
@@ -91,11 +91,11 @@ final class MacAssociations implements Desk{
     return type.map(t -> otherTags(t, o.extension())).orElse(List.of()).stream().anyMatch(t -> !set.contains(t));
   }
   private static List<String> otherTags(String type, Extension e){ return tags.apply(type).stream().map(Util::lower).filter(t -> !t.equals(e.name())).toList(); }
-  private static Obstacles releaseObstacles(FamilyId f, Map<Path,List<Item>> remaining, List<Item> leaving){
+  private static Obstacles releaseObstacles(FamilyId f, List<Item> leaving){
     var exts= leaving.stream().map(i -> i.objective().extension().name()).toList();
     var shaped= handlersShaped(storedHandlers());
     var blocked= leaving.stream().filter(i -> !shaped || !exts.containsAll(otherTags(i.type(), i.objective().extension()))).map(i -> i.objective().extension()).distinct().toList();
-    return new Obstacles(notWritable(f, remaining.keySet()), blocked);
+    return new Obstacles(notWritable(f), blocked);
   }
   private static LinkedHashMap<Path,List<Item>> remaining(FamilyId f, Predicate<Extension> gone){
     var res= new LinkedHashMap<Path,List<Item>>();
@@ -112,8 +112,8 @@ final class MacAssociations implements Desk{
   private static boolean whole(FamilyId f, Predicate<Extension> gone){ return bundles(f).stream().flatMap(MacAssociations::named).allMatch(gone); }
   private static List<Item> leaving(Map<Path,List<Item>> remaining){ return remaining.entrySet().stream().flatMap(MacAssociations::goneItems).toList(); }
   private static Stream<Item> goneItems(Map.Entry<Path,List<Item>> rest){ return items(rest.getKey()).stream().filter(i -> !rest.getValue().contains(i)); }
-  private static List<Path> notWritable(FamilyId f, Set<Path> changed){
-    var bundles= Stream.concat(bundles(f).stream(), changed.stream()).flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
+  private static List<Path> notWritable(FamilyId f){
+    var bundles= bundles(f).stream().flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
     return Stream.concat(Stream.of(own(), previous(f)), bundles).filter(p -> !Util.changeable(p)).distinct().toList();
   }
   private static Optional<SystemType> systemType(Extension e){ return systemTypes.apply(e.name()).stream().filter(d -> !d.bundle().startsWith(own())).findFirst(); }
@@ -133,7 +133,7 @@ final class MacAssociations implements Desk{
     var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i)) || LongStream.range(0, count(saved)).anyMatch(i -> type(saved, i).filter(released).isPresent()) || everything && Files.exists(previous(f));
     if (remaining.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
     var leaving= leaving(remaining);
-    var res= releaseObstacles(f, remaining, leaving);
+    var res= releaseObstacles(f, leaving);
     if (res.none()){ released(f, remaining, leaving, gone, everything); }
     return res;
   }
@@ -162,7 +162,7 @@ final class MacAssociations implements Desk{
     var types= Stream.concat(leaving.stream().map(Item::type), savedTypes).map(Util::lower).collect(Collectors.toUnmodifiableSet());
     var roles= remaining.keySet().stream().map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
     var emptied= remaining.keySet().stream().filter(b -> remaining.get(b).isEmpty()).map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
-    remaining.forEach((b, rest) -> bundled(familyOf(b), b, rest, Map.of()));
+    remaining.forEach((b, rest) -> bundled(f, b, rest, Map.of()));
     restored(f, types, roles, emptied, gone, everything);
     if (Files.isDirectory(own()) && Util.entries(own()).isEmpty()){ Util.ofV(() -> Files.delete(own())); }
     Util.req(reload);
