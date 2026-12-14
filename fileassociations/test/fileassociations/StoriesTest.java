@@ -199,7 +199,7 @@ final class StoriesTest{
     var text= Util.of(() -> Files.readString(stored)).replace(Util.hex(o1.program()), Util.hex(o2.program()));
     var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
     Util.write(stored, text+last+"\n");
-    rig.stored(familyId);
+    rig.given(familyId);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
@@ -540,13 +540,15 @@ final class StoriesTest{
   @Test void onWindowsAReleaseKeepsTheKeysOfOtherExtensionsAndRemovesEveryChoiceOfTheFamilyIdForItsExtensions(){
     if (!Util.isWindows()){ return; }
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
-    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocthree", "", "fassoctest.fassocone")+"\r\n["+Rig.hkcu+"Classes\\.fassocthree\\OpenWithProgids]\r\n"+"\r\n["+Rig.hkcu+"Classes\\.fassocthree\\OpenWithProgids\\sub]\r\n");
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocthree", "", "fassoctest.fassocone")+"\r\n["+Rig.hkcu+"Classes\\.fassocthree\\OpenWithProgids]\r\n"+"\r\n["+Rig.hkcu+"Classes\\.fassocthree\\OpenWithProgids\\sub]\r\n"+Rig.regKey(Rig.hkcu+"Classes\\.fassocfour", "", "fassoctest.fassocone")+"\r\n["+Rig.hkcu+"Classes\\.fassocfour\\OpenWithProgids]\r\n");
     rig.importReg(Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "ProgId", "fassoctest.fassoctwo"));
     rig.fa(true).releaseExtensions(familyId, List.of(two));
     Err.strCmp("[###]fassoctest.fassoctwo[###]", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
     Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocthree", "/s"));
+    Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocfour", "/s"));
+    Rig.reg("delete", Rig.hkcu+"Classes\\.fassocfour", "/f");
   }
   @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
     if (!Util.isWindows()){ return; }
@@ -813,7 +815,7 @@ final class StoriesTest{
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void dataOfTheFamilyIdInAPlaceThatOnlyAnAdministratorCanChangeIsNotAble(){
-    if (Util.isWindows()){ fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.fassocone with a command; releaseExtensions of fassocone and eradicateAll must end with NotAble with the blocked extension fassocone and change nothing"); }
+    if (Util.isWindows()){ fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.fassocone with a command, and in another run HKEY_LOCAL_MACHINE\\Software\\Classes\\.fassocthree with the default fassoctest.fassocone, and in a third run a value fassoctest.fassocone in HKEY_LOCAL_MACHINE\\Software\\Classes\\.fassocthree\\OpenWithProgids; in each, releaseExtensions of fassocone and eradicateAll must end with NotAble with the blocked extension fassocone and change nothing, and releaseExtensions of fassocthree must end with done"); }
     if (Rig.isMac()){ fail("check on macOS: the Story of the places that a program can not change is //unsure on macOS; find those places on a Mac, then write here what this test checks"); }
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
