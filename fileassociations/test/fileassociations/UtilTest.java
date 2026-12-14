@@ -17,6 +17,9 @@ final class UtilTest{
     for (var n : List.of("CSV", "", "abcdefghijklmno", "tar.gz")){ assertThrows(IllegalArgumentException.class, () -> new Extension(n), n); }
     for (var n : List.of("abcdefghijklmnopqrstuvwxy", "Fassoc", "", "fassoc1")){ assertThrows(IllegalArgumentException.class, () -> FileAssociations.familyId(n), n); }
     assertEquals("abcdefghijklm4", new Extension("abcdefghijklm4").name());
+    var absolute= Path.of("a.png").toAbsolutePath();
+    assertEquals("The Objective of the extension \"csv\" is not valid: the program \"editor\" and the picture \""+absolute+"\" must both be absolute paths.", assertThrows(IllegalArgumentException.class, () -> new Objective(new Extension("csv"), Path.of("editor"), absolute)).getMessage());
+    assertThrows(IllegalArgumentException.class, () -> new Objective(new Extension("csv"), absolute, Path.of("a.png")));
     assertEquals("abcdefghijklmnopqrstuvwx", FileAssociations.familyId("abcdefghijklmnopqrstuvwx").name());
   }
   @Test void aPathRoundTripsThroughItsStoredBytes(){

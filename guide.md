@@ -54,7 +54,7 @@ To 'set' an extension is to make an Objective for that extension hold.
 To 'release' an extension is to make the desk keep nothing under the name `FamilyId` for that extension.
 A 'change' is a call of `setExtensions`, `releaseExtensions` or `eradicateAll` that writes to the desk.
 
-A wrong name for `FileAssociations.familyId` or a wrong `Extension`, such as `new Extension("CSV")`, throws an `IllegalArgumentException` at once.
+A wrong name for `FileAssociations.familyId`, a wrong `Extension`, such as `new Extension("CSV")`, or an `Objective` with a path that is not absolute throws an `IllegalArgumentException` at once.
 
 ## Making a `FileAssociations`
 
