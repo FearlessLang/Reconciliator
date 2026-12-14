@@ -1380,6 +1380,10 @@ X-FileAssociations-Picture-fassoctwo=%s
     var repainted= rig.objective(one, "editor", 9);
     rig.fa(true).setExtensions(familyId, List.of(repainted), List.of());
     assertEquals(List.of(rig.iconAssociation(familyId, repainted)), rig.given(familyId).stream().filter(a -> a.extension().equals("fassocone")).toList());
+    var others= "[Added Associations]\napplication/x-fassoctest.fassocone=aaa.desktop;\n";
+    Util.write(list, others);
+    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 8)), List.of())));
+    assertEquals(others, read(list));
     Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n[Added Associations]\napplication/x-fassoctest.fassocone=aaa.desktop;"+entry(o.program())+";\n");
     rig.fa(true).setExtensions(familyId, List.of(repainted), List.of());
     assertEquals("[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n[Added Associations]\n", read(list));
@@ -1415,9 +1419,9 @@ X-FileAssociations-Picture-fassoctwo=%s
   }
   @Test void theIconsOfAnotherFamilyIdStayWhenTheFamilyIdLosesAnotherExtension(){
     rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(one, "viewer", 2), rig.objective(two, "viewer", 3)), List.of());
-    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    var kept= "fassocother_fassoctwo_"+Util.hash(Rig.png(3, 256));
-    assertTrue(Files.isRegularFile(home("icons/hicolor/256x256/mimetypes/"+kept+".png")));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 4)), List.of());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    for (var kept : List.of("fassocother_fassocone_"+Util.hash(Rig.png(2, 256)), "fassocother_fassoctwo_"+Util.hash(Rig.png(3, 256)))){ assertTrue(Files.isRegularFile(home("icons/hicolor/256x256/mimetypes/"+kept+".png")), kept); }
   }
   @Test void aPackageOfThePersonKeepsTheDatabaseOfTypesAfterTheLastFamilyIdLeft(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
