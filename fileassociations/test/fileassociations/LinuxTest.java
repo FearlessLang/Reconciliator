@@ -1380,6 +1380,10 @@ X-FileAssociations-Picture-fassoctwo=%s
     var repainted= rig.objective(one, "editor", 9);
     rig.fa(true).setExtensions(familyId, List.of(repainted), List.of());
     assertEquals(List.of(rig.iconAssociation(familyId, repainted)), rig.given(familyId).stream().filter(a -> a.extension().equals("fassocone")).toList());
+    Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n[Added Associations]\napplication/x-fassoctest.fassocone=aaa.desktop;"+entry(o.program())+";\n");
+    rig.fa(true).setExtensions(familyId, List.of(repainted), List.of());
+    assertEquals("[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n[Added Associations]\n", read(list));
+    assertEquals(List.of(rig.iconAssociation(familyId, repainted)), rig.given(familyId).stream().filter(a -> a.extension().equals("fassocone")).toList());
     Util.write(list, "");
     Util.ofV(() -> Files.delete(home("applications/aaa.desktop")));
     Util.ofV(() -> Files.delete(home("applications/zzz.desktop")));
@@ -1388,7 +1392,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     var hand= rig.raw("home/applications/caf%E9.desktop");
     Util.write(hand, "[Desktop Entry]\nType=Application\nName=c\nExec=c %f\nMimeType=text/x-cafe;\n");
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    assertTrue(new String(Util.content(home("applications/mimeinfo.cache")), java.nio.charset.StandardCharsets.ISO_8859_1).contains("text/x-cafe=caf\u00e9.desktop;"));
+    Err.strCmp("[###]text/x-cafe=caf\u00e9.desktop;[###]", new String(Util.content(home("applications/mimeinfo.cache")), java.nio.charset.StandardCharsets.ISO_8859_1));
     Util.ofV(() -> Files.delete(hand));
   }
   @Test void anEntryOfAnotherNameWithBlanksAroundTheEqualSignOfItsTypesStaysInTheIndex(){

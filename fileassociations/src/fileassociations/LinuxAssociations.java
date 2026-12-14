@@ -226,30 +226,30 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked){}
   public List<Kept> inEffect(FamilyId f){
-    var shown= families().stream().flatMap(g -> declared(g).stream().filter(i -> inEffect(g, i, declared(g), others(g)))).toList();
+    var shown= families().stream().flatMap(g -> declared(g).stream().filter(i -> inEffect(g, i))).toList();
     return declared(f).stream().filter(i -> shown.stream().anyMatch(w -> w.kept().equals(i.kept()) && Arrays.equals(iconBytes(w), iconBytes(i)))).map(Item::kept).toList();
   }
   private static byte[] iconBytes(Item i){ return Util.joined(sizes.stream().map(s -> Util.content(iconFile(s, i.iconName()))).toList()); }
-  private static boolean inEffect(FamilyId f, Item i, List<Item> items, List<Glob> globs){
+  private static boolean inEffect(FamilyId f, Item i){
     var o= i.kept();
     var name= entryName(f, o.program());
     var weight= Pattern.compile(" weight=\"(100|[1-9]?[0-9])\"").matcher(i.line()).results().map(r -> Integer.parseInt(r.group(1))).findFirst().orElse(0);
-    var wins= globs.stream().filter(g -> g.matches(o.extension())).allMatch(g -> g.weight() < weight);
+    var wins= others(f).stream().filter(g -> g.matches(o.extension())).allMatch(g -> g.weight() < weight);
     var built= Util.lines(data("mime/globs2")).contains(weight+":"+i.type()+":*."+o.extension());
     var inIndex= Util.lines(data("applications/mimeinfo.cache")).stream().filter(l -> l.startsWith(i.type()+"=")).flatMap(l -> split(l.substring(i.type().length() + 1)).limit(1)).anyMatch(name::equals);
     var mine= choices().stream().filter(c -> c.key().equals(Util.lower(i.type()))).toList();
-    var chosen= mine.stream().allMatch(c -> keeps(c, Util.lower(i.type()), name));
+    var chosen= mine.stream().allMatch(c -> keeps(c, name));
     var shown= !i.iconName().isEmpty() && sizes.stream().allMatch(s -> Util.content(iconFile(s, i.iconName())).length > 0);
-    var written= Arrays.equals(Util.content(entryFile(f, o.program())), Util.utf8(entry(f, o.program(), items))) && Arrays.equals(Util.content(launcher(f, o.program())), launcherText(o.program())) && Files.isExecutable(launcher(f, o.program()));
+    var written= Arrays.equals(Util.content(entryFile(f, o.program())), Util.utf8(entry(f, o.program(), declared(f)))) && Arrays.equals(Util.content(launcher(f, o.program())), launcherText(o.program())) && Files.isExecutable(launcher(f, o.program()));
     return wins && built && (inIndex || !mine.isEmpty()) && chosen && shown && written;
   }
   private static boolean preceded(FamilyId f, Objective o){
     var type= typeOf(f, o.extension().name());
     var mine= choices().stream().filter(c -> c.key().equals(type)).toList();
     var listed= desktopFiles(data("applications")).anyMatch(p -> p.compareTo(entryFile(f, o.program())) < 0 && !entryOf(f, p.getFileName().toString()) && types(p).map(Util::lower).anyMatch(type::equals));
-    return listed && (mine.isEmpty() || !mine.stream().allMatch(c -> keeps(c, type, entryName(f, o.program()))));
+    return listed && mine.stream().noneMatch(c -> keeps(c, entryName(f, o.program())));
   }
-  private static boolean keeps(Choice c, String type, String entry){ return !c.key().equals(type) || c.names() && c.values().equals(List.of(entry)); }
+  private static boolean keeps(Choice c, String entry){ return c.names() && c.values().equals(List.of(entry)); }
   public byte[] icon(FamilyId f, Kept k){ return iconBytes(Util.one(declared(f).stream().filter(i -> i.kept().equals(k)))); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.pngs(fa, picture, sizes); }
   private static Stream<Path> desktopFiles(Path dir){ return Util.entries(dir).stream().flatMap(p -> Files.isDirectory(p) ? desktopFiles(p) : Stream.of(p).filter(q -> q.getFileName().toString().endsWith(".desktop"))); }
@@ -300,7 +300,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       next.add(new Item(Kept.of(o), typeOf(f, o.extension().name()), iconName, mimeType(f, o.extension().name(), iconName, globs)));
     }
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension().name()), o -> entryName(f, o.program())));
-    var edits= rewritten(c -> Optional.of(c.line()).filter(_ -> !entries.containsKey(c.key()) || keeps(c, c.key(), entries.get(c.key()))));
+    var edits= rewritten(c -> Optional.of(c.line()).filter(_ -> !entries.containsKey(c.key()) || keeps(c, entries.get(c.key()))));
     var blocked= objectives.stream().filter(o -> preceded(f, o) || globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(o.extension().name()))).map(o -> o.extension().name()).toList();
     return plan(f, next, iconFiles, edits, blocked);
   }
