@@ -221,7 +221,7 @@ final class Rig implements AutoCloseable{
     Util.write(root.resolve("config/mimeapps.list"), "[Default Applications]\n"+systemType(e)+"="+program+".desktop\n");
   }
   void opened(Extension e, String program){
-    if (Util.isWindows()){ importReg(regKey(hkcu+"Classes\\."+e.name(), "", program+"."+e.name())); return; }
+    if (Util.isWindows()){ importReg(regKey(hkcu+"Classes\\."+e.name(), "", program+"."+e.name())+regKey(hkcu+"Classes\\"+program+"."+e.name()+"\\shell\\open\\command", "", "\""+program(program)+"\" \"%1\"")); return; }
     if (Rig.isMac()){ holders.put(e.name(), Path.of("/Applications/"+program+".app")); return; }
     Util.write(root.resolve("sys/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec="+program+" %f\nMimeType="+systemType(e)+";\n");
   }

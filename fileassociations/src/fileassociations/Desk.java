@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 interface Desk{
-  record Obstacles(List<Path> notWritable, List<Extension> blocked){
+  record Obstacles(List<Path> notWritable, List<String> blocked){
     boolean none(){ return notWritable.isEmpty() && blocked.isEmpty(); }
   }
   List<Kept> inEffect(FamilyId familyId);

@@ -233,7 +233,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       return Optional.of(line.substring(0, line.indexOf('=')).strip()+"="+String.join(";", left)+";");
     }
   }
-  record Plan(Map<Path,byte[]> write, List<Path> delete, List<Extension> blocked){}
+  record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked){}
   public List<Kept> inEffect(FamilyId f){
     var shown= families().stream().flatMap(g -> winning(g).stream()).toList();
     return declared(f).stream().filter(i -> shown.stream().anyMatch(w -> w.kept().equals(i.kept()) && Arrays.equals(iconBytes(w), iconBytes(i)))).map(Item::kept).toList();
@@ -315,7 +315,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var leaving= departing(f, next);
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension().name()), o -> entryName(f, o.program())));
     var edits= rewritten(c -> chosenLine(c, leaving, entries));
-    var blocked= objectives.stream().map(Objective::extension).filter(e -> globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(e.name()))).toList();
+    var blocked= exts.stream().filter(e -> globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(e))).toList();
     return plan(f, next, iconFiles, edits, blocked);
   }
   private static Optional<String> chosenLine(Choice c, Set<String> leaving, Map<String,String> entries){
@@ -337,7 +337,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, system, named, deleted);
     var dropped= choices().stream().filter(c -> c.names() && system.test(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).map(Choice::key).collect(Collectors.toUnmodifiableSet());
     Predicate<String> stuck= t -> dropped.contains(t) && !extensionsOf(t, globs).stream().allMatch(gone);
-    var blocked= exts.stream().filter(e -> globs.stream().filter(g -> g.matches(e)).map(Glob::type).anyMatch(stuck)).map(Extension::new).toList();
+    var blocked= exts.stream().filter(e -> globs.stream().filter(g -> g.matches(e)).map(Glob::type).anyMatch(stuck)).toList();
     return plan(f, List.of(), strays, rewritten(unchosen), blocked);
   }
   private static Set<String> chosenEntries(FamilyId f){ return choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)).collect(Collectors.toUnmodifiableSet()); }
@@ -375,7 +375,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var names= Util.entries(data("mime/packages")).stream().map(p -> familyFile.matcher(p.getFileName().toString()));
     return names.filter(Matcher::matches).map(m -> new FamilyId(m.group(1))).distinct().toList();
   }
-  private static Plan plan(FamilyId f, List<Item> items, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<Extension> blocked){
+  private static Plan plan(FamilyId f, List<Item> items, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<String> blocked){
     var wanted= new LinkedHashMap<Path,byte[]>(files(f, items));
     wanted.putAll(icons);
     var keep= items.stream().flatMap(i -> sizes.stream().map(s -> iconFile(s, i.iconName()))).collect(Collectors.toUnmodifiableSet());

@@ -71,7 +71,7 @@ public record FileAssociations(
   }
   private static boolean runnable(Path program){ return Files.isRegularFile(program) && Files.isExecutable(program); }
   private List<Objective> able(FamilyId familyId, List<Objective> objectives, Desk.Obstacles obstacles){
-    if (!obstacles.none()){ throw notAble.of(familyId, objectives, obstacles.notWritable(), obstacles.blocked()); }
+    if (!obstacles.none()){ throw notAble.of(familyId, objectives, obstacles.notWritable(), obstacles.blocked().stream().flatMap(b -> Extension.read(b).stream()).toList()); }
     return objectives;
   }
   public void releaseExtensions(FamilyId familyId, List<Extension> extensions){

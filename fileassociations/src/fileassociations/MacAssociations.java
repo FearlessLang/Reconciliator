@@ -82,7 +82,7 @@ final class MacAssociations implements Desk{
     var objectives= List.copyOf(icons.keySet());
     var inEffect= Stream.concat(objectives.stream().map(Kept::of), families().stream().flatMap(g -> inEffect(g).stream())).toList();
     var shaped= handlersShaped(storedHandlers());
-    var blocked= objectives.stream().filter(o -> !shaped || covered(o, inEffect)).map(Objective::extension).toList();
+    var blocked= objectives.stream().filter(o -> !shaped || covered(o, inEffect)).map(o -> o.extension().name()).toList();
     return new Obstacles(notWritable(f), blocked);
   }
   private static boolean covered(Objective o, List<Kept> held){
@@ -93,7 +93,7 @@ final class MacAssociations implements Desk{
   private static List<String> otherTags(String type, Extension e){ return tags.apply(type).stream().map(Util::lower).filter(t -> !t.equals(e.name())).toList(); }
   private static Obstacles releaseObstacles(FamilyId f, List<Item> leaving){
     var kept= declared(f).stream().filter(i -> !leaving.contains(i)).map(i -> Util.lower(i.type())).toList();
-    var blocked= leaving.stream().filter(i -> kept.contains(Util.lower(i.type()))).map(i -> i.objective().extension()).distinct().toList();
+    var blocked= leaving.stream().filter(i -> kept.contains(Util.lower(i.type()))).map(i -> i.objective().extension().name()).distinct().toList();
     return new Obstacles(notWritable(f), blocked);
   }
   private static LinkedHashMap<Path,List<Item>> remaining(FamilyId f, Predicate<Extension> gone){

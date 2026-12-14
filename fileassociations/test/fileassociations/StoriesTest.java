@@ -726,7 +726,10 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var winner= rig.root.resolve("sys/applications/winner.desktop");
     if (Util.isWindows()){ rig.opened(one, "otherProgram"); }
-    if (Rig.isMac()){ Rig.pick(rig.typeOf(one), "Winner"); }
+    if (Rig.isMac()){
+      rig.systemTypes.put(one.name(), List.of(new SystemType("com.example.winner", Path.of("/Applications/Winner.app"))));
+      Rig.pick("com.example.winner", "Winner");
+    }
     if (Util.isLinux()){
       Util.write(rig.root.resolve("sys/mime/globs2"), "90:text/x-winner:*.fassocone\n50:text/x-fassocone:*.fassocone\n");
       Util.write(winner, "[Desktop Entry]\nType=Application\nName=winner\nExec=winner %f\nMimeType=text/x-winner;\n");
@@ -737,7 +740,7 @@ final class StoriesTest{
     assertEquals(winning, rig.opener(one));
     if (Util.isWindows()){ assertEquals(Optional.of("otherProgram.fassocone"), WindowsAssociations.choice(".fassocone")); }
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
-    if (Rig.isMac()){ Rig.unpick("Winner"); }
+    if (Rig.isMac()){ Rig.unpick("Winner"); rig.systemTypes.remove(one.name()); }
     if (Util.isLinux()){
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
       Util.ofV(() -> Files.delete(winner));
