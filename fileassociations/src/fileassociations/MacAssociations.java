@@ -39,8 +39,8 @@ final class MacAssociations implements Desk{
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns) ((?:[0-9a-f]{2})+)");
   private static final int cfUtf8= 0x08000100;
   private static final Path nowhere= Path.of("/");
-  public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().kept().program())) && holds(f, e)).map(e -> e.getValue().kept()).toList(); }
-  private static boolean holds(FamilyId f, Map.Entry<Path,Item> held){
+  public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().kept().program())) && holds(e)).map(e -> e.getValue().kept()).toList(); }
+  private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
     var icon= iconOf(held.getKey(), i);
     return icon.length > 0 && holder.apply(i.kept().extension()).filter(h -> familyIn(h).isPresent()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> x.kept().equals(i.kept()) && Arrays.equals(iconOf(h, x), icon) && starts(h, x)));
@@ -70,8 +70,7 @@ final class MacAssociations implements Desk{
   }
   private static List<Path> bundles(FamilyId f){ return bundles().stream().filter(b -> familyOf(b).equals(f)).toList(); }
   private static FamilyId familyOf(Path bundle){ return familyIn(bundle).orElseThrow(); }
-  private static Path objectivesFile(Path bundle){ return bundle.resolve("Contents/Resources/objectives.txt"); }
-  static List<String> objectiveLines(Path bundle){ return Util.lines(objectivesFile(bundle)); }
+  static List<String> objectiveLines(Path bundle){ return Util.lines(bundle.resolve("Contents/Resources/objectives.txt")); }
   private static Path bundle(FamilyId f, Path program){ return own().resolve(f.name()+"_"+Util.hash(Util.bytes(program))+".app"); }
   private static String identifier(Path bundle){ return bundle.getFileName().toString().replaceFirst("[.]app$", "").replace('_', '.'); }
   static Optional<Path> programIn(List<String> lines){ return lines.stream().map(programLine::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.unhex(m.group(1))); }

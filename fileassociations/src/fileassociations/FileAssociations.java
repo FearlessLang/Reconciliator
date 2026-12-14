@@ -80,7 +80,7 @@ public record FileAssociations(
   }
   public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, under(familyId, _ -> true), desk.eradicate(familyId))); }
   private static List<Objective> under(FamilyId familyId, Predicate<String> gone){
-    return desk.stored(familyId).stream().filter(k -> gone.test(k.extension())).flatMap(k -> Extension.read(k.extension()).map(e -> new Objective(e, k.program(), k.picture())).stream()).sorted(Comparator.comparing(Objective::extension)).toList();
+    return desk.stored(familyId).stream().filter(k -> gone.test(k.extension())).flatMap(k -> Extension.read(k.extension()).map(e -> new Objective(e, k.program(), k.picture())).stream()).sorted(Comparator.comparing(o -> o.extension().name())).toList();
   }
   public List<IconAssociation> associations(){ return locked(() -> desk.families().stream().sorted(Comparator.comparing(FamilyId::name)).flatMap(FileAssociations::iconAssociations).toList()); }
   private static Stream<IconAssociation> iconAssociations(FamilyId f){

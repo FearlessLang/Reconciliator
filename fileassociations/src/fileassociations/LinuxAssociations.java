@@ -432,14 +432,11 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       for (var m : program.isEmpty() ? List.<Matcher>of() : text.stream().map(pictureLine::matcher).filter(Matcher::matches).toList()){
         var e= Util.lower(m.group(1));
         var picture= Util.unhex(m.group(2));
-        if (types.containsKey(e) && picture.isPresent()){ res.put(e, item(new Kept(e, program.get(), picture.get()), types.get(e))); }
+        var d= types.get(e);
+        if (d != null && picture.isPresent()){ res.put(e, new Item(new Kept(e, program.get(), picture.get()), d.getKey(), iconAttribute.matcher(d.getValue()).results().map(r -> r.group(1)).findFirst().orElse(""), d.getValue())); }
       }
     }
     return List.copyOf(res.values());
-  }
-  private static Item item(Kept k, Map.Entry<String,String> declared){
-    var line= declared.getValue();
-    return new Item(k, declared.getKey(), iconAttribute.matcher(line).results().map(r -> r.group(1)).findFirst().orElse(""), line);
   }
   private static Map<String,Map.Entry<String,String>> declaredTypes(FamilyId f){
     var res= new LinkedHashMap<String,Map.Entry<String,String>>();
@@ -467,16 +464,13 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var res= new ArrayList<Glob>();
     var cleared= new HashSet<String>();
     for (var dir : mimeDirs()){
-      var here= fields(dir.resolve("globs2")).filter(g -> g.size() > 2 && g.get(0).matches("100|[1-9]?[0-9]") && !cleared.contains(g.get(1))).toList();
+      var here= Util.lines(dir.resolve("globs2")).stream().filter(l -> !l.isBlank() && !l.startsWith("#")).map(l -> List.of(l.strip().split(":"))).filter(g -> g.size() > 2 && g.get(0).matches("100|[1-9]?[0-9]") && !cleared.contains(g.get(1))).toList();
       here.forEach(g -> res.add(Glob.of(Integer.parseInt(g.get(0)), g.get(1), g.get(2))));
       here.stream().filter(g -> g.get(2).equals("__NOGLOBS__")).forEach(g -> cleared.add(g.get(1)));
     }
     return List.copyOf(res);
   }
   private static List<Glob> others(FamilyId f){ return allGlobs().stream().filter(g -> !g.type().startsWith(typesOf(f))).toList(); }
-  private static Stream<List<String>> fields(Path file){
-    return Util.lines(file).stream().filter(l -> !l.isBlank() && !l.startsWith("#")).map(l -> List.of(l.strip().split(":")));
-  }
   private static Path data(String folder){ return dataHome().resolve(folder); }
   private static Path own(){ return data("fileassociations"); }
   private static Path packageFile(FamilyId f){ return data("mime/packages").resolve(f.name()+".xml"); }
@@ -514,11 +508,8 @@ Exec=%s %%f
 Terminal=false
 MimeType=%s
 %s%s
-%s""".formatted(f.name(), execArg(launcher(f, program).toString()), Util.join(mine.stream().map(i -> i.type()+";"), "", ""), programKey, Util.hex(program),
+%s""".formatted(f.name(), ("\""+launcher(f, program).toString().replaceAll("[\"`$\\\\]", "\\\\$0")+"\"").replace("%", "%%").replace("\\", "\\\\"), Util.join(mine.stream().map(i -> i.type()+";"), "", ""), programKey, Util.hex(program),
       Util.join(mine.stream().map(i -> pictureKey+i.kept().extension()+"="+Util.hex(i.kept().picture())+"\n"), "", ""));
-  }
-  private static String execArg(String s){
-    return ("\""+s.replaceAll("[\"`$\\\\]", "\\\\$0")+"\"").replace("%", "%%").replace("\\", "\\\\");
   }
   private static List<Path> mimeDirs(){ return dataRoots().stream().map(d -> d.resolve("mime")).toList(); }
   private static List<Path> dataRoots(){ return Util.<Path>push(List.of(dataHome()), dataDirs()); }
@@ -530,7 +521,7 @@ MimeType=%s
   static List<Path> appDirs(){ return dataRoots().stream().map(d -> d.resolve("applications")).toList(); }
   private static List<String> listNames(){
     var desktops= Stream.of(Objects.requireNonNullElse(env.apply("XDG_CURRENT_DESKTOP"), "").split(":"));
-    return Util.push(desktops.map(de -> Util.lower(de)+"-mimeapps.list").toList(), "mimeapps.list");
+    return Stream.concat(desktops.map(de -> Util.lower(de)+"-mimeapps.list"), Stream.of("mimeapps.list")).toList();
   }
   private static List<Path> choiceFiles(){
     return Stream.of(List.of(dir("XDG_CONFIG_HOME", userHome().resolve(".config"))), dirs("XDG_CONFIG_DIRS", List.of(Path.of("/etc/xdg"))), appDirs()).flatMap(List::stream).flatMap(root -> listNames().stream().map(root::resolve)).distinct().toList();
