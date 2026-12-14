@@ -313,10 +313,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var chosen= choices().stream().filter(c -> c.names() && c.values().stream().anyMatch(named::contains)).map(Choice::key);
     var exts= Stream.concat(current.stream().map(i -> i.kept().extension()).filter(gone), chosen.flatMap(t -> extensionsOf(t, globs).stream()).filter(gone)).distinct().toList();
     var systemTypes= globs.stream().filter(g -> exts.stream().anyMatch(g::matches)).map(Glob::type).collect(Collectors.toUnmodifiableSet());
-    var entriesLeft= strays.keySet().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString()).collect(Collectors.toUnmodifiableSet());
-    var deleted= named.stream().filter(n -> !entriesLeft.contains(n)).collect(Collectors.toUnmodifiableSet());
     Predicate<String> system= t -> systemTypes.contains(t) || !extensionsOf(t, globs).isEmpty() && extensionsOf(t, globs).stream().allMatch(gone);
-    Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, system, named, deleted);
+    Function<Choice,Optional<String>> unchosen= c -> unchosen(c, ours, system, named);
     var dropped= choices().stream().filter(c -> c.names() && system.test(c.key()) && !unchosen.apply(c).equals(Optional.of(c.line()))).map(Choice::key).collect(Collectors.toUnmodifiableSet());
     Predicate<String> stuck= t -> dropped.contains(t) && !extensionsOf(t, globs).stream().allMatch(gone);
     var blocked= exts.stream().filter(e -> globs.stream().filter(g -> g.matches(e)).map(Glob::type).anyMatch(stuck)).toList();
@@ -345,10 +343,10 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var names= named(f, element).toList();
     return !names.isEmpty() && names.stream().allMatch(gone);
   }
-  private static Optional<String> unchosen(Choice c, Predicate<String> ours, Predicate<String> system, Set<String> named, Set<String> deleted){
+  private static Optional<String> unchosen(Choice c, Predicate<String> ours, Predicate<String> system, Set<String> named){
     if (ours.test(c.key())){ return Optional.empty(); }
     if (!system.test(c.key())){ return Optional.of(c.line()); }
-    return c.without(c.names() ? named : deleted);
+    return c.without(named);
   }
   public List<FamilyId> families(){
     var names= Util.entries(data("mime/packages")).stream().map(p -> Pattern.compile("([a-z]+)[.]xml").matcher(p.getFileName().toString()));
