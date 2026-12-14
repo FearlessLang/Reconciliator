@@ -276,8 +276,12 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
   }
   @Test void settingAgainWhileAnotherFamilyIdHoldsTheExtensionKeepsTheEarlierSetting(){
-    if (Rig.isMac()){ fail("check on macOS: the person chose otherProgram for .fassocone; fassoctest sets it, fassocother sets it, fassoctest sets it again, then both release it: a double click on a file .fassocone must start otherProgram again"); }
-    rig.opened(one, "otherProgram");
+    if (Rig.isMac()){
+      rig.systemTypes.put(one.name(), List.of(new SystemType("com.example.one", Path.of("/Applications/otherProgram.app"))));
+      rig.tags.put("com.example.one", List.of(one.name()));
+      Rig.pick("com.example.one", "otherProgram");
+    }
+    else{ rig.opened(one, "otherProgram"); }
     var before= rig.snapshot();
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -287,6 +291,49 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
     assertEquals(before, rig.snapshot());
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
+    if (Rig.isMac()){ Rig.unpick("otherProgram"); }
+  }
+  @Test void onMacOsAReleaseIsBlockedOnlyByATypeThatTheFamilyIdKeeps(){
+    if (!Rig.isMac()){ return; }
+    var both= new SystemType("com.example.both", Path.of("/Applications/Other.app"));
+    rig.systemTypes.put(one.name(), List.of(both));
+    rig.systemTypes.put(two.name(), List.of(both));
+    rig.tags.put("com.example.both", List.of(one.name(), two.name()));
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(List.of(), rig.stored(familyId));
+  }
+  @Test void onMacOsABundleWithADamagedProgramLineLosesOnlyTheReleasedExtension(){
+    if (!Rig.isMac()){ return; }
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    unreadable(o1);
+    var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o1.program()))+".app");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    var lines= MacAssociations.objectiveLines(bundle);
+    assertEquals(List.of(false, true), List.of(lines.stream().anyMatch(l -> l.startsWith("fassocone ")), lines.stream().anyMatch(l -> l.startsWith("fassoctwo "))));
+    var plist= Util.of(() -> Files.readString(bundle.resolve("Contents/Info.plist")));
+    assertEquals(List.of(false, true), List.of(plist.contains("fassocone"), plist.contains("fassoctwo")));
+    assertTrue(Files.exists(bundle.resolve("Contents/MacOS/"+familyId.name())));
+  }
+  @Test void onMacOsAHandlerWithAValueThatIsNoStringOrAVeryLongStringBreaksNoCall(){
+    if (!Rig.isMac()){ return; }
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentTag</key><integer>3</integer><key>LSHandlerContentTagClass</key><string>public.filename-extension</string><key>LSHandlerRoleAll</key><string>fassoctest.0123456789abcdef</string></dict>");
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>"+"a".repeat(5000)+"</string><key>LSHandlerRoleAll</key><string>Other</string></dict>");
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(o), rig.stored(familyId));
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoctest."));
+    Rig.unpick("Other");
+  }
+  @Test void onMacOsARoleViewerOfTheFamilyIdLeavesWithEradicateAll(){
+    if (!Rig.isMac()){ return; }
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>fassoctest.fassocone</string><key>LSHandlerRoleViewer</key><string>fassoctest.0123456789abcdef</string></dict>");
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoctest."));
   }
   @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
     if (!Util.isWindows()){ return; }
