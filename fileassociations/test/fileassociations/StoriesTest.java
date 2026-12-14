@@ -447,7 +447,7 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
     var file= macBundle(o1).resolve("Contents/Resources/objectives.txt");
-    var line= new byte[]{'a', '&', (byte)0xe9, ' ', 'x', '&', 'y', ' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', '.', 'i', 'c', 'n', 's', ' ', '2', 'f', '6', '1', '\n'};
+    var line= ("a&\u00e9 fassoctest.a&\u00e9 0123456789abcdef.icns 2f61\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
     var text= Util.content(file);
     var edited= Arrays.copyOf(text, text.length + line.length);
     System.arraycopy(line, 0, edited, text.length, line.length);
@@ -455,8 +455,23 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     var kept= Util.content(file);
     assertTrue(new String(kept, java.nio.charset.StandardCharsets.ISO_8859_1).contains(new String(line, java.nio.charset.StandardCharsets.ISO_8859_1)));
-    Err.strCmp("[###]a&amp;[###]x&amp;y[###]", Util.of(() -> Files.readString(macBundle(o1).resolve("Contents/Info.plist"))));
+    var plist= macBundle(o1).resolve("Contents/Info.plist");
+    Err.strCmp("[###]fassoctest.a&amp;\u00e9[###]", Util.of(() -> Files.readString(plist)));
+    assertEquals(0, Util.of(new ProcessBuilder("plutil", "-lint", plist.toString())::start).onExit().join().exitValue());
   }
+  private void declaredOnlyByInfoPlist(String plist){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.ofV(() -> Files.delete(macBundle(o).resolve("Contents/Resources/objectives.txt")));
+    var file= macBundle(o).resolve("Contents/Info.plist");
+    if (plist.isEmpty()){ assertEquals(0, Util.of(new ProcessBuilder("plutil", "-convert", "binary1", file.toString())::start).onExit().join().exitValue()); }
+    else{ Util.write(file, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>"+plist+"</dict></plist>\n"); }
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertFalse(Files.exists(macBundle(o)));
+  }
+  @Test void onMacOsABinaryInfoPlistDeclaresItsExtensions(){ if (Rig.isMac()){ declaredOnlyByInfoPlist(""); } }
+  @Test void onMacOsAnExtensionGivenAsAStringInInfoPlistIsDeclared(){ if (Rig.isMac()){ declaredOnlyByInfoPlist("<key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><string>fassocone</string></dict></dict></array>"); } }
+  @Test void onMacOsTheExtensionsOfTheDocumentTypesInInfoPlistAreDeclared(){ if (Rig.isMac()){ declaredOnlyByInfoPlist("<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeExtensions</key><array><string>fassocone</string></array></dict></array>"); } }
   @Test void onMacOsABundleWhoseInfoPlistDeclaresMoreThanItsLinesIsRemovedOrNotAble(){
     if (!Rig.isMac()){ return; }
     var o1= rig.objective(one, "editor", 1);
@@ -479,6 +494,7 @@ final class StoriesTest{
   }
   @Test void onWindowsTheToastOfALongerProgIdStaysWhenAShorterOneLeaves(){
     if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(new Extension("a"), "editor", 1)), List.of());
     Rig.reg("add", Rig.toasts, "/v", "fassoctest.a_b_.a_b", "/t", "REG_DWORD", "/d", "0", "/f");
     rig.fa(true).releaseExtensions(familyId, List.of(new Extension("a")));
     Err.strCmp("[###]fassoctest.a_b_.a_b[###]", Rig.reg("query", Rig.toasts, "/v", "fassoctest.a_b_.a_b"));
