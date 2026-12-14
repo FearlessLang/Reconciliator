@@ -18,5 +18,5 @@ interface Desk{
   Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles release(FamilyId familyId, Predicate<String> gone);
-  default Obstacles eradicate(FamilyId familyId){ return release(familyId, _ -> true); }
+  Obstacles eradicate(FamilyId familyId);
 }

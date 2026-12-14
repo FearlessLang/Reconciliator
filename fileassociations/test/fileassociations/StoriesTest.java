@@ -339,6 +339,85 @@ final class StoriesTest{
     if (!Util.isWindows()){ return; }
     fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.tar.gz; eradicateAll must end with NotAble with the blocked extension tar.gz and change nothing");
   }
+  @Test void onWindowsAProgIdOfTheFamilyIdWithALongExtensionLeavesWithEradicateAll(){
+    if (!Util.isWindows()){ return; }
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.tar.gz\\shell\\open\\command", "", "x"));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\fassoctest.tar.gz"));
+  }
+  @Test void onWindowsOrMacOsAnAssociationWithoutItsIconFileIsNotInEffect(){
+    if (Util.isLinux()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var icons= Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations") : Rig.macOwn();
+    Util.tree(icons).stream().filter(p -> p.getFileName().toString().matches("(fassoctest_)?[0-9a-f]{16}[.](ico|icns)")).forEach(p -> Util.ofV(() -> Files.delete(p)));
+    assertEquals(List.of(), rig.given(familyId));
+  }
+  @Test void onWindowsOrMacOsAnOrphanOfTheFamilyIdLeavesOnlyWithEradicateAll(){
+    if (Util.isLinux()){ return; }
+    var orphan= Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassoctest_0000000000000000.ico") : Rig.macOwn().resolve("fassoctest_0000000000000000.app/Contents/Resources/objectives.txt");
+    Util.write(orphan, Util.isWindows() ? "x" : "program 2f61\n");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertTrue(Files.exists(orphan));
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Files.exists(orphan));
+  }
+  @Test void onWindowsSavedValuesAndDefaultsThatNameTheFamilyIdLeaveWithIt(){
+    if (!Util.isWindows()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "FileAssociationsPrevious", "fassoctest.fassoctwo"));
+    Rig.reg("add", Rig.hkcu+"Classes\\.fassocthree", "/ve", "/t", "REG_EXPAND_SZ", "/d", "fassoctest.fassocthree", "/f");
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(Optional.empty(), WindowsAssociations.choice(".fassocone"));
+    assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\.fassocthree"));
+  }
+  @Test void onMacOsALineOfAnExtensionThatIsNotAnExtensionStaysWithAReleaseAndLeavesWithEradicateAll(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program()))+".app");
+    var file= bundle.resolve("Contents/Resources/objectives.txt");
+    Util.write(file, Util.of(() -> Files.readString(file))+"tar.gz fassoctest.tar.gz 0123456789abcdef.icns 2f61\n");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertTrue(MacAssociations.objectiveLines(bundle).contains("tar.gz fassoctest.tar.gz 0123456789abcdef.icns 2f61"));
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Files.exists(bundle));
+  }
+  @Test void onMacOsAListOfHandlersThatIsNoArrayIsAFileThatCanNotBeWritten(){
+    if (!Rig.isMac()){ return; }
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-string", "x");
+    try{ assertEquals("NotAble fassoctest [fassocone] ["+Rig.choicesFile()+"] []", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())); }
+    finally{ Rig.defaults("delete", Rig.domain(), "LSHandlers"); }
+  }
+  @Test void onMacOsAnElementThatIsNoDictionaryIsSkipped(){
+    if (!Rig.isMac()){ return; }
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "x");
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>fassoctest.fassocone</string><key>LSHandlerRoleAll</key><string>fassoctest.0123456789abcdef</string></dict>");
+    rig.fa(true).eradicateAll(familyId);
+    var left= Rig.defaults("read", Rig.domain(), "LSHandlers");
+    assertFalse(left.contains("fassoctest."));
+    assertTrue(left.contains("x"));
+    Rig.defaults("delete", Rig.domain(), "LSHandlers");
+  }
+  @Test void onMacOsASavedHandlerOfTheFamilyIdIsNeverPutBack(){
+    if (!Rig.isMac()){ return; }
+    var saved= Rig.macOwn().resolve("fassoctest_previous");
+    Rig.defaults("write", saved.toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.x</string><key>LSHandlerRoleAll</key><string>fassoctest.0123456789abcdef</string></dict>");
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoctest."));
+  }
+  @Test void onMacOsSetExtensionsOnABundleWithADamagedProgramLineKeepsTheOtherLines(){
+    if (!Rig.isMac()){ return; }
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    unreadable(o1);
+    rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
+    var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o1.program()))+".app");
+    assertTrue(MacAssociations.objectiveLines(bundle).stream().anyMatch(l -> l.startsWith("fassoctwo ")));
+    assertEquals(List.of(o1, o2), rig.stored(familyId));
+  }
   @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
     if (!Util.isWindows()){ return; }
     rig.chosen(one, familyId.name());
