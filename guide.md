@@ -221,6 +221,7 @@ The two calls end with NotAble, with no change, in these cases:
 - a file or folder that they must change can not be written;
 - the desk does not let a program delete a choice the person made by hand;
 - one setting of the desk covers the released extension and other extensions that the call does not release;
+- on Linux, a folder of data of the system (a folder of `XDG_DATA_DIRS`, such as `/usr/share`) holds a file under the name `FamilyId` for a released extension: the library does not change those folders, and NotAble receives that file among the files that can not be written;
 - on Windows, the machine part of the registry (`HKEY_LOCAL_MACHINE`) holds data under the name `FamilyId` for a released extension: the library does not change that part.
 
 ## Reading: `associations`

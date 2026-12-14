@@ -266,17 +266,31 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var undecodable= choiceFiles().stream().filter(p -> !decodable(p));
     return new Obstacles(Stream.concat(notWritable, undecodable).distinct().toList(), plan.blocked());
   }
-  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(commitPlan(f, icons)); }
+  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(commitPlan(f, icons), List.of()); }
   public Obstacles release(FamilyId f, Predicate<Extension> gone){
     var plan= releasePlan(f, gone);
-    if (plan.write().isEmpty() && plan.delete().isEmpty()){ return new Obstacles(List.of(), List.of()); }
-    return carried(plan);
+    var system= systemFiles(f).stream().filter(p -> releases(f, p, gone)).toList();
+    if (plan.write().isEmpty() && plan.delete().isEmpty() && system.isEmpty()){ return new Obstacles(List.of(), List.of()); }
+    return carried(plan, system);
   }
-  private static Obstacles carried(Plan plan){
-    var res= obstacles(plan);
+  private static Obstacles carried(Plan plan, List<Path> system){
+    var found= obstacles(plan);
+    var res= new Obstacles(Stream.concat(system.stream(), found.notWritable().stream()).toList(), found.blocked());
     if (res.none()){ applied(plan); }
     return res;
   }
+  private static List<Path> systemFiles(FamilyId f){
+    var dirs= dataDirs().stream().filter(d -> !d.equals(dataHome())).toList();
+    var packages= dirs.stream().map(d -> d.resolve("mime/packages").resolve(f.name()+".xml")).filter(Files::exists);
+    var entries= dirs.stream().flatMap(d -> listed(d.resolve("applications"), ".desktop").stream()).filter(p -> entryOf(f, p.getFileName().toString()));
+    var icons= dirs.stream().flatMap(d -> sizes.stream().flatMap(s -> listed(d.resolve("icons/hicolor/"+s+"x"+s+"/mimetypes"), ".png").stream())).filter(p -> iconOf(f, p.getFileName().toString()).isPresent());
+    return Stream.of(packages, entries, icons).flatMap(s -> s).toList();
+  }
+  private static boolean releases(FamilyId f, Path file, Predicate<Extension> gone){
+    var names= Stream.concat(iconOf(f, file.getFileName().toString()).stream(), bytes(file).stream().flatMap(l -> named(f, l))).toList();
+    return names.isEmpty() || names.stream().anyMatch(gone);
+  }
+  private static Optional<Extension> iconOf(FamilyId f, String name){ return Optional.of(name).filter(n -> n.matches(Pattern.quote(f.name())+"_[a-z0-9]+_[0-9a-f]{16}[.]png")).flatMap(n -> Extension.read(n.substring(f.name().length() + 1, n.lastIndexOf('_')))); }
   private static Plan commitPlan(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
     var current= declared(f);

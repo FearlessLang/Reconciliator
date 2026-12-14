@@ -533,9 +533,22 @@ final class StoriesTest{
     assertEquals(List.of(o2), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
-  @Test void dataOfTheFamilyIdForTheMachineOnWindowsIsNotAble(){
-    if (!Util.isWindows()){ return; }
-    fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.fassocone with a command; releaseExtensions of fassocone must end with NotAble with the blocked extension fassocone and change nothing");
+  @Test void dataOfTheFamilyIdInAPlaceThatOnlyAnAdministratorCanChangeIsNotAble(){
+    if (Util.isWindows()){ fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.fassocone with a command; releaseExtensions of fassocone and eradicateAll must end with NotAble with the blocked extension fassocone and change nothing"); }
+    if (Rig.isMac()){ fail("check on macOS: the Story of the places that a program can not change is //unsure on macOS; find those places on a Mac, then write here what this test checks"); }
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    assertEquals(List.of(rig.iconAssociation(familyId, o1), rig.iconAssociation(familyId, o2)), rig.given(familyId));
+    var system= rig.root.resolve("sys/mime/packages/fassoctest.xml");
+    Util.write(system, Util.of(() -> Files.readString(rig.root.resolve("home/mime/packages/fassoctest.xml"))).replaceAll("  <mime-type type=\"application/x-fassoctest.fassoctwo\".*\n", ""));
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [fassocone,fassoctwo] ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
+    assertEquals("NotAble fassoctest [fassocone] ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    assertEquals(before, rig.snapshot());
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertEquals(List.of(o1), rig.stored(familyId));
+    Util.ofV(() -> Files.delete(system));
   }
   @Test void aDeskThatChangesWhileThePersonIsAskedEndsWithNotAbleAndChangesNothing(){
     if (Util.isWindows()){ fail("check on Windows: deny the writing of the key .fassocone while the person is asked; setExtensions must end with NotAble and the desk must not change"); }
