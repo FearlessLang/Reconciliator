@@ -25,26 +25,18 @@ final class WindowsAssociations implements Desk{
   private static final String toasts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ApplicationAssociationToasts";
   private static final String pictureValue= "FileAssociationsPicture";
   private static final String previousValue= "FileAssociationsPrevious";
-  private static final int assocChanged= 0x08000000;
-  private static final int notFound= 2;
-  private static final int noMoreItems= 259;
-  private static final int moreData= 234;
   private static final int regSz= 1;
-  private static final int regDword= 4;
   private static final int text= 0x10000006;
-  private static final int anyType= 0x1000ffff;
   private static final int keyRead= 0x20019;
-  private static final int keyWrite= 0x20006;
-  private static final int delete= 0x00010000;
   private static final int accessDenied= 5;
   private static final int nameMax= 16384;
   private static final Pattern command= Pattern.compile("\"([^\"<>|?*]*)\".*|([^ \"<>|?*]+)(?: .*)?");
   private static final Pattern progIdName= Pattern.compile("[a-z]+[.].+");
-  static Runnable notifyShell= WindowsAssociations::notifyShellOfChange;
+  static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
   public List<Kept> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(Item::kept).toList(); }
   public byte[] icon(FamilyId f, Kept k){ return Util.content(Util.one(declared(f).stream().filter(i -> i.kept().equals(k))).iconFile()); }
   private static boolean inEffect(Item i){
-    var chosen= choice(dotted(i.kept().extension())).flatMap(WindowsAssociations::item);
+    var chosen= choice("."+i.kept().extension()).flatMap(WindowsAssociations::item);
     var icon= Util.content(i.iconFile());
     Predicate<Item> runs= c -> value(classes+c.progId()+"\\shell\\open\\command", "").equals(Optional.of(openCommand(c.kept().program())));
     return chosen.filter(c -> c.kept().equals(i.kept()) && Arrays.equals(Util.content(c.iconFile()), icon) && runs.test(c)).isPresent() && icon.length > 0;
@@ -81,7 +73,7 @@ final class WindowsAssociations implements Desk{
     return new Obstacles(ownNotWritable(f), blocked);
   }
   private static boolean ableToChange(FamilyId f, String e){
-    var ext= dotted(e);
+    var ext= "."+e;
     var keys= Stream.of(classes+ext, classes+ext+"\\OpenWithProgids", toasts).allMatch(WindowsAssociations::writable);
     var trees= Stream.concat(Stream.of(classes+progId(f, e)), userChoices(ext)).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
     return keys && trees && type(classes+ext, "").filter(t -> t != regSz).isEmpty();
@@ -115,7 +107,7 @@ final class WindowsAssociations implements Desk{
   }
   private void committed(FamilyId f, Map<Objective,List<byte[]>> icons){
     for (var o : icons.keySet()){
-      var e= dotted(o.extension().name());
+      var e= "."+o.extension().name();
       var progId= progId(f, o.extension().name());
       userChoices(e).forEach(WindowsAssociations::deleteKey);
       var current= value(classes+e, "");
@@ -130,7 +122,7 @@ final class WindowsAssociations implements Desk{
       set(classes+e, "", progId);
       set(classes+e+"\\OpenWithProgids", progId, "");
       previous.ifPresent(p -> set(classes+progId, previousValue, p));
-      succeeded(reg("RegSetKeyValueW", toasts, wide(progId+"_"+e), regDword, Arena.ofAuto().allocate(ValueLayout.JAVA_INT), 4));
+      succeeded(reg("RegSetKeyValueW", toasts, wide(progId+"_"+e), 4, Arena.ofAuto().allocate(ValueLayout.JAVA_INT), 4));
     }
     tidyIcons(unused(f));
     notifyShell.run();
@@ -138,7 +130,7 @@ final class WindowsAssociations implements Desk{
   private static boolean ableToRelease(String e, List<String> leavingProgIds, List<String> userChoiceKeys){
     var progIds= leavingProgIds.stream().filter(p -> extensionOf(p).equals(e)).toList();
     var keys= progIds.stream().flatMap(p -> touched(p).stream()).allMatch(k -> writable(k) && deletable(k)) && writable(toasts);
-    var choices= userChoiceKeys.stream().filter(k -> Util.lower(k).startsWith(Util.lower(fileExts+dotted(e)+"\\")));
+    var choices= userChoiceKeys.stream().filter(k -> Util.lower(k).startsWith(Util.lower(fileExts+"."+e+"\\")));
     return keys && Stream.concat(progIds.stream().map(p -> classes+p), choices).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
   }
   private static List<String> touched(String progId){
@@ -176,8 +168,8 @@ final class WindowsAssociations implements Desk{
   }
   private static Stream<String> userChoices(String ext){ return Stream.of(fileExts+ext+"\\UserChoiceLatest", fileExts+ext+"\\UserChoice"); }
   private static List<String> tree(String key){ return Stream.concat(Stream.of(key), subkeys(key).stream().flatMap(s -> tree(key+"\\"+s).stream())).toList(); }
-  private static boolean deletable(String key){ return status(key, delete) != accessDenied; }
-  private static boolean writable(String key){ return status(key, keyWrite) != accessDenied; }
+  private static boolean deletable(String key){ return status(key, 0x00010000) != accessDenied; }
+  private static boolean writable(String key){ return status(key, 0x20006) != accessDenied; }
   private static int status(String key, int access){
     var result= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
     var status= reg("RegOpenKeyExW", key, 0, access, result);
@@ -185,7 +177,6 @@ final class WindowsAssociations implements Desk{
     return status;
   }
   private static Path own(){ return Path.of(System.getenv("LOCALAPPDATA"), "fileassociations"); }
-  private static String dotted(String e){ return "."+e; }
   private static String openCommand(Path program){ return "\""+program+"\" \"%1\""; }
   private static String progId(FamilyId f, String e){ return f.name()+"."+e; }
   static Optional<String> value(String key, String name){
@@ -193,12 +184,12 @@ final class WindowsAssociations implements Desk{
     size.set(ValueLayout.JAVA_INT, 0, 1024);
     var data= Arena.ofAuto().allocate(1024);
     var status= reg("RegGetValueW", key, wide(name), text, MemorySegment.NULL, data, size);
-    if (status == moreData){ data = Arena.ofAuto().allocate(size.get(ValueLayout.JAVA_INT, 0)); status = reg("RegGetValueW", key, wide(name), text, MemorySegment.NULL, data, size); }
+    if (status == 234){ data = Arena.ofAuto().allocate(size.get(ValueLayout.JAVA_INT, 0)); status = reg("RegGetValueW", key, wide(name), text, MemorySegment.NULL, data, size); }
     return status == 0 ? Optional.of(string(data)) : Optional.empty();
   }
   private static Optional<Integer> type(String key, String name){
     var type= Arena.ofAuto().allocate(ValueLayout.JAVA_INT);
-    var status= reg("RegGetValueW", key, wide(name), anyType, type, MemorySegment.NULL, MemorySegment.NULL);
+    var status= reg("RegGetValueW", key, wide(name), 0x1000ffff, type, MemorySegment.NULL, MemorySegment.NULL);
     return status == 0 ? Optional.of(type.get(ValueLayout.JAVA_INT, 0)) : Optional.empty();
   }
   private static List<String> valueNames(String key){ return enumerated("RegEnumValueW", key); }
@@ -217,7 +208,7 @@ final class WindowsAssociations implements Desk{
       status= call(enumerate, handle, i, name, size, MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL);
       if (status == 0){ res.add(string(name)); }
     }
-    assert status == noMoreItems;
+    assert status == 259;
     call("RegCloseKey", handle);
     return List.copyOf(res);
   }
@@ -227,7 +218,7 @@ final class WindowsAssociations implements Desk{
   }
   private static void deleteKey(String key){ succeeded(reg("RegDeleteTreeW", key)); }
   private static void deleteValue(String key, String name){ succeeded(reg("RegDeleteKeyValueW", key, wide(name))); }
-  private static void succeeded(int status){ if (status != 0 && status != notFound){ throw new Error("Broken Environment"); } }
+  private static void succeeded(int status){ if (status != 0 && status != 2){ throw new Error("Broken Environment"); } }
   private static MemorySegment wide(String s){ return Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, Util.windowsBytes(s+"\0")); }
   private static String string(MemorySegment wide){
     var all= Util.windowsString(wide.toArray(ValueLayout.JAVA_BYTE));
@@ -244,5 +235,4 @@ final class WindowsAssociations implements Desk{
     return Util.call(Native.lib, function, res, layouts, args);
   }
   private static int call(String function, Object... args){ return (int)called(function, ValueLayout.JAVA_INT, args); }
-  private static void notifyShellOfChange(){ called("SHChangeNotify", null, assocChanged, 0, MemorySegment.NULL, MemorySegment.NULL); }
 }

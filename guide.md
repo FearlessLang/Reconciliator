@@ -52,7 +52,7 @@ The desk 'keeps' an Objective of a `FamilyId` while the desk stores that Objecti
 The 'programs of a `FamilyId`' are the programs of the Objectives that the desk keeps for that `FamilyId`.
 To 'set' an extension is to make an Objective for that extension hold.
 To 'release' an extension is to make the desk keep nothing under the name `FamilyId` for that extension.
-An 'entry' of a `FamilyId` is a setting of the desk under the name `FamilyId` that names one program: on Windows a ProgId `<FamilyId>.<extension>`, on macOS a folder `<FamilyId>_<hash>.app`, on Linux a file `<FamilyId>_<hash>.desktop`.
+An 'entry' of a `FamilyId` is a name that the library gives to a program of the `FamilyId`: on Windows a ProgId `<FamilyId>.<text>`, on macOS a bundle identifier `<FamilyId>.<hash>`, on Linux a file `<FamilyId>_<hash>.desktop`. A choice names an entry also when the desk no longer keeps that entry.
 A 'change' is a call of `setExtensions`, `releaseExtensions` or `eradicateAll` that writes to the desk.
 
 A wrong name for `FileAssociations.familyId`, a wrong `Extension`, such as `new Extension("CSV")`, or an `Objective` with a path that is not absolute throws an `IllegalArgumentException` at once.

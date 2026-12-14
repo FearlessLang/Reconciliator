@@ -300,9 +300,9 @@ final class StoriesTest{
     rig.systemTypes.put(one.name(), both);
     rig.systemTypes.put(two.name(), both);
     rig.tags.put("com.example.both", List.of(one.name(), two.name()));
-    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1)), List.of());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    rig.fa(true).eradicateAll(familyId);
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(), rig.stored(familyId));
   }
   @Test void onMacOsABundleWithADamagedProgramLineLosesOnlyTheReleasedExtension(){
@@ -338,7 +338,7 @@ final class StoriesTest{
   }
   @Test void aProgIdOfTheFamilyIdForTheMachineWithAnExtensionThatIsNotAnExtensionIsNamedByNotAble(){
     if (!Util.isWindows()){ return; }
-    fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.tar.gz; eradicateAll must end with NotAble with the blocked extension tar.gz and change nothing");
+    fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.tar.gz, and in another run HKEY_LOCAL_MACHINE\\Software\\Classes\\.fassocthree with the default fassoctest.tar.gz; in each, eradicateAll must end with NotAble with the blocked extension tar.gz and change nothing");
   }
   @Test void onWindowsAProgIdOfTheFamilyIdWithALongExtensionLeavesWithEradicateAll(){
     if (!Util.isWindows()){ return; }
@@ -369,8 +369,10 @@ final class StoriesTest{
   @Test void onWindowsSavedValuesAndDefaultsThatNameTheFamilyIdLeaveWithIt(){
     if (!Util.isWindows()){ return; }
     var o= rig.objective(one, "editor", 1);
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(familyId, List.of(o, rig.objective(two, "viewer", 2)), List.of());
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "FileAssociationsPrevious", "fassoctest.fassoctwo"));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(Optional.empty(), WindowsAssociations.choice(".fassocone"));
     Rig.reg("add", Rig.hkcu+"Classes\\.fassocthree", "/ve", "/t", "REG_EXPAND_SZ", "/d", "fassoctest.fassocthree", "/f");
     rig.fa(true).eradicateAll(familyId);
     assertEquals(Optional.empty(), WindowsAssociations.choice(".fassocone"));
@@ -543,12 +545,14 @@ final class StoriesTest{
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocthree", "", "fassoctest.fassocone")+"\r\n["+Rig.hkcu+"Classes\\.fassocthree\\OpenWithProgids]\r\n"+"\r\n["+Rig.hkcu+"Classes\\.fassocthree\\OpenWithProgids\\sub]\r\n"+Rig.regKey(Rig.hkcu+"Classes\\.fassocfour", "", "fassoctest.fassocone")+"\r\n["+Rig.hkcu+"Classes\\.fassocfour\\OpenWithProgids]\r\n");
     rig.importReg(Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "ProgId", "fassoctest.fassoctwo"));
     rig.fa(true).releaseExtensions(familyId, List.of(two));
+    var notified= rig.shellNotified.size();
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertEquals(notified, rig.shellNotified.size());
     Err.strCmp("[###]fassoctest.fassoctwo[###]", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
     Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocthree", "/s"));
     Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocfour", "/s"));
-    Rig.reg("delete", Rig.hkcu+"Classes\\.fassocfour", "/f");
   }
   @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
     if (!Util.isWindows()){ return; }

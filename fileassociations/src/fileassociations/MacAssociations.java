@@ -36,7 +36,6 @@ final class MacAssociations implements Desk{
   private static final Pattern bundleName= Pattern.compile("([a-z]+)_[0-9a-f]{16}[.]app");
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns) ((?:[0-9a-f]{2})+)");
-  private static final int cfUtf8= 0x08000100;
   public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().kept().program())) && holds(e)).map(e -> e.getValue().kept()).toList(); }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
@@ -285,7 +284,7 @@ final class MacAssociations implements Desk{
     var savedAll= handlers(saved);
     var held= LongStream.range(0, count(all)).boxed().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
     var spent= LongStream.range(0, count(savedAll)).boxed().filter(i -> everything || typeIn(savedAll, i, removed) || typeIn(savedAll, i, types)).toList();
-    var back= spent.stream().filter(i -> roles(savedAll, i).noneMatch(r -> roleOf(f, r)) && type(savedAll, i).map(Util::lower).filter(t -> removed.contains(t) || !held.contains(t)).isPresent()).toList();
+    var back= spent.stream().filter(i -> roles(savedAll, i).noneMatch(r -> roleOf(f, r) || r.matches("[a-z]+[.][0-9a-f]{16}") && !Files.exists(own().resolve(r.replace('.', '_')+".app"))) && type(savedAll, i).map(Util::lower).filter(t -> removed.contains(t) || !held.contains(t)).isPresent()).toList();
     back.forEach(i -> call("CFArrayAppendValue", null, all, ptr("CFArrayGetValueAtIndex", savedAll, i)));
     spent.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, savedAll, i));
     var finished= everything || count(savedAll) == 0 && LongStream.range(0, count(all)).noneMatch(i -> roles(all, i).anyMatch(r -> roleOf(f, r)));
@@ -360,7 +359,7 @@ final class MacAssociations implements Desk{
   private static <T> T call(String name, MemoryLayout res, Object... args){ return (T)Util.call(Native.lib, name, res, Stream.of(args).map(MacAssociations::layout).toArray(MemoryLayout[]::new), args); }
   private static MemorySegment ptr(String name, Object... args){ return call(name, ValueLayout.ADDRESS, args); }
   private static MemorySegment symbol(String name){ return Native.lib.find(name).orElseThrow(); }
-  private static MemorySegment cfString(String s){ return ptr("CFStringCreateWithCString", MemorySegment.NULL, Arena.ofAuto().allocateFrom(s), cfUtf8); }
+  private static MemorySegment cfString(String s){ return ptr("CFStringCreateWithCString", MemorySegment.NULL, Arena.ofAuto().allocateFrom(s), 0x08000100); }
   private static Path path(MemorySegment url){
     var buffer= Arena.ofAuto().allocate(4096);
     boolean located= call("CFURLGetFileSystemRepresentation", ValueLayout.JAVA_BOOLEAN, url, true, buffer, 4096L);

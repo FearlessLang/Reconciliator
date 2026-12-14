@@ -290,6 +290,7 @@ final class Rig implements AutoCloseable{
     var own= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations");
     Util.entries(own).stream().filter(p -> p.getFileName().toString().matches("(fassoctest|fassocother|fassoclongerthanthefactory)_.*")).forEach(p -> Util.ofV(() -> Files.delete(p)));
     if (Files.isDirectory(own) && Util.entries(own).isEmpty()){ Util.ofV(() -> Files.delete(own)); }
+    reg("delete", hkcu+"Classes\\.fassocfour", "/f");
     for (var e : extensions){
       reg("delete", hkcu+"Classes\\."+e.name(), "/f");
       reg("delete", fileExts+"."+e.name(), "/f");
