@@ -26,7 +26,7 @@ import fileassociations.FileAssociations;
 import fileassociations.Objective;
 
 public final class Main{
-  static final FamilyId familyId= new FamilyId("csvexample");
+  static final FamilyId familyId= FileAssociations.familyId("csvexample");
   @SuppressWarnings("serial") static final class CanNotOpen extends RuntimeException{ CanNotOpen(String text){ super(text); } }
   private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
   private static final Path before= fonts.resolve("csv_example.before");

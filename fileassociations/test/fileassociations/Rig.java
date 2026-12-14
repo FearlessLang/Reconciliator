@@ -33,8 +33,8 @@ import fileassociations.MacAssociations.SystemType;
 
 final class Rig implements AutoCloseable{
   static boolean isMac(){ return Util.lower(System.getProperty("os.name")).contains("mac"); }
-  static final FamilyId familyId= new FamilyId("fassoctest");
-  static final FamilyId otherFamilyId= new FamilyId("fassocother");
+  static final FamilyId familyId= FileAssociations.familyId("fassoctest");
+  static final FamilyId otherFamilyId= FileAssociations.familyId("fassocother");
   static final Extension one= new Extension("fassocone");
   static final Extension two= new Extension("fassoctwo");
   static final Extension three= new Extension("fassocthree");

@@ -43,7 +43,7 @@ The lines with `jsvg` and `exports` are only for the example program of this rep
 
 ## The words of the library
 
-- A `FamilyId` is a plain name chosen by the calling program, under which the desk keeps the changes: 1 to 24 lowercase letters from `a` to `z`. A calling program may act for any program: for example, an uninstaller calls `eradicateAll` with the `FamilyId` that an installer used. The example uses `new FamilyId("csvexample")`. Choose a name that no other program uses: the library takes all that the desk keeps under that name as data of that `FamilyId`, whoever wrote it.
+- A `FamilyId` is a name under which the desk keeps the changes. The calling program makes a `FamilyId` with `FileAssociations.familyId(name)`, where the name is 1 to 24 lowercase letters from `a` to `z`, or receives one from `associations`. A calling program may act for any program: for example, an uninstaller calls `eradicateAll` with the `FamilyId` that an installer used. The example uses `FileAssociations.familyId("csvexample")`. Choose a name that no other program uses: the library takes all that the desk keeps under that name as data of that `FamilyId`, whoever wrote it.
 - An `Extension` is an extension as above: 1 to 14 lowercase letters and digits. `new Extension("csv")`.
 - An `Objective` is one wish made of an `Extension`, the path of a program and the path of a picture: for the files with the extension, a double click starts the program, and the screen shows an icon made from the picture. Both paths are absolute. On Linux a path can hold bytes that are not valid Unicode text; on Windows and macOS such paths are to be checked.
 
@@ -54,7 +54,7 @@ To 'set' an extension is to make an Objective for that extension hold.
 To 'release' an extension is to make the desk keep no Objective for that extension and a program of the `FamilyId`, and to delete the choices for that extension that name one of those programs.
 A 'change' is a call of `setExtensions`, `releaseExtensions` or `eradicateAll` that writes to the desk.
 
-A wrong `FamilyId` or `Extension`, such as `new Extension("CSV")`, throws an `IllegalArgumentException` at once.
+A wrong name for `FileAssociations.familyId` or a wrong `Extension`, such as `new Extension("CSV")`, throws an `IllegalArgumentException` at once.
 
 ## Making a `FileAssociations`
 

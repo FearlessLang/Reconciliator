@@ -63,7 +63,7 @@ final class WindowsAssociations implements Desk{
   private static List<String> libraryProgIds(){ return subkeys(classes.substring(0, classes.length() - 1)).stream().filter(WindowsAssociations::libraryName).map(Util::lower).toList(); }
   private static boolean libraryName(String key){
     var m= progIdName.matcher(Util.lower(key));
-    return m.matches() && FamilyId.read(m.group(1)).isPresent() && Extension.read(m.group(2)).isPresent();
+    return m.matches() && Extension.read(m.group(2)).isPresent();
   }
   private static List<String> progIds(FamilyId f){
     var keys= subkeys(classes.substring(0, classes.length() - 1));

@@ -405,7 +405,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   public List<FamilyId> families(){
     var names= Stream.of(data("mime/packages"), data("applications")).flatMap(d -> Util.entries(d).stream()).map(p -> familyFile.matcher(p.getFileName().toString()));
-    return names.filter(Matcher::matches).map(m -> m.group(1)).flatMap(n -> FamilyId.read(n).stream()).distinct().toList();
+    return names.filter(Matcher::matches).map(m -> new FamilyId(m.group(1))).distinct().toList();
   }
   private static Plan plan(Map<FamilyId,List<Item>> families, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<Extension> blocked){
     var wanted= new LinkedHashMap<Path,byte[]>();

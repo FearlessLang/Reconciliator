@@ -39,6 +39,10 @@ public record FileAssociations(
     : Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations.lock") : Path.of(System.getProperty("user.home"), "Library", "Caches", "fileassociations.lock");
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
+  public static FamilyId familyId(String name){
+    Util.check(name.matches("[a-z]{1,24}"), "The FamilyId \""+name+"\" is not valid: a FamilyId is 1 to 24 lowercase letters from a to z.");
+    return new FamilyId(name);
+  }
   public FileAssociations{ if (GraphicsEnvironment.isHeadless()){ throw new Error("FileAssociations needs a desk with a screen, and this Java runtime is headless."); } }
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);

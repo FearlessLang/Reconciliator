@@ -50,7 +50,7 @@ final class MacAssociations implements Desk{
   private static List<Path> bundles(){ return Util.entries(own()).stream().filter(p -> familyIn(p).isPresent()).toList(); }
   private static Optional<FamilyId> familyIn(Path bundle){
     var m= bundleName.matcher(bundle.getFileName().toString());
-    return m.matches() ? FamilyId.read(m.group(1)) : Optional.empty();
+    return m.matches() ? Optional.of(new FamilyId(m.group(1))) : Optional.empty();
   }
   private static List<Path> bundles(FamilyId f){ return bundles().stream().filter(b -> familyOf(b).equals(f)).toList(); }
   private static FamilyId familyOf(Path bundle){ return familyIn(bundle).orElseThrow(); }
@@ -279,16 +279,16 @@ final class MacAssociations implements Desk{
     return named.isPresent() && role(all, i).filter(r -> r.matches("[a-z]+[.][0-9a-f]{16}")).isPresent();
   }
   private static List<MemorySegment> taken(FamilyId f, String role, String type){
-    var g= FamilyId.read(role.replaceFirst("[.].*", ""));
-    if (g.isEmpty() || g.get().equals(f) || !Files.exists(previous(g.get()))){ return List.of(); }
-    var saved= read(previous(g.get()));
+    var g= new FamilyId(role.replaceFirst("[.].*", ""));
+    if (g.equals(f) || !Files.exists(previous(g))){ return List.of(); }
+    var saved= read(previous(g));
     var all= handlers(saved);
     var mine= LongStream.range(0, count(all)).boxed().filter(i -> typeIn(all, i, Set.of(type))).toList();
     if (mine.isEmpty()){ return List.of(); }
     var res= mine.stream().map(i -> ptr("CFRetain", ptr("CFArrayGetValueAtIndex", all, i))).toList();
     mine.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
-    if (count(all) == 0){ Util.ofV(() -> Files.delete(previous(g.get()))); }
-    else{ write(previous(g.get()), saved); }
+    if (count(all) == 0){ Util.ofV(() -> Files.delete(previous(g))); }
+    else{ write(previous(g), saved); }
     return res;
   }
   private static MemorySegment handler(String type, String identifier){

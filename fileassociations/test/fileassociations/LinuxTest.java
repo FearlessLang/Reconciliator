@@ -297,7 +297,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     Err.strCmp("[###]MimeType=\n", read(home("applications/userapp-editor-A1B2C3.desktop")));
   }
   @Test void theTypesOfTheLibraryDoNotCollideWithTypesOfTheDesk(){
-    var ms= new FamilyId("ms");
+    var ms= FileAssociations.familyId("ms");
     var wim= new Extension("wim");
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:application/x-ms-wim:*.wim\n");
     var config= rig.root.resolve("config/mimeapps.list");
