@@ -33,12 +33,10 @@ final class MacAssociations implements Desk{
   static Function<String,Optional<Path>> holder= MacAssociations::holderNatively;
   static List<String> reload= List.of("killall", "lsd");
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
-  private static final String library= "fileassociations";
   private static final Pattern bundleName= Pattern.compile("([a-z]+)_[0-9a-f]{16}[.]app");
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns) ((?:[0-9a-f]{2})+)");
   private static final int cfUtf8= 0x08000100;
-  private static final Path nowhere= Path.of("/");
   public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().kept().program())) && holds(e)).map(e -> e.getValue().kept()).toList(); }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
@@ -62,7 +60,7 @@ final class MacAssociations implements Desk{
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.icns(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return held(f).values().stream().map(e -> e.getValue().kept()).toList(); }
   public List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
-  static Path own(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", library); }
+  static Path own(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", "fileassociations"); }
   private static List<Path> bundles(){ return Util.entries(own()).stream().filter(p -> familyIn(p).isPresent()).toList(); }
   private static Optional<FamilyId> familyIn(Path bundle){
     var m= bundleName.matcher(bundle.getFileName().toString());
@@ -78,9 +76,8 @@ final class MacAssociations implements Desk{
     var lines= objectiveLines(bundle);
     var program= programIn(lines);
     if (program.isEmpty()){ return List.of(); }
-    return lines.stream().map(itemLine::matcher).filter(Matcher::matches).flatMap(m -> item(program.get(), m).stream()).toList();
+    return lines.stream().map(itemLine::matcher).filter(Matcher::matches).flatMap(m -> Util.unhex(m.group(4)).map(p -> new Item(new Kept(low(m), program.get(), p), m.group(2), m.group(3))).stream()).toList();
   }
-  private static Optional<Item> item(Path program, Matcher m){ return Util.unhex(m.group(4)).map(p -> new Item(new Kept(low(m), program, p), m.group(2), m.group(3))); }
   private static String low(Matcher m){ return Util.lower(m.group(1)); }
   private static Map<String,Map.Entry<Path,Item>> held(FamilyId f){
     var res= new LinkedHashMap<String,Map.Entry<Path,Item>>();
@@ -99,9 +96,8 @@ final class MacAssociations implements Desk{
   private static boolean covered(Objective o, List<Kept> held){
     var type= systemType(o.extension().name()).map(SystemType::type);
     var set= held.stream().filter(x -> x.program().equals(o.program()) && x.picture().equals(o.picture())).map(Kept::extension).toList();
-    return type.map(t -> otherTags(t, o.extension().name())).orElse(List.of()).stream().anyMatch(t -> !set.contains(t));
+    return type.map(t -> tags.apply(t)).orElse(List.of()).stream().map(Util::lower).filter(t -> !t.equals(o.extension().name())).anyMatch(t -> !set.contains(t));
   }
-  private static List<String> otherTags(String type, String e){ return tags.apply(type).stream().map(Util::lower).filter(t -> !t.equals(e)).toList(); }
   private static List<Matcher> lines(List<Path> bundles){ return bundles.stream().flatMap(b -> objectiveLines(b).stream()).map(itemLine::matcher).filter(Matcher::matches).toList(); }
   private static List<String> blocked(FamilyId f, Predicate<String> gone){
     var lines= lines(bundles(f));
@@ -188,13 +184,12 @@ final class MacAssociations implements Desk{
     var old= objectiveLines(bundle).stream().filter(l -> !itemLine.matcher(l).matches() || !dropped.test(Util.lower(l.substring(0, l.indexOf(' '))))).toList();
     var program= added.stream().map(i -> i.kept().program()).findFirst();
     var head= program.map(p -> Stream.concat(Stream.of("program "+Util.hex(p)), old.stream().filter(l -> !programLine.matcher(l).matches()))).orElseGet(old::stream);
-    var lines= Stream.concat(head, added.stream().map(MacAssociations::line)).toList();
+    var lines= Stream.concat(head, added.stream().map(i -> i.kept().extension()+" "+i.type()+" "+i.iconName()+" "+Util.hex(i.kept().picture()))).toList();
     if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ removed(f, bundle); return; }
     declared(f, bundle, lines);
     program.ifPresent(p -> launched(f, bundle, p));
     registered(bundle);
   }
-  private static String line(Item i){ return i.kept().extension()+" "+i.type()+" "+i.iconName()+" "+Util.hex(i.kept().picture()); }
   private static void launched(FamilyId f, Path bundle, Path program){
     var script= bundle.resolve("Contents/MacOS").resolve(f.name());
     Util.write(script, Util.launcher(program, FileAssociations.openedByDesk));
@@ -366,10 +361,6 @@ final class MacAssociations implements Desk{
   private static MemorySegment ptr(String name, Object... args){ return call(name, ValueLayout.ADDRESS, args); }
   private static MemorySegment symbol(String name){ return Native.lib.find(name).orElseThrow(); }
   private static MemorySegment cfString(String s){ return ptr("CFStringCreateWithCString", MemorySegment.NULL, Arena.ofAuto().allocateFrom(s), cfUtf8); }
-  private static MemorySegment cfUrl(Path p){
-    var bytes= Util.bytes(p);
-    return ptr("CFURLCreateFromFileSystemRepresentation", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length, true);
-  }
   private static Path path(MemorySegment url){
     var buffer= Arena.ofAuto().allocate(4096);
     boolean located= call("CFURLGetFileSystemRepresentation", ValueLayout.JAVA_BOOLEAN, url, true, buffer, 4096L);
@@ -381,9 +372,12 @@ final class MacAssociations implements Desk{
     var url= ptr("UTTypeCopyDeclaringBundleURL", type);
     var name= text(type);
     if (!url.equals(MemorySegment.NULL)){ return Optional.of(new SystemType(name, path(url))); }
-    return Optional.of(new SystemType(name, nowhere)).filter(_ -> !name.startsWith("dyn."));
+    return Optional.of(new SystemType(name, Path.of("/"))).filter(_ -> !name.startsWith("dyn."));
   }
-  private static int registerNatively(Path bundle){ return call("LSRegisterURL", ValueLayout.JAVA_INT, cfUrl(bundle), true); }
+  private static int registerNatively(Path bundle){
+    var bytes= Util.bytes(bundle);
+    return call("LSRegisterURL", ValueLayout.JAVA_INT, ptr("CFURLCreateFromFileSystemRepresentation", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length, true), true);
+  }
   private static List<String> tagsNatively(String type){
     return elements(ptr("UTTypeCopyAllTagsWithClass", cfString(type), cfString("public.filename-extension"))).map(MacAssociations::text).toList();
   }
