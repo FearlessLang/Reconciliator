@@ -335,6 +335,10 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoctest."));
   }
+  @Test void aProgIdOfTheFamilyIdForTheMachineWithAnExtensionThatIsNotAnExtensionIsNamedByNotAble(){
+    if (!Util.isWindows()){ return; }
+    fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.tar.gz; eradicateAll must end with NotAble with the blocked extension tar.gz and change nothing");
+  }
   @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
     if (!Util.isWindows()){ return; }
     rig.chosen(one, familyId.name());

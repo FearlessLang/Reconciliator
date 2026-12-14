@@ -71,9 +71,9 @@ static FileAssociations fileAssociations(){
     (_, o, wrong) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": the picture "+o.picture()+" "+wrong+"."),
     Icons::svgToPng, Main::allowed);
 }
-private static String notAble(List<Objective> objectives, List<Path> notWritable, List<Extension> blocked){
+private static String notAble(List<Objective> objectives, List<Path> notWritable, List<String> blocked){
   var places= notWritable.stream().map(p -> "\n"+p+" can not be written.").collect(Collectors.joining());
-  var settings= blocked.stream().map(e -> "\nThe desk does not let CSV Example change the setting for the files ending with ."+e.name()+".").collect(Collectors.joining());
+  var settings= blocked.stream().map(e -> "\nThe desk does not let CSV Example change the setting for the files ending with ."+e+".").collect(Collectors.joining());
   return "The desk does not let CSV Example open "+described(objectives)+"."+places+settings;
 }
 private static String described(List<Objective> objectives){ return objectives.stream().map(o -> "the files ending with ."+o.extension().name()).collect(Collectors.joining(" and ")); }
@@ -86,7 +86,7 @@ Each error function receives the `FamilyId` of the call first.
 | Error | The call ends with this error when | What the function receives after the `FamilyId` |
 |---|---|---|
 | Refused | the person answered no to the question | the Objectives of the question |
-| NotAble | the desk does not let the library make the change | the Objectives of the change, the files and folders that can not be written, and the extensions whose setting the desk does not let the library change |
+| NotAble | the desk does not let the library make the change | the Objectives of the change, the files and folders that can not be written, and the extensions whose setting the desk does not let the library change, as `String`s in lowercase that may not be `Extension`s, such as `tar.gz` |
 | ReservedExtension | an Objective names an extension that the library never sets: `http`, `https`, `htm`, `html`, `pdf`, `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `app`, `pkg`, `mpkg`, `desktop`, `sh`, `run`, `appimage`, `deb`, `rpm`, `snap`, `flatpak`, `flatpakref` | that Objective |
 | NoProgram | no program file is at the path of the program of an Objective, or that file is not executable | that Objective |
 | NoPicture | the picture of an Objective is not a file, can not be read, is neither an SVG file nor a PNG file, is a PNG file that can not be read or is not square, or can not be turned into an icon because a conversion of the calling program returned an empty `Optional` | that Objective, and what is wrong with the picture, as words that follow the path of the picture in a sentence |

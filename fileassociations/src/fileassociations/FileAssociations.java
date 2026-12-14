@@ -27,7 +27,7 @@ public record FileAssociations(
     BiFunction<Path,Integer,Optional<byte[]>> svgToPng,
     Predicate<List<Objective>> ask){
   public interface Refused{ RuntimeException of(FamilyId familyId, List<Objective> asked); }
-  public interface NotAble{ RuntimeException of(FamilyId familyId, List<Objective> objectives, List<Path> notWritable, List<Extension> blocked); }
+  public interface NotAble{ RuntimeException of(FamilyId familyId, List<Objective> objectives, List<Path> notWritable, List<String> blocked); }
   public interface ReservedExtension{ RuntimeException of(FamilyId familyId, Objective objective); }
   public interface NoProgram{ RuntimeException of(FamilyId familyId, Objective objective); }
   public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, String wrong); }
@@ -71,7 +71,7 @@ public record FileAssociations(
   }
   private static boolean runnable(Path program){ return Files.isRegularFile(program) && Files.isExecutable(program); }
   private List<Objective> able(FamilyId familyId, List<Objective> objectives, Desk.Obstacles obstacles){
-    if (!obstacles.none()){ throw notAble.of(familyId, objectives, obstacles.notWritable(), obstacles.blocked().stream().flatMap(b -> Extension.read(b).stream()).toList()); }
+    if (!obstacles.none()){ throw notAble.of(familyId, objectives, obstacles.notWritable(), obstacles.blocked()); }
     return objectives;
   }
   public void releaseExtensions(FamilyId familyId, List<Extension> extensions){

@@ -71,9 +71,9 @@ public final class Main{
       (_, o, wrong) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": the picture "+o.picture()+" "+wrong+"."),
       Icons::svgToPng, Main::allowed);
   }
-  private static String notAble(List<Objective> objectives, List<Path> notWritable, List<Extension> blocked){
+  private static String notAble(List<Objective> objectives, List<Path> notWritable, List<String> blocked){
     var places= notWritable.stream().map(p -> "\n"+p+" can not be written.").collect(Collectors.joining());
-    var settings= blocked.stream().map(e -> "\nThe desk does not let CSV Example change the setting for the files ending with ."+e.name()+".").collect(Collectors.joining());
+    var settings= blocked.stream().map(e -> "\nThe desk does not let CSV Example change the setting for the files ending with ."+e+".").collect(Collectors.joining());
     return "The desk does not let CSV Example open "+described(objectives)+"."+places+settings;
   }
   private static String described(List<Objective> objectives){ return objectives.stream().map(o -> "the files ending with ."+o.extension().name()).collect(Collectors.joining(" and ")); }
