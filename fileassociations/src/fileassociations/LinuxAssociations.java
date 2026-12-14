@@ -345,7 +345,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var text= new String(Util.content(packageFile(f)), StandardCharsets.ISO_8859_1);
     var pack= packaged.matcher(text).replaceAll(r -> released(f, r.group(), gone) ? "" : Matcher.quoteReplacement(r.group()));
     if (!(!pack.equals(text) && !pack.contains("<mime-type") || released(f, pack, gone))){ res.put(packageFile(f), latin(pack)); }
-    for (var e : entryFiles(f).stream().filter(e -> !released(f, String.join("\n", Util.lines(e)), gone)).toList()){
+    for (var e : entryFiles(f).stream().filter(e -> !released(f, textOf(e), gone)).toList()){
       var lines= Util.lines(e);
       var edited= lines.stream().filter(l -> l.startsWith("MimeType=") || named(f, l).noneMatch(gone)).map(l -> l.startsWith("MimeType=") && named(f, l).anyMatch(gone) ? "MimeType="+Util.join(split(l.substring("MimeType=".length())).filter(t -> named(f, t).noneMatch(gone)).map(t -> t+";"), "", "") : l).toList();
       res.put(e, edited.equals(lines) ? Util.content(e) : latin(Util.join(edited, "\n", "\n")));
@@ -355,9 +355,9 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   private static boolean kept(FamilyId f, Path file, Predicate<String> gone){
     var name= file.getFileName().toString();
-    var entry= String.join("\n", Util.lines(data("applications").resolve(name+".desktop")));
-    return iconOf(f, name).map(e -> !gone.test(e)).orElse(file.getParent().equals(own()) && !released(f, entry, gone));
+    return iconOf(f, name).map(e -> !gone.test(e)).orElseGet(() -> file.getParent().equals(own()) && !released(f, textOf(data("applications").resolve(name+".desktop")), gone));
   }
+  private static String textOf(Path file){ return String.join("\n", Util.lines(file)); }
   private static boolean released(FamilyId f, String element, Predicate<String> gone){
     var names= named(f, element).toList();
     return !names.isEmpty() && names.stream().allMatch(gone);

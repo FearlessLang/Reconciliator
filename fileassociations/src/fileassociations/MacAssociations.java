@@ -45,9 +45,10 @@ final class MacAssociations implements Desk{
     var icon= iconOf(held.getKey(), i);
     var launcher= held.getKey().resolve("Contents/MacOS").resolve(f.name());
     var launches= Arrays.equals(Util.content(launcher), Util.launcher(i.kept().program(), FileAssociations.openedByDesk)) && Files.isExecutable(launcher);
-    var text= new String(Util.content(held.getKey().resolve("Contents/Info.plist")), StandardCharsets.UTF_8);
-    var owned= i.type().equals(identifiers(f)+i.kept().extension());
-    var plist= text.contains("<key>CFBundleExecutable</key><string>"+f.name()+"</string>") && text.contains(document(i.iconName(), i.type(), owned ? "Owner" : "Alternate")) && (!owned || text.contains(exported(i.type(), i.kept().extension(), i.iconName())));
+    var file= held.getKey().resolve("Contents/Info.plist");
+    var text= new String(Util.content(file), StandardCharsets.UTF_8);
+    var owned= exports(f, i.type(), i.kept().extension());
+    var plist= !parsed(file).equals(MemorySegment.NULL) && text.contains("<key>CFBundleExecutable</key><string>"+f.name()+"</string>") && text.contains(document(i.iconName(), i.type(), owned ? "Owner" : "Alternate")) && (!owned || text.contains(exported(i.type(), i.kept().extension(), i.iconName())));
     return icon.length > 0 && launches && plist && holder.apply(i.kept().extension()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> x.kept().equals(i.kept()) && Arrays.equals(iconOf(h, x), icon)));
   }
   private static byte[] iconOf(Path bundle, Item i){ return Util.content(bundle.resolve("Contents/Resources").resolve(i.iconName())); }
@@ -56,7 +57,7 @@ final class MacAssociations implements Desk{
     return iconOf(e.getKey(), e.getValue());
   }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.icns(fa, picture).map(List::of); }
-  public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
+  public List<Kept> stored(FamilyId f){ return held(f).values().stream().map(e -> e.getValue().kept()).toList(); }
   public List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
   static Path own(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", library); }
   private static List<Path> bundles(){ return Util.entries(own()).stream().filter(p -> familyIn(p).isPresent()).toList(); }
@@ -80,7 +81,6 @@ final class MacAssociations implements Desk{
   }
   private static Optional<Item> item(Path program, Matcher m){ return Util.unhex(m.group(4)).map(p -> new Item(new Kept(low(m), program, p), m.group(2), m.group(3))); }
   private static String low(Matcher m){ return Util.lower(m.group(1)); }
-  private static List<Item> declared(FamilyId f){ return held(f).values().stream().map(Map.Entry::getValue).toList(); }
   private static Map<String,Map.Entry<Path,Item>> held(FamilyId f){
     var res= new LinkedHashMap<String,Map.Entry<Path,Item>>();
     for (var b : bundles(f)){ items(b).forEach(i -> res.put(i.kept().extension(), Map.entry(b, i))); }
@@ -202,15 +202,15 @@ final class MacAssociations implements Desk{
   }
   private static void declared(FamilyId f, Path bundle, List<String> lines){
     var resources= bundle.resolve("Contents/Resources");
-    var icons= lines.stream().map(itemLine::matcher).filter(Matcher::matches).map(m -> m.group(3)).toList();
+    var items= lines.stream().map(itemLine::matcher).filter(Matcher::matches).toList();
+    var icons= items.stream().map(m -> m.group(3)).toList();
     Util.entries(resources).stream().filter(p -> p.getFileName().toString().endsWith(".icns") && !icons.contains(p.getFileName().toString())).forEach(p -> Util.ofV(() -> Files.delete(p)));
     Util.write(resources.resolve("objectives.txt"), Util.join(lines, "\n", "\n").getBytes(StandardCharsets.ISO_8859_1));
-    var items= lines.stream().map(itemLine::matcher).filter(Matcher::matches).toList();
-    var documents= Util.join(items.stream().map(m -> document(m.group(3), m.group(2), exports(f, m) ? "Owner" : "Alternate")), "", "");
-    var exported= Util.join(items.stream().filter(m -> exports(f, m)).map(m -> exported(m.group(2), m.group(1), m.group(3))), "", "");
+    var documents= Util.join(items.stream().map(m -> document(m.group(3), m.group(2), exports(f, m.group(2), m.group(1)) ? "Owner" : "Alternate")), "", "");
+    var exported= Util.join(items.stream().filter(m -> exports(f, m.group(2), m.group(1))).map(m -> exported(m.group(2), m.group(1), m.group(3))), "", "");
     Util.write(bundle.resolve("Contents/Info.plist"), plist(f, identifier(bundle), documents, exported));
   }
-  private static boolean exports(FamilyId f, Matcher m){ return m.group(2).equals(identifiers(f)+m.group(1)); }
+  private static boolean exports(FamilyId f, String type, String extension){ return type.equalsIgnoreCase(identifiers(f)+extension); }
   private static void removed(FamilyId f, Path bundle){
     if (!Files.exists(bundle)){ return; }
     Util.rmTree(bundle);
@@ -245,8 +245,6 @@ final class MacAssociations implements Desk{
     call("CFDictionarySetValue", null, map, cfString("LSHandlers"), res);
     return res;
   }
-  private static boolean absent(MemorySegment map){ return !ptr("CFDictionaryGetValue", map, cfString("Absent")).equals(MemorySegment.NULL); }
-  private static void markAbsent(MemorySegment map){ call("CFDictionarySetValue", null, map, cfString("Absent"), cfString("yes")); }
   private static MemorySegment storedHandlers(){ return ptr("CFPreferencesCopyAppValue", cfString("LSHandlers"), cfString(launchServices)); }
   private static MemorySegment handlersCopy(){
     var all= storedHandlers();
@@ -266,7 +264,7 @@ final class MacAssociations implements Desk{
     var present= LongStream.range(0, count(all)).filter(i -> typeIn(all, i, types)).boxed().toList();
     var saved= read(previous(f));
     var savedAll= handlers(saved);
-    if (absentBefore && !Files.exists(previous(f))){ markAbsent(saved); }
+    if (absentBefore && !Files.exists(previous(f))){ call("CFDictionarySetValue", null, saved, cfString("Absent"), cfString("yes")); }
     for (var i : present.reversed()){
       var type= Util.lower(type(all, i).orElseThrow());
       var earlier= LongStream.range(0, count(savedAll)).anyMatch(j -> typeIn(savedAll, j, Set.of(type)));
@@ -300,7 +298,7 @@ final class MacAssociations implements Desk{
     if (finished){ Util.ofV(() -> Files.deleteIfExists(previous(f))); }
     else{ write(previous(f), saved); }
     if (named.isEmpty() && back.isEmpty()){ return; }
-    store(finished && absent(saved) && count(all) == 0 ? MemorySegment.NULL : all);
+    store(finished && !value(saved, "Absent").equals(MemorySegment.NULL) && count(all) == 0 ? MemorySegment.NULL : all);
   }
   private static boolean leaves(MemorySegment all, long i, Set<String> types, Set<String> roles, Set<String> emptied){
     var named= roles(all, i).filter(roles::contains).toList();

@@ -177,6 +177,7 @@ The example keeps its picture in the folder of its application.
 On Windows and on Linux the desk starts the program of the Objective with the path of the file as its one argument.
 
 On macOS the desk starts the program of the Objective with the one argument `FileAssociations.openedByDesk`, and hands over the files a moment later.
+On macOS the library makes for each program a 'bundle', a folder that macOS starts as one program: `~/Library/Application Support/fileassociations/<FamilyId>_<hash>.app`; the file `objectives.txt` in the bundle lists the Objectives of that program.
 The example covers the three desks in its `main`:
 
 ```java

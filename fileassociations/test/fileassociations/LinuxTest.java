@@ -494,6 +494,15 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals(List.of(rig.objective(two, "editor", 2)), rig.stored(familyId));
     Util.ofV(() -> Files.delete(system));
   }
+  @Test void anEntryOfTheFamilyIdInAFolderOfDataOfTheSystemBlocksOnlyTheReleaseOfItsExtension(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
+    var system= rig.root.resolve("sys/applications/fassoctest_0123456789abcdef.desktop");
+    Util.write(system, "[Desktop Entry]\nType=Application\nName=x\nExec=x %f\nMimeType=application/x-fassoctest.fassoctwo;\n");
+    assertEquals("NotAble fassoctest [fassoctwo] ["+system+"] []", refused(() -> rig.fa(true).releaseExtensions(familyId, List.of(two))));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(rig.objective(two, "viewer", 2)), rig.stored(familyId));
+    Util.ofV(() -> Files.delete(system));
+  }
   @Test void aReleaseOfAnotherExtensionMakesNoLauncher(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
