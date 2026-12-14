@@ -244,7 +244,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var built= Util.lines(data("mime/globs2")).contains(weight+":"+i.type()+":*."+o.extension());
     var inIndex= indexed(i.type()).contains(name);
     var chosen= choices().stream().allMatch(c -> keeps(c, i.key(), name));
-    return wins && built && inIndex && chosen && written(f, o.program(), items);
+    var shown= !i.iconName().isEmpty() && sizes.stream().allMatch(s -> Util.content(iconFile(s, i.iconName())).length > 0);
+    return wins && built && inIndex && chosen && shown && written(f, o.program(), items);
   }
   private static boolean written(FamilyId f, Path program, List<Item> items){
     return Arrays.equals(Util.content(entryFile(f, program)), Util.utf8(entry(f, program, items))) && Arrays.equals(Util.content(launcher(f, program)), launcherText(program));

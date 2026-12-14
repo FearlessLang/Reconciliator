@@ -470,6 +470,17 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.stored(familyId));
   }
+  @Test void anAssociationWithoutItsIconFilesIsNotInEffect(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var icon= Util.tree(home("icons")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest_fassocone_")).findFirst().orElseThrow();
+    Util.ofV(() -> Files.delete(icon));
+    assertEquals(List.of(), rig.given(familyId));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+    Util.write(pack(), read(pack()).replaceFirst("<icon name=\"[^\"]*\"/>", ""));
+    assertEquals(List.of(), rig.given(familyId));
+  }
   @Test void aWeightThatIsNotANumberFrom0To100IsNoWeight(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "x:text/x-bad:*.fassocone\n99999999999:text/x-big:*.fassocone\n50:text/x-fassocone:*.fassocone\n");
     var o= rig.objective(one, "editor", 1);
