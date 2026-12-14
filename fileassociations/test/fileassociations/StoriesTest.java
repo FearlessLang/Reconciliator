@@ -340,7 +340,7 @@ final class StoriesTest{
     if (!Util.isWindows()){ return; }
     fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.tar.gz, and in another run HKEY_LOCAL_MACHINE\\Software\\Classes\\.fassocthree with the default fassoctest.tar.gz; in each, eradicateAll must end with NotAble with the blocked extension tar.gz and change nothing");
   }
-  @Test void onWindowsAProgIdOfTheFamilyIdWithALongExtensionLeavesWithEradicateAll(){
+  @Test void onWindowsAProgIdOfTheFamilyIdWithAnExtensionThatHoldsADotLeavesWithEradicateAll(){
     if (!Util.isWindows()){ return; }
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.tar.gz\\shell\\open\\command", "", "x"));
     rig.fa(true).eradicateAll(familyId);
@@ -406,13 +406,13 @@ final class StoriesTest{
     assertTrue(left.contains("x"));
     Rig.defaults("delete", Rig.domain(), "LSHandlers");
   }
-  @Test void onMacOsASavedHandlerOfTheFamilyIdIsNeverPutBack(){
+  @Test void onMacOsASavedHandlerOfABundleOfTheShapeOfTheLibraryThatDoesNotExistIsNotPutBack(){
     if (!Rig.isMac()){ return; }
     Util.ofV(() -> Files.createDirectories(Rig.macOwn()));
     var saved= Rig.macOwn().resolve("fassoctest_previous");
-    Rig.defaults("write", saved.toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.x</string><key>LSHandlerRoleAll</key><string>fassoctest.0123456789abcdef</string></dict>");
+    Rig.defaults("write", saved.toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.x</string><key>LSHandlerRoleAll</key><string>fassocother.0123456789abcdef</string></dict>");
     rig.fa(true).eradicateAll(familyId);
-    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoctest."));
+    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassocother."));
   }
   @Test void onMacOsSetExtensionsOnABundleWithADamagedProgramLineKeepsTheOtherLines(){
     if (!Rig.isMac()){ return; }

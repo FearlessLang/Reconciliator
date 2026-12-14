@@ -30,8 +30,6 @@ final class WindowsAssociations implements Desk{
   private static final int keyRead= 0x20019;
   private static final int accessDenied= 5;
   private static final int nameMax= 16384;
-  private static final Pattern command= Pattern.compile("\"([^\"<>|?*]*)\".*|([^ \"<>|?*]+)(?: .*)?");
-  private static final Pattern progIdName= Pattern.compile("[a-z]+[.].+");
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
   public List<Kept> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(Item::kept).toList(); }
   public byte[] icon(FamilyId f, Kept k){ return Util.content(Util.one(declared(f).stream().filter(i -> i.kept().equals(k))).iconFile()); }
@@ -51,7 +49,7 @@ final class WindowsAssociations implements Desk{
     if (program.isEmpty() || picture.isEmpty() || icon.isEmpty()){ return Optional.empty(); }
     return Optional.of(new Item(new Kept(extensionOf(progId), program.get(), picture.get()), progId, icon.get()));
   }
-  private static List<String> libraryProgIds(){ return subkeys(classes.substring(0, classes.length() - 1)).stream().map(Util::lower).filter(k -> progIdName.matcher(k).matches()).toList(); }
+  private static List<String> libraryProgIds(){ return subkeys(classes.substring(0, classes.length() - 1)).stream().map(Util::lower).filter(k -> k.matches("[a-z]+[.].+")).toList(); }
   private static List<String> progIds(FamilyId f){
     var keys= subkeys(classes.substring(0, classes.length() - 1));
     var exts= keys.stream().filter(k -> k.startsWith(".")).toList();
@@ -67,7 +65,7 @@ final class WindowsAssociations implements Desk{
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
   public List<FamilyId> families(){ return libraryProgIds().stream().map(k -> new FamilyId(k.substring(0, k.indexOf('.')))).distinct().toList(); }
-  static Optional<Path> runs(String key){ return value(key+"\\shell\\open\\command", "").map(command::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))); }
+  static Optional<Path> runs(String key){ return value(key+"\\shell\\open\\command", "").map(Pattern.compile("\"([^\"<>|?*]*)\".*|([^ \"<>|?*]+)(?: .*)?")::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var blocked= icons.keySet().stream().map(o -> o.extension().name()).filter(e -> !ableToChange(f, e)).toList();
     return new Obstacles(ownNotWritable(f), blocked);

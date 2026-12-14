@@ -33,7 +33,6 @@ final class MacAssociations implements Desk{
   static Function<String,Optional<Path>> holder= MacAssociations::holderNatively;
   static List<String> reload= List.of("killall", "lsd");
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
-  private static final Pattern bundleName= Pattern.compile("([a-z]+)_[0-9a-f]{16}[.]app");
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns) ((?:[0-9a-f]{2})+)");
   public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(e -> e.getKey().equals(bundle(f, e.getValue().kept().program())) && holds(e)).map(e -> e.getValue().kept()).toList(); }
@@ -62,7 +61,7 @@ final class MacAssociations implements Desk{
   static Path own(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", "fileassociations"); }
   private static List<Path> bundles(){ return Util.entries(own()).stream().filter(p -> familyIn(p).isPresent()).toList(); }
   private static Optional<FamilyId> familyIn(Path bundle){
-    var m= bundleName.matcher(bundle.getFileName().toString());
+    var m= Pattern.compile("([a-z]+)_[0-9a-f]{16}[.]app").matcher(bundle.getFileName().toString());
     return m.matches() ? Optional.of(new FamilyId(m.group(1))) : Optional.empty();
   }
   private static List<Path> bundles(FamilyId f){ return bundles().stream().filter(b -> familyOf(b).equals(f)).toList(); }
@@ -284,7 +283,7 @@ final class MacAssociations implements Desk{
     var savedAll= handlers(saved);
     var held= LongStream.range(0, count(all)).boxed().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
     var spent= LongStream.range(0, count(savedAll)).boxed().filter(i -> everything || typeIn(savedAll, i, removed) || typeIn(savedAll, i, types)).toList();
-    var back= spent.stream().filter(i -> roles(savedAll, i).noneMatch(r -> roleOf(f, r) || r.matches("[a-z]+[.][0-9a-f]{16}") && !Files.exists(own().resolve(r.replace('.', '_')+".app"))) && type(savedAll, i).map(Util::lower).filter(t -> removed.contains(t) || !held.contains(t)).isPresent()).toList();
+    var back= spent.stream().filter(i -> roles(savedAll, i).noneMatch(r -> r.matches("[a-z]+[.][0-9a-f]{16}") && !Files.exists(own().resolve(r.replace('.', '_')+".app"))) && type(savedAll, i).map(Util::lower).filter(t -> removed.contains(t) || !held.contains(t)).isPresent()).toList();
     back.forEach(i -> call("CFArrayAppendValue", null, all, ptr("CFArrayGetValueAtIndex", savedAll, i)));
     spent.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, savedAll, i));
     var finished= everything || count(savedAll) == 0 && LongStream.range(0, count(all)).noneMatch(i -> roles(all, i).anyMatch(r -> roleOf(f, r)));
