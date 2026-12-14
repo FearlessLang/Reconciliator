@@ -10,6 +10,7 @@ A 'desk' is an operating system with its file systems, its screen and its mouse:
 An 'extension' is the end of a file name after the last dot, written in lowercase letters and digits, with no dot: `csv` for `table.csv`.
 
 The library needs Java 22 or newer and the module `java.desktop`.
+On Linux the library needs the variable `XDG_RUNTIME_DIR`, which the login manager of the desk sets.
 It has no other dependency.
 On Windows and macOS the library calls the system directly; start the calling program with the Java option `--enable-native-access=fileassociations`, or Java prints a warning.
 
@@ -139,8 +140,8 @@ One calling program can set several extensions, and one `FamilyId` can set sever
 When a `FamilyId` F2 sets for an extension an Objective that differs from the Objective that another `FamilyId` F1 had set for that extension, the Objective of F2 holds, and the desk still keeps the Objective of F1, which no longer holds.
 A later release of that extension by F2 makes the Objective of F1 hold again on Linux; on Windows and macOS this is to be checked.
 On Linux the library declares the extension with a pattern of a weight from 0 to 100, and the pattern of the highest weight gives the type of a file: the pattern of F2 weighs one more than the highest weight of the patterns that other names keep for that extension, and `setExtensions` ends with NotAble for that extension when one of those patterns has the weight 100.
-On Linux `setExtensions` also ends with NotAble for an extension when a `.desktop` file of another name in `~/.local/share/applications` lists the type of the `FamilyId` for that extension and its path sorts before the entry of the `FamilyId`, unless a choice of the person for that type names only that entry.
-On Linux `setExtensions` deletes each line of the choices of the person for the type of the `FamilyId` of an extension that it sets, unless that line names only the entry of the `FamilyId`; a later release does not bring that line back.
+On Linux `setExtensions` also ends with NotAble for an extension when a `.desktop` file of another name in `~/.local/share/applications` lists the type of the `FamilyId` for that extension and its path sorts before the entry of the `FamilyId`, unless a choice of the person for that type is under [Default Applications] or [Added Associations] and names only the entry of the `FamilyId` for the program of that Objective.
+On Linux `setExtensions` deletes each line of the choices of the person for the type of the `FamilyId` of an extension that it sets, unless that line is under [Default Applications] or [Added Associations] and names only the entry of the `FamilyId` for the program of that Objective; a later release does not bring that line back.
 When F2 sets exactly the Objective that the desk keeps for F1, the desk keeps it for both, and it holds for both.
 
 On macOS the library makes for each program a 'bundle', a folder that macOS starts as one program: `~/Library/Application Support/fileassociations/<FamilyId>_<16 hex digits>.app`. The file `Contents/Resources/objectives.txt` of the bundle lists the Objectives of that program, and the file `Contents/Info.plist` of the bundle is where macOS reads the extensions that the bundle declares.
