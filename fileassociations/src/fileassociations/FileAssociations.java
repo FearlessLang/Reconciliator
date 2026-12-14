@@ -34,7 +34,7 @@ public record FileAssociations(
   public interface NoProgram{ RuntimeException of(FamilyId familyId, Objective objective); }
   public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, String wrong); }
   public static final String openedByDesk= "OpenedByDesk";
-  public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg").map(Extension::new).toList();
+  public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
   static Path lockFile= Util.isLinux() ? Path.of(Optional.ofNullable(System.getenv("XDG_RUNTIME_DIR")).orElseThrow(() -> new Error("Broken Environment")), "fileassociations.lock")
     : Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations.lock") : Path.of(System.getProperty("user.home"), "Library", "Caches", "fileassociations.lock");
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();

@@ -79,6 +79,7 @@ final class StoriesTest{
   @Test void aReservedExtensionIsReportedBeforeAnyQuestion(){
     var before= rig.snapshot();
     assertEquals("ReservedExtension fassoctest pdf", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of(rig.objective(new Extension("pdf"), "editor", 2))));
+    assertEquals("ReservedExtension fassoctest flatpakref", refused(rig.fa(true), List.of(rig.objective(new Extension("flatpakref"), "editor", 1)), List.of()));
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());
   }

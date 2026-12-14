@@ -87,7 +87,7 @@ Each error function receives the `FamilyId` of the call first.
 |---|---|---|
 | Refused | the person answered no to the question | the Objectives of the question |
 | NotAble | the desk does not let the library make the change | the Objectives of the change, the files and folders that can not be written, and the extensions whose setting the desk does not let the library change |
-| ReservedExtension | an Objective names an extension that the library never sets: `http`, `https`, `htm`, `html`, `pdf`, `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `app`, `pkg`, `mpkg` | that Objective |
+| ReservedExtension | an Objective names an extension that the library never sets: `http`, `https`, `htm`, `html`, `pdf`, `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `app`, `pkg`, `mpkg`, `desktop`, `sh`, `run`, `appimage`, `deb`, `rpm`, `snap`, `flatpak`, `flatpakref` | that Objective |
 | NoProgram | no program file is at the path of the program of an Objective, or that file is not executable | that Objective |
 | NoPicture | the picture of an Objective is not a file, can not be read, is neither an SVG file nor a PNG file, is a PNG file that can not be read or is not square, or can not be turned into an icon because a conversion of the calling program returned an empty `Optional` | that Objective, and what is wrong with the picture, as words that follow the path of the picture in a sentence |
 
