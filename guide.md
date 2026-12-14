@@ -21,7 +21,7 @@ After a calling program has set the extension `csv`:
 - a file whose name ends with `.CSV` or `.Csv` shows the same icon;
 - a double click on a file whose name ends with `.csv`, `.CSV` or `.Csv` starts the program that the calling program chose.
 
-After the calling program has released `csv`, the files show the icon they had before where the desk gives the earlier association back: on Linux; on Windows the release deletes a choice that the person made by hand, and the icon of before when the person had made none is to be checked; on macOS this is to be checked. "Releasing" says which program a double click starts then.
+After the calling program has released `csv`, the files show the icon they had before where the desk gives the earlier association back: on Linux; on Windows `setExtensions` has deleted the choice that the person made by hand for that extension, and the icon of before when the person had made none is to be checked; on macOS this is to be checked. "Releasing" says which program a double click starts then.
 
 The desk asks the person no question about these changes, except on Windows after a release when the person had chosen a program by hand, see "Releasing"; whether Windows asks the first time a file is opened is to be checked; on macOS this is to be checked.
 The library asks the person through the calling program, at most once for each call; see "The question".
@@ -132,6 +132,7 @@ The call goes in this order:
 While the person is asked, other calls of the library do not wait.
 A calling program can call `setExtensions` at every start: after a yes, later calls change nothing and ask nothing; after a no, the next call asks again.
 An Objective of the list `silent` is made to hold with no question.
+On Windows a choice that the person made by hand in a window of Windows wins over the setting of a program, so `setExtensions` deletes that choice for each extension that it sets; a later release does not bring that choice back.
 
 One calling program can set several extensions, and one `FamilyId` can set several programs, one for each extension.
 When a `FamilyId` F2 sets for an extension an Objective that differs from the Objective that another `FamilyId` F1 had set for that extension, the Objective of F2 holds, and the desk still keeps the Objective of F1, which no longer holds.
