@@ -226,7 +226,11 @@ The two calls end with NotAble, with no change, in these cases:
 
 ## Reading: `associations`
 
-`associations(familyId)` gives the Objectives that the desk keeps for the `FamilyId`, ordered by extension.
+`associations()` gives one `IconAssociation` for each association that is in effect on the desk: its `FamilyId`, its extension, its program and its icon, ordered by `FamilyId` and then by extension.
+An association is in effect when the desk keeps it under the name of its `FamilyId`, a double click on a file with its extension starts its program, and the screen shows its icon for that file.
+The result holds the associations that the desk keeps in the form that the library writes: those that the library wrote, and those that another program wrote in that form.
+The icon is an `AbstractIcon`: two `AbstractIcon`s are equal when they are the same icon.
+A `FamilyId` of the result can be passed to `setExtensions`, `releaseExtensions` and `eradicateAll`; it may be a name that `FileAssociations.familyId` does not accept, such as a name of more than 24 letters.
 
 ## While the desk shows a change
 

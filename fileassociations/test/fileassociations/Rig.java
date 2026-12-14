@@ -35,6 +35,7 @@ final class Rig implements AutoCloseable{
   static boolean isMac(){ return Util.lower(System.getProperty("os.name")).contains("mac"); }
   static final FamilyId familyId= FileAssociations.familyId("fassoctest");
   static final FamilyId otherFamilyId= FileAssociations.familyId("fassocother");
+  static final FamilyId longFamilyId= new FamilyId("fassoclongerthanthefactory");
   static final Extension one= new Extension("fassocone");
   static final Extension two= new Extension("fassoctwo");
   static final Extension three= new Extension("fassocthree");
@@ -94,7 +95,7 @@ final class Rig implements AutoCloseable{
     if (!command.getFirst().startsWith("kbuildsycoca")){ Util.req(command); }
   }
   @Override public void close(){
-    try{ fa(true).eradicateAll(familyId); fa(true).eradicateAll(otherFamilyId); }
+    try{ fa(true).eradicateAll(familyId); fa(true).eradicateAll(otherFamilyId); fa(true).eradicateAll(longFamilyId); }
     finally{ restore(); }
   }
   private void restore(){
@@ -114,6 +115,9 @@ final class Rig implements AutoCloseable{
     LinuxAssociations.start = start;
     LinuxAssociations.run = run;
   }
+  List<Objective> stored(FamilyId f){ return FileAssociations.desk.stored(f).stream().sorted(Comparator.comparing(Objective::extension)).toList(); }
+  List<IconAssociation> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).toList(); }
+  IconAssociation iconAssociation(FamilyId f, Objective o){ return new IconAssociation(f, o.extension(), o.program(), new AbstractIcon(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture()).orElseThrow()))); }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }
   FileAssociations fa(Predicate<List<Objective>> ask){
     return new FileAssociations(
@@ -283,13 +287,13 @@ final class Rig implements AutoCloseable{
   }
   private static void cleanWindows(){
     var own= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations");
-    Util.entries(own).stream().filter(p -> p.getFileName().toString().matches("(fassoctest|fassocother)_.*")).forEach(p -> Util.ofV(() -> Files.delete(p)));
+    Util.entries(own).stream().filter(p -> p.getFileName().toString().matches("(fassoctest|fassocother|fassoclongerthanthefactory)_.*")).forEach(p -> Util.ofV(() -> Files.delete(p)));
     if (Files.isDirectory(own) && Util.entries(own).isEmpty()){ Util.ofV(() -> Files.delete(own)); }
     for (var e : extensions){
       reg("delete", hkcu+"Classes\\."+e.name(), "/f");
       reg("delete", fileExts+"."+e.name(), "/f");
       reg("delete", hkcu+"Classes\\otherProgram."+e.name(), "/f");
-      for (var f : List.of(familyId, otherFamilyId)){
+      for (var f : List.of(familyId, otherFamilyId, longFamilyId)){
         reg("delete", hkcu+"Classes\\"+f.name()+"."+e.name(), "/f");
         reg("delete", toasts, "/v", f.name()+"."+e.name()+"_."+e.name(), "/f");
       }

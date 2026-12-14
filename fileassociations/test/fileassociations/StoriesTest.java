@@ -41,14 +41,14 @@ final class StoriesTest{
     assertEquals("Refused fassoctest [fassoctwo]", refused(rig.fa(false), List.of(o1), List.of(o2)));
     assertEquals(List.of(List.of(o2)), rig.asked);
     assertEquals(before, rig.snapshot());
-    assertEquals(List.of(), rig.fa(false).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
   }
   @Test void aGivenPermissionAppliesBothLists(){
     var o1= rig.objective(one, "editor", 0x112233);
     var o2= rig.objective(two, "editor", 0x445566);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of(o2));
     assertEquals(List.of(List.of(o2)), rig.asked);
-    assertEquals(List.of(o1, o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o1, o2), rig.stored(familyId));
   }
   @Test void anObjectiveThatHoldsIsNotAsked(){
     var o1= rig.objective(one, "editor", 0x112233);
@@ -56,7 +56,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
     rig.fa(false).setExtensions(familyId, List.of(o1), List.of(o2));
     assertEquals(List.of(), rig.asked);
-    assertEquals(List.of(o1, o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o1, o2), rig.stored(familyId));
   }
   @Test void aSecondEqualCallChangesNothingAndRefreshesNothing(){
     var o1= rig.objective(one, "editor", 0x112233);
@@ -107,7 +107,7 @@ final class StoriesTest{
       var o= rig.objective(one, "editor", 1);
       var other= rig.opener(two);
       rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
-      assertEquals(List.of(o), rig.fa(true).associations(familyId));
+      assertEquals(List.of(o), rig.stored(familyId));
       assertEquals(Optional.of(o.program()), rig.opener(one));
       assertEquals(other, rig.opener(two));
       return;
@@ -123,7 +123,7 @@ final class StoriesTest{
     var o2= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o1, o2));
     assertEquals(List.of(List.of(o1, o2)), rig.asked);
-    assertEquals(List.of(o1, o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o1, o2), rig.stored(familyId));
   }
   @Test void aClickStartsTheProgramWithTheFile(){
     var o= rig.objective(one, "editor", 1);
@@ -140,7 +140,7 @@ final class StoriesTest{
     if (Util.isWindows()){ fail("check on Windows: a program whose path holds %1, %L and %*; setExtensions, then a double click starts that program with the clicked file"); }
     var o= new Objective(one, rig.executable(rig.root.resolve("programs/a%1b%Lc%*d")), rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
     if (Util.isLinux()){ assertEquals(List.of("ran /tmp/a.fassocone"), rig.launched(rig.entry(familyId, o.program()), "/tmp/a.fassocone")); }
   }
   @Test void aProgramAndAPictureWhosePathsAreNotUnicode(){
@@ -153,10 +153,10 @@ final class StoriesTest{
     var o= new Objective(one, program, picture);
     var o2= new Objective(two, o.program(), picture);
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
-    assertEquals(List.of(o, o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o, o2), rig.stored(familyId));
     if (Util.isLinux()){ assertEquals(List.of("ran /tmp/a.fassocone"), rig.launched(rig.entry(familyId, program), "/tmp/a.fassocone")); }
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(List.of(o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o2), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
@@ -166,7 +166,7 @@ final class StoriesTest{
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     List.of(o1, o2).forEach(this::unreadable);
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
@@ -184,7 +184,7 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     unreadable(o1);
-    assertEquals(List.of(o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o2), rig.stored(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(expected, rig.snapshot());
   }
@@ -198,7 +198,7 @@ final class StoriesTest{
     var text= Util.of(() -> Files.readString(stored)).replace(Util.hex(o1.program()), Util.hex(o2.program()));
     var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
     Util.write(stored, text+last+"\n");
-    rig.fa(true).associations(familyId);
+    rig.stored(familyId);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
@@ -214,17 +214,17 @@ final class StoriesTest{
     if (Rig.isMac()){ fail("check on macOS: the Story of setThenEradicateAllGivesBackTheDesk is //unsure on macOS; check it on a Mac, then write here what this test checks"); }
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
-    assertEquals(2, rig.fa(true).associations(familyId).size());
+    assertEquals(2, rig.stored(familyId).size());
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
   }
   @Test void aChoiceOfThePersonComesBackOnLinuxAndIsGoneElsewhere(){
     rig.chosen(one, "otherProgram");
     var before= rig.snapshot();
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
     if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
@@ -255,11 +255,11 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var other= rig.objective(one, "viewer", 2);
     rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(other));
-    assertEquals(List.of(other), rig.fa(true).associations(otherFamilyId));
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(other), rig.stored(otherFamilyId));
+    assertEquals(List.of(), rig.stored(familyId));
     rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
-    assertEquals(List.of(), rig.fa(true).associations(otherFamilyId));
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(otherFamilyId));
+    assertEquals(List.of(), rig.stored(familyId));
   }
   @Test void twoFamilyIdsSetInTurnHoldOneAssociationAtATime(){
     var before= rig.snapshot();
@@ -267,11 +267,11 @@ final class StoriesTest{
     var other= rig.objective(one, "viewer", 2);
     for (var i= 0; i < 6; i += 1){
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-      assertEquals(List.of(o), rig.fa(true).associations(familyId));
-      assertEquals(List.of(), rig.fa(true).associations(otherFamilyId));
+      assertEquals(List.of(o), rig.stored(familyId));
+      assertEquals(List.of(), rig.stored(otherFamilyId));
       rig.fa(true).setExtensions(otherFamilyId, List.of(other), List.of());
-      assertEquals(List.of(other), rig.fa(true).associations(otherFamilyId));
-      assertEquals(List.of(), rig.fa(true).associations(familyId));
+      assertEquals(List.of(other), rig.stored(otherFamilyId));
+      assertEquals(List.of(), rig.stored(familyId));
     }
     rig.fa(true).eradicateAll(otherFamilyId);
     assertEquals(before, rig.snapshot());
@@ -283,12 +283,12 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(mine), List.of());
     rig.fa(true).setExtensions(otherFamilyId, List.of(shared, kept), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(two));
-    assertEquals(List.of(mine), rig.fa(true).associations(familyId));
-    assertEquals(List.of(kept), rig.fa(true).associations(otherFamilyId));
+    assertEquals(List.of(mine), rig.stored(familyId));
+    assertEquals(List.of(kept), rig.stored(otherFamilyId));
     rig.fa(true).setExtensions(otherFamilyId, List.of(shared), List.of());
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
-    assertEquals(List.of(kept), rig.fa(true).associations(otherFamilyId));
+    assertEquals(List.of(), rig.stored(familyId));
+    assertEquals(List.of(kept), rig.stored(otherFamilyId));
   }
   @Test void releasingOneOfTwoExtensionsOfOneProgramKeepsTheOther(){
     if (Rig.isMac()){ fail("check on macOS: the Story of releasingOneOfTwoExtensionsOfOneProgramKeepsTheOther is //unsure on macOS; check it on a Mac, then write here what this test checks"); }
@@ -296,7 +296,7 @@ final class StoriesTest{
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(List.of(o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o2), rig.stored(familyId));
     assertNotEquals(Optional.of(o1.program()), rig.opener(one));
     assertEquals(Optional.of(o2.program()), rig.opener(two));
   }
@@ -306,7 +306,7 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    assertEquals(List.of(o1, o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o1, o2), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
@@ -314,7 +314,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     Util.write(o.picture(), Rig.png(2, 64));
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     assertEquals(List.of(List.of(o), List.of(o)), rig.asked);
     assertTrue(Arrays.equals(Util.joined(FileAssociations.desk.madeIcon(rig.fa(true), o.picture()).orElseThrow()), FileAssociations.desk.icon(familyId, o)));
@@ -339,7 +339,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Util.write(o.picture(), Arrays.copyOf(Rig.png(1, 64), 60));
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
     assertEquals("NoPicture fassoctest 1.png is a PNG file that can not be read", refused(rig.fa(true), List.of(o), List.of()));
   }
   @Test void associationsReadsNoPicture(){
@@ -347,8 +347,47 @@ final class StoriesTest{
     var o= new Objective(one, rig.program("editor"), rig.svg(0x123456));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertTrue(o.picture().toFile().setReadable(false));
-    try{ assertEquals(List.of(o), rig.fa(_ -> fail("no question")).associations(familyId)); }
+    try{ assertEquals(List.of(o.program()), rig.fa(_ -> fail("no question")).associations().stream().filter(a -> a.familyId().equals(familyId)).map(IconAssociation::program).toList()); }
     finally{ o.picture().toFile().setReadable(true); }
+  }
+  @Test void associationsGivesEachAssociationInEffectWithTheIconMadeFromItsPicture(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    assertEquals(List.of(rig.iconAssociation(familyId, o1), rig.iconAssociation(familyId, o2)), rig.given(familyId));
+    rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(rig.objective(two, "editor", 3)));
+    assertEquals(List.of(rig.iconAssociation(familyId, o1)), rig.given(familyId));
+  }
+  private FamilyId givenFamilyId(Objective... objectives){
+    rig.fa(true).setExtensions(Rig.longFamilyId, List.of(objectives), List.of());
+    return rig.fa(true).associations().stream().map(IconAssociation::familyId).filter(f -> f.name().equals("fassoclongerthanthefactory")).findFirst().orElseThrow();
+  }
+  @Test void eradicateAllOfAFamilyIdThatAssociationsGivesLeavesNoAssociationOfThatFamilyId(){
+    if (Util.isWindows()){ fail("check on Windows: the Story of eradicateAll of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
+    if (Rig.isMac()){ fail("check on macOS: the Story of eradicateAll of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
+    var f= givenFamilyId(rig.objective(one, "editor", 1));
+    rig.fa(true).eradicateAll(f);
+    assertEquals(List.of(), rig.given(f));
+  }
+  @Test void setExtensionsOfAFamilyIdThatAssociationsGivesKeepsItsOtherAssociations(){
+    if (Util.isWindows()){ fail("check on Windows: the Story of setExtensions of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
+    if (Rig.isMac()){ fail("check on macOS: the Story of setExtensions of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
+    var o2= rig.objective(two, "editor", 2);
+    var f= givenFamilyId(o2);
+    var o1= rig.objective(one, "editor", 1);
+    assertNotEquals(Optional.of(o1.program()), rig.opener(one));
+    rig.fa(true).setExtensions(f, List.of(o1), List.of());
+    assertEquals(List.of(rig.iconAssociation(f, o1), rig.iconAssociation(f, o2)), rig.given(f));
+    assertEquals(Optional.of(o1.program()), rig.opener(one));
+  }
+  @Test void releaseExtensionsOfAFamilyIdThatAssociationsGivesKeepsItsOtherAssociations(){
+    if (Util.isWindows()){ fail("check on Windows: the Story of releaseExtensions of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
+    if (Rig.isMac()){ fail("check on macOS: the Story of releaseExtensions of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    var f= givenFamilyId(o1, o2);
+    rig.fa(true).releaseExtensions(f, List.of(one));
+    assertEquals(List.of(rig.iconAssociation(f, o2)), rig.given(f));
   }
   @Test void twoThreadsOfOneProgramCallOneAfterTheOther() throws InterruptedException{
     var errors= new CopyOnWriteArrayList<Throwable>();
@@ -358,21 +397,21 @@ final class StoriesTest{
     threads.forEach(Thread::start);
     for (var t : threads){ t.join(); }
     assertEquals(List.of(), errors);
-    assertEquals(List.of(one, two), rig.fa(true).associations(familyId).stream().map(Objective::extension).toList());
+    assertEquals(List.of(one, two), rig.stored(familyId).stream().map(Objective::extension).toList());
   }
   @Test void anSvgPictureIsMadeThroughTheLambdasOfTheCaller(){
     var o= new Objective(one, rig.program("editor"), rig.svg(0x123456));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
   }
   @Test void aMovedExtensionLeavesTheEntryOfItsFormerProgram(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(one, "viewer", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
     rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
-    assertEquals(List.of(o2, rig.objective(two, "editor", 2)), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o2, rig.objective(two, "editor", 2)), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
   }
   @Test void aDeletedBundleOnMacOsIsMadeAgainWithNoQuestion(){
     if (!Rig.isMac()){ return; }
@@ -401,7 +440,7 @@ final class StoriesTest{
     }
     finally{ locked.toFile().setWritable(true); }
     assertEquals(before, rig.snapshot());
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
   }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
@@ -419,7 +458,7 @@ final class StoriesTest{
     var holder= new Thread(() -> FileAssociations.locked(() -> { held.countDown(); try{ return release.await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e){ throw new Error(e); } }));
     holder.start();
     held.await();
-    var reader= new Thread(() -> rig.fa(true).associations(familyId));
+    var reader= new Thread(() -> rig.fa(true).associations());
     reader.start();
     reader.join(500);
     assertTrue(reader.isAlive());
@@ -466,7 +505,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Util.ofV(() -> Files.delete(o.picture()));
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
     assertEquals(before, rig.snapshot());
   }
@@ -476,7 +515,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
     Util.write(o.picture(), Rig.png(3, 64));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(List.of(o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o2), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void dataOfTheFamilyIdForTheMachineOnWindowsIsNotAble(){
@@ -499,8 +538,8 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     var other= rig.objective(two, "viewer", 2);
     rig.fa(_ -> answered(() -> rig.fa(true).setExtensions(otherFamilyId, List.of(other), List.of()))).setExtensions(familyId, List.of(), List.of(o));
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
-    assertEquals(List.of(other), rig.fa(true).associations(otherFamilyId));
+    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(List.of(other), rig.stored(otherFamilyId));
   }
   private static boolean answered(Runnable call){
     var t= new Thread(call);
@@ -522,7 +561,7 @@ final class StoriesTest{
     if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fassoctest_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Info.plist"), "foreign"); }
     if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
@@ -545,19 +584,19 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertTrue(o.program().toFile().setExecutable(false));
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
     assertTrue(o.program().toFile().setExecutable(true));
   }
   @Test void aPictureOrAProgramThatChangesWhileThePersonIsAskedIsNotCheckedAgain(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(_ -> deleted(o.picture())).setExtensions(familyId, List.of(), List.of(o));
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     var o2= rig.objective(one, "editor", 2);
     rig.fa(_ -> deleted(o2.program())).setExtensions(familyId, List.of(), List.of(o2));
-    assertEquals(List.of(o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o2), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
   }
   private static boolean deleted(Path file){
@@ -568,7 +607,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(_ -> set(o)).setExtensions(familyId, List.of(), List.of(o));
     assertEquals(2, refreshes());
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
   }
   private boolean set(Objective o){
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -578,8 +617,8 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(otherFamilyId, List.of(o), List.of());
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.fa(true).associations(otherFamilyId));
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(otherFamilyId));
+    assertEquals(List.of(o), rig.stored(familyId));
   }
   @Test void anExtensionInUppercaseOnWindowsAndMacOs(){
     if (Util.isLinux()){ return; }
@@ -597,7 +636,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Util.write(o.picture(), Rig.png(3, 64));
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void aDeletedPictureThenReleaseExtensionsRemovesTheAssociation(){
@@ -606,7 +645,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
     Util.ofV(() -> Files.delete(o.picture()));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(List.of(o2), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o2), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void aRefusedQuestionAfterThePictureWasReplacedChangesNothing(){
@@ -616,7 +655,7 @@ final class StoriesTest{
     var before= rig.snapshot();
     assertEquals("Refused fassoctest [fassocone]", refused(rig.fa(false), List.of(), List.of(o)));
     assertEquals(before, rig.snapshot());
-    assertEquals(List.of(o), rig.fa(true).associations(familyId));
+    assertEquals(List.of(o), rig.stored(familyId));
   }
   @Test void aDeletedProgramThenEradicateAllRemovesTheAssociation(){
     var before= rig.snapshot();
@@ -624,7 +663,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Util.ofV(() -> Files.delete(o.program()));
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
     assertEquals(before, rig.snapshot());
   }
   @Test void aProgramThatWinsTheExtensionThenEradicateAllAndItsUninstallLeaveNoStartOfTheProgram(){
@@ -645,7 +684,7 @@ final class StoriesTest{
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
       Util.ofV(() -> Files.delete(winner));
     }
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void eradicateAllLeavesNothingOfTheFamilyIdFromADirtyDesk(){
@@ -678,8 +717,8 @@ final class StoriesTest{
     }
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
-    assertEquals(List.of(), rig.fa(true).associations(familyId));
-    assertEquals(List.of(), rig.fa(true).associations(otherFamilyId));
+    assertEquals(List.of(), rig.stored(familyId));
+    assertEquals(List.of(), rig.stored(otherFamilyId));
     assertEquals(before, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");
   }
   @Test void releaseExtensionsLeavesNothingOfTheReleasedExtensionsFromADirtyDesk(){
@@ -713,7 +752,7 @@ final class StoriesTest{
     }
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
-    assertEquals(List.of(b), rig.fa(true).associations(familyId));
+    assertEquals(List.of(b), rig.stored(familyId));
     assertEquals(expected, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");
   }
 }

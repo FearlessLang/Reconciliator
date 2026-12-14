@@ -91,7 +91,10 @@ public record FileAssociations(
   private List<Objective> shared(Set<Path> programs, Predicate<Extension> gone){
     return desk.families().stream().flatMap(g -> desk.stored(g).stream()).filter(o -> gone.test(o.extension()) && programs.contains(o.program())).distinct().sorted(Comparator.comparing(Objective::extension)).toList();
   }
-  public List<Objective> associations(FamilyId familyId){ return locked(() -> desk.stored(familyId).stream().sorted(Comparator.comparing(Objective::extension)).toList()); }
+  public List<IconAssociation> associations(){ return locked(() -> desk.families().stream().flatMap(FileAssociations::iconAssociations).toList()); }
+  private static Stream<IconAssociation> iconAssociations(FamilyId f){
+    return desk.inEffect(f).stream().sorted(Comparator.comparing(Objective::extension)).map(o -> new IconAssociation(f, o.extension(), o.program(), new AbstractIcon(desk.icon(f, o))));
+  }
   private static void distinct(List<Extension> extensions){
     var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();
     twice.ifPresent(e -> { throw new IllegalArgumentException("The extension \""+e.name()+"\" is twice in the Objectives or the Extensions of one call: a call names each extension at most once."); });
