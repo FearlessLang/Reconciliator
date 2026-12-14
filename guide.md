@@ -220,7 +220,8 @@ The two calls end with NotAble, with no change, in these cases:
 
 - a file or folder that they must change can not be written;
 - the desk does not let a program delete a choice the person made by hand;
-- one setting of the desk covers the released extension and other extensions that the call does not release;
+- one setting of the desk holds data of the `FamilyId` both for a released extension and for an extension that the call does not release: on macOS, an extension that the `FamilyId` keeps with the same type; on Linux, a choice of the person of a program of the `FamilyId` for a type of the desk; `eradicateAll` never meets this case on macOS;
+- on macOS, the list of handlers of the desk is damaged and the `FamilyId` keeps data for a released extension: NotAble receives the file of that list among the files that can not be written;
 - on Linux, a folder of data of the system (a folder of `XDG_DATA_DIRS`, such as `/usr/share`) holds a file under the name `FamilyId` for a released extension: the library does not change those folders, and NotAble receives that file among the files that can not be written;
 - on Windows, the machine part of the registry (`HKEY_LOCAL_MACHINE`) holds data under the name `FamilyId` for a released extension: the library does not change that part.
 
