@@ -275,6 +275,25 @@ final class StoriesTest{
     assertEquals(List.of(rig.iconAssociation(otherFamilyId, kept)), rig.given(otherFamilyId));
     assertEquals(before, rig.snapshot());
   }
+  @Test void settingAgainWhileAnotherFamilyIdHoldsTheExtensionKeepsTheEarlierSetting(){
+    if (Rig.isMac()){ fail("check on macOS: the person chose otherProgram for .fassocone; fassoctest sets it, fassocother sets it, fassoctest sets it again, then both release it: a double click on a file .fassocone must start otherProgram again"); }
+    rig.opened(one, "otherProgram");
+    var before= rig.snapshot();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
+    assertEquals(before, rig.snapshot());
+    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
+  }
+  @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
+    if (!Util.isWindows()){ return; }
+    rig.chosen(one, familyId.name());
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+  }
   @Test void twoFamilyIdsSetInTurnHoldOneAssociationAtATime(){
     var before= rig.snapshot();
     var o= rig.objective(one, "editor", 1);
@@ -712,9 +731,12 @@ final class StoriesTest{
       Util.write(rig.root.resolve("sys/mime/globs2"), "90:text/x-winner:*.fassocone\n50:text/x-fassocone:*.fassocone\n");
       Util.write(winner, "[Desktop Entry]\nType=Application\nName=winner\nExec=winner %f\nMimeType=text/x-winner;\n");
     }
-    assertNotEquals(Optional.of(o.program()), rig.opener(one));
+    var winning= rig.opener(one);
+    assertNotEquals(Optional.of(o.program()), winning);
     rig.fa(true).eradicateAll(familyId);
-    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
+    assertEquals(winning, rig.opener(one));
+    if (Util.isWindows()){ assertEquals(Optional.of("otherProgram.fassocone"), WindowsAssociations.choice(".fassocone")); }
+    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ Rig.unpick("Winner"); }
     if (Util.isLinux()){
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
@@ -749,7 +771,7 @@ final class StoriesTest{
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
       Util.ofV(() -> Files.delete(rig.root.resolve("sys/applications/winner.desktop")));
     }
-    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
+    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(List.of(), rig.stored(familyId));
     assertEquals(before, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");
@@ -783,7 +805,7 @@ final class StoriesTest{
       Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
       Util.ofV(() -> Files.delete(rig.root.resolve("sys/applications/winner.desktop")));
     }
-    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
+    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(List.of(b), rig.stored(familyId));
     assertEquals(expected, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");
