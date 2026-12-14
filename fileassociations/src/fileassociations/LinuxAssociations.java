@@ -222,7 +222,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   record Item(Kept kept, String type, String iconName, String line){}
   record Choice(Path file, String section, String line){
     String key(){ return Util.lower(line.substring(0, Math.max(line.indexOf('='), 0)).strip()); }
-    List<String> values(){ return line.indexOf('=') < 0 ? List.of() : split(line.substring(line.indexOf('=') + 1)).toList(); }
+    List<String> values(){ return line.indexOf('=') < 0 ? List.of() : split(line.substring(line.indexOf('=') + 1).strip()).toList(); }
     boolean names(){ return section.equals("[Default Applications]") || section.equals("[Added Associations]"); }
     Optional<String> without(Set<String> names){
       if (values().stream().noneMatch(names::contains)){ return Optional.of(line); }
@@ -248,7 +248,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var weight= weightAttribute.matcher(i.line()).results().map(r -> Integer.parseInt(r.group(1))).findFirst().orElse(0);
     var wins= globs.stream().filter(g -> g.matches(o.extension())).allMatch(g -> g.weight() < weight);
     var built= Util.lines(data("mime/globs2")).contains(weight+":"+i.type()+":*."+o.extension());
-    var inIndex= Util.lines(data("applications/mimeinfo.cache")).stream().filter(l -> l.startsWith(i.type()+"=")).flatMap(l -> split(l.substring(i.type().length() + 1))).anyMatch(name::equals);
+    var inIndex= Util.lines(data("applications/mimeinfo.cache")).stream().filter(l -> l.startsWith(i.type()+"=")).flatMap(l -> split(l.substring(i.type().length() + 1)).limit(1)).anyMatch(name::equals);
     var chosen= choices().stream().allMatch(c -> keeps(c, Util.lower(i.type()), name));
     var shown= !i.iconName().isEmpty() && sizes.stream().allMatch(s -> Util.content(iconFile(s, i.iconName())).length > 0);
     var written= Arrays.equals(Util.content(entryFile(f, o.program())), Util.utf8(entry(f, o.program(), items))) && Arrays.equals(Util.content(launcher(f, o.program())), launcherText(o.program())) && Files.isExecutable(launcher(f, o.program()));
@@ -305,13 +305,10 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       next.add(new Item(Kept.of(o), typeOf(f, o.extension().name()), iconName, mimeType(f, o.extension().name(), iconName, globs)));
     }
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension().name()), o -> entryName(f, o.program())));
-    var edits= rewritten(c -> chosenLine(c, entries));
-    var blocked= exts.stream().filter(e -> globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(e))).toList();
+    var edits= rewritten(c -> Optional.of(c.line()).filter(_ -> !entries.containsKey(c.key()) || keeps(c, c.key(), entries.get(c.key()))));
+    Predicate<Objective> preceded= o -> desktopFiles(data("applications")).anyMatch(p -> p.compareTo(entryFile(f, o.program())) < 0 && !entryOf(f, p.getFileName().toString()) && types(p).map(Util::lower).anyMatch(typeOf(f, o.extension().name())::equals));
+    var blocked= objectives.stream().filter(o -> preceded.test(o) || globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(o.extension().name()))).map(o -> o.extension().name()).toList();
     return plan(f, next, iconFiles, edits, blocked);
-  }
-  private static Optional<String> chosenLine(Choice c, Map<String,String> entries){
-    var stays= !entries.containsKey(c.key()) || keeps(c, c.key(), entries.get(c.key()));
-    return Optional.of(c.line()).filter(_ -> stays);
   }
   private static Plan releasePlan(FamilyId f, Predicate<String> gone){
     var current= declared(f);
@@ -531,12 +528,13 @@ MimeType=%s
     if (v == null || v.isBlank()){ return fallback; }
     return Stream.of(v.split(":")).map(Path::of).filter(Path::isAbsolute).toList();
   }
+  private static Stream<String> types(Path entry){ return Util.lines(entry).stream().filter(l -> l.startsWith("MimeType=")).findFirst().stream().flatMap(l -> split(l.substring("MimeType=".length()))); }
   private static void reindexed(){
     var dir= data("applications");
     var byType= new TreeMap<String,ArrayList<String>>();
     for (var f : desktopFiles(dir).sorted().toList()){
       var id= dir.relativize(f).toString().replace('/', '-');
-      Util.lines(f).stream().filter(l -> l.startsWith("MimeType=")).findFirst().stream().flatMap(l -> split(l.substring("MimeType=".length()))).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(id));
+      types(f).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(id));
     }
     Util.write(dir.resolve("mimeinfo.cache"), byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")));
   }
