@@ -1365,11 +1365,26 @@ X-FileAssociations-Picture-fassoctwo=%s
   @Test void anEntryOfAnotherNameThatComesFirstInTheIndexWinsTheTypeOfTheFamilyId(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Util.write(home("applications/aaa.desktop"), "[Desktop Entry]\nType=Application\nName=a\nExec=a %f\nMimeType=application/x-fassoctest.fassocone;\n");
+    Util.write(home("applications/zzz.desktop"), "[Desktop Entry]\nType=Application\nName=z\nExec=z %f\nMimeType=application/x-fassoctest.fassocone;\n");
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 2)), List.of());
-    assertEquals(List.of("fassoctwo"), rig.given(familyId).stream().map(IconAssociation::extension).toList());
+    assertEquals(List.of("fassocone", "fassoctwo"), rig.given(familyId).stream().map(IconAssociation::extension).toList());
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.write(home("applications/aaa.desktop"), "[Desktop Entry]\nType=Application\nName=a\nExec=a %f\nMimeType=application/x-fassoctest.fassocone;\n");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(three, "editor", 3)), List.of());
+    assertEquals(List.of("fassocthree", "fassoctwo"), rig.given(familyId).stream().map(IconAssociation::extension).toList());
     assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o), List.of())));
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n");
+    assertEquals(List.of("fassocone", "fassocthree", "fassoctwo"), rig.given(familyId).stream().map(IconAssociation::extension).toList());
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.write(list, "");
     Util.ofV(() -> Files.delete(home("applications/aaa.desktop")));
+    Util.ofV(() -> Files.delete(home("applications/zzz.desktop")));
+  }
+  @Test void anEntryOfAnotherNameWithBlanksAroundTheEqualSignOfItsTypesStaysInTheIndex(){
+    Util.write(home("applications/hand.desktop"), "[Desktop Entry]\nType=Application\nName=h\nExec=h %f\nMimeType = text/x-hand;\n");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    Err.strCmp("[###]text/x-hand=hand.desktop;[###]", read(home("applications/mimeinfo.cache")));
   }
   @Test void aListOfChoicesNamedAfterTheDeskIsEdited(){
     rig.variables.put("XDG_CURRENT_DESKTOP", "X-Test");

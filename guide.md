@@ -52,7 +52,7 @@ The desk 'keeps' an Objective of a `FamilyId` while the desk stores that Objecti
 The 'programs of a `FamilyId`' are the programs of the Objectives that the desk keeps for that `FamilyId`.
 To 'set' an extension is to make an Objective for that extension hold.
 To 'release' an extension is to make the desk keep nothing under the name `FamilyId` for that extension.
-An 'entry' of a `FamilyId` is a name that the library gives to a program of the `FamilyId`: on Windows a ProgId `<FamilyId>.<text>`, on macOS a bundle identifier `<FamilyId>.<hash>`, on Linux a file `<FamilyId>_<hash>.desktop`. A choice names an entry also when the desk no longer keeps that entry.
+An 'entry' of a `FamilyId` is a name of one of these shapes: on Windows a ProgId `<FamilyId>.<text>`, on macOS a bundle identifier `<FamilyId>.<16 hex digits>`, on Linux a file `<FamilyId>_<16 hex digits>.desktop`.
 A 'change' is a call of `setExtensions`, `releaseExtensions` or `eradicateAll` that writes to the desk.
 
 A wrong name for `FileAssociations.familyId`, a wrong `Extension`, such as `new Extension("CSV")`, or an `Objective` with a path that is not absolute throws an `IllegalArgumentException` at once.
@@ -139,6 +139,7 @@ One calling program can set several extensions, and one `FamilyId` can set sever
 When a `FamilyId` F2 sets for an extension an Objective that differs from the Objective that another `FamilyId` F1 had set for that extension, the Objective of F2 holds, and the desk still keeps the Objective of F1, which no longer holds.
 A later release of that extension by F2 makes the Objective of F1 hold again on Linux; on Windows and macOS this is to be checked.
 On Linux the library declares the extension with a pattern of a weight from 0 to 100, and the pattern of the highest weight gives the type of a file: the pattern of F2 weighs one more than the highest weight of the patterns that other names keep for that extension, and `setExtensions` ends with NotAble for that extension when one of those patterns has the weight 100.
+On Linux `setExtensions` also ends with NotAble for an extension when a file of programs of another name lists the type of the `FamilyId` for that extension and comes before the file of the `FamilyId` in the index of programs, unless a choice of the person names the file of the `FamilyId` for that type.
 When F2 sets exactly the Objective that the desk keeps for F1, the desk keeps it for both, and it holds for both.
 
 On macOS the library makes for each program a 'bundle', a folder that macOS starts as one program: `~/Library/Application Support/fileassociations/<FamilyId>_<hash>.app`. The file `Contents/Resources/objectives.txt` of the bundle lists the Objectives of that program, and the file `Contents/Info.plist` of the bundle is where macOS reads the extensions that the bundle declares.

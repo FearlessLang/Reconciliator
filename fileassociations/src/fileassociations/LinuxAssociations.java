@@ -250,9 +250,10 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var built= Util.lines(data("mime/globs2")).contains(weight+":"+i.type()+":*."+o.extension());
     var inIndex= Util.lines(data("applications/mimeinfo.cache")).stream().filter(l -> l.startsWith(i.type()+"=")).flatMap(l -> split(l.substring(i.type().length() + 1)).limit(1)).anyMatch(name::equals);
     var chosen= choices().stream().allMatch(c -> keeps(c, Util.lower(i.type()), name));
+    var named= choices().stream().anyMatch(c -> c.key().equals(Util.lower(i.type())));
     var shown= !i.iconName().isEmpty() && sizes.stream().allMatch(s -> Util.content(iconFile(s, i.iconName())).length > 0);
     var written= Arrays.equals(Util.content(entryFile(f, o.program())), Util.utf8(entry(f, o.program(), items))) && Arrays.equals(Util.content(launcher(f, o.program())), launcherText(o.program())) && Files.isExecutable(launcher(f, o.program()));
-    return wins && built && inIndex && chosen && shown && written;
+    return wins && built && (inIndex || named) && chosen && shown && written;
   }
   private static boolean keeps(Choice c, String type, String entry){ return !c.key().equals(type) || c.names() && c.values().equals(List.of(entry)); }
   public byte[] icon(FamilyId f, Kept k){ return iconBytes(Util.one(declared(f).stream().filter(i -> i.kept().equals(k)))); }
@@ -306,7 +307,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     }
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension().name()), o -> entryName(f, o.program())));
     var edits= rewritten(c -> Optional.of(c.line()).filter(_ -> !entries.containsKey(c.key()) || keeps(c, c.key(), entries.get(c.key()))));
-    Predicate<Objective> preceded= o -> desktopFiles(data("applications")).anyMatch(p -> p.compareTo(entryFile(f, o.program())) < 0 && !entryOf(f, p.getFileName().toString()) && types(p).map(Util::lower).anyMatch(typeOf(f, o.extension().name())::equals));
+    Predicate<Objective> preceded= o -> desktopFiles(data("applications")).anyMatch(p -> p.compareTo(entryFile(f, o.program())) < 0 && !entryOf(f, p.getFileName().toString()) && types(p).map(Util::lower).anyMatch(typeOf(f, o.extension().name())::equals)) && choices().stream().noneMatch(c -> c.names() && c.key().equals(typeOf(f, o.extension().name())) && c.values().equals(List.of(entryName(f, o.program()))));
     var blocked= objectives.stream().filter(o -> preceded.test(o) || globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(o.extension().name()))).map(o -> o.extension().name()).toList();
     return plan(f, next, iconFiles, edits, blocked);
   }
@@ -528,7 +529,7 @@ MimeType=%s
     if (v == null || v.isBlank()){ return fallback; }
     return Stream.of(v.split(":")).map(Path::of).filter(Path::isAbsolute).toList();
   }
-  private static Stream<String> types(Path entry){ return Util.lines(entry).stream().filter(l -> l.startsWith("MimeType=")).findFirst().stream().flatMap(l -> split(l.substring("MimeType=".length()))); }
+  private static Stream<String> types(Path entry){ return Util.lines(entry).stream().filter(l -> l.indexOf('=') > 0 && l.substring(0, l.indexOf('=')).strip().equals("MimeType")).findFirst().stream().flatMap(l -> split(l.substring(l.indexOf('=') + 1).strip())); }
   private static void reindexed(){
     var dir= data("applications");
     var byType= new TreeMap<String,ArrayList<String>>();
