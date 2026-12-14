@@ -402,6 +402,7 @@ final class StoriesTest{
   }
   @Test void onMacOsASavedHandlerOfTheFamilyIdIsNeverPutBack(){
     if (!Rig.isMac()){ return; }
+    Util.ofV(() -> Files.createDirectories(Rig.macOwn()));
     var saved= Rig.macOwn().resolve("fassoctest_previous");
     Rig.defaults("write", saved.toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.x</string><key>LSHandlerRoleAll</key><string>fassoctest.0123456789abcdef</string></dict>");
     rig.fa(true).eradicateAll(familyId);
@@ -417,6 +418,71 @@ final class StoriesTest{
     var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o1.program()))+".app");
     assertTrue(MacAssociations.objectiveLines(bundle).stream().anyMatch(l -> l.startsWith("fassoctwo ")));
     assertEquals(List.of(o1, o2), rig.stored(familyId));
+  }
+  @Test void anObjectiveSetAgainWithAReplacedPictureHoldsForTheFamilyIdWhoseIconTheScreenShows(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(otherFamilyId, List.of(o), List.of());
+    Util.write(o.picture(), Rig.png(2, 64));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
+    assertEquals(List.of(), rig.given(otherFamilyId));
+  }
+  private Path macBundle(Objective o){ return MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program()))+".app"); }
+  @Test void onMacOsALauncherThatIsNotExecutableIsNotInEffect(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertTrue(macBundle(o).resolve("Contents/MacOS/"+familyId.name()).toFile().setExecutable(false));
+    assertEquals(List.of(), rig.given(familyId));
+  }
+  @Test void onMacOsAnInfoPlistThatIsNotTheOneOfTheLinesIsNotInEffect(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.ofV(() -> Files.delete(macBundle(o).resolve("Contents/Info.plist")));
+    assertEquals(List.of(), rig.given(familyId));
+  }
+  @Test void onMacOsALineEditedByHandKeepsTheInfoPlistXmlAndItsBytes(){
+    if (!Rig.isMac()){ return; }
+    var o1= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
+    var file= macBundle(o1).resolve("Contents/Resources/objectives.txt");
+    var line= new byte[]{'a', '&', (byte)0xe9, ' ', 'x', '&', 'y', ' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', '.', 'i', 'c', 'n', 's', ' ', '2', 'f', '6', '1', '\n'};
+    var text= Util.content(file);
+    var edited= Arrays.copyOf(text, text.length + line.length);
+    System.arraycopy(line, 0, edited, text.length, line.length);
+    Util.write(file, edited);
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    var kept= Util.content(file);
+    assertTrue(new String(kept, java.nio.charset.StandardCharsets.ISO_8859_1).contains(new String(line, java.nio.charset.StandardCharsets.ISO_8859_1)));
+    Err.strCmp("[###]a&amp;[###]x&amp;y[###]", Util.of(() -> Files.readString(macBundle(o1).resolve("Contents/Info.plist"))));
+  }
+  @Test void onMacOsABundleWhoseInfoPlistDeclaresMoreThanItsLinesIsRemovedOrNotAble(){
+    if (!Rig.isMac()){ return; }
+    var o1= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
+    Util.ofV(() -> Files.delete(macBundle(o1).resolve("Contents/Resources/objectives.txt")));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertFalse(Files.exists(macBundle(o1)));
+    rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
+    var file= macBundle(o1).resolve("Contents/Resources/objectives.txt");
+    Util.write(file, Util.of(() -> Files.readString(file)).replaceAll("(?m)^fassoctwo .*\n", ""));
+    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    Err.strCmp("NotAble fassoctest [fassocthree] [] [fassocthree]", refused(rig.fa(true), List.of(rig.objective(three, "editor", 3)), List.of()));
+  }
+  @Test void onMacOsASavedEntryWithNoTypeIsNotPutBack(){
+    if (!Rig.isMac()){ return; }
+    Util.ofV(() -> Files.createDirectories(Rig.macOwn()));
+    Rig.defaults("write", Rig.macOwn().resolve("fassoctest_previous").toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerRoleAll</key><string>Other</string></dict>");
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("Other"));
+  }
+  @Test void onWindowsTheToastOfALongerProgIdStaysWhenAShorterOneLeaves(){
+    if (!Util.isWindows()){ return; }
+    Rig.reg("add", Rig.toasts, "/v", "fassoctest.a_b_.a_b", "/t", "REG_DWORD", "/d", "0", "/f");
+    rig.fa(true).releaseExtensions(familyId, List.of(new Extension("a")));
+    Err.strCmp("[###]fassoctest.a_b_.a_b[###]", Rig.reg("query", Rig.toasts, "/v", "fassoctest.a_b_.a_b"));
+    Rig.reg("delete", Rig.toasts, "/v", "fassoctest.a_b_.a_b", "/f");
   }
   @Test void aUserChoiceThatAloneNamesAProgIdOfTheFamilyIdLeavesWithEradicateAllOnWindows(){
     if (!Util.isWindows()){ return; }

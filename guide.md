@@ -143,6 +143,7 @@ When F2 sets exactly the Objective that the desk keeps for F1, the desk keeps it
 On macOS one setting can cover several extensions, for example `jpg` and `jpeg`.
 There a call that sets only one of these extensions ends with NotAble, unless the other extensions of that setting already start the same program with the same picture; a call that sets all of these extensions to the same program and the same picture works.
 On Linux and on Windows a call can set one of them alone: on Windows each extension has a setting of its own.
+On macOS a call ends with NotAble for its extensions when a bundle that it must rewrite declares in its `Info.plist` an extension that the file `objectives.txt` of that bundle does not name and that the call does not set: the rewrite would drop that extension.
 
 ## Pictures
 
@@ -223,6 +224,7 @@ The two calls end with NotAble, with no change, in these cases:
 - the desk does not let a program delete a choice the person made by hand;
 - one setting of the desk holds data of the `FamilyId` both for a released extension and for an extension that the call does not release: on macOS, an extension that the `FamilyId` keeps with the same type; on Linux, a choice of the person of a program of the `FamilyId` for a type of the desk; `eradicateAll` never meets this case on macOS;
 - on macOS, the list of handlers of the desk is damaged and the `FamilyId` keeps data for a released extension: NotAble receives the file of that list among the files that can not be written;
+- on macOS, a bundle that the call must rewrite declares in its `Info.plist` an extension that the file `objectives.txt` of that bundle does not name and that the call does not release;
 - on Linux, a folder of data of the system (a folder of `XDG_DATA_DIRS`, such as `/usr/share`) holds a file under the name `FamilyId` for a released extension: the library does not change those folders, and NotAble receives that file among the files that can not be written;
 - on Windows, the machine part of the registry (`HKEY_LOCAL_MACHINE`) holds data under the name `FamilyId` for a released extension: the library does not change that part.
 

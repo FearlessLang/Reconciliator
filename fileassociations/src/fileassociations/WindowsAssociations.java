@@ -75,8 +75,7 @@ final class WindowsAssociations implements Desk{
     var names= Stream.of(keys.stream(), defaults, opened, toasted, explorer, chosen).flatMap(n -> n).map(Util::lower);
     return names.filter(n -> of(f, n)).distinct().toList();
   }
-  private static boolean of(FamilyId f, String progId){ return Util.lower(progId).startsWith(f.name()+".") && libraryName(progId);
-  }
+  private static boolean of(FamilyId f, String progId){ return Util.lower(progId).startsWith(f.name()+".") && libraryName(progId); }
   private static String extensionOf(String progId){ return Util.lower(progId.substring(progId.indexOf('.') + 1)); }
   private static String extensionAt(String key){ return Util.lower(key.substring(fileExts.length() + 1, key.indexOf('\\', fileExts.length()))); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
