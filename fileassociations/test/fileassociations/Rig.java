@@ -188,7 +188,7 @@ final class Rig implements AutoCloseable{
     var lines= LinuxAssociations.choices().stream().filter(c -> c.key().equals(type)).toList();
     var removed= lines.stream().filter(c -> c.section().equals("[Removed Associations]")).flatMap(c -> c.values().stream()).toList();
     var named= Stream.of("[Default Applications]", "[Added Associations]").flatMap(s -> lines.stream().filter(c -> c.section().equals(s))).flatMap(c -> c.values().stream());
-    var found= LinuxAssociations.openers(type).stream().map(p -> p.getFileName().toString()).filter(n -> !removed.contains(n));
+    var found= LinuxAssociations.appDirs().stream().flatMap(d -> Util.entries(d).stream()).filter(p -> p.getFileName().toString().endsWith(".desktop") && Util.lines(p).stream().anyMatch(l -> l.startsWith("MimeType=") && List.of(Util.lower(l.substring(9)).split(";")).contains(type))).map(p -> p.getFileName().toString()).filter(n -> !removed.contains(n));
     return Stream.concat(named, found).flatMap(n -> LinuxAssociations.appDirs().stream().map(d -> d.resolve(n)).filter(Files::isRegularFile).limit(1)).findFirst();
   }
   Path entry(FamilyId f, Path program){ return root.resolve("home/applications/"+f.name()+"_"+Util.hash(Util.bytes(program))+".desktop"); }

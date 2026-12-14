@@ -110,8 +110,8 @@ final class MacAssociations implements Desk{
     var blocked= leaving.stream().filter(i -> !shaped || !exts.containsAll(otherTags(i.type(), i.objective().extension()))).map(i -> i.objective().extension()).distinct().toList();
     return new Obstacles(notWritable(f, remaining.keySet()), blocked);
   }
-  private static LinkedHashMap<Path,List<Item>> remaining(FamilyId f, Predicate<Extension> gone, Set<Path> programs){
-    var res= losing(f, i -> gone.test(i.objective().extension()) && programs.contains(i.objective().program()));
+  private static LinkedHashMap<Path,List<Item>> remaining(FamilyId f, Predicate<Extension> gone){
+    var res= new LinkedHashMap<Path,List<Item>>();
     var whole= whole(f, gone);
     for (var b : bundles(f)){
       var items= items(b);
@@ -136,10 +136,10 @@ final class MacAssociations implements Desk{
     if (res.none()){ committed(f, icons, losing); }
     return res;
   }
-  public Obstacles release(FamilyId f, Predicate<Extension> gone, Set<Path> programs){ return release(f, gone, programs, false); }
-  public Obstacles eradicate(FamilyId f, Set<Path> programs){ return release(f, _ -> true, programs, true); }
-  private Obstacles release(FamilyId f, Predicate<Extension> gone, Set<Path> programs, boolean everything){
-    var remaining= remaining(f, gone, programs);
+  public Obstacles release(FamilyId f, Predicate<Extension> gone){ return release(f, gone, false); }
+  public Obstacles eradicate(FamilyId f){ return release(f, _ -> true, true); }
+  private Obstacles release(FamilyId f, Predicate<Extension> gone, boolean everything){
+    var remaining= remaining(f, gone);
     if (!handlersShaped(storedHandlers())){ return new Obstacles(List.of(), leaving(remaining).stream().map(i -> i.objective().extension()).distinct().toList()); }
     Predicate<String> released= t -> everything || releasedType(f, gone, Util.lower(t));
     var all= handlersCopy();
@@ -301,9 +301,7 @@ final class MacAssociations implements Desk{
     var all= handlersCopy();
     var named= LongStream.range(0, count(all)).boxed().filter(i -> ofRelease(f, gone, everything, all, i) || leaves(all, i, types, roles, emptied)).toList();
     var removed= named.stream().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
-    var others= named.stream().flatMap(i -> role(all, i).filter(r -> r.matches("[a-z]+[.][0-9a-f]{16}")).flatMap(r -> type(all, i).map(t -> taken(f, r, Util.lower(t)))).stream()).flatMap(List::stream).toList();
     named.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
-    others.forEach(h -> call("CFArrayAppendValue", null, all, h));
     var saved= read(previous(f));
     var savedAll= handlers(saved);
     var held= LongStream.range(0, count(all)).boxed().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
@@ -314,7 +312,7 @@ final class MacAssociations implements Desk{
     var finished= count(savedAll) == 0 && LongStream.range(0, count(all)).noneMatch(i -> role(all, i).filter(r -> roleOf(f, r)).isPresent());
     if (finished){ Util.ofV(() -> Files.deleteIfExists(previous(f))); }
     else{ write(previous(f), saved); }
-    if (named.isEmpty() && back.isEmpty() && others.isEmpty()){ return; }
+    if (named.isEmpty() && back.isEmpty()){ return; }
     store(finished && absent(saved) && count(all) == 0 ? MemorySegment.NULL : all);
   }
   private static boolean leaves(MemorySegment all, long i, Set<String> types, Set<String> roles, Set<String> emptied){

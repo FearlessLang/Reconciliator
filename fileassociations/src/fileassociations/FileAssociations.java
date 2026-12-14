@@ -13,11 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public record FileAssociations(
@@ -78,19 +76,10 @@ public record FileAssociations(
   }
   public void releaseExtensions(FamilyId familyId, List<Extension> extensions){
     distinct(extensions);
-    locked(() -> released(familyId, programs(familyId), extensions::contains));
+    locked(() -> able(familyId, under(familyId, extensions::contains), desk.release(familyId, extensions::contains)));
   }
-  public void eradicateAll(FamilyId familyId){ locked(() -> eradicated(familyId, programs(familyId))); }
-  private List<Objective> eradicated(FamilyId familyId, Set<Path> programs){ return able(familyId, shared(programs, _ -> true), desk.eradicate(familyId, programs)); }
-  private List<Objective> released(FamilyId familyId, Set<Path> programs, Predicate<Extension> gone){
-    var leaving= shared(programs, gone);
-    able(familyId, leaving, desk.release(familyId, gone, programs));
-    return leaving;
-  }
-  private Set<Path> programs(FamilyId familyId){ return desk.stored(familyId).stream().map(Objective::program).collect(Collectors.toUnmodifiableSet()); }
-  private List<Objective> shared(Set<Path> programs, Predicate<Extension> gone){
-    return desk.families().stream().flatMap(g -> desk.stored(g).stream()).filter(o -> gone.test(o.extension()) && programs.contains(o.program())).distinct().sorted(Comparator.comparing(Objective::extension)).toList();
-  }
+  public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, under(familyId, _ -> true), desk.eradicate(familyId))); }
+  private static List<Objective> under(FamilyId familyId, Predicate<Extension> gone){ return desk.stored(familyId).stream().filter(o -> gone.test(o.extension())).sorted(Comparator.comparing(Objective::extension)).toList(); }
   public List<IconAssociation> associations(){ return locked(() -> desk.families().stream().flatMap(FileAssociations::iconAssociations).toList()); }
   private static Stream<IconAssociation> iconAssociations(FamilyId f){
     return desk.inEffect(f).stream().sorted(Comparator.comparing(Objective::extension)).map(o -> new IconAssociation(f, o.extension(), o.program(), new AbstractIcon(desk.icon(f, o))));

@@ -276,19 +276,18 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(otherFamilyId);
     assertEquals(before, rig.snapshot());
   }
-  @Test void aReleaseRemovesTheAssociationsOfItsProgramsUnderAnotherFamilyId(){
+  @Test void aReleaseKeepsTheAssociationsOfItsProgramsUnderAnotherFamilyId(){
     var mine= rig.objective(one, "editor", 1);
     var shared= rig.objective(two, "editor", 2);
     var kept= rig.objective(three, "viewer", 3);
     rig.fa(true).setExtensions(familyId, List.of(mine), List.of());
     rig.fa(true).setExtensions(otherFamilyId, List.of(shared, kept), List.of());
+    var before= rig.snapshot();
     rig.fa(true).releaseExtensions(familyId, List.of(two));
-    assertEquals(List.of(mine), rig.stored(familyId));
-    assertEquals(List.of(kept), rig.stored(otherFamilyId));
-    rig.fa(true).setExtensions(otherFamilyId, List.of(shared), List.of());
+    assertEquals(before, rig.snapshot());
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.stored(familyId));
-    assertEquals(List.of(kept), rig.stored(otherFamilyId));
+    assertEquals(List.of(rig.iconAssociation(otherFamilyId, kept), rig.iconAssociation(otherFamilyId, shared)), rig.given(otherFamilyId));
   }
   @Test void releasingOneOfTwoExtensionsOfOneProgramKeepsTheOther(){
     if (Rig.isMac()){ fail("check on macOS: the Story of releasingOneOfTwoExtensionsOfOneProgramKeepsTheOther is //unsure on macOS; check it on a Mac, then write here what this test checks"); }
@@ -688,10 +687,9 @@ final class StoriesTest{
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void eradicateAllLeavesNothingOfTheFamilyIdFromADirtyDesk(){
-    var hand= rig.root.resolve("home/applications/userapp-editor-A1B2C3.desktop");
-    if (Util.isLinux()){ Util.write(hand, "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=\n"); }
+    if (Util.isLinux()){ Util.write(rig.root.resolve("home/applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n"); }
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(three, "editor", 3)), List.of());
     var before= rig.snapshot();
-    if (Util.isLinux()){ Util.write(hand, "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n"); }
     for (var i= 1; i < 6; i += 1){
       rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", i)), List.of());
       rig.fa(true).releaseExtensions(familyId, List.of(one));
@@ -699,7 +697,6 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(three, "editor", 3)), List.of());
     Util.write(o1.picture(), Rig.png(9, 64));
     Util.ofV(() -> Files.delete(o2.program()));
     if (Util.isLinux()){
@@ -718,7 +715,6 @@ final class StoriesTest{
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(List.of(), rig.stored(familyId));
-    assertEquals(List.of(), rig.stored(otherFamilyId));
     assertEquals(before, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");
   }
   @Test void releaseExtensionsLeavesNothingOfTheReleasedExtensionsFromADirtyDesk(){

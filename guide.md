@@ -51,7 +51,7 @@ An Objective 'holds' when a double click on a file with its extension starts its
 The desk 'keeps' an Objective of a `FamilyId` while the desk stores that Objective under the name `FamilyId`: also after its program was deleted or is not executable any more, after its picture was deleted or replaced, and while another program wins the double click.
 The 'programs of a `FamilyId`' are the programs of the Objectives that the desk keeps for that `FamilyId`.
 To 'set' an extension is to make an Objective for that extension hold.
-To 'release' an extension is to make the desk keep no Objective for that extension and a program of the `FamilyId`, and to delete the choices for that extension that name one of those programs.
+To 'release' an extension is to make the desk keep nothing under the name `FamilyId` for that extension.
 A 'change' is a call of `setExtensions`, `releaseExtensions` or `eradicateAll` that writes to the desk.
 
 A wrong name for `FileAssociations.familyId` or a wrong `Extension`, such as `new Extension("CSV")`, throws an `IllegalArgumentException` at once.
@@ -198,9 +198,9 @@ private static void opened(List<File> files, CountDownLatch arrived){
 
 ## Releasing: `releaseExtensions` and `eradicateAll`
 
-`releaseExtensions(familyId, extensions)` releases the extensions in the list from the programs of the `FamilyId`.
+`releaseExtensions(familyId, extensions)` releases the extensions in the list.
 Afterwards the desk keeps nothing under the name `FamilyId` only for those extensions; what still serves another extension, such as the launcher of a program, stays.
-`eradicateAll(familyId)` releases every extension that the desk associates with a program of the `FamilyId`, under any `FamilyId` or by a choice of the person.
+`eradicateAll(familyId)` releases every extension that the desk keeps under the name `FamilyId`.
 Afterwards the desk keeps nothing under the name `FamilyId`.
 The button "Unregister" of the example calls `eradicateAll`:
 
@@ -208,20 +208,18 @@ The button "Unregister" of the example calls `eradicateAll`:
 static void unregister(){ fileAssociations().eradicateAll(familyId); }
 ```
 
-For each extension that `releaseExtensions` or `eradicateAll` releases, the call also deletes the choices that the person made by hand for that extension and a program of the `FamilyId`.
-The call also releases that extension from the Objectives that the desk keeps under another `FamilyId` with those programs.
-Afterwards a double click on such a file starts none of those programs.
-On Linux a double click starts the program that opened those files before any `FamilyId` set the extension.
+For each extension that `releaseExtensions` or `eradicateAll` releases, the call also deletes each choice that the person made by hand for that extension of a program that the desk keeps under the name `FamilyId`.
+What the desk keeps under another name stays, also when it names a program of the `FamilyId`.
+On Linux a double click then starts the program that the desk keeps for the extension under the other names, such as the program that opened those files before the `FamilyId` set the extension.
 On Windows, when the person had chosen a program by hand before, the desk asks the person which program to start instead.
 On macOS this is to be checked.
 `eradicateAll` ends with no change when the desk keeps nothing under the name `FamilyId`.
-`releaseExtensions` ends with no change when the desk keeps nothing under the name `FamilyId` for an extension of the list, and the desk associates no program of the `FamilyId` with an extension of the list, under another `FamilyId` or by a choice of the person.
+`releaseExtensions` ends with no change when the desk keeps nothing under the name `FamilyId` for an extension of the list, and no choice of the person for an extension of the list names a program that the desk keeps under the name `FamilyId`.
 The two calls end with NotAble, with no change, in these cases:
 
 - a file or folder that they must change can not be written;
 - the desk does not let a program delete a choice the person made by hand;
 - one setting of the desk covers the released extension and other extensions that the call does not release;
-- after the release, the desk would choose by itself a program of the `FamilyId` through a file of the system that the library can not change.
 - on Windows, the machine part of the registry (`HKEY_LOCAL_MACHINE`) holds data under the name `FamilyId` for a released extension: the library does not change that part.
 
 ## Reading: `associations`
