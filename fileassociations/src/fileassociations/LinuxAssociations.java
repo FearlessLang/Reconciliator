@@ -188,7 +188,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static final Pattern element= Pattern.compile("<mime-type\\b[^>]*/>|<mime-type\\b.*?</mime-type>", Pattern.DOTALL);
   private static final Pattern typeAttribute= Pattern.compile("<mime-type type=[\"']([^\"']*)[\"']");
   private static final Pattern iconAttribute= Pattern.compile("<icon name=\"([^\"]*)\"");
-  private static final Pattern weightAttribute= Pattern.compile(" weight=\"([0-9]+)\"");
+  private static final Pattern weightAttribute= Pattern.compile(" weight=\"(100|[1-9]?[0-9])\"");
   private static final Pattern programLine= Pattern.compile(Pattern.quote(programKey)+"((?:[0-9a-f]{2})+)");
   private static final Pattern pictureLine= Pattern.compile(Pattern.quote(pictureKey)+"([^=]+)=((?:[0-9a-f]{2})+)");
   private static final Pattern familyFile= Pattern.compile("([a-z]+)(?:_[0-9a-f]{16}[.]desktop|[.]xml)");
@@ -465,7 +465,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var res= new ArrayList<Glob>();
     var cleared= new HashSet<String>();
     for (var dir : mimeDirs()){
-      var here= fields(dir.resolve("globs2")).filter(g -> g.size() > 2 && !cleared.contains(g.get(1))).toList();
+      var here= fields(dir.resolve("globs2")).filter(g -> g.size() > 2 && g.get(0).matches("100|[1-9]?[0-9]") && !cleared.contains(g.get(1))).toList();
       here.forEach(g -> res.add(Glob.of(Integer.parseInt(g.get(0)), g.get(1), g.get(2))));
       here.stream().filter(g -> g.get(2).equals("__NOGLOBS__")).forEach(g -> cleared.add(g.get(1)));
     }

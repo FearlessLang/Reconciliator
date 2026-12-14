@@ -434,6 +434,15 @@ X-FileAssociations-Picture-fassoctwo=%s
   }
   @Test void theOnlyEntryOfTheFamilyIdDeletedLeavesNothingOfTheFamilyId(){ damaged(e -> Util.ofV(() -> Files.delete(e))); }
   @Test void theOnlyEntryOfTheFamilyIdWithAProgramThatIsNotAPathLeavesNothingOfTheFamilyId(){ damaged(e -> Util.write(e, read(e).replaceFirst("X-FileAssociations-Program=.*", "X-FileAssociations-Program=41"))); }
+  @Test void aWeightThatIsNotANumberFrom0To100IsNoWeight(){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "x:text/x-bad:*.fassocone\n99999999999:text/x-big:*.fassocone\n50:text/x-fassocone:*.fassocone\n");
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.write(pack(), read(pack()).replace("weight=\"51\"", "weight=\"99999999999\""));
+    assertEquals(List.of(), rig.given(familyId));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(List.of(), rig.stored(familyId));
+  }
   @Test void anEntryOfTheFamilyIdWithAByteThatIsNotUtf8IsReadAndIsNotInEffect(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
