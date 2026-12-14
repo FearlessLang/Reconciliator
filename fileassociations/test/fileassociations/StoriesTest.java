@@ -305,6 +305,10 @@ final class StoriesTest{
     assertEquals(List.of("fassocone", "fassoctwo"), rig.given(otherFamilyId).stream().map(IconAssociation::extension).toList());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(), rig.stored(familyId));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1)), List.of());
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    assertEquals(before, rig.snapshot());
   }
   @Test void onMacOsABundleWithADamagedProgramLineLosesOnlyTheReleasedExtension(){
     if (!Rig.isMac()){ return; }

@@ -39,7 +39,11 @@ final class MacAssociations implements Desk{
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
     var icon= iconOf(held.getKey(), i);
-    return icon.length > 0 && holder.apply(i.kept().extension()).filter(h -> familyIn(h).isPresent()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> x.kept().program().equals(i.kept().program()) && x.kept().picture().equals(i.kept().picture()) && (x.kept().extension().equals(i.kept().extension()) || x.type().equalsIgnoreCase(i.type())) && Arrays.equals(iconOf(h, x), icon) && starts(h, x)));
+    return icon.length > 0 && holder.apply(i.kept().extension()).filter(h -> familyIn(h).isPresent()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> serves(h, x, i, icon)));
+  }
+  private static boolean serves(Path bundle, Item x, Item i, byte[] icon){
+    var same= x.kept().program().equals(i.kept().program()) && x.kept().picture().equals(i.kept().picture()) && (x.kept().extension().equals(i.kept().extension()) || x.type().equalsIgnoreCase(i.type()));
+    return same && Arrays.equals(iconOf(bundle, x), icon) && starts(bundle, x);
   }
   private static boolean starts(Path bundle, Item i){
     var g= familyOf(bundle);
@@ -140,10 +144,9 @@ final class MacAssociations implements Desk{
     var touched= touched(f, gone, everything);
     var saving= everything && Files.exists(previous(f));
     if (!handlersShaped(storedHandlers())){ return new Obstacles(touched.isEmpty() && !saving ? List.of() : List.of(preferences()), List.of()); }
-    Predicate<String> released= t -> everything || releasedType(f, gone, Util.lower(t));
     var all= handlersCopy();
     var saved= handlers(read(previous(f)));
-    var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i)) || LongStream.range(0, count(saved)).anyMatch(i -> type(saved, i).filter(released).isPresent()) || saving;
+    var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i)) || LongStream.range(0, count(saved)).anyMatch(i -> type(saved, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent()) || saving;
     if (touched.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
     var res= new Obstacles(notWritable(f), blocked(f, gone));
     if (res.none()){ released(f, touched, gone, everything); }
@@ -168,7 +171,7 @@ final class MacAssociations implements Desk{
   }
   private void released(FamilyId f, List<Path> touched, Predicate<String> gone, boolean everything){
     var saved= handlers(read(previous(f)));
-    var savedTypes= LongStream.range(0, count(saved)).boxed().flatMap(i -> type(saved, i).stream()).filter(t -> everything || releasedType(f, gone, Util.lower(t)));
+    var savedTypes= LongStream.range(0, count(saved)).boxed().flatMap(i -> type(saved, i).stream()).filter(t -> releasedType(f, gone, Util.lower(t)));
     var leaving= lines(touched).stream().filter(m -> gone.test(low(m))).map(m -> m.group(2));
     var types= Stream.concat(leaving, savedTypes).map(Util::lower).collect(Collectors.toUnmodifiableSet());
     var roles= touched.stream().map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
