@@ -487,7 +487,7 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertEquals(refreshes, rig.started.size());
     assertFalse(Files.exists(launcher));
   }
-  @Test void filesOfTheFamilyIdThatNameNoReleasedExtensionStay(){
+  @Test void filesOfTheFamilyIdThatNameNoReleasedExtensionStayAndAnIconLeavesWithTheExtensionInItsName(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
@@ -497,13 +497,33 @@ X-FileAssociations-Picture-fassoctwo=%s
     assertTrue(Files.exists(orphan));
     Util.ofV(() -> Files.delete(pack()));
     Util.ofV(() -> Files.delete(home("applications/"+entry(o1.program()))));
+    var launcher= home("fileassociations/"+entry(o1.program()).replace(".desktop", ""));
     var before= rig.snapshot();
     var refreshes= rig.started.size();
-    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    rig.fa(true).releaseExtensions(familyId, List.of(new Extension("zzz")));
     assertEquals(before, rig.snapshot());
     assertEquals(refreshes, rig.started.size());
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertEquals(List.of(), Util.tree(home("icons")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest_fassoctwo_")).toList());
+    assertTrue(Files.exists(orphan));
+    assertTrue(Files.exists(launcher));
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Files.exists(orphan));
+  }
+  @Test void aReleaseOfTheOnlyExtensionKeepsTheDataOfTheFamilyIdThatNamesNoExtension(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.write(pack(), read(pack()).replace("</mime-info>", "  <mime-type type=\"text/x-other\"><glob pattern=\"*.other\"/></mime-type>\n</mime-info>"));
+    var hand= home("applications/fassoctest_0123456789abcdef.desktop");
+    Util.write(hand, "[Desktop Entry]\nType=Application\nName=x\nExec=x %f\nMimeType=text/plain;\n");
+    var orphan= home("fileassociations/fassoctest_fedcba9876543210");
+    Util.write(orphan, "x");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    Err.strCmp("[###]text/x-other[###]", read(pack()));
+    assertFalse(read(pack()).contains("fassocone"));
+    assertTrue(Files.exists(hand));
+    assertTrue(Files.exists(orphan));
+    assertFalse(Files.exists(home("fileassociations/"+entry(o.program()).replace(".desktop", ""))));
   }
   @Test void anEntryWhoseTypesStayKeepsItsBytesWhenAnotherEntryLeaves(){
     var o1= rig.objective(one, "editor", 1);
@@ -632,7 +652,8 @@ X-FileAssociations-Picture-fassoctwo=%s
       assertEquals(List.of(), rig.stored(familyId));
       if (release){ rig.fa(true).releaseExtensions(familyId, List.of(one)); }
       else{ rig.fa(true).eradicateAll(familyId); }
-      assertEquals(before, rig.snapshot(), release ? "releaseExtensions" : "eradicateAll");
+      var after= rig.snapshot().lines().filter(l -> !release || !l.startsWith("home/fileassociations")).toList();
+      assertEquals(before.lines().toList(), after, release ? "releaseExtensions: all but a launcher whose entry is gone, which only eradicateAll removes" : "eradicateAll");
     }
   }
   @Test void aReleaseWithNoReadableProgramRemovesOnlyWhatTheFamilyIdStoresForTheExtensionsOfTheCallWithTwoPrograms(){ releasedWithNoReadableProgram("viewer"); }
