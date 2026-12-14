@@ -189,6 +189,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static final Pattern weightAttribute= Pattern.compile(" weight=\"(100|[1-9]?[0-9])\"");
   private static final Pattern programLine= Pattern.compile(Pattern.quote(programKey)+"((?:[0-9a-f]{2})+)");
   private static final Pattern pictureLine= Pattern.compile(Pattern.quote(pictureKey)+"([^=]+)=((?:[0-9a-f]{2})+)");
+  private static final Pattern pictureName= Pattern.compile(Pattern.quote(pictureKey)+"([^=]+)=");
   private static final Pattern familyFile= Pattern.compile("([a-z]+)[.]xml");
   record Glob(int weight, String type, String pattern, boolean suffix){
     static Glob of(int weight, String type, String desk){
@@ -294,10 +295,9 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     return Stream.of(packages, entries, icons).flatMap(s -> s).toList();
   }
   private static boolean releases(FamilyId f, Path file, Predicate<String> gone){
-    var names= Stream.concat(iconOf(f, file.getFileName().toString()).stream(), Util.lines(file).stream().flatMap(l -> named(f, l))).toList();
-    return names.stream().anyMatch(gone);
+    return Stream.concat(iconOf(f, file.getFileName().toString()).stream(), Util.lines(file).stream().flatMap(l -> named(f, l))).anyMatch(gone);
   }
-  private static Optional<String> iconOf(FamilyId f, String name){ return Optional.of(name).filter(n -> n.matches(Pattern.quote(f.name())+"_.+_[0-9a-f]{16}[.]png")).map(n -> Util.lower(n.substring(f.name().length() + 1, n.lastIndexOf('_')))); }
+  private static Optional<String> iconOf(FamilyId f, String name){ return Optional.of(name).filter(n -> n.matches(f.name()+"_.+_[0-9a-f]{16}[.]png")).map(n -> Util.lower(n.substring(f.name().length() + 1, n.lastIndexOf('_')))); }
   private static Plan commitPlan(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
     var current= declared(f);
@@ -312,14 +312,13 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       for (var n : Stream.concat(Stream.of(iconName), earlier).toList()){ sizes.forEach(s -> iconFiles.put(iconFile(s, n), pngs.get(sizes.indexOf(s)))); }
       next.add(new Item(Kept.of(o), typeOf(f, o.extension().name()), iconName, mimeType(f, o.extension().name(), iconName, globs)));
     }
-    var leaving= departing(f, next);
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension().name()), o -> entryName(f, o.program())));
-    var edits= rewritten(c -> chosenLine(c, leaving, entries));
+    var edits= rewritten(c -> chosenLine(c, entries));
     var blocked= exts.stream().filter(e -> globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(e))).toList();
     return plan(f, next, iconFiles, edits, blocked);
   }
-  private static Optional<String> chosenLine(Choice c, Set<String> leaving, Map<String,String> entries){
-    var stays= !leaving.contains(c.key()) && (!entries.containsKey(c.key()) || keeps(c, c.key(), entries.get(c.key())));
+  private static Optional<String> chosenLine(Choice c, Map<String,String> entries){
+    var stays= !entries.containsKey(c.key()) || keeps(c, c.key(), entries.get(c.key()));
     return Optional.of(c.line()).filter(_ -> stays);
   }
   private static Plan releasePlan(FamilyId f, Predicate<String> gone){
@@ -343,19 +342,20 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static Set<String> chosenEntries(FamilyId f){ return choices().stream().flatMap(c -> c.values().stream()).filter(n -> entryOf(f, n)).collect(Collectors.toUnmodifiableSet()); }
   private static Map<Path,byte[]> strays(FamilyId f, Predicate<String> gone){
     var res= new LinkedHashMap<Path,byte[]>();
-    var stays= Stream.concat(Stream.of(packageFile(f)), entryFiles(f).stream()).flatMap(p -> Util.lines(p).stream()).flatMap(l -> named(f, l)).filter(gone.negate()).distinct().toList();
-    if (stays.isEmpty()){ return res; }
+    var names= Stream.concat(Stream.of(packageFile(f)), entryFiles(f).stream()).flatMap(p -> Util.lines(p).stream()).flatMap(l -> named(f, l)).distinct().toList();
+    var kept= names.stream().noneMatch(gone) ? filesOf(f).stream() : filesOf(f).stream().filter(p -> iconOf(f, p.getFileName().toString()).filter(gone.negate()).isPresent());
+    kept.forEach(p -> res.put(p, Util.content(p)));
+    if (names.stream().noneMatch(gone) || names.stream().allMatch(gone)){ return res; }
     res.put(packageFile(f), latin(packaged.matcher(new String(Util.content(packageFile(f)), StandardCharsets.ISO_8859_1)).replaceAll(r -> released(f, r.group(), gone) ? "" : Matcher.quoteReplacement(r.group()))));
     for (var e : entryFiles(f)){
       var lines= Util.lines(e);
-      var names= lines.stream().flatMap(l -> named(f, l)).toList();
-      if (!names.isEmpty() && names.stream().allMatch(gone)){ continue; }
-      var text= lines.stream().filter(l -> l.startsWith("MimeType=") || named(f, l).noneMatch(gone)).map(l -> l.startsWith("MimeType=") ? "MimeType="+Util.join(split(l.substring("MimeType=".length())).filter(t -> named(f, t).noneMatch(gone)).map(t -> t+";"), "", "") : l).toList();
+      var mine= lines.stream().flatMap(l -> named(f, l)).toList();
+      if (!mine.isEmpty() && mine.stream().allMatch(gone)){ continue; }
+      var text= lines.stream().filter(l -> l.startsWith("MimeType=") || named(f, l).noneMatch(gone)).map(l -> l.startsWith("MimeType=") && named(f, l).anyMatch(gone) ? "MimeType="+Util.join(split(l.substring("MimeType=".length())).filter(t -> named(f, t).noneMatch(gone)).map(t -> t+";"), "", "") : l).toList();
       res.put(e, text.equals(lines) ? Util.content(e) : latin(Util.join(text, "\n", "\n")));
       var l= own().resolve(e.getFileName().toString().replace(".desktop", ""));
-      res.put(l, Util.content(l));
+      if (Files.exists(l)){ res.put(l, Util.content(l)); }
     }
-    filesOf(f).stream().filter(p -> stays.stream().anyMatch(x -> p.getFileName().toString().startsWith(f.name()+"_"+x+"_"))).forEach(p -> res.put(p, Util.content(p)));
     return res;
   }
   private static boolean released(FamilyId f, String element, Predicate<String> gone){
@@ -367,20 +367,17 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     if (!system.test(c.key())){ return Optional.of(c.line()); }
     return c.without(c.names() ? named : deleted);
   }
-  private static Set<String> departing(FamilyId f, List<Item> items){
-    var remaining= items.stream().map(Item::key).collect(Collectors.toUnmodifiableSet());
-    return declared(f).stream().map(Item::key).filter(t -> !remaining.contains(t)).collect(Collectors.toUnmodifiableSet());
-  }
   public List<FamilyId> families(){
     var names= Util.entries(data("mime/packages")).stream().map(p -> familyFile.matcher(p.getFileName().toString()));
     return names.filter(Matcher::matches).map(m -> new FamilyId(m.group(1))).distinct().toList();
   }
   private static Plan plan(FamilyId f, List<Item> items, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<String> blocked){
-    var wanted= new LinkedHashMap<Path,byte[]>(files(f, items));
+    var made= files(f, items);
+    var wanted= new LinkedHashMap<Path,byte[]>(made);
     wanted.putAll(icons);
     var keep= items.stream().flatMap(i -> sizes.stream().map(s -> iconFile(s, i.iconName()))).collect(Collectors.toUnmodifiableSet());
     var write= new LinkedHashMap<Path,byte[]>(edits);
-    wanted.entrySet().stream().filter(e -> !Arrays.equals(Util.content(e.getKey()), e.getValue()) || e.getKey().getParent().equals(own()) && !Files.isExecutable(e.getKey())).forEach(e -> write.put(e.getKey(), e.getValue()));
+    wanted.entrySet().stream().filter(e -> !Arrays.equals(Util.content(e.getKey()), e.getValue()) || made.containsKey(e.getKey()) && e.getKey().getParent().equals(own()) && !Files.isExecutable(e.getKey())).forEach(e -> write.put(e.getKey(), e.getValue()));
     var delete= filesOf(f).stream().filter(p -> !wanted.containsKey(p) && !keep.contains(p)).toList();
     return new Plan(write, delete, blocked);
   }
@@ -458,7 +455,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   private static Stream<String> named(FamilyId f, String line){
     var types= Pattern.compile("(?i)"+Pattern.quote(typesOf(f))+"([^;\"'\\s=]+)").matcher(line).results().map(r -> r.group(1));
-    var pictures= pictureLine.matcher(line).results().map(r -> r.group(1));
+    var pictures= pictureName.matcher(line).results().map(r -> r.group(1));
     return Stream.concat(types, pictures).map(Util::lower);
   }
   private static byte[] latin(String text){ return text.getBytes(StandardCharsets.ISO_8859_1); }
@@ -468,7 +465,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   private static boolean entryOf(FamilyId f, String name){ return name.matches(f.name()+"_[0-9a-f]{16}[.]desktop"); }
   private static List<Path> filesOf(FamilyId f){
-    var icons= sizes.stream().flatMap(s -> listed(iconFile(s, "x").getParent(), ".png").stream()).filter(p -> p.getFileName().toString().matches(Pattern.quote(f.name())+"_.+_[0-9a-f]{16}[.]png"));
+    var icons= sizes.stream().flatMap(s -> listed(iconFile(s, "x").getParent(), ".png").stream()).filter(p -> iconOf(f, p.getFileName().toString()).isPresent());
     var launchers= listed(own(), "").stream().filter(p -> p.getFileName().toString().matches(f.name()+"_[0-9a-f]{16}"));
     return Stream.of(Stream.of(packageFile(f)).filter(Files::exists), entryFiles(f).stream(), icons, launchers).flatMap(s -> s).toList();
   }

@@ -471,6 +471,60 @@ X-FileAssociations-Picture-fassoctwo=%s
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.stored(familyId));
   }
+  @Test void aReleaseOfAnotherExtensionMakesNoLauncher(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    var launcher= home("fileassociations/"+entry(o1.program()).replace(".desktop", ""));
+    assertTrue(launcher.toFile().setExecutable(false));
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertFalse(Files.isExecutable(launcher));
+    Util.rmTree(home("fileassociations"));
+    var before= rig.snapshot();
+    var refreshes= rig.started.size();
+    rig.fa(true).releaseExtensions(familyId, List.of(three));
+    assertEquals(before, rig.snapshot());
+    assertEquals(refreshes, rig.started.size());
+    assertFalse(Files.exists(launcher));
+  }
+  @Test void filesOfTheFamilyIdThatNameNoReleasedExtensionStay(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    var orphan= home("icons/hicolor/16x16/mimetypes/fassoctest_fassocthree_0123456789abcdef.png");
+    Util.write(orphan, Rig.png(3, 16));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertTrue(Files.exists(orphan));
+    Util.ofV(() -> Files.delete(pack()));
+    Util.ofV(() -> Files.delete(home("applications/"+entry(o1.program()))));
+    var before= rig.snapshot();
+    var refreshes= rig.started.size();
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertEquals(before, rig.snapshot());
+    assertEquals(refreshes, rig.started.size());
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Files.exists(orphan));
+  }
+  @Test void anEntryWhoseTypesStayKeepsItsBytesWhenAnotherEntryLeaves(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    var e= home("applications/"+entry(o1.program()));
+    Util.write(e, read(e).replace("application/x-fassoctest.fassocone;", "application/x-fassoctest.fassocone"));
+    var bytes= Util.content(e);
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertArrayEquals(bytes, Util.content(e));
+  }
+  @Test void aPictureLineWhoseValueIsNotHexLeavesWithItsExtension(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    var e= home("applications/"+entry(o1.program()));
+    Util.write(e, read(e).replaceFirst("X-FileAssociations-Picture-fassoctwo=.*", "X-FileAssociations-Picture-fassoctwo=zz"));
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertFalse(read(e).contains("fassoctwo"));
+    assertEquals(List.of(o1), rig.stored(familyId));
+  }
   @Test void aPatternThatIsNoRegularExpressionMatchesNothing(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-bad:*.[a\n50:text/x-worse:*.x[z-a]\n50:text/x-fassocone:*.fassocone\n");
     var o= rig.objective(one, "editor", 1);
