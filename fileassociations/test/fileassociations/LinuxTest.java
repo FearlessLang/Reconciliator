@@ -1377,9 +1377,19 @@ X-FileAssociations-Picture-fassoctwo=%s
     Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n");
     assertEquals(List.of("fassocone", "fassocthree", "fassoctwo"), rig.given(familyId).stream().map(IconAssociation::extension).toList());
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var repainted= rig.objective(one, "editor", 9);
+    rig.fa(true).setExtensions(familyId, List.of(repainted), List.of());
+    assertEquals(List.of(rig.iconAssociation(familyId, repainted)), rig.given(familyId).stream().filter(a -> a.extension().equals("fassocone")).toList());
     Util.write(list, "");
     Util.ofV(() -> Files.delete(home("applications/aaa.desktop")));
     Util.ofV(() -> Files.delete(home("applications/zzz.desktop")));
+  }
+  @Test void anEntryOfAnotherNameWhoseFileNameIsNotUtf8IsWrittenInTheIndexByteForByte(){
+    var hand= rig.raw("home/applications/caf%E9.desktop");
+    Util.write(hand, "[Desktop Entry]\nType=Application\nName=c\nExec=c %f\nMimeType=text/x-cafe;\n");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertTrue(new String(Util.content(home("applications/mimeinfo.cache")), java.nio.charset.StandardCharsets.ISO_8859_1).contains("text/x-cafe=caf\u00e9.desktop;"));
+    Util.ofV(() -> Files.delete(hand));
   }
   @Test void anEntryOfAnotherNameWithBlanksAroundTheEqualSignOfItsTypesStaysInTheIndex(){
     Util.write(home("applications/hand.desktop"), "[Desktop Entry]\nType=Application\nName=h\nExec=h %f\nMimeType = text/x-hand;\n");
