@@ -83,7 +83,7 @@ public record FileAssociations(
   private static List<Objective> under(FamilyId familyId, Predicate<String> gone){
     return desk.stored(familyId).stream().filter(k -> gone.test(k.extension())).flatMap(k -> Extension.read(k.extension()).map(e -> new Objective(e, k.program(), k.picture())).stream()).sorted(Comparator.comparing(Objective::extension)).toList();
   }
-  public List<IconAssociation> associations(){ return locked(() -> desk.families().stream().flatMap(FileAssociations::iconAssociations).toList()); }
+  public List<IconAssociation> associations(){ return locked(() -> desk.families().stream().sorted(Comparator.comparing(FamilyId::name)).flatMap(FileAssociations::iconAssociations).toList()); }
   private static Stream<IconAssociation> iconAssociations(FamilyId f){
     return desk.inEffect(f).stream().sorted(Comparator.comparing(Kept::extension)).map(k -> new IconAssociation(f, k.extension(), k.program(), new AbstractIcon(desk.icon(f, k))));
   }

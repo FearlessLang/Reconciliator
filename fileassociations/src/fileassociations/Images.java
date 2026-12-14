@@ -31,7 +31,8 @@ final class Images{
     return Optional.empty();
   }
   static Optional<List<byte[]>> pngs(FileAssociations fa, Path picture, List<Integer> sizes){
-    if (!isSvg(picture)){ return square(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
+    if (wrong(picture).isPresent()){ return Optional.empty(); }
+    if (!isSvg(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
     var res= sizes.stream().map(s -> fa.svgToPng().apply(picture, s)).toList();
     return Optional.of(res).filter(r -> r.stream().allMatch(Optional::isPresent)).map(r -> r.stream().map(Optional::orElseThrow).toList());
   }
@@ -64,7 +65,6 @@ final class Images{
     var body= out.toByteArray();
     return Optional.of(ByteBuffer.allocate(8 + body.length).put("icns".getBytes(StandardCharsets.US_ASCII)).putInt(8 + body.length).put(body).array());
   }
-  private static Optional<BufferedImage> square(Path picture){ return Optional.of(picture).filter(p -> Util.lower(p.getFileName().toString()).endsWith(".png")).flatMap(Images::read).filter(i -> i.getWidth() == i.getHeight()); }
   private static boolean isSvg(Path picture){ return Util.lower(picture.getFileName().toString()).endsWith(".svg"); }
   private static Optional<BufferedImage> read(Path picture){
     try (var in= Files.newInputStream(picture)){ return Optional.ofNullable(ImageIO.read(in)); }
