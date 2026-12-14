@@ -43,13 +43,16 @@ final class MacAssociations implements Desk{
   private static boolean holds(FamilyId f, Map.Entry<Path,Item> held){
     var i= held.getValue();
     var icon= iconOf(held.getKey(), i);
-    var launcher= held.getKey().resolve("Contents/MacOS").resolve(f.name());
-    var launches= Arrays.equals(Util.content(launcher), Util.launcher(i.kept().program(), FileAssociations.openedByDesk)) && Files.isExecutable(launcher);
-    var file= held.getKey().resolve("Contents/Info.plist");
+    return icon.length > 0 && holder.apply(i.kept().extension()).filter(h -> familyIn(h).isPresent()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> x.kept().equals(i.kept()) && Arrays.equals(iconOf(h, x), icon) && starts(h, x)));
+  }
+  private static boolean starts(Path bundle, Item i){
+    var g= familyOf(bundle);
+    var launcher= bundle.resolve("Contents/MacOS").resolve(g.name());
+    var file= bundle.resolve("Contents/Info.plist");
     var text= new String(Util.content(file), StandardCharsets.UTF_8);
-    var owned= exports(f, i.type(), i.kept().extension());
-    var plist= !parsed(file).equals(MemorySegment.NULL) && text.contains("<key>CFBundleExecutable</key><string>"+f.name()+"</string>") && text.contains(document(i.iconName(), i.type(), owned ? "Owner" : "Alternate")) && (!owned || text.contains(exported(i.type(), i.kept().extension(), i.iconName())));
-    return icon.length > 0 && launches && plist && holder.apply(i.kept().extension()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> x.kept().equals(i.kept()) && Arrays.equals(iconOf(h, x), icon)));
+    var owned= exports(g, i.type(), i.kept().extension());
+    var plist= !parsed(file).equals(MemorySegment.NULL) && text.contains("<key>CFBundleExecutable</key><string>"+g.name()+"</string>") && text.contains(document(i.iconName(), i.type(), owned ? "Owner" : "Alternate")) && (!owned || text.contains(exported(i.type(), i.kept().extension(), i.iconName())));
+    return plist && Arrays.equals(Util.content(launcher), Util.launcher(i.kept().program(), FileAssociations.openedByDesk)) && Files.isExecutable(launcher);
   }
   private static byte[] iconOf(Path bundle, Item i){ return Util.content(bundle.resolve("Contents/Resources").resolve(i.iconName())); }
   public byte[] icon(FamilyId f, Kept k){
