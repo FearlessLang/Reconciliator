@@ -16,7 +16,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 import javax.swing.JOptionPane;
 
@@ -27,7 +26,12 @@ import fileassociations.Objective;
 
 public final class Main{
   static final FamilyId familyId= FileAssociations.familyId("csvexample");
-  @SuppressWarnings("serial") static final class CanNotOpen extends RuntimeException{ CanNotOpen(String text){ super(text); } }
+  @SuppressWarnings("serial") static final class CanNotOpen extends RuntimeException{ CanNotOpen(Record error){ super(error.toString()); } }
+  record Refused(String familyId, List<Objective> objectives){}
+  record NotAble(String familyId, List<Objective> objectives, List<Path> notWritable, List<String> blocked){}
+  record ReservedExtension(String familyId, Objective objective){}
+  record NoProgram(String familyId, Objective objective){}
+  record NoPicture(String familyId, Objective objective, String wrong){}
   private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
   private static final Path before= fonts.resolve("csv_example.before");
   static{
@@ -64,23 +68,14 @@ public final class Main{
   }
   static FileAssociations fileAssociations(){
     return new FileAssociations(
-      (_, objectives) -> new CanNotOpen("CSV Example does not open "+described(objectives)+": the permission was refused."),
-      (_, objectives, notWritable, blocked) -> new CanNotOpen(notAble(objectives, notWritable, blocked)),
-      (_, o) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": the extension "+o.extension().name()+" is reserved."),
-      (_, o) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": there is no program at "+o.program()),
-      (_, o, wrong) -> new CanNotOpen("CSV Example can not open "+described(List.of(o))+": the picture "+o.picture()+" "+wrong+"."),
+      (f, objectives) -> new CanNotOpen(new Refused(f.name(), objectives)),
+      (f, objectives, notWritable, blocked) -> new CanNotOpen(new NotAble(f.name(), objectives, notWritable, blocked)),
+      (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
+      (f, o) -> new CanNotOpen(new NoProgram(f.name(), o)),
+      (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
       Icons::svgToPng, Main::allowed);
   }
-  private static String notAble(List<Objective> objectives, List<Path> notWritable, List<String> blocked){
-    var places= notWritable.stream().map(p -> "\n"+p+" can not be written.").collect(Collectors.joining());
-    var settings= blocked.stream().map(e -> "\nThe desk does not let CSV Example change the setting for the files ending with ."+e+".").collect(Collectors.joining());
-    return "The desk does not let CSV Example open "+described(objectives)+"."+places+settings;
-  }
-  private static String described(List<Objective> objectives){ return objectives.stream().map(o -> "the files ending with ."+o.extension().name()).collect(Collectors.joining(" and ")); }
-  static boolean allowed(List<Objective> objectives){
-    var question= "Do you allow CSV Example to open "+described(objectives)+" when you double click them, and to show them with its icon?";
-    return JOptionPane.showConfirmDialog(null, question, "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
-  }
+  static boolean allowed(List<Objective> objectives){ return JOptionPane.showConfirmDialog(null, objectives.toArray(), "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION; }
   static void register(){
     var launcher= Path.of(System.getProperty("jpackage.app-path"));
     var picture= Path.of(System.getProperty("csvexample.pictures"), "database.svg");

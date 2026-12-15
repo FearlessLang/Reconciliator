@@ -31,11 +31,11 @@ final class Editor{
   Editor(Optional<Path> file){
     this.file = file;
     var buttons= new JPanel(new FlowLayout(FlowLayout.LEFT));
-    buttons.add(button("Open", this::open));
-    buttons.add(button("Save", this::save));
-    buttons.add(button("Add row", () -> cells.addRow(new Object[cells.getColumnCount()])));
-    buttons.add(button("Add column", () -> cells.addColumn(name(cells.getColumnCount()))));
-    var unregister= button("Unregister", this::unregister);
+    buttons.add(button("open", this::open));
+    buttons.add(button("save", this::save));
+    buttons.add(button("addRow", () -> cells.addRow(new Object[cells.getColumnCount()])));
+    buttons.add(button("addColumn", () -> cells.addColumn(name(cells.getColumnCount()))));
+    var unregister= button("eradicateAll", this::unregister);
     unregister.setMnemonic('U');
     buttons.add(unregister);
     frame.add(buttons, BorderLayout.NORTH);
