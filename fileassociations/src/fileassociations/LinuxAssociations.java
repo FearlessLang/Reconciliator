@@ -321,7 +321,8 @@ flock 9; latest && rm "$queue"; flock -u 9
     return Stream.concat(packageNames(data("mime")).stream(), named).distinct().toList();
   }
   private static List<String> packageNames(Path mime){ return listed(mime.resolve("packages"), ".xml").stream().map(p -> p.getFileName().toString()).map(n -> n.substring(0, n.length() - ".xml".length())).toList(); }
-  private static ByteBuffer iconBytes(String name){ return ByteBuffer.wrap(Util.joined(sizes.stream().map(s -> dataRoots().stream().map(r -> r.resolve("icons/hicolor/"+s+"x"+s+"/mimetypes").resolve(name+".png")).filter(Files::isRegularFile).findFirst().map(Util::content).orElse(new byte[0])).toList())); }
+  private static ByteBuffer iconBytes(String name){ return ByteBuffer.wrap(Util.joined(sizes.stream().map(s -> iconContent(s, name)).toList())); }
+  private static byte[] iconContent(int size, String name){ return dataRoots().stream().map(r -> r.resolve("icons/hicolor/"+size+"x"+size+"/mimetypes").resolve(name+".png")).filter(Files::isRegularFile).findFirst().map(Util::content).orElse(new byte[0]); }
   private static String iconName(String type){
     var named= mimeDirs().stream().flatMap(d -> Util.lines(d.resolve("icons")).stream()).filter(l -> Util.lower(l).startsWith(type+":")).map(l -> l.substring(type.length() + 1));
     return named.findFirst().orElse(type.replace('/', '-'));
@@ -444,8 +445,8 @@ flock 9; latest && rm "$queue"; flock -u 9
       var g= a.familyId();
       var e= a.extension();
       var old= a.icon().toString();
-      var iconName= g.name()+"_"+e+"_"+Util.hash(Util.content(iconFile(sizes.getLast(), old)));
-      sizes.stream().filter(s -> Util.content(iconFile(s, old)).length > 0).forEach(s -> res.put(iconFile(s, iconName), Util.content(iconFile(s, old))));
+      var iconName= g.name()+"_"+e+"_"+Util.hash(iconContent(sizes.getLast(), old));
+      sizes.stream().filter(s -> iconContent(s, old).length > 0).forEach(s -> res.put(iconFile(s, iconName), iconContent(s, old)));
       var file= packageFile(g);
       var text= new String(res.containsKey(file) ? res.get(file) : Util.content(file), StandardCharsets.ISO_8859_1);
       var kept= packaged.matcher(text.contains("</mime-info>") ? text : header+"</mime-info>\n").replaceAll(r -> declares(r.group()).map(Util::lower).anyMatch(typeOf(g, e)::equals) ? "" : Matcher.quoteReplacement(r.group()));

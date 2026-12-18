@@ -1598,6 +1598,8 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(List.of("otherprogram.desktop fassocone otherprogram.desktop", "fassoctest fassoctwo fassoctest"), owners());
     assertEquals(Rig.kept(o2), rig.stored(familyId));
     assertEquals(Optional.of(other), rig.opener(one));
+    var icon= "otherprogram.desktop_fassocone_"+Util.hash(Rig.png(1, 256));
+    LinuxAssociations.sizes.forEach(s -> assertArrayEquals(Rig.png(1, s), Util.content(home("icons/hicolor/"+s+"x"+s+"/mimetypes/"+icon+".png"))));
     Util.write(rig.root.resolve("config/mimeapps.list"), "");
   }
   @Test void setExtensionsMovesTheTypeOfTheFamilyIdThatAnEntryOfAnotherNameUsesUnderThatNameAndReleaseExtensionsGivesTheExtensionBack(){
@@ -1612,6 +1614,17 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(List.of("otherprogram.desktop fassocone otherprogram.desktop"), owners());
     assertEquals(Optional.of(other), rig.opener(one));
     Util.write(rig.root.resolve("config/mimeapps.list"), "");
+  }
+  @Test void eradicateAllKeepsThePictureOfTheIconOfAMovedTypeFromAFolderOfDataOfTheSystem(){
+    declared(home("mime/packages/person.xml"), "text/x-person", two);
+    LinuxAssociations.sizes.forEach(s -> Util.write(rig.root.resolve("sys/icons/hicolor/"+s+"x"+s+"/mimetypes/text-x-person.png"), Rig.png(3, s)));
+    var program= FileAssociations.path(rig.program("otherprogram"));
+    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+program.javaPath()+"\" %f\nMimeType=text/x-person;\n");
+    assertEquals(List.of("otherprogram.desktop fassoctwo person "+program, "person fassoctwo person none"), owned(a -> a.extension().equals(two.name())));
+    rig.fa(true).eradicateAll(given("person"));
+    assertEquals(List.of("otherprogram.desktop fassoctwo otherprogram.desktop "+program), owned(a -> a.extension().equals(two.name())));
+    var icon= "otherprogram.desktop_fassoctwo_"+Util.hash(Rig.png(3, 256));
+    LinuxAssociations.sizes.forEach(s -> assertArrayEquals(Rig.png(3, s), Util.content(home("icons/hicolor/"+s+"x"+s+"/mimetypes/"+icon+".png"))));
   }
   @Test void aProgramOfAnEntryOfTheDeskIsFoundOnThePath(){
     var program= rig.program("otherprogram");
