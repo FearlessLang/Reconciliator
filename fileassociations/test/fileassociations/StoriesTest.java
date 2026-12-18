@@ -998,6 +998,13 @@ final class StoriesTest{
     assertEquals(List.of(), rig.stored(familyId));
     assertEquals(before, rig.snapshot());
   }
+  @Test void aDeletedProgramStaysInTheResultOfAssociations(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.ofV(() -> Files.delete(o.program().javaPath()));
+    assertEquals(List.of(Kept.of(o)), rig.given(familyId));
+    assertEquals(List.of("fassoctest fassocone fassoctest"), owners());
+  }
   @Test void aProgramThatWinsTheExtensionThenEradicateAllAndItsUninstallLeaveNoStartOfTheProgram(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
