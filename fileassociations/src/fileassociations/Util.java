@@ -9,6 +9,7 @@ import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.SymbolLookup;
 import java.net.URI;
+import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -109,9 +110,14 @@ final class Util{
   static void write(Path file, byte[] content){
     var target= Files.exists(file) ? of(file::toRealPath) : file;
     ofV(() -> Files.createDirectories(target.getParent()));
+    if (Files.exists(target) && isWindows()){
+      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
+      catch (IOException e){ throw new UncheckedIOException(e); }
+      return;
+    }
     var next= of(() -> Files.createTempFile(target.getParent(), target.getFileName().toString(), ".fileassociations"));
     ofV(() -> Files.write(next, content));
-    if (Files.exists(target) && !isWindows()){ ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target))); }
+    if (Files.exists(target)){ ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target))); }
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
     try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
     catch (IOException e){ throw new UncheckedIOException(e); }

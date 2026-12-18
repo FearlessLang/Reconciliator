@@ -23,6 +23,6 @@ final class HeadlessTest{
     var p= Util.of(new ProcessBuilder(java, "-ea", "-Djava.awt.headless=true", "-cp", System.getProperty("java.class.path"), HeadlessTest.class.getName(), System.getProperty("java.io.tmpdir")).redirectErrorStream(true)::start);
     var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
     assertEquals(0, p.onExit().join().exitValue());
-    assertEquals("NoScreen\nNoScreen\nNoScreen\nNoScreen\n", out);
+    assertEquals(List.of("NoScreen", "NoScreen", "NoScreen", "NoScreen"), out.lines().toList());
   }
 }

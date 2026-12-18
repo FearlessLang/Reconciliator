@@ -34,7 +34,7 @@ final class Images{
     return fa.svg().apply(picture).map(svg -> sizes.stream().map(s -> svg.png().apply(s)).toList());
   }
   static Optional<byte[]> ico(FileAssociations fa, Path picture){
-    var sizes= List.of(16, 20, 24, 32, 40, 48, 64, 256);
+    var sizes= List.of(16, 20, 24, 28, 32, 36, 40, 48, 56, 60, 64, 72, 80, 84, 96, 108, 112, 120, 144, 168, 256);
     var pngs= pngs(fa, picture, sizes);
     if (pngs.isEmpty()){ return Optional.empty(); }
     var header= ByteBuffer.allocate(6 + 16*sizes.size()).order(ByteOrder.LITTLE_ENDIAN).putShort((short)0).putShort((short)1).putShort((short)sizes.size());

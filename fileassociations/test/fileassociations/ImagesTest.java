@@ -47,16 +47,16 @@ final class ImagesTest{
   }
   @Test void anIcoHoldsOnePngForEachSizeOfWindows(){
     var b= ByteBuffer.wrap(Images.ico(rig.fa(true), rig.picture(0x123456)).orElseThrow()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-    assertEquals(List.of(0, 1, 8), List.of((int)b.getShort(0), (int)b.getShort(2), (int)b.getShort(4)));
+    assertEquals(List.of(0, 1, 21), List.of((int)b.getShort(0), (int)b.getShort(2), (int)b.getShort(4)));
     var sizes= new ArrayList<Integer>();
-    for (var i= 0; i < 8; i += 1){
+    for (var i= 0; i < 21; i += 1){
       var e= 6 + 16*i;
       sizes.add(Byte.toUnsignedInt(b.get(e)));
       var png= new byte[b.getInt(e + 8)];
       b.get(b.getInt(e + 12), png);
       assertEquals(sizes.getLast() == 0 ? 256 : sizes.getLast(), Util.of(() -> javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png))).getWidth());
     }
-    assertEquals(List.of(16, 20, 24, 32, 40, 48, 64, 0), sizes);
+    assertEquals(List.of(16, 20, 24, 28, 32, 36, 40, 48, 56, 60, 64, 72, 80, 84, 96, 108, 112, 120, 144, 168, 0), sizes);
   }
   @Test void anIcnsHoldsOnePngForEachTypeOfIcon(){
     var b= ByteBuffer.wrap(Images.icns(rig.fa(true), rig.picture(0x123456)).orElseThrow());

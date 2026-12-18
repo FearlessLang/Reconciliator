@@ -58,6 +58,8 @@ final class Rig implements AutoCloseable{
   private final Consumer<List<String>> start= LinuxAssociations.start;
   private final Consumer<List<String>> run= LinuxAssociations.run;
   private final Runnable notifyShell= WindowsAssociations.notifyShell;
+  private final String machineClasses= WindowsAssociations.machineClasses;
+  static final String machine= hkcu+"fassocmachine\\Classes\\";
   private final String userHome= System.getProperty("user.home");
   private final Function<String,Optional<SystemType>> macSystemTypes= MacAssociations.systemTypes;
   private final Function<String,List<String>> macTags= MacAssociations.tags;
@@ -67,7 +69,7 @@ final class Rig implements AutoCloseable{
   private final String launchServices= MacAssociations.launchServices;
   Rig(Path root){
     this.root = Util.of(root::toRealPath);
-    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = () -> shellNotified.add("SHChangeNotify"); return; }
+    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = () -> shellNotified.add("SHChangeNotify"); WindowsAssociations.machineClasses = machine; return; }
     if (Rig.isMac()){
       System.setProperty("user.home", path("home"));
       Util.ofV(() -> Files.createDirectories(root.resolve("home/Library/Application Support")));
@@ -98,7 +100,7 @@ final class Rig implements AutoCloseable{
     finally{ restore(); }
   }
   private void restore(){
-    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; return; }
+    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; WindowsAssociations.machineClasses = machineClasses; return; }
     if (Rig.isMac()){
       System.setProperty("user.home", userHome);
       MacAssociations.systemTypes = macSystemTypes;
@@ -188,6 +190,39 @@ final class Rig implements AutoCloseable{
     }
     finally{ p.toFile().setWritable(true); }
   }
+  static void withUnreadable(Path p, Runnable body){
+    if (Util.isWindows()){ Util.req(List.of("icacls", p.toString(), "/deny", "*S-1-1-0:(R)")); }
+    else{ assertTrue(p.toFile().setReadable(false)); }
+    try{
+      assertFalse(Files.isReadable(p));
+      body.run();
+    }
+    finally{
+      if (Util.isWindows()){ Util.req(List.of("icacls", p.toString(), "/remove:d", "*S-1-1-0")); }
+      else{ p.toFile().setReadable(true); }
+    }
+  }
+  static void withDeniedDelete(String key, Runnable body){
+    deniedDelete(key);
+    try{ body.run(); }
+    finally{ allowedDelete(key); }
+  }
+  static boolean deniedDelete(String key){ return acl(key, "AddAccessRule"); }
+  static boolean allowedDelete(String key){ return acl(key, "RemoveAccessRule"); }
+  private static boolean acl(String key, String change){
+    var script= "$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('"+key.substring("HKEY_CURRENT_USER\\".length())+"', 'ReadWriteSubTree', 'ReadPermissions,ChangePermissions'); $a=$k.GetAccessControl(); $null=$a."+change+"((New-Object Security.AccessControl.RegistryAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')),'Delete','Deny'))); $k.SetAccessControl($a)";
+    Util.req(List.of("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", java.util.Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE))));
+    return true;
+  }
+  static List<ProcessHandle> started(Path program) throws InterruptedException{
+    for (var i= 0; i < 100; i += 1){
+      var found= ProcessHandle.allProcesses().filter(p -> p.info().command().filter(c -> Path.of(c).equals(program)).isPresent()).toList();
+      if (!found.isEmpty()){ return found; }
+      Thread.sleep(100);
+    }
+    return List.of();
+  }
+  static List<ProcessHandle> openWith(java.time.Instant since){ return ProcessHandle.allProcesses().filter(p -> Util.named(p.info(), java.util.Set.of("openwith.exe")) && p.info().startInstant().filter(s -> !s.isBefore(since)).isPresent()).toList(); }
   Optional<Path> opener(Extension e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
     if (Rig.isMac()){ return holder(e.name()).flatMap(b -> b.startsWith(MacAssociations.own()) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)).map(FilePath::javaPath) : Optional.of(b)); }
@@ -220,7 +255,7 @@ final class Rig implements AutoCloseable{
   private static String windowsSnapshot(){
     var keys= extensions.stream().flatMap(e -> Stream.of(hkcu+"Classes\\."+e.name(), fileExts+"."+e.name(), hkcu+"Classes\\"+familyId.name()+"."+e.name(), hkcu+"Classes\\"+otherFamilyId.name()+"."+e.name()));
     var toastLines= reg("query", toasts, "/s").lines().filter(l -> l.contains(familyId.name()+".") || l.contains(otherFamilyId.name()+"."));
-    var icos= Util.tree(Path.of(System.getenv("LOCALAPPDATA"), "fileassociations")).stream().sorted().map(p -> p+" "+(Files.isDirectory(p) ? "" : Util.hash(Util.content(p))));
+    var icos= Stream.of(familyId, otherFamilyId).flatMap(f -> Util.tree(windowsIcons(f)).stream()).sorted().map(p -> p+" "+(Files.isDirectory(p) ? "" : Util.hash(Util.content(p))));
     return Util.join(Stream.of(keys.map(k -> k+"\n"+reg("query", k, "/s")), toastLines, icos).flatMap(x -> x), "\n", "");
   }
   private String line(Path p){
@@ -267,6 +302,7 @@ final class Rig implements AutoCloseable{
     return res;
   }
   static Path choicesFile(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences", "com.apple.LaunchServices", "com.apple.launchservices.secure.plist"); }
+  static Path windowsIcons(FamilyId f){ return Path.of(System.getenv("LOCALAPPDATA"), f.name()); }
   static Path macOwn(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", "fileassociations"); }
 
   static String domain(){ return choicesFile().toString().replaceFirst("[.]plist$", ""); }
@@ -312,10 +348,9 @@ final class Rig implements AutoCloseable{
     return "\r\n["+key+"]\r\n"+valueName+"=\""+data.replace("\\", "\\\\").replace("\"", "\\\"")+"\"\r\n";
   }
   private static void cleanWindows(){
-    var own= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations");
-    Util.entries(own).stream().filter(p -> p.getFileName().toString().matches("(fassoctest|fassocother)_.*")).forEach(p -> Util.ofV(() -> Files.delete(p)));
-    if (Files.isDirectory(own) && Util.entries(own).isEmpty()){ Util.ofV(() -> Files.delete(own)); }
+    Stream.of(familyId, otherFamilyId).map(Rig::windowsIcons).forEach(Util::rmTree);
     reg("delete", hkcu+"Classes\\.fassocfour", "/f");
+    reg("delete", hkcu+"fassocmachine", "/f");
     for (var e : extensions){
       reg("delete", hkcu+"Classes\\."+e.name(), "/f");
       reg("delete", fileExts+"."+e.name(), "/f");

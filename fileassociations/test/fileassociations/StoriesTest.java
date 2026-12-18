@@ -151,24 +151,24 @@ final class StoriesTest{
     assertEquals(List.of("[/tmp/x y.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/x y.fassocone"));
   }
   @Test void aProgramWhosePathHoldsTheSignsOfTheArgumentsOfTheDesk(){
-    if (Util.isWindows()){ fail(); }
-    var o= Rig.objective(one, rig.executable(rig.root.resolve("programs/a%1b%Lc%*d")), rig.picture(1));
+    var o= Rig.objective(one, rig.executable(rig.root.resolve(Util.isWindows() ? "programs/a%1b%Lc%2d%TEMP%e.exe" : "programs/a%1b%Lc%*d")), rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), rig.stored(familyId));
     if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/a.fassocone")); }
+    if (Util.isWindows()){ assertEquals(Optional.of(o.program().javaPath()), Rig.windowsOpener(".fassocone")); }
   }
   @Test void aProgramAndAPictureWhosePathsAreNotUnicode(){
-    if (Util.isWindows()){ fail(); }
     if (Rig.isMac()){ fail(); }
     var before= rig.snapshot();
-    var program= rig.executable(rig.raw("programs/ed%FFitor"));
-    var picture= rig.raw("pictures/p%FE.png");
+    var program= rig.executable(Util.isWindows() ? rig.root.resolve("programs/ed\uD800itor.exe") : rig.raw("programs/ed%FFitor"));
+    var picture= Util.isWindows() ? rig.root.resolve("pictures/p\uDC00.png") : rig.raw("pictures/p%FE.png");
     Util.write(picture, Rig.png(0x445566, 64));
     var o= Rig.objective(one, program, picture);
     var o2= Rig.objective(two, o.program().javaPath(), picture);
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
     assertEquals(Rig.kept(o, o2), rig.stored(familyId));
     if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, program), "/tmp/a.fassocone")); }
+    if (Util.isWindows()){ assertEquals(Optional.of(program), rig.opener(one)); }
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(Rig.kept(o2), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
@@ -203,19 +203,22 @@ final class StoriesTest{
     assertEquals(expected, rig.snapshot());
   }
   @Test void storedDataEditedByHandEndsNoCallWithAnError(){
-    if (Util.isWindows()){ fail(); }
     var before= rig.snapshot();
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
-    var stored= Rig.isMac() ? MacAssociations.own().resolve("fassoctest_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1.program().javaPath());
-    var text= Util.of(() -> Files.readString(stored)).replace(java.util.HexFormat.of().formatHex(o1.program().bytes()), java.util.HexFormat.of().formatHex(o2.program().bytes()));
-    var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
-    Util.write(stored, text+last+"\n");
+    if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", "", "\""+o2.program().javaPath()+"\" \"%1\" \"%1\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids", "fassoctest.fassoctwo", "")); }
+    else{ editedByHand(o1, o2); }
     rig.given(familyId);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
+  }
+  private void editedByHand(Objective o1, Objective o2){
+    var stored= Rig.isMac() ? MacAssociations.own().resolve("fassoctest_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1.program().javaPath());
+    var text= Util.of(() -> Files.readString(stored)).replace(java.util.HexFormat.of().formatHex(o1.program().bytes()), java.util.HexFormat.of().formatHex(o2.program().bytes()));
+    var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
+    Util.write(stored, text+last+"\n");
   }
   @Test void setThenReleaseGivesBackTheDesk(){
     if (Rig.isMac()){ fail(); }
@@ -259,12 +262,12 @@ final class StoriesTest{
     assertTrue(rig.fa(_ -> fail()).associations().stream().anyMatch(a -> a.extension().equals(one.name()) && a.program().equals(Optional.of(program))));
   }
   @Test void anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease(){
-    if (Util.isWindows()){ fail(); }
     if (Rig.isMac()){ fail(); }
     rig.opened(one, "otherProgram");
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
+    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(before, rig.snapshot());
   }
   @Test void aReleaseOfTheSecondFamilyIdForTheSameExtensionGivesTheExtensionBackToTheFirst(){
@@ -363,7 +366,11 @@ final class StoriesTest{
   }
   @Test void aProgIdOfTheFamilyIdForTheMachineWithAnExtensionThatIsNotAnExtensionIsNamedByNotAble(){
     if (!Util.isWindows()){ return; }
-    fail();
+    rig.importReg(Rig.regKey(Rig.machine+"fassoctest.tar.gz\\shell\\open\\command", "", "x"));
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [tar.gz]", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
+    assertEquals(before, rig.snapshot());
+    Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
   }
   @Test void onWindowsAProgIdOfTheFamilyIdWithAnExtensionThatHoldsADotLeavesWithEradicateAll(){
     if (!Util.isWindows()){ return; }
@@ -375,13 +382,13 @@ final class StoriesTest{
     if (Util.isLinux()){ return; }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var icons= Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations") : Rig.macOwn();
+    var icons= Util.isWindows() ? Rig.windowsIcons(familyId) : Rig.macOwn();
     Util.tree(icons).stream().filter(p -> p.getFileName().toString().matches("(fassoctest_)?[0-9a-f]{16}[.](ico|icns)")).forEach(p -> Util.ofV(() -> Files.delete(p)));
     assertEquals(List.of(), Rig.inEffect(familyId));
   }
   @Test void onWindowsOrMacOsAnOrphanOfTheFamilyIdLeavesOnlyWithEradicateAll(){
     if (Util.isLinux()){ return; }
-    var orphan= Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassoctest_0000000000000000.ico") : Rig.macOwn().resolve("fassoctest_0000000000000000.app/Contents/Resources/objectives.txt");
+    var orphan= Util.isWindows() ? Rig.windowsIcons(familyId).resolve("fassoctest_0000000000000000.ico") : Rig.macOwn().resolve("fassoctest_0000000000000000.app/Contents/Resources/objectives.txt");
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Util.write(orphan, Util.isWindows() ? "x" : "program 2f61\n");
     rig.fa(true).releaseExtensions(familyId, List.of(two));
@@ -585,7 +592,7 @@ final class StoriesTest{
     if (Util.isLinux()){ return; }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var place= Util.isWindows() ? Util.entries(Path.of(System.getenv("LOCALAPPDATA"), "fileassociations")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest_")).findFirst().orElseThrow() : Rig.macOwn();
+    var place= Util.isWindows() ? Util.entries(Rig.windowsIcons(familyId)).getFirst() : Rig.macOwn();
     var before= rig.snapshot();
     rig.asked.clear();
     Rig.withReadOnly(place, () -> {
@@ -663,14 +670,8 @@ final class StoriesTest{
     assertTrue(rig.shows(familyId, o));
   }
   @Test void aPictureThatCanNotBeReadIsNoPicture(){
-    if (Util.isWindows()){ fail(); }
     var picture= rig.picture(0x123456);
-    assertTrue(picture.toFile().setReadable(false));
-    try{
-      assertFalse(Files.isReadable(picture));
-      assertEquals("NoPicture fassoctest "+picture.getFileName()+" unreadable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), picture))));
-    }
-    finally{ picture.toFile().setReadable(true); }
+    Rig.withUnreadable(picture, () -> assertEquals("NoPicture fassoctest "+picture.getFileName()+" unreadable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), picture)))));
   }
   @Test void anSvgPictureTheLambdaCanNotReadOrThatIsNotSquareIsNoPicture(){
     var broken= rig.root.resolve("pictures/broken.svg");
@@ -689,12 +690,9 @@ final class StoriesTest{
     assertEquals("NoPicture fassoctest 1.png undecodable", refused(rig.fa(true), List.of(o), List.of()));
   }
   @Test void associationsReadsNoPicture(){
-    if (Util.isWindows()){ fail(); }
     var o= Rig.objective(one, rig.program("editor"), rig.svg(0x123456));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertTrue(o.picture().javaPath().toFile().setReadable(false));
-    try{ assertEquals(List.of(Optional.of(o.program())), rig.fa(_ -> fail()).associations().stream().filter(a -> a.familyId().equals(familyId)).map(IconAssociation::program).toList()); }
-    finally{ o.picture().javaPath().toFile().setReadable(true); }
+    Rig.withUnreadable(o.picture().javaPath(), () -> assertEquals(List.of(Optional.of(o.program())), rig.fa(_ -> fail()).associations().stream().filter(a -> a.familyId().equals(familyId)).map(IconAssociation::program).toList()));
   }
   @Test void associationsGivesEachKeptAssociationAlsoWhenItIsNotInEffect(){
     var o1= rig.objective(one, "editor", 1);
@@ -762,18 +760,53 @@ final class StoriesTest{
     if (!Rig.isMac()){ return; }
     fail();
   }
-  @Test void theFirstOpeningOfAFileOnWindowsAsksNothing(){
+  @Test void theFirstOpeningOfAFileOnWindowsAsksNothing() throws Exception{
     if (!Util.isWindows()){ return; }
-    fail();
+    var program= rig.root.resolve("programs/opener.exe");
+    Util.write(program, Util.content(Path.of(System.getenv("SystemRoot"), "System32", "cmd.exe")));
+    rig.fa(true).setExtensions(familyId, List.of(Rig.objective(one, program, rig.picture(1))), List.of());
+    var file= rig.root.resolve("a.fassocone");
+    Util.write(file, "x");
+    var start= java.time.Instant.now();
+    java.awt.Desktop.getDesktop().open(file.toFile());
+    var started= Rig.started(program);
+    started.forEach(ProcessHandle::destroyForcibly);
+    assertEquals(1, started.size());
+    assertEquals(List.of(), Rig.openWith(start));
+  }
+  @Test void onWindowsTheFirstOpeningAfterAnotherFamilyIdSetTheExtensionAsksThePerson() throws Exception{
+    if (!Util.isWindows()){ return; }
+    var program= rig.root.resolve("programs/opener.exe");
+    Util.write(program, Util.content(Path.of(System.getenv("SystemRoot"), "System32", "cmd.exe")));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(Rig.objective(one, program, rig.picture(2))));
+    var file= rig.root.resolve("a.fassocone");
+    Util.write(file, "x");
+    var start= java.time.Instant.now();
+    java.awt.Desktop.getDesktop().open(file.toFile());
+    Thread.sleep(3000);
+    var asked= Rig.openWith(start);
+    asked.forEach(ProcessHandle::destroyForcibly);
+    assertEquals(1, asked.size());
   }
   @Test void aProtectedChoiceOnWindowsIsNotAble(){
     if (!Util.isWindows()){ return; }
-    fail();
+    rig.chosen(one, "otherProgram");
+    var before= rig.snapshot();
+    Rig.withDeniedDelete(Rig.fileExts+".fassocone\\UserChoice", () -> assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1)))));
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
   }
   @Test void aReleaseTheDeskDoesNotAllowEndsWithNotAbleAndChangesNothing(){
-    if (Util.isWindows()){ fail(); }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    if (Util.isWindows()){
+      var before= rig.snapshot();
+      Rig.withDeniedDelete(Rig.hkcu+"Classes\\fassoctest.fassocone", () -> assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage()));
+      assertEquals(before, rig.snapshot());
+      assertEquals(Rig.kept(o), rig.stored(familyId));
+      return;
+    }
     var locked= Rig.isMac() ? Rig.macOwn() : rig.root.resolve("etc/mimeapps.list");
     if (Util.isLinux()){ Util.write(locked, "[Added Associations]\ntext/x-fassocone="+rig.entry(familyId, o.program().javaPath()).getFileName()+";\n"); }
     var before= rig.snapshot();
@@ -789,7 +822,7 @@ final class StoriesTest{
   }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
-      var p= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations", "fassocother_0000000000000000.ico");
+      var p= Rig.windowsIcons(otherFamilyId).resolve("fassocother_0000000000000000.ico");
       Util.write(p, "x");
       return p;
     }
@@ -815,7 +848,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var refreshes= refreshes();
-    var place= Util.isWindows() ? Util.entries(Path.of(System.getenv("LOCALAPPDATA"), "fileassociations")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest_")).findFirst().orElseThrow() : readOnlyPlace();
+    var place= Util.isWindows() ? Util.entries(Rig.windowsIcons(familyId)).getFirst() : readOnlyPlace();
     Rig.withReadOnly(place, () -> rig.fa(true).setExtensions(familyId, List.of(o), List.of()));
     assertEquals(refreshes, refreshes());
   }
@@ -832,7 +865,7 @@ final class StoriesTest{
   }
   @Test void aReleaseOfExtensionsWithNoAssociationOfTheProgramsChangesNothingAndRefreshesNothing(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    var place= Util.isWindows() ? Util.entries(Path.of(System.getenv("LOCALAPPDATA"), "fileassociations")).getFirst() : readOnlyPlace();
+    var place= Util.isWindows() ? Util.entries(Rig.windowsIcons(familyId)).getFirst() : readOnlyPlace();
     var before= rig.snapshot();
     var refreshes= refreshes();
     Rig.withReadOnly(place, () -> rig.fa(true).releaseExtensions(familyId, List.of(two, three)));
@@ -859,12 +892,22 @@ final class StoriesTest{
     assertNotEquals(Optional.of(o.program().javaPath()), rig.opener(one));
   }
   @Test void dataOfTheFamilyIdInAPlaceThatOnlyAnAdministratorCanChangeIsNotAble(){
-    if (Util.isWindows()){ fail(); }
     if (Rig.isMac()){ fail(); }
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
+    if (Util.isWindows()){
+      rig.importReg(Rig.regKey(Rig.machine+"fassoctest.fassocone\\shell\\open\\command", "", "\""+o1.program().javaPath()+"\" \"%1\""));
+      var before= rig.snapshot();
+      assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
+      assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+      assertEquals(before, rig.snapshot());
+      rig.fa(true).releaseExtensions(familyId, List.of(two));
+      assertEquals(Rig.kept(o1), rig.stored(familyId));
+      Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
+      return;
+    }
     var system= rig.root.resolve("sys/mime/packages/fassoctest.xml");
     Util.write(system, Util.of(() -> Files.readString(rig.root.resolve("home/mime/packages/fassoctest.xml"))).replaceAll("  <mime-type type=\"application/x-fassoctest.fassoctwo\".*\n", ""));
     var before= rig.snapshot();
@@ -876,7 +919,15 @@ final class StoriesTest{
     Util.ofV(() -> Files.delete(system));
   }
   @Test void aDeskThatChangesWhileThePersonIsAskedEndsWithNotAbleAndChangesNothing(){
-    if (Util.isWindows()){ fail(); }
+    if (Util.isWindows()){
+      rig.chosen(one, "otherProgram");
+      var choice= Rig.fileExts+".fassocone\\UserChoice";
+      var before= rig.snapshot();
+      try{ assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(_ -> Rig.deniedDelete(choice)), List.of(), List.of(rig.objective(one, "editor", 1)))); }
+      finally{ Rig.allowedDelete(choice); }
+      assertEquals(before, rig.snapshot());
+      return;
+    }
     var place= readOnlyPlace();
     var o= rig.objective(one, "editor", 1);
     var before= rig.snapshot();
@@ -923,7 +974,7 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "viewer", 2)), List.of());
     rig.fa(true).eradicateAll(familyId);
-    if (Util.isWindows()){ fail(); }
+    if (Util.isWindows()){ assertEquals(List.of("SHChangeNotify", "SHChangeNotify", "SHChangeNotify", "SHChangeNotify"), rig.shellNotified); return; }
     if (Rig.isMac()){ fail(); }
     var script= List.of("setsid", "sh", "-c", LinuxAssociations.refreshScript, "sh");
     var deleted= List.of("", rig.entry(familyId, rig.program("editor")).getFileName().toString(), "", rig.entry(familyId, rig.program("viewer")).getFileName().toString());

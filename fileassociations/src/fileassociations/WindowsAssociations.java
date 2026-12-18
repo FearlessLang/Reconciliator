@@ -23,9 +23,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 final class WindowsAssociations implements Desk{
-  record Item(Kept kept, String progId, Path iconFile){}
+  record Item(Kept kept, String progId, String icon){}
   private static final String classes= "HKEY_CURRENT_USER\\Software\\Classes\\";
-  private static final String machineClasses= "HKEY_LOCAL_MACHINE\\Software\\Classes\\";
+  static String machineClasses= "HKEY_LOCAL_MACHINE\\Software\\Classes\\";
   private static final String fileExts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\";
   private static final String toasts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ApplicationAssociationToasts";
   private static final int regSz= 1;
@@ -35,26 +35,24 @@ final class WindowsAssociations implements Desk{
   private static final int nameMax= 16384;
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("explorer.exe"))).findFirst().map(_ -> Map.of()); }
-  public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(Util.content(i.iconFile())))).toList(); }
+  public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(icon(i)))).toList(); }
   public List<IconAssociation> associations(){
     var held= families().stream().flatMap(f -> declared(f).stream().map(i -> Map.entry(f, i))).collect(Collectors.partitioningBy(e -> inEffect(e.getValue())));
-    return Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(e.getKey(), e.getValue().iconFile().toString(), e.getKey())).toList();
+    return Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(e.getKey(), e.getValue().icon(), e.getKey())).toList();
   }
   private static boolean inEffect(Item i){
     var chosen= choice("."+i.kept().extension()).flatMap(WindowsAssociations::item);
-    var icon= Util.content(i.iconFile());
+    var icon= icon(i);
     Predicate<Item> runs= c -> value(classes+c.progId()+"\\shell\\open\\command", "").equals(Optional.of(openCommand(c.kept().program())));
-    return chosen.filter(c -> c.kept().equals(i.kept()) && Arrays.equals(Util.content(c.iconFile()), icon) && runs.test(c)).isPresent() && icon.length > 0;
+    return chosen.filter(c -> c.kept().equals(i.kept()) && Arrays.equals(icon(c), icon) && runs.test(c)).isPresent() && icon.length > 0;
   }
   static Optional<String> choice(String ext){ return userChoices(ext).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value("HKEY_CLASSES_ROOT\\"+ext, "")); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
   private static List<Item> declared(FamilyId f){ return progIds(f).stream().map(WindowsAssociations::item).flatMap(Optional::stream).toList(); }
   private static Optional<Item> item(String progId){
-    var program= runs(classes+progId);
-    var icon= value(classes+progId+"\\DefaultIcon", "").filter(v -> v.endsWith(",0")).flatMap(v -> Util.path(v.substring(0, v.length() - 2)));
-    if (program.isEmpty() || icon.isEmpty()){ return Optional.empty(); }
-    return Optional.of(new Item(new Kept(extensionOf(progId), program.get()), progId, icon.get()));
+    return runs(classes+progId).map(p -> new Item(new Kept(extensionOf(progId), p), progId, value(classes+progId+"\\DefaultIcon", "").orElse("")));
   }
+  private static byte[] icon(Item i){ return Optional.of(i.icon()).filter(v -> v.endsWith(",0")).flatMap(v -> Util.path(v.substring(0, v.length() - 2))).map(Util::content).orElse(new byte[0]); }
   private static List<String> libraryProgIds(){ return subkeys(classes.substring(0, classes.length() - 1)).stream().map(Util::lower).filter(k -> k.matches("[a-z]+[.].+")).toList(); }
   private static List<String> progIds(FamilyId f){
     var keys= subkeys(classes.substring(0, classes.length() - 1));
@@ -82,8 +80,8 @@ final class WindowsAssociations implements Desk{
     var trees= Stream.concat(Stream.of(classes+progId(f, e)), userChoices(ext)).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
     return keys && trees && type(classes+ext, "").filter(t -> t != regSz).isEmpty();
   }
-  private static List<Path> ownNotWritable(FamilyId f){ return Stream.concat(Stream.of(own()), icons(f).stream()).filter(p -> !Util.changeable(p)).toList(); }
-  private static List<Path> icons(FamilyId f){ return Util.entries(own()).stream().filter(p -> p.getFileName().toString().matches(f.name()+"_[0-9a-f]{16}[.]ico")).toList(); }
+  private static List<Path> ownNotWritable(FamilyId f){ return Stream.concat(Stream.of(own(f)), icons(f).stream()).filter(p -> !Util.changeable(p)).toList(); }
+  private static List<Path> icons(FamilyId f){ return Util.entries(own(f)).stream().filter(p -> p.getFileName().toString().matches(f.name()+"_[0-9a-f]{16}[.]ico")).toList(); }
   private static List<Path> unused(FamilyId f){
     var used= libraryProgIds().stream().flatMap(p -> value(classes+p+"\\DefaultIcon", "").stream()).toList();
     return icons(f).stream().filter(p -> !used.contains(p+",0")).toList();
@@ -115,7 +113,7 @@ final class WindowsAssociations implements Desk{
       var progId= progId(f, o.extension().name());
       userChoices(e).forEach(WindowsAssociations::deleteKey);
       var ico= icons.get(o).getFirst();
-      var file= own().resolve(f.name()+"_"+Util.hash(ico)+".ico");
+      var file= own(f).resolve(f.name()+"_"+Util.hash(ico)+".ico");
       Util.write(file, ico);
       deleteKey(classes+progId);
       set(classes+progId+"\\DefaultIcon", "", file+",0");
@@ -124,7 +122,7 @@ final class WindowsAssociations implements Desk{
       set(classes+e+"\\OpenWithProgids", progId, "");
       succeeded(reg("RegSetKeyValueW", toasts, wide(progId+"_"+e), 4, Arena.ofAuto().allocate(ValueLayout.JAVA_INT), 4));
     }
-    tidyIcons(unused(f));
+    tidyIcons(f, unused(f));
     notifyShell.run();
   }
   private static boolean ableToRelease(String e, List<String> leavingProgIds, List<String> userChoiceKeys){
@@ -144,7 +142,7 @@ final class WindowsAssociations implements Desk{
     var orphans= unused(f);
     userChoiceKeys.forEach(WindowsAssociations::deleteKey);
     leavingProgIds.forEach(WindowsAssociations::dropped);
-    tidyIcons(unused(f).stream().filter(p -> everything || !orphans.contains(p)).toList());
+    tidyIcons(f, unused(f).stream().filter(p -> everything || !orphans.contains(p)).toList());
     notifyShell.run();
   }
   private static void dropped(String progId){
@@ -160,9 +158,9 @@ final class WindowsAssociations implements Desk{
     deleteKey(classes+progId);
     valueNames(toasts).stream().filter(n -> Util.lower(n).startsWith(low+"_.")).forEach(n -> deleteValue(toasts, n));
   }
-  private static void tidyIcons(List<Path> icons){
+  private static void tidyIcons(FamilyId f, List<Path> icons){
     icons.forEach(p -> Util.ofV(() -> Files.delete(p)));
-    if (Files.isDirectory(own()) && Util.entries(own()).isEmpty()){ Util.ofV(() -> Files.delete(own())); }
+    if (Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty()){ Util.ofV(() -> Files.delete(own(f))); }
   }
   private static Stream<String> userChoices(String ext){ return Stream.of(fileExts+ext+"\\UserChoiceLatest", fileExts+ext+"\\UserChoice"); }
   private static List<String> tree(String key){ return Stream.concat(Stream.of(key), subkeys(key).stream().flatMap(s -> tree(key+"\\"+s).stream())).toList(); }
@@ -175,11 +173,11 @@ final class WindowsAssociations implements Desk{
     return status;
   }
   @SuppressWarnings("restricted")
-  private static Path own(){
+  private static Path own(FamilyId f){
     var folder= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
     succeeded(call("SHGetKnownFolderPath", Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, HexFormat.of().parseHex("8527b3f1ba6fcf4f9d557b8e7f157091")), 0, MemorySegment.NULL, folder));
     var text= folder.get(ValueLayout.ADDRESS, 0);
-    var res= Path.of(text.reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE), "fileassociations");
+    var res= Path.of(text.reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE), f.name());
     called("CoTaskMemFree", null, text);
     return res;
   }
@@ -210,9 +208,8 @@ final class WindowsAssociations implements Desk{
     var status= 0;
     for (int i= 0; status == 0; i += 1){
       size.set(ValueLayout.JAVA_INT, 0, nameMax);
-      name.fill((byte)0);
       status= call(enumerate, handle, i, name, size, MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL);
-      if (status == 0){ res.add(string(name)); }
+      if (status == 0){ res.add(Util.windowsString(name.asSlice(0, 2L*size.get(ValueLayout.JAVA_INT, 0)).toArray(ValueLayout.JAVA_BYTE))); }
     }
     assert status == 259;
     call("RegCloseKey", handle);

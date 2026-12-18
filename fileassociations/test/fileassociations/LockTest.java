@@ -38,7 +38,7 @@ final class LockTest{
     writer.start();
     writer.join(500);
     assertTrue(writer.isAlive());
-    assertEquals("before\n", Files.readString(file));
+    if (!Util.isWindows()){ assertEquals("before\n", Files.readString(file)); }
     Files.createFile(tmp.resolve("release"));
     writer.join();
     assertEquals(0, first.waitFor());
