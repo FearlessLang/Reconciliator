@@ -181,7 +181,7 @@ final class MacAssociations implements Desk{
   private static void edited(FamilyId f, Path bundle, Predicate<String> dropped, List<Item> added){
     var old= objectiveLines(bundle).stream().filter(l -> !itemLine.matcher(l).matches() || !dropped.test(Util.lower(l.substring(0, l.indexOf(' '))))).toList();
     var program= added.stream().map(i -> i.kept().program()).findFirst();
-    var head= program.map(p -> Stream.concat(Stream.of("program "+p.base16()), old.stream().filter(l -> !programLine.matcher(l).matches()))).orElseGet(old::stream);
+    var head= program.map(p -> Stream.concat(Stream.of("program "+HexFormat.of().formatHex(p.bytes())), old.stream().filter(l -> !programLine.matcher(l).matches()))).orElseGet(old::stream);
     var lines= Stream.concat(head, added.stream().map(i -> i.kept().extension()+" "+i.type()+" "+i.iconName())).toList();
     if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ removed(f, bundle); return; }
     declared(f, bundle, lines);

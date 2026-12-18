@@ -194,7 +194,7 @@ final class StoriesTest{
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
     var stored= Rig.isMac() ? MacAssociations.own().resolve("fassoctest_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1.program().javaPath());
-    var text= Util.of(() -> Files.readString(stored)).replace(o1.program().base16(), o2.program().base16());
+    var text= Util.of(() -> Files.readString(stored)).replace(java.util.HexFormat.of().formatHex(o1.program().bytes()), java.util.HexFormat.of().formatHex(o2.program().bytes()));
     var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
     Util.write(stored, text+last+"\n");
     rig.given(familyId);

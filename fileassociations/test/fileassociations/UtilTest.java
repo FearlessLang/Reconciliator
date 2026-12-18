@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,6 +27,11 @@ final class UtilTest{
     for (var p : paths){ assertEquals(Optional.of(p), Util.path(Util.bytes(p))); }
     assertEquals("C:\\a.png", Util.windowsString(Util.windowsBytes("C:\\a.png")));
     assertEquals(0, Util.windowsBytes("C:\\a.png")[1]);
+  }
+  @Test void aPathShowsAsTheBase16OfItsBytes(){
+    var p= FileAssociations.path(Path.of("a b"));
+    assertEquals("Base16:"+HexFormat.of().withUpperCase().formatHex(p.bytes()), p.toString());
+    if (!Util.isWindows()){ assertEquals("Base16:2F612062", FileAssociations.path(Path.of("/a b")).base16()); }
   }
   @Test void aToolOfTheDeskThatFailsIsABrokenEnvironment(){
     assertEquals("Broken Environment", assertThrows(Error.class, () -> Util.req(List.of("false"))).getMessage());
