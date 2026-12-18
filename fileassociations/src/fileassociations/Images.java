@@ -23,7 +23,7 @@ final class Images{
   static Optional<Wrong> wrong(FileAssociations fa, Path picture){
     if (!Files.isRegularFile(picture)){ return Optional.of(Wrong.missing); }
     if (!Files.isReadable(picture)){ return Optional.of(Wrong.unreadable); }
-    if (isSvg(picture)){ return fa.svg().apply(picture).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
+    if (isSvg(picture)){ return fa.svg.apply(picture).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
     if (!Util.lower(picture.getFileName().toString()).endsWith(".png")){ return Optional.of(Wrong.neitherSvgNorPng); }
     return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(Wrong.undecodable));
   }
@@ -31,7 +31,7 @@ final class Images{
   static Optional<List<byte[]>> pngs(FileAssociations fa, Path picture, List<Integer> sizes){
     if (wrong(fa, picture).isPresent()){ return Optional.empty(); }
     if (!isSvg(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
-    return fa.svg().apply(picture).map(svg -> sizes.stream().map(s -> svg.png().apply(s)).toList());
+    return fa.svg.apply(picture).map(svg -> sizes.stream().map(s -> svg.png().apply(s)).toList());
   }
   static Optional<byte[]> ico(FileAssociations fa, Path picture){
     var sizes= List.of(16, 20, 24, 32, 40, 48, 64, 256);

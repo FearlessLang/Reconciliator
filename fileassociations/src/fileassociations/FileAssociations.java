@@ -14,25 +14,37 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-public record FileAssociations(
-    Refused refused,
-    NotAble notAble,
-    ReservedExtension reservedExtension,
-    NoPicture noPicture,
-    NoScreen noScreen,
-    Function<Path,Optional<Svg>> svg,
-    Predicate<List<Objective>> ask){
+public final class FileAssociations{
   public interface Refused{ RuntimeException of(FamilyId familyId, List<Objective> asked); }
   public interface NotAble{ RuntimeException of(FamilyId familyId, List<Path> notWritable, List<String> blocked); }
   public interface ReservedExtension{ RuntimeException of(FamilyId familyId, Objective objective); }
   public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, Wrong wrong); }
   public enum Wrong{ missing, unreadable, neitherSvgNorPng, undecodable, notSquare }
   public interface NoScreen{ RuntimeException of(); }
+  public interface NoOpener{ RuntimeException of(); }
   public record Svg(double width, double height, IntFunction<byte[]> png){}
   public static final String openedByDesk= "OpenedByDesk";
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
+  private final Refused refused;
+  private final NotAble notAble;
+  private final ReservedExtension reservedExtension;
+  private final NoPicture noPicture;
+  private final NoScreen noScreen;
+  final Function<Path,Optional<Svg>> svg;
+  private final Predicate<List<Objective>> ask;
+  private final Map<String,String> environment;
+  public FileAssociations(Refused refused, NotAble notAble, ReservedExtension reservedExtension, NoPicture noPicture, NoScreen noScreen, NoOpener noOpener, Function<Path,Optional<Svg>> svg, Predicate<List<Objective>> ask){
+    this.refused = refused;
+    this.notAble = notAble;
+    this.reservedExtension = reservedExtension;
+    this.noPicture = noPicture;
+    this.noScreen = noScreen;
+    this.svg = svg;
+    this.ask = ask;
+    environment = desk.opener().orElseThrow(noOpener::of);
+  }
   public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
     Util.check(name.matches("[a-z]{1,24}"));
@@ -84,6 +96,6 @@ public record FileAssociations(
   }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
-    synchronized (monitor){ return desk.call(body); }
+    synchronized (monitor){ return desk.call(environment, body); }
   }
 }

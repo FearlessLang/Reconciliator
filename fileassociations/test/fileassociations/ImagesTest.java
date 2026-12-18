@@ -40,7 +40,7 @@ final class ImagesTest{
   }
   @Test void anSvgPictureIsDrawnByTheLambdaOfTheCaller(){
     var asked= new ArrayList<String>();
-    var fa= new FileAssociations((_, _) -> null, (_, _, _) -> null, (_, _) -> null, (_, _, _) -> null, () -> null,
+    var fa= new FileAssociations((_, _) -> null, (_, _, _) -> null, (_, _) -> null, (_, _, _) -> null, () -> null, () -> null,
       p -> Optional.of(new FileAssociations.Svg(1, 1, s -> { asked.add("svg "+p.getFileName()+" "+s); return new byte[]{1}; })), _ -> true);
     assertArrayEquals(new byte[]{1}, Images.pngs(fa, rig.svg(0x0000ff), List.of(22)).map(List::getFirst).orElseThrow());
     assertEquals(List.of("svg ff.svg 22"), asked);

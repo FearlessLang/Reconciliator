@@ -1,7 +1,9 @@
 package fileassociations;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,11 +34,11 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 final class LinuxAssociations implements Desk{
-  static Function<String,String> env= System::getenv;
-  static Consumer<List<String>> run= Util::req;
-  static Consumer<List<String>> start= cmd -> Util.of(() -> Util.processBuilder(cmd).start());
-  static Supplier<String> sessionPath= LinuxAssociations::managerPath;
-  private static String path;
+  static Consumer<List<String>> run= cmd -> Util.req(process(cmd));
+  static Consumer<List<String>> start= cmd -> Util.of(process(cmd)::start);
+  static Supplier<Optional<Map<String,String>>> opener= LinuxAssociations::running;
+  private static final Set<String> openers= Set.of("nautilus", "io.elementary.files", "caja", "dolphin", "thunar", "nemo", "nemo-desktop", "cosmic-files", "cosmic-files-applet", "xfdesktop", "pcmanfm-qt", "plasmashell");
+  private static Map<String,String> variables= Map.of();
   static final String refreshScript= """
 exec >/dev/null 2>&1 9<"$XDG_RUNTIME_DIR"
 me=$(id -u)
@@ -235,16 +237,33 @@ flock 9; latest && rm "$queue"; flock -u 9
     }
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked, Map<Path,byte[]> launchers){}
-  @Override public <T> T call(Supplier<T> body){
-    var outer= path;
-    path= sessionPath.get();
+  @Override public Optional<Map<String,String>> opener(){ return opener.get(); }
+  @Override public <T> T call(Map<String,String> environment, Supplier<T> body){
+    var outer= variables;
+    variables= environment;
     try{ return body.get(); }
-    finally{ path= outer; }
+    finally{ variables= outer; }
   }
-  private static String managerPath(){
-    var service= Files.isDirectory(Path.of("/run/systemd/system")) ? List.of("systemd-run", "--user", "--wait", "--pipe", "--quiet", "--collect") : List.<String>of();
-    var out= new String(Util.req(Util.push(service, List.of("printenv", "PATH"))), StandardCharsets.ISO_8859_1);
-    return out.substring(0, out.length() - 1);
+  private static Optional<Map<String,String>> running(){
+    var me= ProcessHandle.current().info().user();
+    return ProcessHandle.allProcesses().filter(p -> p.info().user().equals(me) && opens(p.info())).flatMap(p -> environ(p.pid()).stream()).findFirst();
+  }
+  static boolean opens(ProcessHandle.Info i){
+    var named= i.command().map(c -> Util.lower(Path.of(c).getFileName().toString())).filter(openers::contains);
+    return named.isPresent() || i.arguments().filter(a -> a.length > 0 && a[0].endsWith("/ding.js")).isPresent();
+  }
+  static Optional<Map<String,String>> environ(long pid){
+    byte[] bytes;
+    try{ bytes= Files.readAllBytes(Path.of("/proc/"+pid+"/environ")); }
+    catch (IOException _){ return Optional.empty(); }
+    var all= new String(bytes, Charset.forName(System.getProperty("sun.jnu.encoding"))).split("\0");
+    return Optional.of(Stream.of(all).filter(v -> v.indexOf('=') > 0).collect(Collectors.toMap(v -> v.substring(0, v.indexOf('=')), v -> v.substring(v.indexOf('=') + 1), (a, _) -> a)));
+  }
+  static ProcessBuilder process(List<String> cmd){
+    var res= Util.processBuilder(Util.push(List.of(onPath(cmd.getFirst()).orElseThrow().javaPath().toString()), cmd.subList(1, cmd.size())));
+    res.environment().clear();
+    res.environment().putAll(variables);
+    return res;
   }
   public List<Shown> inEffect(FamilyId f){
     var effective= effective();
@@ -371,7 +390,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   }
   private static Optional<FilePath> onPath(String program){
     if (program.startsWith("/")){ return Util.filePath(latin(program)); }
-    var dirs= Stream.of(path.split(":")).flatMap(d -> Util.path(latin(d)).stream());
+    var dirs= Stream.of(variables.getOrDefault("PATH", "").split(":")).flatMap(d -> Util.path(d).stream());
     var all= dirs.flatMap(d -> Util.filePath(Util.joined(List.of(Util.bytes(d), latin("/"+program)))).stream()).toList();
     return all.stream().filter(p -> Files.isRegularFile(p.javaPath()) && Files.isExecutable(p.javaPath())).findFirst().or(() -> all.stream().findFirst());
   }
@@ -562,7 +581,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     plan.launchers().entrySet().stream().filter(e -> !Files.exists(e.getKey())).forEach(e -> launched(e.getKey(), e.getValue()));
     var deleted= plan.delete().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString()).toList();
     reindexed();
-    Optional.ofNullable(env.apply("KDE_SESSION_VERSION")).ifPresent(v -> run.accept(List.of("kbuildsycoca"+v)));
+    Optional.ofNullable(variables.get("KDE_SESSION_VERSION")).ifPresent(v -> run.accept(List.of("kbuildsycoca"+v)));
     start.accept(List.of("setsid", "sh", "-c", refreshScript, "sh", String.join(" ", deleted)));
   }
   private static void launched(Path launcher, byte[] text){
@@ -679,11 +698,11 @@ MimeType=%s
   private static Stream<String> split(String types){ return Stream.of(types.split(";")).filter(s -> !s.isEmpty()); }
   private static List<Path> listed(Path dir, String suffix){ return Util.entries(dir).stream().filter(p -> p.getFileName().toString().endsWith(suffix)).toList(); }
   private static Path dataHome(){ return dir("XDG_DATA_HOME", userHome().resolve(".local").resolve("share")); }
-  private static Path userHome(){ return Path.of(env.apply("HOME")); }
+  private static Path userHome(){ return Path.of(variables.get("HOME")); }
   private static List<Path> dataDirs(){ return dirs("XDG_DATA_DIRS", List.of(Path.of("/usr/local/share"), Path.of("/usr/share"))); }
   static List<Path> appDirs(){ return dataRoots().stream().map(d -> d.resolve("applications")).toList(); }
   private static List<Path> choiceFiles(){
-    return Stream.of(List.of(dir("XDG_CONFIG_HOME", userHome().resolve(".config"))), dirs("XDG_CONFIG_DIRS", List.of(Path.of("/etc/xdg"))), appDirs()).flatMap(List::stream).flatMap(root -> Stream.concat(Stream.of(Objects.requireNonNullElse(env.apply("XDG_CURRENT_DESKTOP"), "").split(":")).map(de -> Util.lower(de)+"-mimeapps.list"), Stream.of("mimeapps.list")).map(root::resolve)).distinct().toList();
+    return Stream.of(List.of(dir("XDG_CONFIG_HOME", userHome().resolve(".config"))), dirs("XDG_CONFIG_DIRS", List.of(Path.of("/etc/xdg"))), appDirs()).flatMap(List::stream).flatMap(root -> Stream.concat(Stream.of(Objects.requireNonNullElse(variables.get("XDG_CURRENT_DESKTOP"), "").split(":")).map(de -> Util.lower(de)+"-mimeapps.list"), Stream.of("mimeapps.list")).map(root::resolve)).distinct().toList();
   }
   static List<Choice> choices(){
     var res= new ArrayList<Choice>();
@@ -696,9 +715,9 @@ MimeType=%s
     }
     return List.copyOf(res);
   }
-  private static Path dir(String name, Path fallback){ return Optional.ofNullable(env.apply(name)).map(Path::of).filter(Path::isAbsolute).orElse(fallback); }
+  private static Path dir(String name, Path fallback){ return Optional.ofNullable(variables.get(name)).map(Path::of).filter(Path::isAbsolute).orElse(fallback); }
   private static List<Path> dirs(String name, List<Path> fallback){
-    var v= env.apply(name);
+    var v= variables.get(name);
     if (v == null || v.isBlank()){ return fallback; }
     return Stream.of(v.split(":")).map(Path::of).filter(Path::isAbsolute).toList();
   }

@@ -138,9 +138,10 @@ final class Util{
   static ProcessBuilder processBuilder(List<String> cmd){
     return new ProcessBuilder(Util.push(OwnScope.prefix, cmd));
   }
-  static byte[] req(List<String> cmd){
+  static byte[] req(List<String> cmd){ return req(processBuilder(cmd)); }
+  static byte[] req(ProcessBuilder pb){
     Process p;
-    try{ p= processBuilder(cmd).redirectErrorStream(true).start(); }
+    try{ p= pb.redirectErrorStream(true).start(); }
     catch (IOException _){ throw new Error("Broken Environment"); }
     var out= of(() -> p.getInputStream().readAllBytes());
     if (p.onExit().join().exitValue() != 0){ throw new Error("Broken Environment"); }

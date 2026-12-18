@@ -53,10 +53,8 @@ final class Rig implements AutoCloseable{
   final Map<String,List<String>> tags= new HashMap<>();
   final Map<String,Path> holders= new HashMap<>();
   final Map<String,String> variables= new HashMap<>();
-  String sessionPath= "";
   final List<String> ran= new ArrayList<>();
-  private final Function<String,String> env= LinuxAssociations.env;
-  private final Supplier<String> session= LinuxAssociations.sessionPath;
+  private final Supplier<Optional<Map<String,String>>> opener= LinuxAssociations.opener;
   private final Consumer<List<String>> start= LinuxAssociations.start;
   private final Consumer<List<String>> run= LinuxAssociations.run;
   private final Runnable notifyShell= WindowsAssociations.notifyShell;
@@ -83,8 +81,7 @@ final class Rig implements AutoCloseable{
       return;
     }
     variables.putAll(Map.of("XDG_DATA_HOME", path("home"), "XDG_DATA_DIRS", path("sys"), "XDG_CONFIG_HOME", path("config"), "XDG_CONFIG_DIRS", path("etc"), "XDG_CURRENT_DESKTOP", "", "HOME", path("user")));
-    LinuxAssociations.env = variables::get;
-    LinuxAssociations.sessionPath = () -> sessionPath;
+    LinuxAssociations.opener = () -> Optional.of(new HashMap<>(variables));
     LinuxAssociations.start = started::add;
     LinuxAssociations.run = this::ran;
     Util.ofV(() -> Files.createDirectories(this.root.resolve("home")));
@@ -112,20 +109,20 @@ final class Rig implements AutoCloseable{
       MacAssociations.launchServices = launchServices;
       return;
     }
-    LinuxAssociations.env = env;
-    LinuxAssociations.sessionPath = session;
+    LinuxAssociations.opener = opener;
     LinuxAssociations.start = start;
     LinuxAssociations.run = run;
   }
-  List<Kept> stored(FamilyId f){ return sorted(FileAssociations.desk.call(() -> FileAssociations.desk.stored(f))); }
-  static List<Kept> inEffect(FamilyId f){ return sorted(FileAssociations.desk.call(() -> FileAssociations.desk.inEffect(f)).stream().map(Desk.Shown::kept).toList()); }
+  static <T> T called(Supplier<T> body){ return FileAssociations.desk.call(FileAssociations.desk.opener().orElseThrow(), body); }
+  List<Kept> stored(FamilyId f){ return sorted(called(() -> FileAssociations.desk.stored(f))); }
+  static List<Kept> inEffect(FamilyId f){ return sorted(called(() -> FileAssociations.desk.inEffect(f)).stream().map(Desk.Shown::kept).toList()); }
   static List<Kept> sorted(List<Kept> kept){ return kept.stream().sorted(Comparator.comparing(Kept::extension)).toList(); }
   static List<Kept> kept(Objective... objectives){ return Stream.of(objectives).map(Kept::of).toList(); }
   List<Kept> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).map(Rig::kept).toList(); }
   static Kept kept(IconAssociation a){ return new Kept(a.extension(), a.program().orElseThrow()); }
   boolean shows(FamilyId f, Objective o){
     var icon= ByteBuffer.wrap(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow()));
-    return FileAssociations.desk.call(() -> FileAssociations.desk.inEffect(f)).stream().anyMatch(s -> s.kept().equals(Kept.of(o)) && s.icon().equals(icon));
+    return called(() -> FileAssociations.desk.inEffect(f)).stream().anyMatch(s -> s.kept().equals(Kept.of(o)) && s.icon().equals(icon));
   }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }
   FileAssociations fa(Predicate<List<Objective>> ask){
@@ -135,6 +132,7 @@ final class Rig implements AutoCloseable{
       (f, o) -> new IllegalStateException("ReservedExtension "+f.name()+" "+o.extension().name()),
       (f, o, wrong) -> new IllegalStateException("NoPicture "+f.name()+" "+o.picture().javaPath().getFileName()+" "+wrong),
       () -> new IllegalStateException("NoScreen"),
+      () -> new IllegalStateException("NoOpener"),
       Rig::svg, ask);
   }
   static String extensions(List<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).collect(Collectors.joining(",", "[", "]")); }
@@ -193,8 +191,11 @@ final class Rig implements AutoCloseable{
   Optional<Path> opener(Extension e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
     if (Rig.isMac()){ return holder(e.name()).flatMap(b -> b.startsWith(MacAssociations.own()) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)).map(FilePath::javaPath) : Optional.of(b)); }
+    return called(() -> linuxOpener(e));
+  }
+  private static Optional<Path> linuxOpener(Extension e){
     var type= LinuxAssociations.allGlobs().stream().filter(g -> g.matches(e.name())).max(Comparator.comparingInt(LinuxAssociations.Glob::weight)).map(LinuxAssociations.Glob::type);
-    return type.flatMap(Rig::defaultEntry).flatMap(p -> FileAssociations.desk.call(() -> LinuxAssociations.programOf(Util.lines(p))).map(FilePath::javaPath).or(() -> Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0]))));
+    return type.flatMap(Rig::defaultEntry).flatMap(p -> LinuxAssociations.programOf(Util.lines(p)).map(FilePath::javaPath).or(() -> Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0]))));
   }
   private static Optional<Path> defaultEntry(String type){
     var lines= LinuxAssociations.choices().stream().filter(c -> c.key().equals(type)).toList();

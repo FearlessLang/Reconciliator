@@ -1550,7 +1550,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   }
   @Test void theProgramOfAnEntryThatNamesItWithNoFolderIsInTheFirstFolderOfThePathThatHoldsItOrElseInTheFirstFolderOfThePath(){
     var dirs= List.of("sbin", "bin", "usrbin").stream().map(n -> rig.root.resolve("path").resolve(n)).toList();
-    rig.sessionPath = String.join(":", dirs.stream().map(Path::toString).toList());
+    rig.variables.put("PATH", String.join(":", dirs.stream().map(Path::toString).toList()));
     dirs.forEach(d -> Util.ofV(() -> Files.createDirectories(d)));
     var program= rig.executable(dirs.get(2).resolve("otherprogram"));
     Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram %f\nMimeType=text/x-fassocone;\n");
@@ -1559,14 +1559,48 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.ofV(() -> Files.delete(program));
     assertEquals(List.of("fassocone "+dirs.get(0).resolve("otherprogram")), rig.fa(true).associations().stream().filter(named).map(a -> a.extension()+" "+a.program().orElseThrow().javaPath()).toList());
   }
-  @Test void theProgramOfAnEntryThatNamesItWithNoFolderIsFoundOnThePathOfTheSessionOfTheDeskNotOnThePathOfTheCallingProgram(){
+  public static void main(String[] args){
+    System.out.print(FileAssociations.desk.call(Map.of("PATH", args[0]), () -> LinuxAssociations.programOf(List.of("Exec=otherprogram %f"))).orElseThrow().javaPath());
+  }
+  @Test void theProgramOfAnEntryThatNamesItWithNoFolderIsFoundOnThePathOfTheProgramThatOpensAFileNotOnThePathOfTheCallingProgram(){
     var calling= rig.executable(rig.root.resolve("path/optx/otherprogram"));
-    var session= rig.executable(rig.root.resolve("path/usrbin/otherprogram"));
-    rig.variables.put("PATH", calling.getParent()+":"+session.getParent());
-    rig.sessionPath = session.getParent().toString();
-    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram %f\nMimeType=text/x-fassocone;\n");
-    Predicate<IconAssociation> named= a -> a.familyId().name().equals("otherprogram.desktop");
-    assertEquals(List.of("fassocone "+session), rig.fa(true).associations().stream().filter(named).map(a -> a.extension()+" "+a.program().orElseThrow().javaPath()).toList());
+    var opening= rig.executable(rig.root.resolve("path/usrbin/otherprogram"));
+    var java= Path.of(System.getProperty("java.home"), "bin", "java").toString();
+    var pb= new ProcessBuilder(java, "-ea", "-cp", System.getProperty("java.class.path"), LinuxTest.class.getName(), opening.getParent().toString()).redirectErrorStream(true);
+    pb.environment().put("PATH", calling.getParent()+":"+opening.getParent());
+    var p= Util.of(pb::start);
+    assertEquals(opening.toString(), new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8));
+    assertEquals(0, p.onExit().join().exitValue());
+  }
+  @Test void withNoProgramThatOpensAFileCreatingFileAssociationsFails(){
+    var opener= LinuxAssociations.opener;
+    LinuxAssociations.opener = Optional::empty;
+    try{ assertEquals("NoOpener", refused(() -> rig.fa(true))); }
+    finally{ LinuxAssociations.opener = opener; }
+  }
+  private Process running(String name, String... args){
+    var program= tmp.resolve(name);
+    Util.ofV(() -> Files.copy(Path.of("/bin/sh"), program));
+    var pb= new ProcessBuilder(Util.push(List.of(program.toString()), List.of(args)));
+    pb.environment().put("FASSOCVARIABLE", name);
+    return Util.of(pb::start);
+  }
+  @Test void aFileManagerOrAProgramOfTheIconsOfTheDesktopOfThisPersonOpensAFileAndTheLibraryReadsItsVariables(){
+    Util.write(tmp.resolve("app/ding.js"), "sleep 30\n");
+    var all= List.of(running("Thunar", "-c", "sleep 30"), running("gjs", tmp.resolve("app/ding.js").toString()), running("editor", "-c", "sleep 30"));
+    try{
+      assertEquals(List.of(true, true, false), all.stream().map(p -> LinuxAssociations.opens(p.info())).toList());
+      assertEquals(List.of("Thunar", "gjs", "editor"), all.stream().map(p -> LinuxAssociations.environ(p.pid()).orElseThrow().get("FASSOCVARIABLE")).toList());
+    }
+    finally{ all.forEach(Process::destroy); }
+  }
+  @Test void aProgramThatTheLibraryStartsIsFoundOnThePathOfTheProgramThatOpensAFileAndRunsWithItsVariables(){
+    var probe= rig.executable(rig.root.resolve("bin/fassocprobe"));
+    Util.write(probe, "#!/bin/sh\necho \"$FASSOCVARIABLE $PATH\"\n");
+    var variables= new java.util.HashMap<>(Map.of("PATH", probe.getParent().toString(), "FASSOCVARIABLE", "opener"));
+    Optional.ofNullable(System.getenv("XDG_RUNTIME_DIR")).ifPresent(d -> variables.put("XDG_RUNTIME_DIR", d));
+    var out= Util.req(FileAssociations.desk.call(variables, () -> LinuxAssociations.process(List.of("fassocprobe"))));
+    assertEquals("opener "+probe.getParent()+"\n", new String(out, StandardCharsets.UTF_8));
   }
   private Path chosenForTheTypeOfTheFamilyId(Objective o){
     var program= rig.program("otherprogram");
@@ -1648,7 +1682,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   }
   @Test void aProgramOfAnEntryOfTheDeskIsFoundOnThePath(){
     var program= rig.program("otherprogram");
-    rig.sessionPath = "relative:"+program.getParent();
+    rig.variables.put("PATH", "relative:"+program.getParent());
     Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram --new %U\nMimeType=text/x-fassocone;\n");
     assertEquals(List.of(Optional.of(FileAssociations.path(program)), Optional.of(FileAssociations.path(program.resolveSibling("viewer")))), rig.fa(true).associations().stream().map(IconAssociation::program).toList());
   }

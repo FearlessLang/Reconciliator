@@ -32,6 +32,7 @@ public final class Main{
   record ReservedExtension(String familyId, Objective objective){}
   record NoPicture(String familyId, Objective objective, FileAssociations.Wrong wrong){}
   record NoScreen(){}
+  record NoOpener(){}
   private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
   private static final Path before= fonts.resolve("csv_example.before");
   static{
@@ -73,6 +74,7 @@ public final class Main{
       (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
       (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
       () -> new CanNotOpen(new NoScreen()),
+      () -> new CanNotOpen(new NoOpener()),
       Icons::svg, Main::allowed);
   }
   static boolean allowed(List<Objective> objectives){ return JOptionPane.showConfirmDialog(null, objectives.toArray(), "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION; }
