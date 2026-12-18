@@ -251,11 +251,20 @@ flock 9; latest && rm "$queue"; flock -u 9
     var all= new String(bytes, Charset.forName(System.getProperty("sun.jnu.encoding"))).split("\0");
     return Optional.of(Stream.of(all).filter(v -> v.indexOf('=') > 0).collect(Collectors.toMap(v -> v.substring(0, v.indexOf('=')), v -> v.substring(v.indexOf('=') + 1), (a, _) -> a)));
   }
-  static ProcessBuilder process(List<String> cmd){
-    var res= Util.processBuilder(Util.push(List.of(onPath(cmd.getFirst()).orElseThrow().javaPath().toString()), cmd.subList(1, cmd.size())));
+  static ProcessBuilder process(List<String> cmd){ return own(Util.push(scope(), Util.push(List.of(found(cmd.getFirst())), cmd.subList(1, cmd.size())))); }
+  private static ProcessBuilder own(List<String> cmd){
+    var res= new ProcessBuilder(cmd);
     res.environment().clear();
     res.environment().putAll(variables);
     return res;
+  }
+  private static String found(String program){ return onPath(program).orElseThrow().javaPath().toString(); }
+  private static List<String> scope(){
+    if (!Files.isDirectory(Path.of("/run/systemd/system"))){ return List.of(); }
+    var run= found("systemd-run");
+    var version= new String(Util.req(own(List.of(run, "--version"))), StandardCharsets.UTF_8);
+    var literal= Integer.parseInt(version.split("[^0-9]+")[1]) < 254 ? List.of("--") : List.of("--expand-environment=no", "--");
+    return Util.push(List.of(run, "--user", "--scope", "--quiet", "--collect"), literal);
   }
   public List<Shown> inEffect(FamilyId f){
     var effective= effective();

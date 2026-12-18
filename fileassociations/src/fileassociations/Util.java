@@ -129,23 +129,12 @@ final class Util{
   }
   @SuppressWarnings("restricted")
   static SymbolLookup library(String name){ return SymbolLookup.libraryLookup(name, Arena.global()); }
-  private static final class OwnScope{
-    static final List<String> prefix= isLinux() && Files.isDirectory(Path.of("/run/systemd/system")) ? command() : List.of();
-    private static List<String> command(){
-      var version= new String(Util.of(() -> new ProcessBuilder("systemd-run", "--version").start().getInputStream().readAllBytes()), StandardCharsets.UTF_8);
-      var literal= Integer.parseInt(version.split("[^0-9]+")[1]) < 254 ? List.of("--") : List.of("--expand-environment=no", "--");
-      return Util.push(List.of("systemd-run", "--user", "--scope", "--quiet", "--collect"), literal);
-    }
-  }
   static Stream<ProcessHandle> mine(Predicate<ProcessHandle.Info> opens){
     var me= ProcessHandle.current().info().user();
     return ProcessHandle.allProcesses().filter(p -> p.info().user().equals(me) && opens.test(p.info()));
   }
   static boolean named(ProcessHandle.Info i, Set<String> names){ return i.command().map(c -> lower(Path.of(c).getFileName().toString())).filter(names::contains).isPresent(); }
-  static ProcessBuilder processBuilder(List<String> cmd){
-    return new ProcessBuilder(Util.push(OwnScope.prefix, cmd));
-  }
-  static byte[] req(List<String> cmd){ return req(processBuilder(cmd)); }
+  static byte[] req(List<String> cmd){ return req(new ProcessBuilder(cmd)); }
   static byte[] req(ProcessBuilder pb){
     Process p;
     try{ p= pb.redirectErrorStream(true).start(); }

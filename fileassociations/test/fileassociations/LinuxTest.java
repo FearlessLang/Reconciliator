@@ -1599,13 +1599,14 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     }
     finally{ all.forEach(Process::destroy); }
   }
-  @Test void aProgramThatTheLibraryStartsIsFoundOnThePathOfTheProgramThatOpensAFileAndRunsWithItsVariables(){
+  @Test void aProgramThatTheLibraryStartsAndItsScopeAreFoundOnThePathOfTheProgramThatOpensAFileAndRunWithItsVariables(){
     var probe= rig.executable(rig.root.resolve("bin/fassocprobe"));
     Util.write(probe, "#!/bin/sh\necho \"$FASSOCVARIABLE $PATH\"\n");
-    var variables= new java.util.HashMap<>(Map.of("PATH", probe.getParent().toString(), "FASSOCVARIABLE", "opener"));
-    Optional.ofNullable(System.getenv("XDG_RUNTIME_DIR")).ifPresent(d -> variables.put("XDG_RUNTIME_DIR", d));
+    Util.write(rig.executable(probe.resolveSibling("systemd-run")), "#!/bin/sh\n[ \"$1\" = --version ] && { echo 'systemd 255'; exit; }\nwhile [ \"$1\" != -- ]; do shift; done; shift\necho \"scope $FASSOCVARIABLE\"\nexec \"$@\"\n");
+    var variables= Map.of("PATH", probe.getParent().toString(), "FASSOCVARIABLE", "opener");
     var out= Util.req(FileAssociations.desk.call(variables, () -> LinuxAssociations.process(List.of("fassocprobe"))));
-    assertEquals("opener "+probe.getParent()+"\n", new String(out, StandardCharsets.UTF_8));
+    var scope= Files.isDirectory(Path.of("/run/systemd/system")) ? "scope opener\n" : "";
+    assertEquals(scope+"opener "+probe.getParent()+"\n", new String(out, StandardCharsets.UTF_8));
   }
   private Path chosenForTheTypeOfTheFamilyId(Objective o){
     var program= rig.program("otherprogram");
