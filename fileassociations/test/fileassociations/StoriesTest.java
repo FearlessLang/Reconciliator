@@ -516,6 +516,20 @@ final class StoriesTest{
     var names= rig.fa(true).associations().stream().map(a -> a.familyId().name()).filter(n -> n.equals(familyId.name()) || n.equals(otherFamilyId.name())).toList();
     assertEquals(List.of("fassocother", "fassoctest"), names);
   }
+  private List<String> owners(){ return rig.fa(true).associations().stream().filter(a -> List.of(familyId, otherFamilyId).contains(a.familyId())).map(a -> a.familyId()+" "+a.extension()+" "+a.owner()).toList(); }
+  @Test void theLastSetExtensionsOwnsTheExtension(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
+    assertEquals(List.of("fassoctest fassocone fassoctest", "fassoctest fassoctwo fassoctest"), owners());
+    rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(rig.objective(one, "viewer", 3)));
+    assertEquals(List.of("fassocother fassocone fassocother", "fassoctest fassoctwo fassoctest"), owners());
+  }
+  @Test void afterAReleaseOrEradicateAllTheFamilyIdOwnsNoExtensionItLeft(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of("fassoctest fassoctwo fassoctest"), owners());
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(List.of(), rig.fa(true).associations().stream().filter(a -> a.owner().equals(familyId)).toList());
+  }
   @Test void onWindowsOrMacOsAWinnerWhoseCommandDoesNotStartTheProgramWithTheFileIsNoEffectOfTheFamilyId(){
     if (Util.isLinux()){ return; }
     var o= rig.objective(one, "editor", 1);

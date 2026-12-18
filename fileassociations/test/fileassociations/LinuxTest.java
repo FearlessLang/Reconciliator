@@ -1539,6 +1539,13 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertFalse(Files.exists(e));
     assertEquals(List.of(), rig.given(f));
   }
+  @Test void anAssociationThroughATypeThatNoNameDeclaresIsOwnedByItsFamilyId(){
+    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program("otherprogram")+"\" %f\nMimeType=text/x-fassocone;\n");
+    Util.write(home("mime/packages/person.xml"), "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"><mime-type type=\"text/plain\"><glob pattern=\"*.fassoctwo\"/></mime-type></mime-info>\n");
+    Util.req(List.of("update-mime-database", home("mime").toString()));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    assertEquals(List.of("fassoctest fassoctwo fassoctest", "otherprogram.desktop fassocone otherprogram.desktop"), rig.fa(true).associations().stream().map(a -> a.familyId()+" "+a.extension()+" "+a.owner()).toList());
+  }
   @Test void aProgramOfAnEntryOfTheDeskIsFoundOnThePath(){
     var program= rig.program("otherprogram");
     rig.variables.put("PATH", "relative:"+program.getParent());

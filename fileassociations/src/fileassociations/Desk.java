@@ -12,7 +12,7 @@ interface Desk{
     boolean none(){ return notWritable.isEmpty() && blocked.isEmpty(); }
   }
   record Shown(Kept kept, ByteBuffer icon, String text){
-    IconAssociation association(FamilyId familyId){ return new IconAssociation(familyId, kept.extension(), kept.program(), new AbstractIcon(text)); }
+    IconAssociation association(FamilyId familyId, FamilyId owner){ return new IconAssociation(familyId, kept.extension(), kept.program(), new AbstractIcon(text), owner); }
   }
   List<Shown> inEffect(FamilyId familyId);
   List<IconAssociation> associations();

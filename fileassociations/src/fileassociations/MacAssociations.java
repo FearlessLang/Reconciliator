@@ -38,7 +38,8 @@ final class MacAssociations implements Desk{
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
   public List<Shown> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())), iconFile(e.getKey(), e.getValue()).toString())).toList(); }
-  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream().map(s -> s.association(f))).toList(); }
+  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream().map(s -> s.association(f, owner(f, s.kept().extension())))).toList(); }
+  private static FamilyId owner(FamilyId f, String e){ return systemTypes.apply(e).map(SystemType::bundle).filter(b -> b.startsWith(own())).flatMap(MacAssociations::familyIn).orElse(f); }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
     var icon= iconOf(held.getKey(), i);
