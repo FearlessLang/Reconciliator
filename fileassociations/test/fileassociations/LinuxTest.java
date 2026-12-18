@@ -1572,11 +1572,29 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(opening.toString(), new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8));
     assertEquals(0, p.onExit().join().exitValue());
   }
-  @Test void withNoProgramThatOpensAFileCreatingFileAssociationsFails(){
+  @Test void withNoProgramThatOpensAFileEachCallEndsWithNoOpener(){
+    var o= rig.objective(one, "editor", 1);
     var opener= LinuxAssociations.opener;
     LinuxAssociations.opener = Optional::empty;
-    try{ assertEquals("NoOpener", refused(() -> rig.fa(true))); }
+    try{
+      var fa= rig.fa(true);
+      List<Runnable> calls= List.of(() -> fa.setExtensions(familyId, List.of(), List.of(o)), () -> fa.releaseExtensions(familyId, List.of(one)), () -> fa.eradicateAll(familyId), fa::associations);
+      assertEquals(List.of("NoOpener", "NoOpener", "NoOpener", "NoOpener"), calls.stream().map(this::refused).toList());
+    }
     finally{ LinuxAssociations.opener = opener; }
+    assertEquals(List.of(), rig.asked);
+    assertEquals(List.of(), rig.stored(familyId));
+  }
+  @Test void eachCallReadsTheVariablesOfTheProgramThatOpensAFile(){
+    var first= rig.executable(rig.root.resolve("path/first/otherprogram"));
+    var second= rig.executable(rig.root.resolve("path/second/otherprogram"));
+    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram %f\nMimeType=text/x-fassocone;\n");
+    Predicate<IconAssociation> named= a -> a.familyId().name().equals("otherprogram.desktop");
+    var fa= rig.fa(true);
+    rig.variables.put("PATH", first.getParent().toString());
+    assertEquals(List.of(first), fa.associations().stream().filter(named).map(a -> a.program().orElseThrow().javaPath()).toList());
+    rig.variables.put("PATH", second.getParent().toString());
+    assertEquals(List.of(second), fa.associations().stream().filter(named).map(a -> a.program().orElseThrow().javaPath()).toList());
   }
   private Process running(String name, String... args){
     var program= tmp.resolve(name);
