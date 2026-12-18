@@ -20,7 +20,7 @@ final class DeployExample{
     var icons= Build.out.resolve("icons");
     var made= Build.java(List.of("--module-path", jar+File.pathSeparator+modules, "--add-modules", "csv_example", Path.of("build", "IconFiles.java").toString(),
       Path.of("csv_example", "src", "csvexample", "spreadsheet.svg").toString(), icons.toString()));
-    if (made != 0){ throw new Error("build/IconFiles.java ended with "+made); }
+    if (made != 0){ throw new Error(); }
     var icon= icons.resolve(Build.os.contains("win") ? "icon.ico" : Build.os.contains("mac") ? "icon.icns" : "icon.png");
     Build.gone(Build.out.resolve("csv_example"));
     Build.gone(Build.out.resolve("csv_example.app"));
