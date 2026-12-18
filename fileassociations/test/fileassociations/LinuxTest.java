@@ -857,7 +857,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var hidden= rig.root.resolve("sys/applications/fassoctest_0123456789abcdef.desktop");
-    Util.write(hidden, "[Desktop Entry]\nType=Application\nName=hidden\nExec=\""+o.program()+"\" %f\nMimeType=application/x-fassoctest.fassocone;\n");
+    Util.write(hidden, "[Desktop Entry]\nType=Application\nName=hidden\nExec=\""+o.program().javaPath()+"\" %f\nMimeType=application/x-fassoctest.fassocone;\n");
     assertTrue(hidden.toFile().setReadable(false));
     try{ rig.fa(true).releaseExtensions(familyId, List.of(one)); }
     finally{ hidden.toFile().setReadable(true); }
@@ -936,7 +936,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var e= data.resolve("applications/"+entry(o.program().javaPath()));
-    Err.strCmp("[###]\nExec=\""+o.program()+"\" %f\n[###]", read(e));
+    Err.strCmp("[###]\nExec=\""+o.program().javaPath()+"\" %f\n[###]", read(e));
     assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(e, "/tmp/a.fassocone"));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), Util.tree(data).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest")).toList());
@@ -1111,7 +1111,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(two, "editor", 2)), List.of());
-    var exec= "Exec=\""+o.program()+"\" %f\n";
+    var exec= "Exec=\""+o.program().javaPath()+"\" %f\n";
     Util.write(home("applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=text/x-fassocone;text/plain;\n");
     Util.write(home("applications/sub/editor.desktop"), "[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=text/x-fassocone;\n");
     Util.write(rig.root.resolve("sys/applications/editor.desktop"), "[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=text/x-fassocone;\n");

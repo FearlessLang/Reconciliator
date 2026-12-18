@@ -127,10 +127,10 @@ final class StoriesTest{
   @Test void aClickStartsTheProgramWithTheFile(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    if (Util.isWindows()){ Err.strCmp("[###]\""+o.program()+"\" \"%1\"[###]", Rig.reg("query", Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", "/ve")); return; }
+    if (Util.isWindows()){ Err.strCmp("[###]\""+o.program().javaPath()+"\" \"%1\"[###]", Rig.reg("query", Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", "/ve")); return; }
     if (Rig.isMac()){
       var bundle= rig.registered.getLast();
-      assertEquals("#!/bin/sh\nexec '"+o.program()+"' OpenedByDesk\n", Util.of(() -> Files.readString(bundle.resolve("Contents/MacOS/fassoctest"))));
+      assertEquals("#!/bin/sh\nexec '"+o.program().javaPath()+"' OpenedByDesk\n", Util.of(() -> Files.readString(bundle.resolve("Contents/MacOS/fassoctest"))));
       return;
     }
     assertEquals(List.of("[/tmp/x y.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/x y.fassocone"));
@@ -522,7 +522,7 @@ final class StoriesTest{
     if (Util.isWindows()){
       var key= Rig.hkcu+"Classes\\fassocother.fassocone";
       var own= Rig.hkcu+"Classes\\fassoctest.fassocone";
-      rig.importReg(Rig.regKey(key+"\\DefaultIcon", "", WindowsAssociations.value(own+"\\DefaultIcon", "").orElseThrow())+Rig.regKey(key+"\\shell\\open\\command", "", "\""+o.program()+"\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "fassocother.fassocone"));
+      rig.importReg(Rig.regKey(key+"\\DefaultIcon", "", WindowsAssociations.value(own+"\\DefaultIcon", "").orElseThrow())+Rig.regKey(key+"\\shell\\open\\command", "", "\""+o.program().javaPath()+"\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "fassocother.fassocone"));
     }
     else{
       var copy= Rig.macOwn().resolve("fassocother_"+Util.hash(Util.bytes(o.program().javaPath()))+".app");

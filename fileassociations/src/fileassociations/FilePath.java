@@ -12,5 +12,5 @@ public final class FilePath{
   public Path javaPath(){ return Util.path(bytes).orElseThrow(); }
   @Override public boolean equals(Object other){ return other instanceof FilePath p && Arrays.equals(p.bytes, bytes); }
   @Override public int hashCode(){ return Arrays.hashCode(bytes); }
-  @Override public String toString(){ return javaPath().toString(); }
+  @Override public String toString(){ return base16(); }
 }
