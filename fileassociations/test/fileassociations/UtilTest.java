@@ -22,8 +22,8 @@ final class UtilTest{
     assertEquals("abcdefghijklmnopqrstuvwx", FileAssociations.familyId("abcdefghijklmnopqrstuvwx").name());
   }
   @Test void aPathRoundTripsThroughItsStoredBytes(){
-    var p= Util.isWindows() ? Path.of("C:\\pictures\\a b.png") : Path.of("/pictures/a b.png");
-    assertEquals(Optional.of(p), Util.path(Util.bytes(p)));
+    var paths= Util.isWindows() ? List.of(Path.of("C:\\pictures\\a b.png"), Path.of("\\\\server\\share\\a b.png")) : List.of(Path.of("/pictures/a b.png"));
+    for (var p : paths){ assertEquals(Optional.of(p), Util.path(Util.bytes(p))); }
     assertEquals("C:\\a.png", Util.windowsString(Util.windowsBytes("C:\\a.png")));
     assertEquals(0, Util.windowsBytes("C:\\a.png")[1]);
   }

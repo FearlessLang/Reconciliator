@@ -47,12 +47,14 @@ final class Util{
     return "%016x".formatted(h);
   }
   static byte[] bytes(Path p){
+    if (isWindows()){ return windowsBytes(p.toAbsolutePath().toString()); }
     var raw= p.toUri().getRawPath().replaceFirst("(.)/$", "$1");
     var out= new ByteArrayOutputStream();
     for (var i= 0; i < raw.length(); i += raw.charAt(i) == '%' ? 3 : 1){ out.write(raw.charAt(i) == '%' ? Integer.parseInt(raw.substring(i + 1, i + 3), 16) : raw.charAt(i)); }
     return out.toByteArray();
   }
   static Optional<Path> path(byte[] bytes){
+    if (isWindows()){ return Optional.of(windowsString(bytes)).filter(t -> t.indexOf(0) < 0).flatMap(Util::path); }
     var nul= IntStream.range(0, bytes.length).anyMatch(i -> bytes[i] == 0);
     if (nul || bytes.length == 0){ return Optional.empty(); }
     if (bytes[0] != '/'){ return Optional.empty(); }
