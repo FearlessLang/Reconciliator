@@ -293,7 +293,8 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
-    assertEquals(List.of(), rig.fa(true).associations());
+    assertEquals(List.of(), rig.given(familyId));
+    assertEquals(List.of(), rig.given(otherFamilyId));
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); }
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ Rig.unpick("otherProgram"); }
@@ -671,36 +672,27 @@ final class StoriesTest{
     rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(rig.objective(two, "editor", 3)));
     assertEquals(List.of(rig.iconAssociation(familyId, o1)), rig.given(familyId));
   }
-  private FamilyId givenFamilyId(Objective... objectives){
-    rig.fa(true).setExtensions(Rig.longFamilyId, List.of(objectives), List.of());
-    return rig.fa(true).associations().stream().map(IconAssociation::familyId).filter(f -> f.name().equals("fassoclongerthanthefactory")).findFirst().orElseThrow();
-  }
   @Test void eradicateAllOfAFamilyIdThatAssociationsGivesLeavesNoAssociationOfThatFamilyId(){
-    if (Util.isWindows()){ fail("check on Windows: the Story of eradicateAll of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
-    if (Rig.isMac()){ fail("check on macOS: the Story of eradicateAll of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
-    var f= givenFamilyId(rig.objective(one, "editor", 1));
+    var f= rig.installed("otherprogram", one);
     rig.fa(true).eradicateAll(f);
     assertEquals(List.of(), rig.given(f));
   }
   @Test void setExtensionsOfAFamilyIdThatAssociationsGivesKeepsItsOtherAssociations(){
-    if (Util.isWindows()){ fail("check on Windows: the Story of setExtensions of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
-    if (Rig.isMac()){ fail("check on macOS: the Story of setExtensions of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
-    var o2= rig.objective(two, "editor", 2);
-    var f= givenFamilyId(o2);
-    var o1= rig.objective(one, "editor", 1);
+    var f= rig.installed("otherprogram", two);
+    var kept= rig.given(f);
+    assertEquals(1, kept.size());
+    var o1= rig.objective(one, "otherprogram", 1);
     assertNotEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
     rig.fa(true).setExtensions(f, List.of(o1), List.of());
-    assertEquals(List.of(rig.iconAssociation(f, o1), rig.iconAssociation(f, o2)), rig.given(f));
+    assertEquals(List.of(rig.iconAssociation(f, o1), kept.getFirst()), rig.given(f));
     assertEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
   }
   @Test void releaseExtensionsOfAFamilyIdThatAssociationsGivesKeepsItsOtherAssociations(){
-    if (Util.isWindows()){ fail("check on Windows: the Story of releaseExtensions of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
-    if (Rig.isMac()){ fail("check on macOS: the Story of releaseExtensions of a FamilyId that fileAssociations$associations gives is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
-    var o1= rig.objective(one, "editor", 1);
-    var o2= rig.objective(two, "viewer", 2);
-    var f= givenFamilyId(o1, o2);
+    var f= rig.installed("otherprogram", one, two);
+    var kept= rig.given(f).stream().filter(a -> a.extension().equals(two.name())).toList();
+    assertEquals(2, rig.given(f).size());
     rig.fa(true).releaseExtensions(f, List.of(one));
-    assertEquals(List.of(rig.iconAssociation(f, o2)), rig.given(f));
+    assertEquals(kept, rig.given(f));
   }
   @Test void twoThreadsOfOneProgramCallOneAfterTheOther() throws InterruptedException{
     var errors= new CopyOnWriteArrayList<Throwable>();

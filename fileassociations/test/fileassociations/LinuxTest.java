@@ -1481,4 +1481,41 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Added Associations]\n", read(list));
   }
+  @Test void aFamilyIdOfAnEntryInAFolderOfDataOfTheSystemIsNotAble(){
+    var system= rig.root.resolve("sys/applications/otherprogram.desktop");
+    Util.write(system, "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program("otherprogram")+"\" %f\nMimeType=text/x-fassocone;\n");
+    var given= rig.fa(true).associations();
+    assertEquals(List.of("otherprogram.desktop"), given.stream().map(a -> a.familyId().name()).toList());
+    var f= given.getFirst().familyId();
+    var before= rig.snapshot();
+    assertEquals("NotAble otherprogram.desktop ["+system+"] []", refused(() -> rig.fa(true).releaseExtensions(f, List.of(one))));
+    assertEquals("NotAble otherprogram.desktop ["+system+"] []", refused(() -> rig.fa(true).eradicateAll(f)));
+    assertEquals(before, rig.snapshot());
+    assertEquals(given, rig.fa(true).associations());
+  }
+  @Test void aFamilyIdOfAnEntryOfTheDeskReleasesTheTypesOfItsEntryAndItsChoices(){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/x-pair:*.fassoctwo\n50:text/x-pair:*.fassocthree\n");
+    var e= home("applications/otherprogram.desktop");
+    Util.write(e, "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program("otherprogram")+"\" %f\nMimeType=text/x-fassocone;text/x-pair;\n");
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(list, "[Added Associations]\ntext/x-fassocone=otherprogram.desktop;viewer.desktop;\n");
+    var given= rig.fa(true).associations();
+    assertEquals(List.of("fassocone", "fassocthree", "fassoctwo"), given.stream().map(IconAssociation::extension).toList());
+    var f= given.getFirst().familyId();
+    assertEquals("otherprogram.desktop", f.name());
+    assertEquals("NotAble otherprogram.desktop [] [fassoctwo]", refused(() -> rig.fa(true).releaseExtensions(f, List.of(two))));
+    rig.fa(true).releaseExtensions(f, List.of(one));
+    assertEquals("[Added Associations]\ntext/x-fassocone=viewer.desktop;\n", read(list));
+    Err.strCmp("[###]\nMimeType=text/x-pair;", read(e));
+    assertEquals(given.subList(1, 3), rig.given(f));
+    rig.fa(true).eradicateAll(f);
+    assertFalse(Files.exists(e));
+    assertEquals(List.of(), rig.given(f));
+  }
+  @Test void aProgramOfAnEntryOfTheDeskIsFoundOnThePath(){
+    var program= rig.program("otherprogram");
+    rig.variables.put("PATH", "relative:"+program.getParent());
+    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram --new %U\nMimeType=text/x-fassocone;\n");
+    assertEquals(List.of(FileAssociations.path(program)), rig.fa(true).associations().stream().map(IconAssociation::program).toList());
+  }
 }

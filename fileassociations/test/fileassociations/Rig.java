@@ -35,7 +35,6 @@ final class Rig implements AutoCloseable{
   static boolean isMac(){ return Util.lower(System.getProperty("os.name")).contains("mac"); }
   static final FamilyId familyId= FileAssociations.familyId("fassoctest");
   static final FamilyId otherFamilyId= FileAssociations.familyId("fassocother");
-  static final FamilyId longFamilyId= new FamilyId("fassoclongerthanthefactory");
   static final Extension one= new Extension("fassocone");
   static final Extension two= new Extension("fassoctwo");
   static final Extension three= new Extension("fassocthree");
@@ -93,7 +92,7 @@ final class Rig implements AutoCloseable{
     if (!command.getFirst().startsWith("kbuildsycoca")){ Util.req(command); }
   }
   @Override public void close(){
-    try{ fa(true).eradicateAll(familyId); fa(true).eradicateAll(otherFamilyId); fa(true).eradicateAll(longFamilyId); }
+    try{ fa(true).eradicateAll(familyId); fa(true).eradicateAll(otherFamilyId); }
     finally{ restore(); }
   }
   private void restore(){
@@ -228,6 +227,18 @@ final class Rig implements AutoCloseable{
     if (Rig.isMac()){ holders.put(e.name(), Path.of("/Applications/"+program+".app")); return; }
     Util.write(root.resolve("sys/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec=\""+program(program)+"\" %f\nMimeType="+systemType(e)+";\n");
   }
+  FamilyId installed(String program, Extension... es){
+    if (!Util.isLinux()){ Stream.of(es).forEach(e -> opened(e, program)); }
+    else{
+      var globs= root.resolve("sys/mime/globs2");
+      Util.write(globs, Util.of(() -> Files.readString(globs))+Util.join(Stream.of(es).filter(e -> !e.equals(one)).map(e -> "50:"+systemType(e)+":*."+e.name()+"\n"), "", ""));
+      Util.write(root.resolve("home/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec=\""+program(program)+"\" %f\nMimeType="+Util.join(Stream.of(es).map(e -> systemType(e)+";"), "", "")+"\n");
+    }
+    var p= FileAssociations.path(program(program));
+    var named= fa(true).associations().stream().filter(a -> a.program().equals(p)).map(IconAssociation::familyId).distinct().toList();
+    assertEquals(1, named.size());
+    return named.getFirst();
+  }
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name(); }
   String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(familyId.name()+"."+e.name()); }
   Optional<Path> holder(String e){
@@ -291,14 +302,14 @@ final class Rig implements AutoCloseable{
   }
   private static void cleanWindows(){
     var own= Path.of(System.getenv("LOCALAPPDATA"), "fileassociations");
-    Util.entries(own).stream().filter(p -> p.getFileName().toString().matches("(fassoctest|fassocother|fassoclongerthanthefactory)_.*")).forEach(p -> Util.ofV(() -> Files.delete(p)));
+    Util.entries(own).stream().filter(p -> p.getFileName().toString().matches("(fassoctest|fassocother)_.*")).forEach(p -> Util.ofV(() -> Files.delete(p)));
     if (Files.isDirectory(own) && Util.entries(own).isEmpty()){ Util.ofV(() -> Files.delete(own)); }
     reg("delete", hkcu+"Classes\\.fassocfour", "/f");
     for (var e : extensions){
       reg("delete", hkcu+"Classes\\."+e.name(), "/f");
       reg("delete", fileExts+"."+e.name(), "/f");
       reg("delete", hkcu+"Classes\\otherProgram."+e.name(), "/f");
-      for (var f : List.of(familyId, otherFamilyId, longFamilyId)){
+      for (var f : List.of(familyId, otherFamilyId)){
         reg("delete", hkcu+"Classes\\"+f.name()+"."+e.name(), "/f");
         reg("delete", toasts, "/v", f.name()+"."+e.name()+"_."+e.name(), "/f");
       }
