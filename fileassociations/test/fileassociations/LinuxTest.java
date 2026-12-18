@@ -346,6 +346,15 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertFalse(Files.exists(launcher()));
   }
+  @Test void aFileOfTheDeskThatCanNotBeReadIsNotAble(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    var before= rig.snapshot();
+    assertTrue(pack().toFile().setReadable(false));
+    try{ assertEquals("NotAble fassoctest ["+pack()+"] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(), List.of(rig.objective(two, "editor", 2))))); }
+    finally{ pack().toFile().setReadable(true); }
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void aLauncherThatIsAlreadyThereIsKept(){
     var o= rawObjective(one, 1);
     Util.write(launcher(), Util.launcher(o.program(), "\"$@\""));

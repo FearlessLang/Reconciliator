@@ -274,7 +274,8 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var fixed= Stream.of(data("mime"), data("mime/application"), data("applications/mimeinfo.cache"));
     var paths= Stream.concat(plan.write().keySet().stream(), plan.delete().stream()).flatMap(p -> Stream.of(p, p.getParent()));
     var launchers= plan.launchers().keySet().stream().filter(l -> l.getFileName().toString().length() > 255 || (Files.exists(l) ? !Arrays.equals(Util.content(l), plan.launchers().get(l)) || !Files.isExecutable(l) : !Util.changeable(l)));
-    return new Obstacles(Stream.concat(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)), launchers).distinct().toList(), plan.blocked());
+    var unread= Stream.concat(Stream.of(data("applications/mimeinfo.cache")), plan.write().keySet().stream()).filter(p -> Files.exists(p) && !Files.isReadable(p));
+    return new Obstacles(Stream.of(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)), launchers, unread).flatMap(x -> x).distinct().toList(), plan.blocked());
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(commitPlan(f, icons), List.of()); }
   public Obstacles release(FamilyId f, Predicate<String> gone){ return released(releasePlan(f, gone), systemFiles(f).stream().filter(p -> iconOf(f, p.getFileName().toString()).map(gone::test).orElseGet(() -> Util.lines(p).stream().flatMap(l -> named(f, l)).anyMatch(gone))).toList()); }

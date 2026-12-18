@@ -158,7 +158,7 @@ final class WindowsAssociations implements Desk{
   private static Stream<String> userChoices(String ext){ return Stream.of(fileExts+ext+"\\UserChoiceLatest", fileExts+ext+"\\UserChoice"); }
   private static List<String> tree(String key){ return Stream.concat(Stream.of(key), subkeys(key).stream().flatMap(s -> tree(key+"\\"+s).stream())).toList(); }
   private static boolean deletable(String key){ return status(key, 0x00010000) != accessDenied; }
-  private static boolean writable(String key){ return status(key, 0x20006) != accessDenied; }
+  private static boolean writable(String key){ return status(key, 0x2001f) != accessDenied; }
   private static int status(String key, int access){
     var result= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
     var status= reg("RegOpenKeyExW", key, 0, access, result);
