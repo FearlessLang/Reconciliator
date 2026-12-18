@@ -358,8 +358,8 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static Optional<FilePath> onPath(String program){
     if (program.startsWith("/")){ return Util.filePath(latin(program)); }
     var dirs= Stream.of(Objects.requireNonNullElse(env.apply("PATH"), "").split(":")).filter(d -> d.startsWith("/"));
-    var found= dirs.flatMap(d -> Util.filePath(Util.joined(List.of(Util.bytes(Path.of(d)), latin("/"+program)))).stream());
-    return found.filter(p -> Files.isRegularFile(p.javaPath()) && Files.isExecutable(p.javaPath())).findFirst();
+    var all= dirs.flatMap(d -> Util.filePath(Util.joined(List.of(Util.bytes(Path.of(d)), latin("/"+program)))).stream()).toList();
+    return all.stream().filter(p -> Files.isRegularFile(p.javaPath()) && Files.isExecutable(p.javaPath())).findFirst().or(() -> all.stream().findFirst());
   }
   private static Optional<FilePath> behind(Path launcher){
     var m= Pattern.compile("(.+)_((?:[0-9a-f]{2})+)").matcher(launcher.getFileName().toString());

@@ -1548,6 +1548,17 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
     assertEquals(List.of("otherprogram.desktop fassocone otherprogram.desktop", "fassoctest fassoctwo fassoctest", "person fassoctwo person"), rig.fa(true).associations().stream().map(a -> a.familyId()+" "+a.extension()+" "+a.owner()).toList());
   }
+  @Test void theProgramOfAnEntryThatNamesItWithNoFolderIsInTheFirstFolderOfThePathThatHoldsItOrElseInTheFirstFolderOfThePath(){
+    var dirs= List.of("sbin", "bin", "usrbin").stream().map(n -> rig.root.resolve("path").resolve(n)).toList();
+    rig.variables.put("PATH", String.join(":", dirs.stream().map(Path::toString).toList()));
+    dirs.forEach(d -> Util.ofV(() -> Files.createDirectories(d)));
+    var program= rig.executable(dirs.get(2).resolve("otherprogram"));
+    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram %f\nMimeType=text/x-fassocone;\n");
+    Predicate<IconAssociation> named= a -> a.familyId().name().equals("otherprogram.desktop");
+    assertEquals(List.of("fassocone "+program), rig.fa(true).associations().stream().filter(named).map(a -> a.extension()+" "+a.program().orElseThrow().javaPath()).toList());
+    Util.ofV(() -> Files.delete(program));
+    assertEquals(List.of("fassocone "+dirs.get(0).resolve("otherprogram")), rig.fa(true).associations().stream().filter(named).map(a -> a.extension()+" "+a.program().orElseThrow().javaPath()).toList());
+  }
   private Path chosenForTheTypeOfTheFamilyId(Objective o){
     var program= rig.program("otherprogram");
     Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+program+"\" %f\n");
@@ -1630,7 +1641,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var program= rig.program("otherprogram");
     rig.variables.put("PATH", "relative:"+program.getParent());
     Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram --new %U\nMimeType=text/x-fassocone;\n");
-    assertEquals(List.of(Optional.of(FileAssociations.path(program))), rig.fa(true).associations().stream().map(IconAssociation::program).toList());
+    assertEquals(List.of(Optional.of(FileAssociations.path(program)), Optional.of(FileAssociations.path(program.resolveSibling("viewer")))), rig.fa(true).associations().stream().map(IconAssociation::program).toList());
   }
   private void declared(Path file, String type, Extension e){
     Util.write(file, "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"><mime-type type=\""+type+"\"><glob pattern=\"*."+e.name()+"\"/></mime-type></mime-info>\n");
