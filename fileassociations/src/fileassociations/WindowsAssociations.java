@@ -6,10 +6,12 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -172,7 +174,15 @@ final class WindowsAssociations implements Desk{
     if (status == 0){ call("RegCloseKey", result.get(ValueLayout.ADDRESS, 0)); }
     return status;
   }
-  private static Path own(){ return Path.of(System.getenv("LOCALAPPDATA"), "fileassociations"); }
+  @SuppressWarnings("restricted")
+  private static Path own(){
+    var folder= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
+    succeeded(call("SHGetKnownFolderPath", Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, HexFormat.of().parseHex("8527b3f1ba6fcf4f9d557b8e7f157091")), 0, MemorySegment.NULL, folder));
+    var text= folder.get(ValueLayout.ADDRESS, 0);
+    var res= Path.of(text.reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE), "fileassociations");
+    called("CoTaskMemFree", null, text);
+    return res;
+  }
   private static String openCommand(FilePath program){ return "\""+program.javaPath()+"\" \"%1\""; }
   private static String progId(FamilyId f, String e){ return f.name()+"."+e; }
   static Optional<String> value(String key, String name){
@@ -225,7 +235,7 @@ final class WindowsAssociations implements Desk{
     var sub= wide(key.substring(key.indexOf('\\') + 1));
     return call(function, Stream.concat(Stream.of(root, sub), Stream.of(rest)).toArray());
   }
-  private static final class Native{ static final SymbolLookup lib= Stream.of("advapi32.dll", "shell32.dll").map(Util::library).reduce(SymbolLookup::or).orElseThrow(); }
+  private static final class Native{ static final SymbolLookup lib= Stream.of("advapi32.dll", "shell32.dll", "ole32.dll").map(Util::library).reduce(SymbolLookup::or).orElseThrow(); }
   private static Object called(String function, MemoryLayout res, Object... args){
     var layouts= Stream.of(args).map(a -> a instanceof Integer ? ValueLayout.JAVA_INT : ValueLayout.ADDRESS).toArray(MemoryLayout[]::new);
     return Util.call(Native.lib, function, res, layouts, args);

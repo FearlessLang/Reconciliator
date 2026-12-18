@@ -33,7 +33,7 @@ final class MacAssociations implements Desk{
   static Function<String,List<String>> tags= MacAssociations::tagsNatively;
   static ToIntFunction<Path> register= MacAssociations::registerNatively;
   static Function<String,Optional<Path>> holder= MacAssociations::holderNatively;
-  static List<String> reload= List.of("killall", "lsd");
+  static List<String> reload= List.of("/usr/bin/killall", "lsd");
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
