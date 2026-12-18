@@ -13,10 +13,11 @@ final class IconFiles{
   public static void main(String[] args) throws IOException{
     var svg= Path.of(args[0]);
     var out= Files.createDirectories(Path.of(args[1]));
-    var png= Icons.svgToPng(svg, 256).orElseThrow();
+    var drawn= Icons.svg(svg).orElseThrow().png();
+    var png= drawn.apply(256);
     Files.write(out.resolve("icon.png"), png);
     var sizes= List.of(16, 32, 48, 256);
-    var frames= sizes.stream().map(s -> Icons.svgToPng(svg, s).orElseThrow()).toList();
+    var frames= sizes.stream().map(drawn::apply).toList();
     var ico= new ByteArrayOutputStream();
     var header= ByteBuffer.allocate(6 + 16*sizes.size()).order(ByteOrder.LITTLE_ENDIAN).putShort((short)0).putShort((short)1).putShort((short)sizes.size());
     var offset= header.capacity();

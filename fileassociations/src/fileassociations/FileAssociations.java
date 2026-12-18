@@ -8,7 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -19,13 +20,14 @@ public record FileAssociations(
     ReservedExtension reservedExtension,
     NoPicture noPicture,
     NoScreen noScreen,
-    BiFunction<Path,Integer,Optional<byte[]>> svgToPng,
+    Function<Path,Optional<Svg>> svg,
     Predicate<List<Objective>> ask){
   public interface Refused{ RuntimeException of(FamilyId familyId, List<Objective> asked); }
   public interface NotAble{ RuntimeException of(FamilyId familyId, List<Path> notWritable, List<String> blocked); }
   public interface ReservedExtension{ RuntimeException of(FamilyId familyId, Objective objective); }
   public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, String wrong); }
   public interface NoScreen{ RuntimeException of(); }
+  public record Svg(double width, double height, IntFunction<byte[]> png){}
   public static final String openedByDesk= "OpenedByDesk";
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
@@ -51,7 +53,7 @@ public record FileAssociations(
     var res= new LinkedHashMap<Objective,List<byte[]>>();
     for (var o : objectives){
       var icon= desk.madeIcon(this, o.picture());
-      if (icon.isEmpty()){ throw noPicture.of(familyId, o, Images.wrong(o.picture()).orElse("can not be turned into an icon")); }
+      if (icon.isEmpty()){ throw noPicture.of(familyId, o, Images.wrong(this, o.picture()).orElseThrow()); }
       res.put(o, icon.get());
     }
     return res;

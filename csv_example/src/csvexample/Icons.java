@@ -12,12 +12,14 @@ import java.util.Optional;
 
 import javax.imageio.ImageIO;
 
+import fileassociations.FileAssociations;
+
 import com.github.weisj.jsvg.SVGDocument;
 import com.github.weisj.jsvg.parser.SVGLoader;
 import com.github.weisj.jsvg.view.ViewBox;
 
 public final class Icons{
-  public static Optional<byte[]> svgToPng(Path svg, int size){ return loaded(url(svg)).map(d -> png(drawn(d, size))); }
+  public static Optional<FileAssociations.Svg> svg(Path file){ return loaded(url(file)).map(d -> new FileAssociations.Svg(d.size().width, d.size().height, s -> png(drawn(d, s)))); }
   static Optional<SVGDocument> loaded(URL svg){ return Optional.ofNullable(new SVGLoader().load(svg)); }
   static BufferedImage drawn(SVGDocument document, int size){
     var image= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);

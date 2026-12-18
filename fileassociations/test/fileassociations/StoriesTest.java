@@ -634,10 +634,13 @@ final class StoriesTest{
     }
     finally{ picture.toFile().setReadable(true); }
   }
-  @Test void anSvgPictureTheLambdaCanNotConvertIsNoPicture(){
+  @Test void anSvgPictureTheLambdaCanNotReadOrThatIsNotSquareIsNoPicture(){
     var broken= rig.root.resolve("pictures/broken.svg");
     Util.write(broken, "<svg/>");
-    assertEquals("NoPicture fassoctest broken.svg can not be turned into an icon", refused(rig.fa(true), List.of(), List.of(new Objective(one, rig.program("editor"), broken))));
+    assertEquals("NoPicture fassoctest broken.svg is an SVG file that can not be read", refused(rig.fa(true), List.of(), List.of(new Objective(one, rig.program("editor"), broken))));
+    var wide= rig.root.resolve("pictures/wide.svg");
+    Util.write(wide, "<svg viewBox=\"0 0 2 1\"><rect fill=\"#000000\"/></svg>");
+    assertEquals("NoPicture fassoctest wide.svg is an SVG picture of 2.0x1.0, and a picture must be square", refused(rig.fa(true), List.of(), List.of(new Objective(one, rig.program("editor"), wide))));
     assertEquals(List.of(), rig.asked);
   }
   @Test void aPictureThatCanNotBeReadAnyMoreKeepsTheAssociationAndSetExtensionsEndsWithNoPicture(){

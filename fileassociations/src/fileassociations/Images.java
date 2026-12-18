@@ -18,10 +18,10 @@ import javax.imageio.ImageIO;
 final class Images{
   private static final List<Map.Entry<String,Integer>> icnsTypes= List.of(Map.entry("icp4", 16), Map.entry("icp5", 32), Map.entry("icp6", 64), Map.entry("ic07", 128), Map.entry("ic08", 256),
     Map.entry("ic09", 512), Map.entry("ic10", 1024), Map.entry("ic11", 32), Map.entry("ic12", 64), Map.entry("ic13", 256), Map.entry("ic14", 512));
-  static Optional<String> wrong(Path picture){
+  static Optional<String> wrong(FileAssociations fa, Path picture){
     if (!Files.isRegularFile(picture)){ return Optional.of("is not a file"); }
     if (!Files.isReadable(picture)){ return Optional.of("can not be read"); }
-    if (isSvg(picture)){ return Optional.empty(); }
+    if (isSvg(picture)){ return fa.svg().apply(picture).map(Images::notSquare).orElse(Optional.of("is an SVG file that can not be read")); }
     if (!Util.lower(picture.getFileName().toString()).endsWith(".png")){ return Optional.of("is neither an SVG file nor a PNG file"); }
     var image= read(picture);
     if (image.isEmpty()){ return Optional.of("is a PNG file that can not be read"); }
@@ -30,11 +30,11 @@ final class Images{
     if (w != h){ return Optional.of("is a PNG image of "+w+"x"+h+" pixels, and a picture must be square"); }
     return Optional.empty();
   }
+  private static Optional<String> notSquare(FileAssociations.Svg s){ return Optional.of("is an SVG picture of "+s.width()+"x"+s.height()+", and a picture must be square").filter(_ -> s.width() != s.height()); }
   static Optional<List<byte[]>> pngs(FileAssociations fa, Path picture, List<Integer> sizes){
-    if (wrong(picture).isPresent()){ return Optional.empty(); }
+    if (wrong(fa, picture).isPresent()){ return Optional.empty(); }
     if (!isSvg(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
-    var res= sizes.stream().map(s -> fa.svgToPng().apply(picture, s)).toList();
-    return Optional.of(res).filter(r -> r.stream().allMatch(Optional::isPresent)).map(r -> r.stream().map(Optional::orElseThrow).toList());
+    return fa.svg().apply(picture).map(svg -> sizes.stream().map(s -> svg.png().apply(s)).toList());
   }
   static Optional<byte[]> ico(FileAssociations fa, Path picture){
     var sizes= List.of(16, 20, 24, 32, 40, 48, 64, 256);

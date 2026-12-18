@@ -73,7 +73,7 @@ public final class Main{
       (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
       (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
       () -> new CanNotOpen(new NoScreen()),
-      Icons::svgToPng, Main::allowed);
+      Icons::svg, Main::allowed);
   }
   static boolean allowed(List<Objective> objectives){ return JOptionPane.showConfirmDialog(null, objectives.toArray(), "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION; }
   static void register(){

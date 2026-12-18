@@ -125,12 +125,15 @@ final class Rig implements AutoCloseable{
       (f, o) -> new IllegalStateException("ReservedExtension "+f.name()+" "+o.extension().name()),
       (f, o, wrong) -> new IllegalStateException("NoPicture "+f.name()+" "+o.picture().getFileName()+" "+wrong),
       () -> new IllegalStateException("NoScreen"),
-      Rig::svgToPng, ask);
+      Rig::svg, ask);
   }
   static String extensions(List<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).collect(Collectors.joining(",", "[", "]")); }
-  static Optional<byte[]> svgToPng(Path svg, int size){
+  static Optional<FileAssociations.Svg> svg(Path svg){
     var text= Util.of(() -> Files.readString(svg));
-    return Optional.of(text).filter(t -> t.contains("fill=")).map(t -> png(Integer.parseInt(t.replaceAll("(?s).*fill=\"#([0-9a-f]{6})\".*", "$1"), 16), size));
+    var box= Pattern.compile("viewBox=\"0 0 ([0-9]+) ([0-9]+)\"").matcher(text);
+    if (!box.find() || !text.contains("fill=")){ return Optional.empty(); }
+    var rgb= Integer.parseInt(text.replaceAll("(?s).*fill=\"#([0-9a-f]{6})\".*", "$1"), 16);
+    return Optional.of(new FileAssociations.Svg(Double.parseDouble(box.group(1)), Double.parseDouble(box.group(2)), s -> png(rgb, s)));
   }
   static byte[] png(int rgb, int size){
     var img= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);

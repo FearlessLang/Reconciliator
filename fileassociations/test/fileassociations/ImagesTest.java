@@ -41,9 +41,9 @@ final class ImagesTest{
   @Test void anSvgPictureIsDrawnByTheLambdaOfTheCaller(){
     var asked= new ArrayList<String>();
     var fa= new FileAssociations((_, _) -> null, (_, _, _) -> null, (_, _) -> null, (_, _, _) -> null, () -> null,
-      (p, s) -> { asked.add("svgToPng "+p.getFileName()+" "+s); return Optional.of(new byte[]{1}); }, _ -> true);
+      p -> Optional.of(new FileAssociations.Svg(1, 1, s -> { asked.add("svg "+p.getFileName()+" "+s); return new byte[]{1}; })), _ -> true);
     assertArrayEquals(new byte[]{1}, Images.pngs(fa, rig.svg(0x0000ff), List.of(22)).map(List::getFirst).orElseThrow());
-    assertEquals(List.of("svgToPng ff.svg 22"), asked);
+    assertEquals(List.of("svg ff.svg 22"), asked);
   }
   @Test void anIcoHoldsOnePngForEachSizeOfWindows(){
     var b= ByteBuffer.wrap(Images.ico(rig.fa(true), rig.picture(0x123456)).orElseThrow()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
@@ -76,13 +76,13 @@ final class ImagesTest{
   @Test void whatIsWrongWithAPicture(){
     var wide= tmp.resolve("wide.png");
     Util.ofV(() -> ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_ARGB), "png", wide.toFile()));
-    assertEquals(Optional.of("is a PNG image of 4x3 pixels, and a picture must be square"), Images.wrong(wide));
-    assertEquals(Optional.of("is not a file"), Images.wrong(tmp));
-    assertEquals(Optional.empty(), Images.wrong(rig.svg(1)));
-    assertEquals(Optional.empty(), Images.wrong(rig.picture(1)));
+    assertEquals(Optional.of("is a PNG image of 4x3 pixels, and a picture must be square"), Images.wrong(rig.fa(true), wide));
+    assertEquals(Optional.of("is not a file"), Images.wrong(rig.fa(true), tmp));
+    assertEquals(Optional.empty(), Images.wrong(rig.fa(true), rig.svg(1)));
+    assertEquals(Optional.empty(), Images.wrong(rig.fa(true), rig.picture(1)));
     var truncated= tmp.resolve("truncated.png");
     Util.write(truncated, Arrays.copyOf(Rig.png(1, 64), 60));
-    assertEquals(Optional.of("is a PNG file that can not be read"), Images.wrong(truncated));
+    assertEquals(Optional.of("is a PNG file that can not be read"), Images.wrong(rig.fa(true), truncated));
     assertEquals(Optional.empty(), Images.pngs(rig.fa(true), truncated, List.of(16)).map(List::getFirst));
   }
   @Test void aLargePictureIsHalvedUntilItIsSmall(){
