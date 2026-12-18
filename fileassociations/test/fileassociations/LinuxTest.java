@@ -1323,6 +1323,18 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.of(pb::start).waitFor();
     assertTrue(Files.exists(tmp.resolve("locked")));
   }
+  @Test void theRefreshesOfTwoCallsLeaveNoFileInTheRuntimeFolder() throws Exception{
+    var stubbed= LinuxAssociations.refreshScript.replace("\nqueue=", "\nrefresh(){ :; }; nudge(){ :; }; forget(){ :; }; sleep(){ :; }\nqueue=");
+    var runtime= Files.createDirectories(tmp.resolve("runtime"));
+    var refreshes= new ArrayList<Process>();
+    for (var deleted : List.of("", "a.desktop")){
+      var pb= new ProcessBuilder("sh", "-c", stubbed, "sh", deleted);
+      pb.environment().put("XDG_RUNTIME_DIR", runtime.toString());
+      refreshes.add(Util.of(pb::start));
+    }
+    for (var p : refreshes){ assertEquals(0, p.waitFor()); }
+    assertEquals(List.of(), Util.entries(runtime));
+  }
   @Test void theSearchStopsOnceEveryFolderIsFound() throws Exception{
     var root= Files.createDirectories(tmp.resolve("root/a/b"));
     var bin= Files.createDirectories(tmp.resolve("bin"));

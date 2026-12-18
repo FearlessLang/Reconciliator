@@ -182,6 +182,7 @@ latest && refresh "$1"
 flock -u 9
 sleep 6; flock 9; latest && nudge; forget "$1"; flock -u 9
 if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
+flock 9; latest && rm "$queue"; flock -u 9
 """;
   static final List<Integer> sizes= List.of(16, 22, 24, 32, 48, 64, 128, 256);
   private static final Pattern packaged= Pattern.compile("[ \\t]*(<mime-type\\b[^>]*/>|<mime-type\\b.*?</mime-type>)[ \\t]*\\n?", Pattern.DOTALL);
