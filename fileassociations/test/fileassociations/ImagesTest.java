@@ -76,13 +76,13 @@ final class ImagesTest{
   @Test void whatIsWrongWithAPicture(){
     var wide= tmp.resolve("wide.png");
     Util.ofV(() -> ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_ARGB), "png", wide.toFile()));
-    assertEquals(Optional.of("is a PNG image of 4x3 pixels, and a picture must be square"), Images.wrong(rig.fa(true), wide));
-    assertEquals(Optional.of("is not a file"), Images.wrong(rig.fa(true), tmp));
+    assertEquals(Optional.of(FileAssociations.Wrong.notSquare), Images.wrong(rig.fa(true), wide));
+    assertEquals(Optional.of(FileAssociations.Wrong.missing), Images.wrong(rig.fa(true), tmp));
     assertEquals(Optional.empty(), Images.wrong(rig.fa(true), rig.svg(1)));
     assertEquals(Optional.empty(), Images.wrong(rig.fa(true), rig.picture(1)));
     var truncated= tmp.resolve("truncated.png");
     Util.write(truncated, Arrays.copyOf(Rig.png(1, 64), 60));
-    assertEquals(Optional.of("is a PNG file that can not be read"), Images.wrong(rig.fa(true), truncated));
+    assertEquals(Optional.of(FileAssociations.Wrong.undecodable), Images.wrong(rig.fa(true), truncated));
     assertEquals(Optional.empty(), Images.pngs(rig.fa(true), truncated, List.of(16)).map(List::getFirst));
   }
   @Test void aLargePictureIsHalvedUntilItIsSmall(){

@@ -30,7 +30,7 @@ public final class Main{
   record Refused(String familyId, List<Objective> objectives){}
   record NotAble(String familyId, List<Path> notWritable, List<String> blocked){}
   record ReservedExtension(String familyId, Objective objective){}
-  record NoPicture(String familyId, Objective objective, String wrong){}
+  record NoPicture(String familyId, Objective objective, FileAssociations.Wrong wrong){}
   record NoScreen(){}
   private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
   private static final Path before= fonts.resolve("csv_example.before");

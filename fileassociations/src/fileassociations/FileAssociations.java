@@ -25,7 +25,8 @@ public record FileAssociations(
   public interface Refused{ RuntimeException of(FamilyId familyId, List<Objective> asked); }
   public interface NotAble{ RuntimeException of(FamilyId familyId, List<Path> notWritable, List<String> blocked); }
   public interface ReservedExtension{ RuntimeException of(FamilyId familyId, Objective objective); }
-  public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, String wrong); }
+  public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, Wrong wrong); }
+  public enum Wrong{ missing, unreadable, neitherSvgNorPng, undecodable, notSquare }
   public interface NoScreen{ RuntimeException of(); }
   public record Svg(double width, double height, IntFunction<byte[]> png){}
   public static final String openedByDesk= "OpenedByDesk";

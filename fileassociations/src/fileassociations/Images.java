@@ -15,22 +15,19 @@ import java.util.Optional;
 
 import javax.imageio.ImageIO;
 
+import fileassociations.FileAssociations.Wrong;
+
 final class Images{
   private static final List<Map.Entry<String,Integer>> icnsTypes= List.of(Map.entry("icp4", 16), Map.entry("icp5", 32), Map.entry("icp6", 64), Map.entry("ic07", 128), Map.entry("ic08", 256),
     Map.entry("ic09", 512), Map.entry("ic10", 1024), Map.entry("ic11", 32), Map.entry("ic12", 64), Map.entry("ic13", 256), Map.entry("ic14", 512));
-  static Optional<String> wrong(FileAssociations fa, Path picture){
-    if (!Files.isRegularFile(picture)){ return Optional.of("is not a file"); }
-    if (!Files.isReadable(picture)){ return Optional.of("can not be read"); }
-    if (isSvg(picture)){ return fa.svg().apply(picture).map(Images::notSquare).orElse(Optional.of("is an SVG file that can not be read")); }
-    if (!Util.lower(picture.getFileName().toString()).endsWith(".png")){ return Optional.of("is neither an SVG file nor a PNG file"); }
-    var image= read(picture);
-    if (image.isEmpty()){ return Optional.of("is a PNG file that can not be read"); }
-    var w= image.get().getWidth();
-    var h= image.get().getHeight();
-    if (w != h){ return Optional.of("is a PNG image of "+w+"x"+h+" pixels, and a picture must be square"); }
-    return Optional.empty();
+  static Optional<Wrong> wrong(FileAssociations fa, Path picture){
+    if (!Files.isRegularFile(picture)){ return Optional.of(Wrong.missing); }
+    if (!Files.isReadable(picture)){ return Optional.of(Wrong.unreadable); }
+    if (isSvg(picture)){ return fa.svg().apply(picture).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
+    if (!Util.lower(picture.getFileName().toString()).endsWith(".png")){ return Optional.of(Wrong.neitherSvgNorPng); }
+    return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(Wrong.undecodable));
   }
-  private static Optional<String> notSquare(FileAssociations.Svg s){ return Optional.of("is an SVG picture of "+s.width()+"x"+s.height()+", and a picture must be square").filter(_ -> s.width() != s.height()); }
+  private static Optional<Wrong> square(boolean square){ return square ? Optional.empty() : Optional.of(Wrong.notSquare); }
   static Optional<List<byte[]>> pngs(FileAssociations fa, Path picture, List<Integer> sizes){
     if (wrong(fa, picture).isPresent()){ return Optional.empty(); }
     if (!isSvg(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }

@@ -86,11 +86,11 @@ final class StoriesTest{
     Util.write(text, "x");
     var unreadable= tmp.resolve("unreadable.png");
     var before= rig.snapshot();
-    assertEquals("NoPicture fassoctest picture.txt is neither an SVG file nor a PNG file", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), text))));
-    assertEquals("NoPicture fassoctest missing.png is not a file", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.png")))));
-    assertEquals("NoPicture fassoctest missing.svg is not a file", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.svg")))));
+    assertEquals("NoPicture fassoctest picture.txt neitherSvgNorPng", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), text))));
+    assertEquals("NoPicture fassoctest missing.png missing", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.png")))));
+    assertEquals("NoPicture fassoctest missing.svg missing", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.svg")))));
     Util.write(unreadable, "not an image");
-    assertEquals("NoPicture fassoctest unreadable.png is a PNG file that can not be read", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), unreadable))));
+    assertEquals("NoPicture fassoctest unreadable.png undecodable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), unreadable))));
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());
   }
@@ -630,22 +630,22 @@ final class StoriesTest{
     assertTrue(Arrays.equals(Util.joined(FileAssociations.desk.madeIcon(rig.fa(true), o.picture().javaPath()).orElseThrow()), FileAssociations.desk.icon(familyId, Kept.of(o))));
   }
   @Test void aPictureThatCanNotBeReadIsNoPicture(){
-    if (Util.isWindows()){ fail("check on Windows: which picture file Windows does not let a program read; then write here a NoPicture that ends with can not be read for that file"); }
+    if (Util.isWindows()){ fail("check on Windows: which picture file Windows does not let a program read; then write here a NoPicture that ends with unreadable for that file"); }
     var picture= rig.picture(0x123456);
     assertTrue(picture.toFile().setReadable(false));
     try{
       assertFalse(Files.isReadable(picture), "This test needs a user that the permission denies: run the tests as a normal user, not as root.");
-      assertEquals("NoPicture fassoctest "+picture.getFileName()+" can not be read", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), picture))));
+      assertEquals("NoPicture fassoctest "+picture.getFileName()+" unreadable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), picture))));
     }
     finally{ picture.toFile().setReadable(true); }
   }
   @Test void anSvgPictureTheLambdaCanNotReadOrThatIsNotSquareIsNoPicture(){
     var broken= rig.root.resolve("pictures/broken.svg");
     Util.write(broken, "<svg/>");
-    assertEquals("NoPicture fassoctest broken.svg is an SVG file that can not be read", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), broken))));
+    assertEquals("NoPicture fassoctest broken.svg undecodable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), broken))));
     var wide= rig.root.resolve("pictures/wide.svg");
     Util.write(wide, "<svg viewBox=\"0 0 2 1\"><rect fill=\"#000000\"/></svg>");
-    assertEquals("NoPicture fassoctest wide.svg is an SVG picture of 2.0x1.0, and a picture must be square", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), wide))));
+    assertEquals("NoPicture fassoctest wide.svg notSquare", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), wide))));
     assertEquals(List.of(), rig.asked);
   }
   @Test void aPictureThatCanNotBeReadAnyMoreKeepsTheAssociationAndSetExtensionsEndsWithNoPicture(){
@@ -653,7 +653,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Util.write(o.picture().javaPath(), Arrays.copyOf(Rig.png(1, 64), 60));
     assertEquals(Rig.kept(o), rig.stored(familyId));
-    assertEquals("NoPicture fassoctest 1.png is a PNG file that can not be read", refused(rig.fa(true), List.of(o), List.of()));
+    assertEquals("NoPicture fassoctest 1.png undecodable", refused(rig.fa(true), List.of(o), List.of()));
   }
   @Test void associationsReadsNoPicture(){
     if (Util.isWindows()){ fail("check on Windows: an SVG picture that the person can not read any more; associations must end with the Objective and with no call of the lambdas"); }
