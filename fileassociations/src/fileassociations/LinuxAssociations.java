@@ -36,7 +36,6 @@ import java.util.stream.Stream;
 final class LinuxAssociations implements Desk{
   static Consumer<List<String>> run= cmd -> Util.req(process(cmd));
   static Consumer<List<String>> start= cmd -> Util.of(process(cmd)::start);
-  static Supplier<Optional<Map<String,String>>> opener= LinuxAssociations::running;
   private static final Set<String> openers= Set.of("nautilus", "io.elementary.files", "caja", "dolphin", "thunar", "nemo", "nemo-desktop", "cosmic-files", "cosmic-files-applet", "xfdesktop", "pcmanfm-qt", "plasmashell");
   private static Map<String,String> variables= Map.of();
   static final String refreshScript= """
@@ -237,21 +236,14 @@ flock 9; latest && rm "$queue"; flock -u 9
     }
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked, Map<Path,byte[]> launchers){}
-  @Override public Optional<Map<String,String>> opener(){ return opener.get(); }
+  public Optional<Map<String,String>> opener(){ return Util.mine(LinuxAssociations::opens).flatMap(p -> environ(p.pid()).stream()).findFirst(); }
   @Override public <T> T call(Map<String,String> environment, Supplier<T> body){
     var outer= variables;
     variables= environment;
     try{ return body.get(); }
     finally{ variables= outer; }
   }
-  private static Optional<Map<String,String>> running(){
-    var me= ProcessHandle.current().info().user();
-    return ProcessHandle.allProcesses().filter(p -> p.info().user().equals(me) && opens(p.info())).flatMap(p -> environ(p.pid()).stream()).findFirst();
-  }
-  static boolean opens(ProcessHandle.Info i){
-    var named= i.command().map(c -> Util.lower(Path.of(c).getFileName().toString())).filter(openers::contains);
-    return named.isPresent() || i.arguments().filter(a -> a.length > 0 && a[0].endsWith("/ding.js")).isPresent();
-  }
+  static boolean opens(ProcessHandle.Info i){ return Util.named(i, openers) || i.arguments().filter(a -> a.length > 0 && a[0].endsWith("/ding.js")).isPresent(); }
   static Optional<Map<String,String>> environ(long pid){
     byte[] bytes;
     try{ bytes= Files.readAllBytes(Path.of("/proc/"+pid+"/environ")); }

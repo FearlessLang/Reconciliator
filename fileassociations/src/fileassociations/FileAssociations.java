@@ -35,6 +35,7 @@ public record FileAssociations(
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
+  static Supplier<Optional<Map<String,String>>> opener= desk::opener;
   public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
     Util.check(name.matches("[a-z]{1,24}"));
@@ -86,6 +87,6 @@ public record FileAssociations(
   }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
-    synchronized (monitor){ return desk.call(desk.opener().orElseThrow(noOpener::of), body); }
+    synchronized (monitor){ return desk.call(opener.get().orElseThrow(noOpener::of), body); }
   }
 }

@@ -1572,19 +1572,6 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(opening.toString(), new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8));
     assertEquals(0, p.onExit().join().exitValue());
   }
-  @Test void withNoProgramThatOpensAFileEachCallEndsWithNoOpener(){
-    var o= rig.objective(one, "editor", 1);
-    var opener= LinuxAssociations.opener;
-    LinuxAssociations.opener = Optional::empty;
-    try{
-      var fa= rig.fa(true);
-      List<Runnable> calls= List.of(() -> fa.setExtensions(familyId, List.of(), List.of(o)), () -> fa.releaseExtensions(familyId, List.of(one)), () -> fa.eradicateAll(familyId), fa::associations);
-      assertEquals(List.of("NoOpener", "NoOpener", "NoOpener", "NoOpener"), calls.stream().map(this::refused).toList());
-    }
-    finally{ LinuxAssociations.opener = opener; }
-    assertEquals(List.of(), rig.asked);
-    assertEquals(List.of(), rig.stored(familyId));
-  }
   @Test void eachCallReadsTheVariablesOfTheProgramThatOpensAFile(){
     var first= rig.executable(rig.root.resolve("path/first/otherprogram"));
     var second= rig.executable(rig.root.resolve("path/second/otherprogram"));

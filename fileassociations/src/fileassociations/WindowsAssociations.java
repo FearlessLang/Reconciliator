@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,6 +32,7 @@ final class WindowsAssociations implements Desk{
   private static final int accessDenied= 5;
   private static final int nameMax= 16384;
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
+  public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("explorer.exe"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(Util.content(i.iconFile())))).toList(); }
   public List<IconAssociation> associations(){
     var held= families().stream().flatMap(f -> declared(f).stream().map(i -> Map.entry(f, i))).collect(Collectors.partitioningBy(e -> inEffect(e.getValue())));

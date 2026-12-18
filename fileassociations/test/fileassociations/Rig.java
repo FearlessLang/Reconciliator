@@ -54,7 +54,7 @@ final class Rig implements AutoCloseable{
   final Map<String,Path> holders= new HashMap<>();
   final Map<String,String> variables= new HashMap<>();
   final List<String> ran= new ArrayList<>();
-  private final Supplier<Optional<Map<String,String>>> opener= LinuxAssociations.opener;
+  private final Supplier<Optional<Map<String,String>>> opener= FileAssociations.opener;
   private final Consumer<List<String>> start= LinuxAssociations.start;
   private final Consumer<List<String>> run= LinuxAssociations.run;
   private final Runnable notifyShell= WindowsAssociations.notifyShell;
@@ -81,7 +81,7 @@ final class Rig implements AutoCloseable{
       return;
     }
     variables.putAll(Map.of("XDG_DATA_HOME", path("home"), "XDG_DATA_DIRS", path("sys"), "XDG_CONFIG_HOME", path("config"), "XDG_CONFIG_DIRS", path("etc"), "XDG_CURRENT_DESKTOP", "", "HOME", path("user")));
-    LinuxAssociations.opener = () -> Optional.of(new HashMap<>(variables));
+    FileAssociations.opener = () -> Optional.of(new HashMap<>(variables));
     LinuxAssociations.start = started::add;
     LinuxAssociations.run = this::ran;
     Util.ofV(() -> Files.createDirectories(this.root.resolve("home")));
@@ -109,11 +109,11 @@ final class Rig implements AutoCloseable{
       MacAssociations.launchServices = launchServices;
       return;
     }
-    LinuxAssociations.opener = opener;
+    FileAssociations.opener = opener;
     LinuxAssociations.start = start;
     LinuxAssociations.run = run;
   }
-  static <T> T called(Supplier<T> body){ return FileAssociations.desk.call(FileAssociations.desk.opener().orElseThrow(), body); }
+  static <T> T called(Supplier<T> body){ return FileAssociations.desk.call(FileAssociations.opener.get().orElseThrow(), body); }
   List<Kept> stored(FamilyId f){ return sorted(called(() -> FileAssociations.desk.stored(f))); }
   static List<Kept> inEffect(FamilyId f){ return sorted(called(() -> FileAssociations.desk.inEffect(f)).stream().map(Desk.Shown::kept).toList()); }
   static List<Kept> sorted(List<Kept> kept){ return kept.stream().sorted(Comparator.comparing(Kept::extension)).toList(); }

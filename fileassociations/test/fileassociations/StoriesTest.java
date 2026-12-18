@@ -81,6 +81,22 @@ final class StoriesTest{
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());
   }
+  @Test void withNoProgramThatOpensAFileEachCallEndsWithNoOpener(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
+    var before= rig.snapshot();
+    var opener= FileAssociations.opener;
+    FileAssociations.opener = Optional::empty;
+    try{
+      var fa= rig.fa(true);
+      List<Runnable> calls= List.of(() -> fa.setExtensions(familyId, List.of(), List.of(o2)), () -> fa.releaseExtensions(familyId, List.of(one)), () -> fa.eradicateAll(familyId), fa::associations);
+      assertEquals(List.of("NoOpener", "NoOpener", "NoOpener", "NoOpener"), calls.stream().map(c -> assertThrows(IllegalStateException.class, c::run).getMessage()).toList());
+    }
+    finally{ FileAssociations.opener = opener; }
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void noPictureIsReportedBeforeAnyQuestion(){
     var text= tmp.resolve("picture.txt");
     Util.write(text, "x");

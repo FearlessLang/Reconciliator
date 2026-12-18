@@ -21,6 +21,6 @@ interface Desk{
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles release(FamilyId familyId, Predicate<String> gone);
   Obstacles eradicate(FamilyId familyId);
-  default Optional<Map<String,String>> opener(){ return Optional.of(Map.of()); }
+  Optional<Map<String,String>> opener();
   default <T> T call(Map<String,String> environment, Supplier<T> body){ return body.get(); }
 }

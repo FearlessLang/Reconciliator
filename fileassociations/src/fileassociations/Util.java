@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -135,6 +137,11 @@ final class Util{
       return Util.push(List.of("systemd-run", "--user", "--scope", "--quiet", "--collect"), literal);
     }
   }
+  static Stream<ProcessHandle> mine(Predicate<ProcessHandle.Info> opens){
+    var me= ProcessHandle.current().info().user();
+    return ProcessHandle.allProcesses().filter(p -> p.info().user().equals(me) && opens.test(p.info()));
+  }
+  static boolean named(ProcessHandle.Info i, Set<String> names){ return i.command().map(c -> lower(Path.of(c).getFileName().toString())).filter(names::contains).isPresent(); }
   static ProcessBuilder processBuilder(List<String> cmd){
     return new ProcessBuilder(Util.push(OwnScope.prefix, cmd));
   }
