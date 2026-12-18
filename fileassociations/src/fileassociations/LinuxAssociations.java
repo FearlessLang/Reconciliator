@@ -22,6 +22,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,6 +35,8 @@ final class LinuxAssociations implements Desk{
   static Function<String,String> env= System::getenv;
   static Consumer<List<String>> run= Util::req;
   static Consumer<List<String>> start= cmd -> Util.of(() -> Util.processBuilder(cmd).start());
+  static Supplier<String> sessionPath= LinuxAssociations::managerPath;
+  private static String path;
   static final String refreshScript= """
 exec >/dev/null 2>&1 9<"$XDG_RUNTIME_DIR"
 me=$(id -u)
@@ -232,6 +235,17 @@ flock 9; latest && rm "$queue"; flock -u 9
     }
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked, Map<Path,byte[]> launchers){}
+  @Override public <T> T call(Supplier<T> body){
+    var outer= path;
+    path= sessionPath.get();
+    try{ return body.get(); }
+    finally{ path= outer; }
+  }
+  private static String managerPath(){
+    var service= Files.isDirectory(Path.of("/run/systemd/system")) ? List.of("systemd-run", "--user", "--wait", "--pipe", "--quiet", "--collect") : List.<String>of();
+    var out= new String(Util.req(Util.push(service, List.of("printenv", "PATH"))), StandardCharsets.ISO_8859_1);
+    return out.substring(0, out.length() - 1);
+  }
   public List<Shown> inEffect(FamilyId f){
     var effective= effective();
     return items(f).stream().map(i -> new Shown(i.kept(), iconBytes(i.iconName()))).distinct().filter(effective::contains).toList();
@@ -357,8 +371,8 @@ flock 9; latest && rm "$queue"; flock -u 9
   }
   private static Optional<FilePath> onPath(String program){
     if (program.startsWith("/")){ return Util.filePath(latin(program)); }
-    var dirs= Stream.of(Objects.requireNonNullElse(env.apply("PATH"), "").split(":")).filter(d -> d.startsWith("/"));
-    var all= dirs.flatMap(d -> Util.filePath(Util.joined(List.of(Util.bytes(Path.of(d)), latin("/"+program)))).stream()).toList();
+    var dirs= Stream.of(path.split(":")).flatMap(d -> Util.path(latin(d)).stream());
+    var all= dirs.flatMap(d -> Util.filePath(Util.joined(List.of(Util.bytes(d), latin("/"+program)))).stream()).toList();
     return all.stream().filter(p -> Files.isRegularFile(p.javaPath()) && Files.isExecutable(p.javaPath())).findFirst().or(() -> all.stream().findFirst());
   }
   private static Optional<FilePath> behind(Path launcher){

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 interface Desk{
   record Obstacles(List<Path> notWritable, List<String> blocked){
@@ -20,4 +21,5 @@ interface Desk{
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles release(FamilyId familyId, Predicate<String> gone);
   Obstacles eradicate(FamilyId familyId);
+  default <T> T call(Supplier<T> body){ return body.get(); }
 }

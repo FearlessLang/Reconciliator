@@ -486,7 +486,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(List.of(low), rig.given(familyId).stream().map(Kept::extension).toList());
     assertTrue(Files.exists(e));
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), FileAssociations.desk.stored(familyId));
+    assertEquals(List.of(), rig.stored(familyId));
   }
   @Test void eradicateAllRemovesEveryChoiceThatNamesTheFamilyId(){
     var o= rig.objective(one, "editor", 1);
@@ -1550,7 +1550,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   }
   @Test void theProgramOfAnEntryThatNamesItWithNoFolderIsInTheFirstFolderOfThePathThatHoldsItOrElseInTheFirstFolderOfThePath(){
     var dirs= List.of("sbin", "bin", "usrbin").stream().map(n -> rig.root.resolve("path").resolve(n)).toList();
-    rig.variables.put("PATH", String.join(":", dirs.stream().map(Path::toString).toList()));
+    rig.sessionPath = String.join(":", dirs.stream().map(Path::toString).toList());
     dirs.forEach(d -> Util.ofV(() -> Files.createDirectories(d)));
     var program= rig.executable(dirs.get(2).resolve("otherprogram"));
     Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram %f\nMimeType=text/x-fassocone;\n");
@@ -1558,6 +1558,15 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(List.of("fassocone "+program), rig.fa(true).associations().stream().filter(named).map(a -> a.extension()+" "+a.program().orElseThrow().javaPath()).toList());
     Util.ofV(() -> Files.delete(program));
     assertEquals(List.of("fassocone "+dirs.get(0).resolve("otherprogram")), rig.fa(true).associations().stream().filter(named).map(a -> a.extension()+" "+a.program().orElseThrow().javaPath()).toList());
+  }
+  @Test void theProgramOfAnEntryThatNamesItWithNoFolderIsFoundOnThePathOfTheSessionOfTheDeskNotOnThePathOfTheCallingProgram(){
+    var calling= rig.executable(rig.root.resolve("path/optx/otherprogram"));
+    var session= rig.executable(rig.root.resolve("path/usrbin/otherprogram"));
+    rig.variables.put("PATH", calling.getParent()+":"+session.getParent());
+    rig.sessionPath = session.getParent().toString();
+    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram %f\nMimeType=text/x-fassocone;\n");
+    Predicate<IconAssociation> named= a -> a.familyId().name().equals("otherprogram.desktop");
+    assertEquals(List.of("fassocone "+session), rig.fa(true).associations().stream().filter(named).map(a -> a.extension()+" "+a.program().orElseThrow().javaPath()).toList());
   }
   private Path chosenForTheTypeOfTheFamilyId(Objective o){
     var program= rig.program("otherprogram");
@@ -1639,7 +1648,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   }
   @Test void aProgramOfAnEntryOfTheDeskIsFoundOnThePath(){
     var program= rig.program("otherprogram");
-    rig.variables.put("PATH", "relative:"+program.getParent());
+    rig.sessionPath = "relative:"+program.getParent();
     Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram --new %U\nMimeType=text/x-fassocone;\n");
     assertEquals(List.of(Optional.of(FileAssociations.path(program)), Optional.of(FileAssociations.path(program.resolveSibling("viewer")))), rig.fa(true).associations().stream().map(IconAssociation::program).toList());
   }

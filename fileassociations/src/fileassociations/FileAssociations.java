@@ -84,6 +84,6 @@ public record FileAssociations(
   }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
-    synchronized (monitor){ return body.get(); }
+    synchronized (monitor){ return desk.call(body); }
   }
 }
