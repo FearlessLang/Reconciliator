@@ -185,6 +185,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
 flock 9; latest && rm "$queue"; flock -u 9
 """;
   static final List<Integer> sizes= List.of(16, 22, 24, 32, 48, 64, 128, 256);
+  private static final String header= "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n";
   private static final Pattern ownEntry= Pattern.compile("(.+)_[0-9a-f]{16}[.]desktop");
   private static final Pattern packaged= Pattern.compile("[ \\t]*(<mime-type\\b[^>]*/>|<mime-type\\b.*?</mime-type>)[ \\t]*\\n?", Pattern.DOTALL);
   record Glob(int weight, String type, String pattern, boolean suffix){
@@ -230,7 +231,8 @@ flock 9; latest && rm "$queue"; flock -u 9
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked, Map<Path,byte[]> launchers){}
   public List<Shown> inEffect(FamilyId f){ return inEffect(f, effective()); }
-  public List<IconAssociation> associations(){
+  public List<IconAssociation> associations(){ return given(); }
+  private static List<IconAssociation> given(){
     var effective= effective();
     var globs= allGlobs();
     return names().stream().map(FamilyId::new).flatMap(f -> inEffect(f, effective).stream().map(s -> s.association(f, owner(f, s.kept().extension(), globs)))).toList();
@@ -355,7 +357,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   public Obstacles eradicate(FamilyId f){
     var named= chosenEntries(f);
     var edits= rewritten(c -> c.key().startsWith(typesOf(f)) ? Optional.empty() : c.without(named));
-    return released(plan(f, List.of(), Map.of(), edits, List.of()), systemFiles(f));
+    return released(plan(f, List.of(), Map.of(), evicted(f, users(f, _ -> true), edits), List.of()), systemFiles(f));
   }
   private static Obstacles released(Plan plan, List<Path> system){
     if (plan.write().isEmpty() && plan.delete().isEmpty() && system.isEmpty()){ return new Obstacles(List.of(), List.of()); }
@@ -378,8 +380,9 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static Plan commitPlan(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
     var current= declared(f);
-    var globs= others(f);
     var exts= objectives.stream().map(o -> o.extension().name()).toList();
+    var users= users(f, exts::contains);
+    var globs= Util.push(others(f), users.stream().map(a -> moved(f, a)).toList());
     var iconFiles= new LinkedHashMap<Path,byte[]>();
     var next= new ArrayList<>(current.stream().filter(i -> !exts.contains(i.kept().extension())).toList());
     for (var o : objectives){
@@ -394,7 +397,29 @@ flock 9; latest && rm "$queue"; flock -u 9
     var edits= rewritten(c -> Optional.of(c.line()).filter(_ -> !entries.containsKey(c.key()) || keeps(c, entries.get(c.key()))));
     var blocked= objectives.stream().filter(o -> globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(o.extension().name()))).map(o -> o.extension().name()).toList();
     var defaults= objectives.stream().filter(o -> preceded(f, o)).map(o -> typeOf(f, o.extension().name())+"="+entryName(f, o.program())).toList();
-    return plan(f, next, iconFiles, defaulted(edits, defaults), blocked);
+    return plan(f, next, iconFiles, defaulted(evicted(f, users, edits), defaults), blocked);
+  }
+  private static List<IconAssociation> users(FamilyId f, Predicate<String> affected){
+    var ids= appDirs().stream().flatMap(LinuxAssociations::ids).map(Map.Entry::getKey).toList();
+    return given().stream().filter(a -> a.owner().equals(f) && !a.familyId().equals(f) && affected.test(a.extension()) && ids.contains(a.familyId().name())).toList();
+  }
+  private static List<Glob> outside(FamilyId f, FamilyId g){ return allGlobs().stream().filter(x -> !x.type().startsWith(typesOf(f)) && !x.type().startsWith(typesOf(g))).toList(); }
+  private static Glob moved(FamilyId f, IconAssociation a){ return new Glob(weight(a.extension(), outside(f, a.familyId())), typeOf(a.familyId(), a.extension()), "."+a.extension(), true); }
+  private static Map<Path,byte[]> evicted(FamilyId f, List<IconAssociation> users, Map<Path,byte[]> edits){
+    var res= new LinkedHashMap<>(edits);
+    for (var a : users){
+      var g= a.familyId();
+      var e= a.extension();
+      var old= a.icon().toString();
+      var iconName= g.name()+"_"+e+"_"+Util.hash(Util.content(iconFile(sizes.getLast(), old)));
+      sizes.stream().filter(s -> Util.content(iconFile(s, old)).length > 0).forEach(s -> res.put(iconFile(s, iconName), Util.content(iconFile(s, old))));
+      var file= packageFile(g);
+      var text= new String(res.containsKey(file) ? res.get(file) : Util.content(file), StandardCharsets.ISO_8859_1);
+      var kept= packaged.matcher(text.contains("</mime-info>") ? text : header+"</mime-info>\n").replaceAll(r -> declares(r.group()).map(Util::lower).anyMatch(typeOf(g, e)::equals) ? "" : Matcher.quoteReplacement(r.group()));
+      var at= kept.lastIndexOf("</mime-info>");
+      res.put(file, latin(kept.substring(0, at)+mimeType(g, e, iconName, outside(f, g))+"\n"+kept.substring(at)));
+    }
+    return defaulted(res, users.stream().map(a -> typeOf(a.familyId(), a.extension())+"="+a.familyId().name()).toList());
   }
   private static Map<Path,byte[]> defaulted(Map<Path,byte[]> edits, List<String> defaults){
     if (defaults.isEmpty()){ return edits; }
@@ -424,7 +449,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     foreign.forEach(p -> strays.put(p, retyped(p, t -> ours.test(t) || system.test(t))));
     Predicate<String> stuck= t -> dropped.contains(t) && !extensionsOf(t, globs).stream().allMatch(gone);
     var blocked= exts.stream().filter(e -> globs.stream().filter(g -> g.matches(e)).map(Glob::type).anyMatch(stuck)).toList();
-    return plan(f, List.of(), strays, rewritten(unchosen), blocked);
+    return plan(f, List.of(), strays, evicted(f, users(f, gone), rewritten(unchosen)), blocked);
   }
   private static Set<String> chosenEntries(FamilyId f){ return choices().stream().flatMap(c -> c.values().stream()).filter(n -> nameOf(n).equals(f.name())).collect(Collectors.toUnmodifiableSet()); }
   private static LinkedHashMap<Path,byte[]> strays(FamilyId f, Predicate<String> gone){
@@ -454,18 +479,25 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static Plan plan(FamilyId f, List<Item> items, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<String> blocked){
     var next= items.stream().sorted(Comparator.comparing(i -> i.kept().extension())).toList();
     var programs= next.stream().map(i -> i.kept().program()).distinct().toList();
+    var chosen= next.isEmpty() ? List.<String>of() : chosenLines(f, next);
     var wanted= new LinkedHashMap<Path,byte[]>();
-    if (!next.isEmpty()){ wanted.put(packageFile(f), Util.utf8("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"+Util.join(next.stream().map(i -> i.line()+"\n"), "", "")+"</mime-info>\n")); }
+    if (!next.isEmpty()){ wanted.put(packageFile(f), Util.utf8(header+Util.join(Stream.concat(next.stream().map(Item::line), chosen.stream()).map(l -> l+"\n"), "", "")+"</mime-info>\n")); }
     programs.forEach(p -> wanted.put(entryFile(f, p), latin(entry(f, p, next))));
     wanted.putAll(icons);
     var launchers= new LinkedHashMap<Path,byte[]>();
     programs.forEach(p -> launcher(f, p).ifPresent(l -> launchers.put(l, launcherText(p))));
-    var keep= Stream.concat(items.stream().flatMap(i -> sizes.stream().map(s -> iconFile(s, i.iconName()))), launchers.keySet().stream()).collect(Collectors.toUnmodifiableSet());
+    var iconNames= Stream.concat(items.stream().map(Item::iconName), chosen.stream().map(LinuxAssociations::iconIn));
+    var keep= Stream.concat(iconNames.flatMap(n -> sizes.stream().map(s -> iconFile(s, n))), launchers.keySet().stream()).collect(Collectors.toUnmodifiableSet());
     var write= new LinkedHashMap<Path,byte[]>(edits);
     wanted.entrySet().stream().filter(e -> !Arrays.equals(Util.content(e.getKey()), e.getValue())).forEach(e -> write.put(e.getKey(), e.getValue()));
     var delete= filesOf(f).stream().filter(p -> !wanted.containsKey(p) && !keep.contains(p)).toList();
     return new Plan(write, delete, blocked, launchers);
   }
+  private static List<String> chosenLines(FamilyId f, List<Item> next){
+    var chosen= choices().stream().filter(c -> c.names() && c.values().contains(f.name())).map(Choice::key).toList();
+    return declaredTypes(f).values().stream().filter(d -> chosen.contains(Util.lower(d.getKey())) && next.stream().noneMatch(i -> i.type().equalsIgnoreCase(d.getKey()))).map(Map.Entry::getValue).toList();
+  }
+  private static String iconIn(String line){ return Pattern.compile("<icon name=\"([^\"]*)\"").matcher(line).results().map(r -> r.group(1)).findFirst().orElse(""); }
   private static void applied(Plan plan){
     Predicate<Path> early= p -> p.startsWith(data("mime")) || p.startsWith(data("icons"));
     plan.delete().stream().filter(early).forEach(p -> Util.ofV(() -> Files.delete(p)));
@@ -505,7 +537,7 @@ flock 9; latest && rm "$queue"; flock -u 9
       var program= programOf(Util.lines(file));
       for (var e : program.isEmpty() ? List.<String>of() : types(file).flatMap(t -> named(f, t)).toList()){
         var d= types.get(e);
-        if (d != null){ res.put(e, new Item(new Kept(e, program.get()), d.getKey(), Pattern.compile("<icon name=\"([^\"]*)\"").matcher(d.getValue()).results().map(r -> r.group(1)).findFirst().orElse(""), d.getValue())); }
+        if (d != null){ res.put(e, new Item(new Kept(e, program.get()), d.getKey(), iconIn(d.getValue()), d.getValue())); }
       }
     }
     return List.copyOf(res.values());
@@ -513,10 +545,11 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static Map<String,Map.Entry<String,String>> declaredTypes(FamilyId f){
     var res= new LinkedHashMap<String,Map.Entry<String,String>>();
     for (var l : packaged.matcher(textOf(packageFile(f))).results().map(r -> "  "+r.group(1)).toList()){
-      Pattern.compile("<mime-type type=[\"']([^\"']*)[\"']").matcher(l).results().map(r -> r.group(1)).filter(t -> Util.lower(t).startsWith(typesOf(f)) && t.length() > typesOf(f).length()).forEach(t -> res.put(Util.lower(t).substring(typesOf(f).length()), Map.entry(t, l)));
+      declares(l).filter(t -> Util.lower(t).startsWith(typesOf(f)) && t.length() > typesOf(f).length()).forEach(t -> res.put(Util.lower(t).substring(typesOf(f).length()), Map.entry(t, l)));
     }
     return res;
   }
+  private static Stream<String> declares(String element){ return Pattern.compile("<mime-type type=[\"']([^\"']*)[\"']").matcher(element).results().map(r -> r.group(1)); }
   private static Stream<String> named(FamilyId f, String line){
     var types= Pattern.compile("(?i)"+Pattern.quote(typesOf(f))+"([^;\"'\\s=]+)").matcher(line).results().map(r -> r.group(1));
     return types.map(Util::lower);
@@ -563,11 +596,12 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static String typeOf(FamilyId f, String e){ return typesOf(f)+e; }
   private static String mimeType(FamilyId f, String e, String iconName, List<Glob> globs){
     var matching= globs.stream().filter(g -> g.matches(e)).toList();
-    var weight= 1 + matching.stream().mapToInt(Glob::weight).max().orElse(49);
+    var weight= weight(e, globs);
     var subclass= Util.join(matching.stream().map(Glob::type).filter(t -> !ancestors(t).contains(typeOf(f, e))).distinct().map(t -> "<sub-class-of type=\"%s\"/>".formatted(t)), "", "");
     return "  <mime-type type=\"%s\"><glob pattern=\"*.%s\" weight=\"%s\"/>%s<icon name=\"%s\"/><generic-icon name=\"%s\"/></mime-type>"
       .formatted(typeOf(f, e), e, weight, subclass, iconName, iconName);
   }
+  private static int weight(String e, List<Glob> globs){ return 1 + globs.stream().filter(g -> g.matches(e)).mapToInt(Glob::weight).max().orElse(49); }
   private static Set<String> ancestors(String type){
     var parents= mimeDirs().stream().flatMap(d -> Util.lines(d.resolve("subclasses")).stream()).map(l -> List.of(Util.lower(l).split(" "))).filter(p -> p.size() == 2).toList();
     var res= new HashSet<>(Set.of(type));

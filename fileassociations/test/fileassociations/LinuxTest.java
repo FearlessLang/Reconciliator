@@ -1546,6 +1546,71 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
     assertEquals(List.of("fassoctest fassoctwo fassoctest", "otherprogram.desktop fassocone otherprogram.desktop"), rig.fa(true).associations().stream().map(a -> a.familyId()+" "+a.extension()+" "+a.owner()).toList());
   }
+  private Path chosenForTheTypeOfTheFamilyId(Objective o){
+    var program= rig.program("otherprogram");
+    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+program+"\" %f\n");
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\napplication/x-fassoctest.fassocone=otherprogram.desktop\n[Added Associations]\napplication/x-fassoctest.fassocone=otherprogram.desktop;"+entry(o.program().javaPath())+";\n");
+    return program;
+  }
+  private List<String> owners(){ return rig.fa(true).associations().stream().map(a -> a.familyId()+" "+a.extension()+" "+a.owner()).toList(); }
+  @Test void eradicateAllMovesTheTypeOfTheFamilyIdThatAnEntryOfAnotherNameUsesUnderThatName(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var other= chosenForTheTypeOfTheFamilyId(o);
+    assertEquals(List.of("otherprogram.desktop fassocone fassoctest"), owners());
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(List.of("otherprogram.desktop fassocone otherprogram.desktop"), owners());
+    assertEquals(Optional.of(other), rig.opener(one));
+    assertEquals(List.of(), rig.snapshot().lines().filter(l -> l.contains("fassoctest")).toList());
+    assertEquals("[Default Applications]\napplication/x-otherprogram.desktop.fassocone=otherprogram.desktop\n[Added Associations]\n", read(rig.root.resolve("config/mimeapps.list")));
+    var icon= "otherprogram.desktop_fassocone_"+Util.hash(Rig.png(1, 256));
+    Err.strCmp("[###]\n  <mime-type type=\"application/x-otherprogram.desktop.fassocone\"><glob pattern=\"*.fassocone\" weight=\"51\"/><sub-class-of type=\"text/x-fassocone\"/><icon name=\""+icon+"\"/><generic-icon name=\""+icon+"\"/></mime-type>\n</mime-info>\n", read(home("mime/packages/otherprogram.desktop.xml")));
+    LinuxAssociations.sizes.forEach(s -> assertArrayEquals(Rig.png(1, s), Util.content(home("icons/hicolor/"+s+"x"+s+"/mimetypes/"+icon+".png"))));
+    rig.fa(true).eradicateAll(rig.fa(true).associations().getFirst().familyId());
+    assertEquals(List.of(), owners());
+    assertEquals(List.of(), rig.snapshot().lines().filter(l -> l.contains("otherprogram.desktop")).toList());
+    Util.write(rig.root.resolve("config/mimeapps.list"), "");
+  }
+  @Test void setExtensionsOfTheNameThatReceivedATypeKeepsThatType(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var other= chosenForTheTypeOfTheFamilyId(o);
+    rig.fa(true).eradicateAll(familyId);
+    var g= rig.fa(true).associations().getFirst().familyId();
+    var icons= icons();
+    rig.fa(true).setExtensions(g, List.of(Rig.objective(two, other, rig.picture(2))), List.of());
+    assertEquals(List.of("otherprogram.desktop fassocone otherprogram.desktop", "otherprogram.desktop fassoctwo otherprogram.desktop"), owners());
+    assertTrue(icons().containsAll(icons));
+    rig.fa(true).releaseExtensions(g, List.of(two));
+    assertEquals(List.of("otherprogram.desktop fassocone otherprogram.desktop"), owners());
+    assertEquals(icons, icons());
+    Util.write(rig.root.resolve("config/mimeapps.list"), "");
+  }
+  @Test void releaseExtensionsMovesTheTypeOfTheFamilyIdThatAnEntryOfAnotherNameUsesUnderThatName(){
+    var o= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
+    var other= chosenForTheTypeOfTheFamilyId(o);
+    assertEquals(List.of("fassoctest fassoctwo fassoctest", "otherprogram.desktop fassocone fassoctest"), owners());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of("fassoctest fassoctwo fassoctest", "otherprogram.desktop fassocone otherprogram.desktop"), owners());
+    assertEquals(Rig.kept(o2), rig.stored(familyId));
+    assertEquals(Optional.of(other), rig.opener(one));
+    Util.write(rig.root.resolve("config/mimeapps.list"), "");
+  }
+  @Test void setExtensionsMovesTheTypeOfTheFamilyIdThatAnEntryOfAnotherNameUsesUnderThatNameAndReleaseExtensionsGivesTheExtensionBack(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var other= chosenForTheTypeOfTheFamilyId(o);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of("fassoctest fassocone fassoctest"), owners());
+    assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
+    Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"52\"/>[###]", read(pack()));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of("otherprogram.desktop fassocone otherprogram.desktop"), owners());
+    assertEquals(Optional.of(other), rig.opener(one));
+    Util.write(rig.root.resolve("config/mimeapps.list"), "");
+  }
   @Test void aProgramOfAnEntryOfTheDeskIsFoundOnThePath(){
     var program= rig.program("otherprogram");
     rig.variables.put("PATH", "relative:"+program.getParent());
