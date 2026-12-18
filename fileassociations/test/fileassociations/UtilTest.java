@@ -21,6 +21,7 @@ final class UtilTest{
     assertEquals("abcdefghijklm4", new Extension("abcdefghijklm4").name());
     assertEquals(Path.of("a.png").toAbsolutePath(), FileAssociations.path(Path.of("a.png")).javaPath());
     assertEquals("abcdefghijklmnopqrstuvwx", FileAssociations.familyId("abcdefghijklmnopqrstuvwx").name());
+    assertEquals("csv", FileAssociations.familyId("csv").toString());
   }
   @Test void aPathRoundTripsThroughItsStoredBytes(){
     var paths= Util.isWindows() ? List.of(Path.of("C:\\pictures\\a b.png"), Path.of("\\\\server\\share\\a b.png")) : List.of(Path.of("/pictures/a b.png"));
