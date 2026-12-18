@@ -24,7 +24,6 @@ final class WindowsAssociations implements Desk{
   private static final String fileExts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\";
   private static final String toasts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ApplicationAssociationToasts";
   private static final String pictureValue= "FileAssociationsPicture";
-  private static final String previousValue= "FileAssociationsPrevious";
   private static final int regSz= 1;
   private static final int text= 0x10000006;
   private static final int keyRead= 0x20019;
@@ -108,8 +107,6 @@ final class WindowsAssociations implements Desk{
       var e= "."+o.extension().name();
       var progId= progId(f, o.extension().name());
       userChoices(e).forEach(WindowsAssociations::deleteKey);
-      var current= value(classes+e, "");
-      var previous= value(classes+progId, previousValue).or(() -> current.filter(p -> !Util.lower(p).equals(progId)));
       var ico= icons.get(o).getFirst();
       var file= own().resolve(f.name()+"_"+Util.hash(ico)+".ico");
       Util.write(file, ico);
@@ -119,7 +116,6 @@ final class WindowsAssociations implements Desk{
       set(classes+progId+"\\shell\\open\\command", "", openCommand(o.program()));
       set(classes+e, "", progId);
       set(classes+e+"\\OpenWithProgids", progId, "");
-      previous.ifPresent(p -> set(classes+progId, previousValue, p));
       succeeded(reg("RegSetKeyValueW", toasts, wide(progId+"_"+e), 4, Arena.ofAuto().allocate(ValueLayout.JAVA_INT), 4));
     }
     tidyIcons(unused(f));
@@ -141,19 +137,17 @@ final class WindowsAssociations implements Desk{
   private void released(FamilyId f, List<String> leavingProgIds, List<String> userChoiceKeys, boolean everything){
     var orphans= unused(f);
     userChoiceKeys.forEach(WindowsAssociations::deleteKey);
-    leavingProgIds.forEach(p -> dropped(f, p));
+    leavingProgIds.forEach(WindowsAssociations::dropped);
     tidyIcons(unused(f).stream().filter(p -> everything || !orphans.contains(p)).toList());
     notifyShell.run();
   }
-  private static void dropped(FamilyId f, String progId){
+  private static void dropped(String progId){
     var low= Util.lower(progId);
-    var own= Util.lower(classes+"."+extensionOf(progId));
-    var previous= value(classes+progId, previousValue).filter(p -> !of(f, p) && status("HKEY_CLASSES_ROOT\\"+p, keyRead) == 0);
     var keys= touched(progId);
     var opened= keys.stream().filter(k -> k.endsWith("\\OpenWithProgids") && valueNames(k).stream().anyMatch(n -> Util.lower(n).equals(low))).toList();
     opened.forEach(k -> valueNames(k).stream().filter(n -> Util.lower(n).equals(low)).forEach(n -> deleteValue(k, n)));
     for (var k : keys.stream().filter(k -> !k.endsWith("\\OpenWithProgids")).toList()){
-      if (value(k, "").map(Util::lower).equals(Optional.of(low))){ previous.filter(_ -> Util.lower(k).equals(own)).ifPresentOrElse(p -> set(k, "", p), () -> deleteValue(k, "")); }
+      if (value(k, "").map(Util::lower).equals(Optional.of(low))){ deleteValue(k, ""); }
       if (opened.contains(k+"\\OpenWithProgids") && valueNames(k+"\\OpenWithProgids").isEmpty() && subkeys(k+"\\OpenWithProgids").isEmpty()){ deleteKey(k+"\\OpenWithProgids"); }
       if (subkeys(k).isEmpty() && valueNames(k).isEmpty()){ deleteKey(k); }
     }

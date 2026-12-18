@@ -130,7 +130,7 @@ final class MacAssociations implements Desk{
   }
   private static List<Path> notWritable(FamilyId f){
     var bundles= bundles(f).stream().flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
-    return Stream.concat(Stream.of(own(), previous(f)), bundles).filter(p -> !Util.changeable(p)).distinct().toList();
+    return Stream.concat(Stream.of(own()), bundles).filter(p -> !Util.changeable(p)).distinct().toList();
   }
   private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !d.bundle().startsWith(own())); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
@@ -142,11 +142,9 @@ final class MacAssociations implements Desk{
   public Obstacles eradicate(FamilyId f){ return release(f, _ -> true, true); }
   private Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
     var touched= touched(f, gone, everything);
-    var saving= everything && Files.exists(previous(f));
-    if (!handlersShaped(storedHandlers())){ return new Obstacles(touched.isEmpty() && !saving ? List.of() : List.of(preferences()), List.of()); }
+    if (!handlersShaped(storedHandlers())){ return new Obstacles(touched.isEmpty() ? List.of() : List.of(preferences()), List.of()); }
     var all= handlersCopy();
-    var saved= handlers(read(previous(f)));
-    var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i)) || LongStream.range(0, count(saved)).anyMatch(i -> type(saved, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent()) || saving;
+    var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i));
     if (touched.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
     var res= new Obstacles(notWritable(f), blocked(f, gone));
     if (res.none()){ released(f, touched, gone, everything); }
@@ -167,17 +165,14 @@ final class MacAssociations implements Desk{
     touched.forEach(b -> edited(f, b, exts::contains, fresh.stream().filter(i -> bundle(f, i.kept().program()).equals(b)).toList()));
     var handlers= new LinkedHashMap<String,String>();
     fresh.forEach(i -> handlers.put(i.type(), identifier(bundle(f, i.kept().program()))));
-    choose(f, handlers);
+    choose(handlers);
   }
   private void released(FamilyId f, List<Path> touched, Predicate<String> gone, boolean everything){
-    var saved= handlers(read(previous(f)));
-    var savedTypes= LongStream.range(0, count(saved)).boxed().flatMap(i -> type(saved, i).stream()).filter(t -> releasedType(f, gone, Util.lower(t)));
-    var leaving= lines(touched).stream().filter(m -> gone.test(low(m))).map(m -> m.group(2));
-    var types= Stream.concat(leaving, savedTypes).map(Util::lower).collect(Collectors.toUnmodifiableSet());
+    var types= lines(touched).stream().filter(m -> gone.test(low(m))).map(m -> Util.lower(m.group(2))).collect(Collectors.toUnmodifiableSet());
     var roles= touched.stream().map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
     var emptied= touched.stream().filter(b -> named(b).allMatch(gone)).map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
     touched.forEach(b -> edited(f, b, gone, List.of()));
-    restored(f, types, roles, emptied, gone, everything);
+    unchosen(f, types, roles, emptied, gone, everything);
     if (Files.isDirectory(own()) && Util.entries(own()).isEmpty()){ Util.ofV(() -> Files.delete(own())); }
     Util.req(reload);
   }
@@ -214,31 +209,12 @@ final class MacAssociations implements Desk{
     Util.rmTree(bundle);
   }
   private static void registered(Path bundle){ if (register.applyAsInt(bundle) != 0){ throw new Error("Broken Environment"); } }
-  private static Path previous(FamilyId f){ return own().resolve(f.name()+"_previous.plist"); }
   private static Path preferences(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
   private static boolean handlersShaped(MemorySegment all){ return all.equals(MemorySegment.NULL) || typed(all, "CFArrayGetTypeID"); }
   private static boolean typed(MemorySegment cf, String typeId){ return (long)call("CFGetTypeID", ValueLayout.JAVA_LONG, cf) == (long)call(typeId, ValueLayout.JAVA_LONG); }
   private static MemorySegment parsed(Path file){
     var bytes= Util.content(file);
     return ptr("CFPropertyListCreateWithData", MemorySegment.NULL, ptr("CFDataCreate", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length), 1L, MemorySegment.NULL, MemorySegment.NULL);
-  }
-  private static MemorySegment read(Path file){
-    var map= parsed(file);
-    if (!map.equals(MemorySegment.NULL) && typed(map, "CFDictionaryGetTypeID") && handlersShaped(ptr("CFDictionaryGetValue", map, cfString("LSHandlers")))){ return map; }
-    return ptr("CFDictionaryCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeDictionaryKeyCallBacks"), symbol("kCFTypeDictionaryValueCallBacks"));
-  }
-  @SuppressWarnings("restricted")
-  private static void write(Path file, MemorySegment map){
-    var written= ptr("CFPropertyListCreateData", MemorySegment.NULL, map, 200L, 0L, MemorySegment.NULL);
-    long size= call("CFDataGetLength", ValueLayout.JAVA_LONG, written);
-    Util.write(file, ptr("CFDataGetBytePtr", written).reinterpret(size).toArray(ValueLayout.JAVA_BYTE));
-  }
-  private static MemorySegment handlers(MemorySegment map){
-    var old= ptr("CFDictionaryGetValue", map, cfString("LSHandlers"));
-    if (!old.equals(MemorySegment.NULL)){ return old; }
-    var res= ptr("CFArrayCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeArrayCallBacks"));
-    call("CFDictionarySetValue", null, map, cfString("LSHandlers"), res);
-    return res;
   }
   private static MemorySegment storedHandlers(){ return ptr("CFPreferencesCopyAppValue", cfString("LSHandlers"), cfString(launchServices)); }
   private static MemorySegment handlersCopy(){
@@ -252,20 +228,11 @@ final class MacAssociations implements Desk{
     assert stored;
   }
   private static boolean typeIn(MemorySegment array, long i, Set<String> types){ return type(array, i).map(Util::lower).filter(types::contains).isPresent(); }
-  private static void choose(FamilyId f, Map<String,String> chosen){
+  private static void choose(Map<String,String> chosen){
     var all= handlersCopy();
     var types= chosen.keySet().stream().map(Util::lower).collect(Collectors.toUnmodifiableSet());
-    var present= LongStream.range(0, count(all)).filter(i -> typeIn(all, i, types)).boxed().toList();
-    var saved= read(previous(f));
-    var savedAll= handlers(saved);
-    for (var i : present.reversed()){
-      var type= Util.lower(type(all, i).orElseThrow());
-      var earlier= LongStream.range(0, count(savedAll)).anyMatch(j -> typeIn(savedAll, j, Set.of(type)));
-      if (!earlier && roles(all, i).noneMatch(r -> roleOf(f, r))){ call("CFArrayAppendValue", null, savedAll, ptr("CFArrayGetValueAtIndex", all, i)); }
-      call("CFArrayRemoveValueAtIndex", null, all, i);
-    }
+    LongStream.range(0, count(all)).filter(i -> typeIn(all, i, types)).boxed().toList().reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
     chosen.forEach((t, id) -> call("CFArrayAppendValue", null, all, handler(t, id)));
-    write(previous(f), saved);
     store(all);
     Util.req(reload);
   }
@@ -275,22 +242,11 @@ final class MacAssociations implements Desk{
     call("CFDictionarySetValue", null, res, cfString("LSHandlerRoleAll"), cfString(identifier));
     return res;
   }
-  private static void restored(FamilyId f, Set<String> types, Set<String> roles, Set<String> emptied, Predicate<String> gone, boolean everything){
+  private static void unchosen(FamilyId f, Set<String> types, Set<String> roles, Set<String> emptied, Predicate<String> gone, boolean everything){
     var all= handlersCopy();
     var named= LongStream.range(0, count(all)).boxed().filter(i -> ofRelease(f, gone, everything, all, i) || leaves(all, i, types, roles, emptied)).toList();
-    var removed= named.stream().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
+    if (named.isEmpty()){ return; }
     named.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
-    var saved= read(previous(f));
-    var savedAll= handlers(saved);
-    var held= LongStream.range(0, count(all)).boxed().flatMap(i -> type(all, i).stream()).map(Util::lower).collect(Collectors.toUnmodifiableSet());
-    var spent= LongStream.range(0, count(savedAll)).boxed().filter(i -> everything || typeIn(savedAll, i, removed) || typeIn(savedAll, i, types)).toList();
-    var back= spent.stream().filter(i -> roles(savedAll, i).noneMatch(r -> r.matches("[a-z]+[.][0-9a-f]{16}") && !Files.exists(own().resolve(r.replace('.', '_')+".app"))) && type(savedAll, i).map(Util::lower).filter(t -> removed.contains(t) || !held.contains(t)).isPresent()).toList();
-    back.forEach(i -> call("CFArrayAppendValue", null, all, ptr("CFArrayGetValueAtIndex", savedAll, i)));
-    spent.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, savedAll, i));
-    var finished= everything || count(savedAll) == 0 && LongStream.range(0, count(all)).noneMatch(i -> roles(all, i).anyMatch(r -> roleOf(f, r)));
-    if (finished){ Util.ofV(() -> Files.deleteIfExists(previous(f))); }
-    else{ write(previous(f), saved); }
-    if (named.isEmpty() && back.isEmpty()){ return; }
     store(all);
   }
   private static boolean leaves(MemorySegment all, long i, Set<String> types, Set<String> roles, Set<String> emptied){

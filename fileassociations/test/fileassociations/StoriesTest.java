@@ -288,7 +288,8 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
-    assertEquals(before, rig.snapshot());
+    assertEquals(List.of(), rig.fa(true).associations());
+    if (Util.isLinux()){ assertEquals(before, rig.snapshot()); }
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ Rig.unpick("otherProgram"); }
   }
@@ -369,11 +370,10 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Files.exists(orphan));
   }
-  @Test void onWindowsSavedValuesAndDefaultsThatNameTheFamilyIdLeaveWithIt(){
+  @Test void onWindowsDefaultsThatNameTheFamilyIdLeaveWithIt(){
     if (!Util.isWindows()){ return; }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o, rig.objective(two, "viewer", 2)), List.of());
-    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "FileAssociationsPrevious", "fassoctest.fassoctwo"));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(Optional.empty(), WindowsAssociations.choice(".fassocone"));
     Rig.reg("add", Rig.hkcu+"Classes\\.fassocthree", "/ve", "/t", "REG_EXPAND_SZ", "/d", "fassoctest.fassocthree", "/f");
@@ -408,20 +408,6 @@ final class StoriesTest{
     assertFalse(left.contains("fassoctest."));
     assertTrue(left.contains("x"));
     Rig.defaults("delete", Rig.domain(), "LSHandlers");
-  }
-  @Test void onMacOsASavedHandlerOfABundleOfTheShapeOfTheLibraryThatDoesNotExistIsNotPutBack(){
-    if (!Rig.isMac()){ return; }
-    Util.ofV(() -> Files.createDirectories(Rig.macOwn()));
-    var saved= Rig.macOwn().resolve("fassoctest_previous");
-    Rig.defaults("write", saved.toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.x</string><key>LSHandlerRoleAll</key><string>fassocother.0123456789abcdef</string></dict>");
-    var other= rig.objective(two, "viewer", 2);
-    rig.fa(true).setExtensions(otherFamilyId, List.of(other), List.of());
-    var existing= "fassocother."+Util.hash(Util.bytes(other.program()));
-    Rig.defaults("write", saved.toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.y</string><key>LSHandlerRoleAll</key><string>"+existing+"</string></dict>");
-    rig.fa(true).eradicateAll(familyId);
-    var left= Rig.defaults("read", Rig.domain(), "LSHandlers");
-    assertFalse(left.contains("fassocother.0123456789abcdef"));
-    assertTrue(left.contains("com.example.y"));
   }
   @Test void onMacOsSetExtensionsOnABundleWithADamagedProgramLineKeepsTheOtherLines(){
     if (!Rig.isMac()){ return; }
@@ -509,13 +495,6 @@ final class StoriesTest{
     assertEquals(refreshes, refreshes());
     assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
     Err.strCmp("NotAble fassoctest [fassocthree] [] [fassocthree]", refused(rig.fa(true), List.of(rig.objective(three, "editor", 3)), List.of()));
-  }
-  @Test void onMacOsASavedEntryWithNoTypeIsNotPutBack(){
-    if (!Rig.isMac()){ return; }
-    Util.ofV(() -> Files.createDirectories(Rig.macOwn()));
-    Rig.defaults("write", Rig.macOwn().resolve("fassoctest_previous").toString(), "LSHandlers", "-array-add", "<dict><key>LSHandlerRoleAll</key><string>Other</string></dict>");
-    rig.fa(true).eradicateAll(familyId);
-    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("Other"));
   }
   @Test void onWindowsTheToastOfALongerProgIdStaysWhenAShorterOneLeaves(){
     if (!Util.isWindows()){ return; }
