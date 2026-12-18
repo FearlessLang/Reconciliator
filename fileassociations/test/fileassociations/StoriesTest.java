@@ -238,6 +238,11 @@ final class StoriesTest{
     if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
     fail("check on macOS: after eradicateAll, a double click on a file .fassocone makes the desk ask which program to start; write here what this test can check of that");
   }
+  @Test void anAssociationThatTheDeskMetadataGainsByOtherMeansIsInTheResultOfAssociations(){
+    rig.opened(one, "otherProgram");
+    var program= FileAssociations.path(rig.program("otherProgram"));
+    assertTrue(rig.fa(_ -> fail("no question")).associations().stream().anyMatch(a -> a.extension().equals(one.name()) && a.program().equals(program)));
+  }
   @Test void anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease(){
     if (Util.isWindows()){ fail("check on Windows: the Story of anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
     if (Rig.isMac()){ fail("check on macOS: the Story of anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
