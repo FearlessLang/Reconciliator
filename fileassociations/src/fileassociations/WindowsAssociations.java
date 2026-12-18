@@ -5,6 +5,7 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,8 +30,8 @@ final class WindowsAssociations implements Desk{
   private static final int accessDenied= 5;
   private static final int nameMax= 16384;
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
-  public List<IconAssociation> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new IconAssociation(f, i.kept().extension(), i.kept().program(), new AbstractIcon(Util.content(i.iconFile())))).toList(); }
-  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream()).toList(); }
+  public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(Util.content(i.iconFile())), i.iconFile().toString())).toList(); }
+  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream().map(s -> s.association(f))).toList(); }
   private static boolean inEffect(Item i){
     var chosen= choice("."+i.kept().extension()).flatMap(WindowsAssociations::item);
     var icon= Util.content(i.iconFile());

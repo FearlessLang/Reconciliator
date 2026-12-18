@@ -229,16 +229,18 @@ flock 9; latest && rm "$queue"; flock -u 9
     }
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked, Map<Path,byte[]> launchers){}
-  public List<IconAssociation> inEffect(FamilyId f){ return inEffect(f, effective()); }
+  public List<Shown> inEffect(FamilyId f){ return inEffect(f, effective()); }
   public List<IconAssociation> associations(){
     var effective= effective();
-    return names().stream().flatMap(n -> inEffect(new FamilyId(n), effective).stream()).toList();
+    return names().stream().map(FamilyId::new).flatMap(f -> inEffect(f, effective).stream().map(s -> s.association(f))).toList();
   }
-  private static List<IconAssociation> inEffect(FamilyId f, List<Map.Entry<Kept,AbstractIcon>> effective){
-    return items(f).stream().map(i -> Map.entry(i.kept(), new AbstractIcon(iconBytes(i.iconName())))).filter(effective::contains).distinct().map(e -> new IconAssociation(f, e.getKey().extension(), e.getKey().program(), e.getValue())).toList();
+  private static List<Shown> inEffect(FamilyId f, List<Map.Entry<Kept,ByteBuffer>> effective){
+    var res= new LinkedHashMap<Map.Entry<Kept,ByteBuffer>,String>();
+    items(f).forEach(i -> res.putIfAbsent(Map.entry(i.kept(), iconBytes(i.iconName())), i.iconName()));
+    return res.entrySet().stream().filter(e -> effective.contains(e.getKey())).map(e -> new Shown(e.getKey().getKey(), e.getKey().getValue(), e.getValue())).toList();
   }
-  private static List<Map.Entry<Kept,AbstractIcon>> effective(){
-    var own= packageNames().stream().map(FamilyId::new).flatMap(g -> declared(g).stream().filter(i -> inEffect(g, i))).map(i -> Map.entry(i.kept(), new AbstractIcon(iconBytes(i.iconName()))));
+  private static List<Map.Entry<Kept,ByteBuffer>> effective(){
+    var own= packageNames().stream().map(FamilyId::new).flatMap(g -> declared(g).stream().filter(i -> inEffect(g, i))).map(i -> Map.entry(i.kept(), iconBytes(i.iconName())));
     var globs= allGlobs();
     var files= new LinkedHashMap<String,Path>();
     appDirs().forEach(d -> ids(d).forEach(e -> files.putIfAbsent(e.getKey(), e.getValue())));
@@ -248,7 +250,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     var foreign= globs.stream().flatMap(g -> g.extension().stream()).distinct().flatMap(e -> shown(e, globs, files, listed, all).stream());
     return Stream.concat(own, foreign).toList();
   }
-  private static Optional<Map.Entry<Kept,AbstractIcon>> shown(String e, List<Glob> globs, Map<String,Path> files, Map<String,List<String>> listed, List<Choice> all){
+  private static Optional<Map.Entry<Kept,ByteBuffer>> shown(String e, List<Glob> globs, Map<String,Path> files, Map<String,List<String>> listed, List<Choice> all){
     var matching= globs.stream().filter(g -> g.matches(e)).toList();
     var top= matching.stream().mapToInt(Glob::weight).max().orElseThrow();
     var types= matching.stream().filter(g -> g.weight() == top).map(Glob::type).distinct().toList();
@@ -257,7 +259,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     var removed= values(all, type, "[Removed Associations]").toList();
     var chosen= Stream.concat(values(all, type, "[Default Applications]"), values(all, type, "[Added Associations]"));
     var id= Stream.concat(chosen, listed.getOrDefault(type, List.of()).stream().filter(n -> !removed.contains(n))).filter(files::containsKey).findFirst();
-    return id.filter(n -> !ownEntry.matcher(n).matches()).flatMap(n -> programOf(Util.lines(files.get(n)))).map(p -> Map.entry(new Kept(e, p), new AbstractIcon(iconBytes(iconName(type)))));
+    return id.filter(n -> !ownEntry.matcher(n).matches()).flatMap(n -> programOf(Util.lines(files.get(n)))).map(p -> Map.entry(new Kept(e, p), iconBytes(iconName(type))));
   }
   private static Stream<String> values(List<Choice> all, String type, String section){ return all.stream().filter(c -> c.key().equals(type) && c.section().equals(section)).flatMap(c -> c.values().stream()); }
   private static List<Item> items(FamilyId f){ return Stream.concat(declared(f).stream(), foreignItems(f).stream()).toList(); }
@@ -278,7 +280,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     return Stream.concat(packageNames().stream(), named).distinct().toList();
   }
   private static List<String> packageNames(){ return listed(data("mime/packages"), ".xml").stream().map(p -> p.getFileName().toString()).map(n -> n.substring(0, n.length() - ".xml".length())).toList(); }
-  private static byte[] iconBytes(String name){ return Util.joined(sizes.stream().map(s -> dataRoots().stream().map(r -> r.resolve("icons/hicolor/"+s+"x"+s+"/mimetypes").resolve(name+".png")).filter(Files::isRegularFile).findFirst().map(Util::content).orElse(new byte[0])).toList()); }
+  private static ByteBuffer iconBytes(String name){ return ByteBuffer.wrap(Util.joined(sizes.stream().map(s -> dataRoots().stream().map(r -> r.resolve("icons/hicolor/"+s+"x"+s+"/mimetypes").resolve(name+".png")).filter(Files::isRegularFile).findFirst().map(Util::content).orElse(new byte[0])).toList())); }
   private static String iconName(String type){
     var named= mimeDirs().stream().flatMap(d -> Util.lines(d.resolve("icons")).stream()).filter(l -> Util.lower(l).startsWith(type+":")).map(l -> l.substring(type.length() + 1));
     return named.findFirst().orElse(type.replace('/', '-'));

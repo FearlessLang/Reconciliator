@@ -5,6 +5,7 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,8 +37,8 @@ final class MacAssociations implements Desk{
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
-  public List<IconAssociation> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new IconAssociation(f, e.getValue().kept().extension(), e.getValue().kept().program(), new AbstractIcon(iconOf(e.getKey(), e.getValue())))).toList(); }
-  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream()).toList(); }
+  public List<Shown> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())), iconFile(e.getKey(), e.getValue()).toString())).toList(); }
+  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream().map(s -> s.association(f))).toList(); }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
     var icon= iconOf(held.getKey(), i);
@@ -56,7 +57,8 @@ final class MacAssociations implements Desk{
     var plist= !parsed(file).equals(MemorySegment.NULL) && text.contains("<key>CFBundleExecutable</key><string>"+g.name()+"</string>") && text.contains(document(i.iconName(), i.type(), owned ? "Owner" : "Alternate")) && (!owned || text.contains(exported(i.type(), i.kept().extension(), i.iconName())));
     return plist && Arrays.equals(Util.content(launcher), Util.launcher(i.kept().program(), FileAssociations.openedByDesk)) && Files.isExecutable(launcher);
   }
-  private static byte[] iconOf(Path bundle, Item i){ return Util.content(bundle.resolve("Contents/Resources").resolve(i.iconName())); }
+  private static Path iconFile(Path bundle, Item i){ return bundle.resolve("Contents/Resources").resolve(i.iconName()); }
+  private static byte[] iconOf(Path bundle, Item i){ return Util.content(iconFile(bundle, i)); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.icns(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return held(f).values().stream().map(e -> e.getValue().kept()).toList(); }
   private static List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }

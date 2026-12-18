@@ -1,6 +1,7 @@
 package fileassociations;
 
 import java.awt.GraphicsEnvironment;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -60,9 +61,9 @@ public record FileAssociations(
     return res;
   }
   private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made){
-    var inEffect= desk.inEffect(familyId);
+    var inEffect= desk.inEffect(familyId).stream().map(s -> Map.entry(s.kept(), s.icon())).toList();
     var icons= new LinkedHashMap<>(made);
-    icons.keySet().removeIf(o -> inEffect.contains(new IconAssociation(familyId, o.extension().name(), o.program(), new AbstractIcon(Util.joined(made.get(o))))));
+    icons.keySet().removeIf(o -> inEffect.contains(Map.entry(Kept.of(o), ByteBuffer.wrap(Util.joined(made.get(o))))));
     if (!icons.isEmpty()){ able(familyId, desk.obstacles(familyId, icons)); }
     return icons;
   }

@@ -1,5 +1,6 @@
 package fileassociations;
 
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +11,10 @@ interface Desk{
   record Obstacles(List<Path> notWritable, List<String> blocked){
     boolean none(){ return notWritable.isEmpty() && blocked.isEmpty(); }
   }
-  List<IconAssociation> inEffect(FamilyId familyId);
+  record Shown(Kept kept, ByteBuffer icon, String text){
+    IconAssociation association(FamilyId familyId){ return new IconAssociation(familyId, kept.extension(), kept.program(), new AbstractIcon(text)); }
+  }
+  List<Shown> inEffect(FamilyId familyId);
   List<IconAssociation> associations();
   Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture);
   List<Kept> stored(FamilyId familyId);

@@ -9,6 +9,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.lang.ProcessBuilder.Redirect;
 import java.net.URI;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -112,11 +113,15 @@ final class Rig implements AutoCloseable{
     LinuxAssociations.run = run;
   }
   List<Kept> stored(FamilyId f){ return sorted(FileAssociations.desk.stored(f)); }
-  static List<Kept> inEffect(FamilyId f){ return sorted(FileAssociations.desk.inEffect(f).stream().map(a -> new Kept(a.extension(), a.program())).toList()); }
+  static List<Kept> inEffect(FamilyId f){ return sorted(FileAssociations.desk.inEffect(f).stream().map(Desk.Shown::kept).toList()); }
   static List<Kept> sorted(List<Kept> kept){ return kept.stream().sorted(Comparator.comparing(Kept::extension)).toList(); }
   static List<Kept> kept(Objective... objectives){ return Stream.of(objectives).map(Kept::of).toList(); }
-  List<IconAssociation> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).toList(); }
-  IconAssociation iconAssociation(FamilyId f, Objective o){ return new IconAssociation(f, o.extension().name(), o.program(), new AbstractIcon(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow()))); }
+  List<Kept> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).map(Rig::kept).toList(); }
+  static Kept kept(IconAssociation a){ return new Kept(a.extension(), a.program()); }
+  boolean shows(FamilyId f, Objective o){
+    var icon= ByteBuffer.wrap(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow()));
+    return FileAssociations.desk.inEffect(f).stream().anyMatch(s -> s.kept().equals(Kept.of(o)) && s.icon().equals(icon));
+  }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }
   FileAssociations fa(Predicate<List<Objective>> ask){
     return new FileAssociations(
