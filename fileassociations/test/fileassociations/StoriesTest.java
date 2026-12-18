@@ -69,12 +69,10 @@ final class StoriesTest{
     assertEquals(List.of(List.of(o1)), rig.asked);
   }
   private int refreshes(){ return rig.started.size() + rig.shellNotified.size() + rig.registered.size(); }
-  @Test void noProgramIsReportedBeforeAnyQuestion(){
-    var missing= new Objective(one, tmp.resolve("missing"), rig.picture(0x112233));
-    var before= rig.snapshot();
-    assertEquals("NoProgram fassoctest "+tmp.resolve("missing"), refused(rig.fa(true), List.of(rig.objective(two, "editor", 1)), List.of(missing)));
-    assertEquals(List.of(), rig.asked);
-    assertEquals(before, rig.snapshot());
+  @Test void anAssociationWithNoProgramAtItsPathIsStored(){
+    var o= new Objective(one, tmp.resolve("missing"), rig.picture(0x112233));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(o), rig.stored(familyId));
   }
   @Test void aReservedExtensionIsReportedBeforeAnyQuestion(){
     var before= rig.snapshot();
@@ -794,11 +792,6 @@ final class StoriesTest{
     reader.join();
     holder.join();
   }
-  @Test void aFolderIsNoProgram(){
-    var folder= tmp.resolve("programs/folder");
-    Util.ofV(() -> Files.createDirectories(folder));
-    assertEquals("NoProgram fassoctest "+folder, refused(rig.fa(true), List.of(new Objective(one, folder, rig.picture(1))), List.of()));
-  }
   @Test void settingWhatHoldsEndsWithDoneAlsoWhereTheDeskCanNotBeWritten(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -916,19 +909,6 @@ final class StoriesTest{
     var script= List.of("setsid", "sh", "-c", LinuxAssociations.refreshScript, "sh");
     var deleted= List.of("", rig.entry(familyId, rig.program("editor")).getFileName().toString(), "", rig.entry(familyId, rig.program("viewer")).getFileName().toString());
     assertEquals(deleted.stream().map(d -> Util.push(script, List.of(d))).toList(), rig.started);
-  }
-  @Test void aProgramThatIsNotAnExecutableFileIsNoProgramAndItsAssociationLeavesWithEradicateAll(){
-    if (Util.isWindows()){ fail("check on Windows: which file Windows does not start as a program; then write here a NoProgram for that file"); }
-    var plain= tmp.resolve("programs/plain");
-    Util.write(plain, "#!/bin/sh\n");
-    assertEquals("NoProgram fassoctest "+plain, refused(rig.fa(true), List.of(), List.of(new Objective(one, plain, rig.picture(1)))));
-    var o= rig.objective(one, "editor", 1);
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertTrue(o.program().toFile().setExecutable(false));
-    assertEquals(List.of(o), rig.stored(familyId));
-    rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of(), rig.stored(familyId));
-    assertTrue(o.program().toFile().setExecutable(true));
   }
   @Test void aPictureOrAProgramThatChangesWhileThePersonIsAskedIsNotCheckedAgain(){
     var o= rig.objective(one, "editor", 1);

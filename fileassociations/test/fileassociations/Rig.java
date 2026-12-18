@@ -125,7 +125,6 @@ final class Rig implements AutoCloseable{
       (f, objectives) -> new IllegalStateException("Refused "+f.name()+" "+extensions(objectives)),
       (f, objectives, notWritable, blocked) -> new IllegalStateException("NotAble "+f.name()+" "+extensions(objectives)+" "+notWritable+" "+blocked),
       (f, o) -> new IllegalStateException("ReservedExtension "+f.name()+" "+o.extension().name()),
-      (f, o) -> new IllegalStateException("NoProgram "+f.name()+" "+o.program()),
       (f, o, wrong) -> new IllegalStateException("NoPicture "+f.name()+" "+o.picture().getFileName()+" "+wrong),
       Rig::svgToPng, ask);
   }

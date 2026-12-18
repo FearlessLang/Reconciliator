@@ -30,7 +30,6 @@ public final class Main{
   record Refused(String familyId, List<Objective> objectives){}
   record NotAble(String familyId, List<Objective> objectives, List<Path> notWritable, List<String> blocked){}
   record ReservedExtension(String familyId, Objective objective){}
-  record NoProgram(String familyId, Objective objective){}
   record NoPicture(String familyId, Objective objective, String wrong){}
   private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
   private static final Path before= fonts.resolve("csv_example.before");
@@ -71,7 +70,6 @@ public final class Main{
       (f, objectives) -> new CanNotOpen(new Refused(f.name(), objectives)),
       (f, objectives, notWritable, blocked) -> new CanNotOpen(new NotAble(f.name(), objectives, notWritable, blocked)),
       (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
-      (f, o) -> new CanNotOpen(new NoProgram(f.name(), o)),
       (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
       Icons::svgToPng, Main::allowed);
   }
