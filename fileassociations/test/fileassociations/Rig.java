@@ -116,14 +116,14 @@ final class Rig implements AutoCloseable{
   static List<Kept> sorted(List<Kept> kept){ return kept.stream().sorted(Comparator.comparing(Kept::extension)).toList(); }
   static List<Kept> kept(Objective... objectives){ return Stream.of(objectives).map(Kept::of).toList(); }
   List<IconAssociation> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).toList(); }
-  IconAssociation iconAssociation(FamilyId f, Objective o){ return new IconAssociation(f, o.extension().name(), o.program(), new AbstractIcon(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture()).orElseThrow()))); }
+  IconAssociation iconAssociation(FamilyId f, Objective o){ return new IconAssociation(f, o.extension().name(), o.program(), new AbstractIcon(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow()))); }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }
   FileAssociations fa(Predicate<List<Objective>> ask){
     return new FileAssociations(
       (f, objectives) -> new IllegalStateException("Refused "+f.name()+" "+extensions(objectives)),
       (f, notWritable, blocked) -> new IllegalStateException("NotAble "+f.name()+" "+notWritable+" "+blocked),
       (f, o) -> new IllegalStateException("ReservedExtension "+f.name()+" "+o.extension().name()),
-      (f, o, wrong) -> new IllegalStateException("NoPicture "+f.name()+" "+o.picture().getFileName()+" "+wrong),
+      (f, o, wrong) -> new IllegalStateException("NoPicture "+f.name()+" "+o.picture().javaPath().getFileName()+" "+wrong),
       () -> new IllegalStateException("NoScreen"),
       Rig::svg, ask);
   }
@@ -181,10 +181,10 @@ final class Rig implements AutoCloseable{
     finally{ p.toFile().setWritable(true); }
   }
   Optional<Path> opener(Extension e){
-    if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)); }
-    if (Rig.isMac()){ return holder(e.name()).flatMap(b -> b.startsWith(MacAssociations.own()) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)) : Optional.of(b)); }
+    if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
+    if (Rig.isMac()){ return holder(e.name()).flatMap(b -> b.startsWith(MacAssociations.own()) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)).map(FilePath::javaPath) : Optional.of(b)); }
     var type= LinuxAssociations.allGlobs().stream().filter(g -> g.matches(e.name())).max(Comparator.comparingInt(LinuxAssociations.Glob::weight)).map(LinuxAssociations.Glob::type);
-    return type.flatMap(Rig::defaultEntry).flatMap(p -> LinuxAssociations.programOf(Util.lines(p)).isPresent() ? LinuxAssociations.programOf(Util.lines(p)) : Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0])));
+    return type.flatMap(Rig::defaultEntry).flatMap(p -> LinuxAssociations.programOf(Util.lines(p)).isPresent() ? LinuxAssociations.programOf(Util.lines(p)).map(FilePath::javaPath) : Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0])));
   }
   private static Optional<Path> defaultEntry(String type){
     var lines= LinuxAssociations.choices().stream().filter(c -> c.key().equals(type)).toList();
@@ -194,7 +194,8 @@ final class Rig implements AutoCloseable{
     return Stream.concat(named, found).flatMap(n -> LinuxAssociations.appDirs().stream().map(d -> d.resolve(n)).filter(Files::isRegularFile).limit(1)).findFirst();
   }
   Path entry(FamilyId f, Path program){ return root.resolve("home/applications/"+f.name()+"_"+Util.hash(Util.bytes(program))+".desktop"); }
-  Objective objective(Extension e, String program, int rgb){ return new Objective(e, program(program), picture(rgb)); }
+  Objective objective(Extension e, String program, int rgb){ return objective(e, program(program), picture(rgb)); }
+  static Objective objective(Extension e, Path program, Path picture){ return new Objective(e, FileAssociations.path(program), FileAssociations.path(picture)); }
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
     var places= Rig.isMac() ? List.of(root.resolve("home")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
@@ -229,7 +230,7 @@ final class Rig implements AutoCloseable{
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name(); }
   String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(familyId.name()+"."+e.name()); }
   Optional<Path> holder(String e){
-    if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)); }
+    if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
     var types= Stream.concat(Stream.of(familyId.name()+"."+e, otherFamilyId.name()+"."+e), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).toList();
     var res= Optional.ofNullable(holders.get(e));
     for (var h : Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).toList()){

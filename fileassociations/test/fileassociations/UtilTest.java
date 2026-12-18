@@ -18,9 +18,7 @@ final class UtilTest{
     for (var n : List.of("CSV", "", "abcdefghijklmno", "tar.gz")){ assertThrows(IllegalArgumentException.class, () -> new Extension(n), n); }
     for (var n : List.of("abcdefghijklmnopqrstuvwxy", "Fassoc", "", "fassoc1")){ assertThrows(IllegalArgumentException.class, () -> FileAssociations.familyId(n), n); }
     assertEquals("abcdefghijklm4", new Extension("abcdefghijklm4").name());
-    var absolute= Path.of("a.png").toAbsolutePath();
-    assertEquals("The Objective of the extension \"csv\" is not valid: the program \"editor\" and the picture \""+absolute+"\" must both be absolute paths.", assertThrows(IllegalArgumentException.class, () -> new Objective(new Extension("csv"), Path.of("editor"), absolute)).getMessage());
-    assertThrows(IllegalArgumentException.class, () -> new Objective(new Extension("csv"), absolute, Path.of("a.png")));
+    assertEquals(Path.of("a.png").toAbsolutePath(), FileAssociations.path(Path.of("a.png")).javaPath());
     assertEquals("abcdefghijklmnopqrstuvwx", FileAssociations.familyId("abcdefghijklmnopqrstuvwx").name());
   }
   @Test void aPathRoundTripsThroughItsStoredBytes(){
@@ -34,11 +32,11 @@ final class UtilTest{
     assertEquals("Broken Environment", assertThrows(Error.class, () -> Util.req(List.of(Path.of("missing").toAbsolutePath().toString()))).getMessage());
   }
   @Test void storedBytesThatAreNotAnAbsolutePathAreNoPath(){
-    assertEquals(Optional.empty(), Util.unhex("41"));
-    assertEquals(Optional.empty(), Util.unhex("2f0061"));
+    assertEquals(Optional.empty(), Util.filePath(new byte[]{0x41}));
+    assertEquals(Optional.empty(), Util.filePath(new byte[]{0x2f, 0, 0x61}));
     assertEquals(Optional.empty(), Util.path(new byte[0]));
     var p= Path.of("/tmp/a b").toAbsolutePath();
-    assertEquals(Optional.of(p), Util.unhex(Util.hex(p)));
+    assertEquals(Optional.of(p), Util.filePath(Util.bytes(p)).map(FilePath::javaPath));
   }
   @Test void theBytesOfAPathAreTheSameWhenItIsAFolder(@TempDir Path tmp){
     var p= tmp.resolve("a.png");

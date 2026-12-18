@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 final class HeadlessTest{
   public static void main(String[] args){
     var fa= new FileAssociations(null, null, null, null, () -> new IllegalStateException("NoScreen"), null, _ -> { throw new AssertionError(); });
-    var o= new Objective(Rig.one, Path.of(args[0], "editor"), Path.of(args[0], "picture.png"));
+    var o= Rig.objective(Rig.one, Path.of(args[0], "editor"), Path.of(args[0], "picture.png"));
     List<Runnable> calls= List.of(() -> fa.setExtensions(Rig.familyId, List.of(), List.of(o)), () -> fa.releaseExtensions(Rig.familyId, List.of(Rig.one)), () -> fa.eradicateAll(Rig.familyId), fa::associations);
     for (var c : calls){
       try{ c.run(); System.out.println("done"); }

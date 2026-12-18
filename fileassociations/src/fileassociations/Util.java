@@ -47,14 +47,12 @@ final class Util{
     return "%016x".formatted(h);
   }
   static byte[] bytes(Path p){
-    if (isWindows()){ return windowsBytes(p.toString()); }
     var raw= p.toUri().getRawPath().replaceFirst("(.)/$", "$1");
     var out= new ByteArrayOutputStream();
     for (var i= 0; i < raw.length(); i += raw.charAt(i) == '%' ? 3 : 1){ out.write(raw.charAt(i) == '%' ? Integer.parseInt(raw.substring(i + 1, i + 3), 16) : raw.charAt(i)); }
     return out.toByteArray();
   }
   static Optional<Path> path(byte[] bytes){
-    if (isWindows()){ return Optional.of(windowsString(bytes)).filter(t -> t.indexOf(0) < 0).flatMap(Util::path); }
     var nul= IntStream.range(0, bytes.length).anyMatch(i -> bytes[i] == 0);
     if (nul || bytes.length == 0){ return Optional.empty(); }
     if (bytes[0] != '/'){ return Optional.empty(); }
@@ -81,16 +79,15 @@ final class Util{
     assert res.size() == 1;
     return res.getFirst();
   }
-  static String hex(Path p){ return HexFormat.of().formatHex(bytes(p)); }
   static Optional<Path> path(String text){
     try{ return Optional.of(Path.of(text)).filter(Path::isAbsolute); }
     catch (InvalidPathException _){ return Optional.empty(); }
   }
-  static Optional<Path> unhex(String hex){ return path(HexFormat.of().parseHex(hex)); }
-  static byte[] launcher(Path program, String arguments){
+  static Optional<FilePath> filePath(byte[] bytes){ return path(bytes).map(_ -> new FilePath(bytes)); }
+  static byte[] launcher(FilePath program, String arguments){
     var out= new ByteArrayOutputStream();
     out.writeBytes(utf8("#!/bin/sh\nexec '"));
-    for (var b : bytes(program)){ out.writeBytes(b == '\'' ? utf8("'\\''") : new byte[]{b}); }
+    for (var b : program.bytes()){ out.writeBytes(b == '\'' ? utf8("'\\''") : new byte[]{b}); }
     out.writeBytes(utf8("' "+arguments+"\n"));
     return out.toByteArray();
   }

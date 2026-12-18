@@ -32,6 +32,7 @@ public record FileAssociations(
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
+  public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
     Util.check(name.matches("[a-z]{1,24}"), "The FamilyId \""+name+"\" is not valid: a FamilyId is 1 to 24 lowercase letters from a to z.");
     return new FamilyId(name);
@@ -52,8 +53,8 @@ public record FileAssociations(
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
     var res= new LinkedHashMap<Objective,List<byte[]>>();
     for (var o : objectives){
-      var icon= desk.madeIcon(this, o.picture());
-      if (icon.isEmpty()){ throw noPicture.of(familyId, o, Images.wrong(this, o.picture()).orElseThrow()); }
+      var icon= desk.madeIcon(this, o.picture().javaPath());
+      if (icon.isEmpty()){ throw noPicture.of(familyId, o, Images.wrong(this, o.picture().javaPath()).orElseThrow()); }
       res.put(o, icon.get());
     }
     return res;

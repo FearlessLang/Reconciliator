@@ -79,7 +79,7 @@ public final class Main{
   static void register(){
     var launcher= Path.of(System.getProperty("jpackage.app-path"));
     var picture= Path.of(System.getProperty("csvexample.pictures"), "database.svg");
-    fileAssociations().setExtensions(familyId, List.of(), List.of(new Objective(new Extension("csv"), launcher, picture)));
+    fileAssociations().setExtensions(familyId, List.of(), List.of(new Objective(new Extension("csv"), FileAssociations.path(launcher), FileAssociations.path(picture))));
   }
   static void unregister(){ fileAssociations().eradicateAll(familyId); }
   static void withoutFonts(){

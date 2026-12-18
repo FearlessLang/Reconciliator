@@ -36,7 +36,7 @@ final class LinuxTest{
   @AfterEach void restored(){ if (rig != null){ rig.close(); } }
   private Path home(String file){ return rig.root.resolve("home").resolve(file); }
   private static String entry(Path program){ return "fassoctest_"+Util.hash(Util.bytes(program))+".desktop"; }
-  private Objective rawObjective(Extension e, int rgb){ return new Objective(e, rig.executable(rig.raw("programs/ed%FFitor")), rig.picture(rgb)); }
+  private Objective rawObjective(Extension e, int rgb){ return Rig.objective(e, rig.executable(rig.raw("programs/ed%FFitor")), rig.picture(rgb)); }
   private Path launcher(){ return rig.root.resolve("programs/fassoctest_6564ff69746f72"); }
   private Path pack(){ return home("mime/packages/fassoctest.xml"); }
   private static String icon(Extension e, int rgb){ return "fassoctest_"+e.name()+"_"+Util.hash(Rig.png(rgb, 256)); }
@@ -58,9 +58,9 @@ NoDisplay=true
 Exec="%s" %%f
 Terminal=false
 MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
-""".formatted(o1.program()), read(home("applications/"+entry(o1.program()))));
-    Err.strCmp("[###]MimeType=application/x-fassoctest.fassocthree;[###]", read(home("applications/"+entry(o3.program()))));
-    assertEquals(List.of("[/tmp/it's here.fassocthree]"), rig.launched(home("applications/"+entry(o3.program())), "/tmp/it's here.fassocthree"));
+""".formatted(o1.program().javaPath()), read(home("applications/"+entry(o1.program().javaPath()))));
+    Err.strCmp("[###]MimeType=application/x-fassoctest.fassocthree;[###]", read(home("applications/"+entry(o3.program().javaPath()))));
+    assertEquals(List.of("[/tmp/it's here.fassocthree]"), rig.launched(home("applications/"+entry(o3.program().javaPath())), "/tmp/it's here.fassocthree"));
   }
   @Test void theTypeOfAnExtensionWeighsMoreThanTheTypesOfTheDeskAndInheritsFromThem(){
     var o= rig.objective(one, "editor", 1);
@@ -90,7 +90,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.ofV(() -> Files.delete(launcher()));
     assertEquals(List.of(), Rig.sorted(FileAssociations.desk.inEffect(familyId)));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var entry= home("applications/"+entry(o.program()));
+    var entry= home("applications/"+entry(o.program().javaPath()));
     Util.write(entry, read(entry).replaceFirst("Exec=.*", "Exec=/bin/false %f"));
     assertEquals(List.of(), Rig.sorted(FileAssociations.desk.inEffect(familyId)));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -113,7 +113,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     var seen= new ArrayList<List<Boolean>>();
     var ran= LinuxAssociations.run;
-    LinuxAssociations.run= c -> { seen.add(List.of(Files.exists(pack()), Files.exists(home("icons/hicolor/48x48/mimetypes/"+icon(one, 1)+".png")), Files.exists(home("applications/"+entry(o.program()))))); ran.accept(c); };
+    LinuxAssociations.run= c -> { seen.add(List.of(Files.exists(pack()), Files.exists(home("icons/hicolor/48x48/mimetypes/"+icon(one, 1)+".png")), Files.exists(home("applications/"+entry(o.program().javaPath()))))); ran.accept(c); };
     try{ rig.fa(true).setExtensions(familyId, List.of(o), List.of()); }
     finally{ LinuxAssociations.run= ran; }
     assertEquals(List.of(true, true, false), seen.getLast());
@@ -125,10 +125,10 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var config= rig.root.resolve("config/mimeapps.list");
-    Util.write(config, "[Default Applications]\ntext/plain=viewer.desktop\napplication/x-fassoctest.fassocone=viewer.desktop\n[Added Associations]\napplication/x-fassoctest.fassocone="+entry(o.program())+";\n");
+    Util.write(config, "[Default Applications]\ntext/plain=viewer.desktop\napplication/x-fassoctest.fassocone=viewer.desktop\n[Added Associations]\napplication/x-fassoctest.fassocone="+entry(o.program().javaPath())+";\n");
     assertEquals(List.of(), Rig.sorted(FileAssociations.desk.inEffect(familyId)));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals("[Default Applications]\ntext/plain=viewer.desktop\n[Added Associations]\napplication/x-fassoctest.fassocone="+entry(o.program())+";\n", read(config));
+    assertEquals("[Default Applications]\ntext/plain=viewer.desktop\n[Added Associations]\napplication/x-fassoctest.fassocone="+entry(o.program().javaPath())+";\n", read(config));
     assertEquals(Rig.kept(o), Rig.sorted(FileAssociations.desk.inEffect(familyId)));
   }
   @Test void aListOfChoicesInTwoFoldersOfTheDeskIsEditedOnce(){
@@ -166,7 +166,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var apps= home("applications");
     var before= rig.snapshot();
     Rig.withReadOnly(apps, () -> {
-      var places= List.of(apps.resolve("mimeinfo.cache"), apps.resolve(entry(o.program())), apps);
+      var places= List.of(apps.resolve("mimeinfo.cache"), apps.resolve(entry(o.program().javaPath())), apps);
       assertEquals("NotAble fassoctest "+places+" []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 2)), List.of())));
       assertEquals("NotAble fassoctest "+places+" []", refused(() -> rig.fa(true).eradicateAll(familyId)));
     });
@@ -203,8 +203,8 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    var editor= entry(o1.program());
-    var viewer= entry(o2.program());
+    var editor= entry(o1.program().javaPath());
+    var viewer= entry(o2.program().javaPath());
     var config= rig.root.resolve("config/mimeapps.list");
     Util.write(config, "[Default Applications]\ntext/x-fassocone="+editor+"\ntext/plain="+editor+";"+viewer+";other.desktop;\n[Added Associations]\ntext/x-fassocone="+viewer+";other.desktop;\n");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
@@ -215,7 +215,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   @Test void aDeclarationInUppercaseIsKeptByACommitAndRemovedByItsRelease(){
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
-    var entry= home("applications/"+entry(o2.program()));
+    var entry= home("applications/"+entry(o2.program().javaPath()));
     var pack= pack();
     var written= read(pack);
     var upper= "  <mime-type type=\"application/x-fassoctest.FASSOCONE\"><glob pattern=\"*.FASSOCONE\" weight=\"60\" case-sensitive=\"true\"/><icon name=\"fassoctest_FASSOCONE_0123456789abcdef\"/></mime-type>\n";
@@ -237,7 +237,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Err.strCmp("[###]<sub-class-of type=\"text/x-fassocone\"/><sub-class-of type=\"text/x-upper\"/>[###]", read(pack()));
     var config= rig.root.resolve("config/mimeapps.list");
-    Util.write(config, "[Added Associations]\ntext/x-upper="+entry(o.program())+";\ntext/plain=other.desktop;\n");
+    Util.write(config, "[Added Associations]\ntext/x-upper="+entry(o.program().javaPath())+";\ntext/plain=other.desktop;\n");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("[Added Associations]\ntext/plain=other.desktop;\n", read(config));
   }
@@ -284,7 +284,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.write(home("applications/other.desktop"), "[Desktop Entry]\nMimeType=text/x-other;\n");
     Util.write(cache, "[MIME Cache]\ntext/x-gone=gone.desktop;\n");
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals("[MIME Cache]\napplication/x-fassoctest.fassoctwo="+entry(o.program())+";\ntext/x-other=other.desktop;\n", read(cache));
+    assertEquals("[MIME Cache]\napplication/x-fassoctest.fassoctwo="+entry(o.program().javaPath())+";\ntext/x-other=other.desktop;\n", read(cache));
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[MIME Cache]\ntext/x-other=other.desktop;\n", read(cache));
   }
@@ -312,7 +312,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var config= rig.root.resolve("config/mimeapps.list");
-    Util.write(config, "[Removed Associations]\napplication/x-fassoctest.fassocone="+entry(o.program())+";\n");
+    Util.write(config, "[Removed Associations]\napplication/x-fassoctest.fassocone="+entry(o.program().javaPath())+";\n");
     assertEquals(List.of(), Rig.sorted(FileAssociations.desk.inEffect(familyId)));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals("[Removed Associations]\n", read(config));
@@ -322,7 +322,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o, rig.objective(two, "editor", 2)), List.of());
     var config= rig.root.resolve("config/mimeapps.list");
-    Util.write(config, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\ntext/plain=viewer.desktop\n");
+    Util.write(config, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program().javaPath())+"\ntext/plain=viewer.desktop\n");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("[Default Applications]\ntext/plain=viewer.desktop\n", read(config));
   }
@@ -341,7 +341,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rawObjective(one, 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals("#!/bin/sh\nexec '"+rig.root.resolve("programs")+"/ed\u00ffitor' \"$@\"\n", new String(Util.content(launcher()), StandardCharsets.ISO_8859_1));
-    Err.strCmp("[###]\nExec=\""+launcher()+"\" %f\n[###]", read(home("applications/"+entry(o.program()))));
+    Err.strCmp("[###]\nExec=\""+launcher()+"\" %f\n[###]", read(home("applications/"+entry(o.program().javaPath()))));
     assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertFalse(Files.exists(launcher()));
@@ -377,7 +377,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(before, rig.snapshot());
   }
   @Test void aLauncherWhoseNameIsTooLongIsNotAble(){
-    var o= new Objective(one, rig.raw("programs/%FF"+"a".repeat(130)), rig.picture(1));
+    var o= Rig.objective(one, rig.raw("programs/%FF"+"a".repeat(130)), rig.picture(1));
     var before= rig.snapshot();
     Err.strCmp("NotAble fassoctest [[###]/fassoctest_ff[###]] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o), List.of())));
     assertEquals(before, rig.snapshot());
@@ -442,7 +442,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Default Applications]\ntext/x-pair="+entry(o.program())+"\n");
+    Util.write(list, "[Default Applications]\ntext/x-pair="+entry(o.program().javaPath())+"\n");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("[Default Applications]\n", read(list));
     Util.write(list, "");
@@ -450,7 +450,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   @Test void aReleaseKeepsTheLinesOfThePersonThatHideAnotherProgram(){
     var o= rig.objective(one, "editor", 1);
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Removed Associations]\ntext/x-fassocone="+entry(o.program())+";other.desktop;\n");
+    Util.write(list, "[Removed Associations]\ntext/x-fassocone="+entry(o.program().javaPath())+";other.desktop;\n");
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("[Removed Associations]\ntext/x-fassocone=other.desktop;\n", read(list));
@@ -461,9 +461,9 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o2= rig.objective(two, "viewer", 2);
     var o3= rig.objective(three, "third", 3);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2, o3), List.of());
-    var e1= home("applications/"+entry(o1.program()));
+    var e1= home("applications/"+entry(o1.program().javaPath()));
     Util.write(e1, read(e1).replaceFirst("Exec=.*", "Exec=41"));
-    var e2= home("applications/"+entry(o2.program()));
+    var e2= home("applications/"+entry(o2.program().javaPath()));
     Util.write(e2, read(e2).replaceFirst("MimeType=.*", "MimeType=application/x-fassoctest.zz;"));
     assertEquals(Rig.kept(o3), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
@@ -475,7 +475,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var low= "fassoclongextension.x";
-    var e= home("applications/"+entry(o.program()));
+    var e= home("applications/"+entry(o.program().javaPath()));
     for (var p : List.of(pack(), e)){ Util.write(p, read(p).replace("fassocone", low)); }
     for (var p : Util.tree(home("icons")).stream().filter(p -> p.getFileName().toString().contains("fassocone")).toList()){ Util.ofV(() -> Files.move(p, p.resolveSibling(p.getFileName().toString().replace("fassocone", low)))); }
     var o2= rig.objective(two, "viewer", 2);
@@ -491,7 +491,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Default Applications]\ninode/directory="+entry(o.program())+";other.desktop;\napplication/x-fassoctest.abcdefghijklmnopqrst=other.desktop;\n[Removed Associations]\nx-scheme-handler/fassoc="+entry(o.program())+";\n");
+    Util.write(list, "[Default Applications]\ninode/directory="+entry(o.program().javaPath())+";other.desktop;\napplication/x-fassoctest.abcdefghijklmnopqrst=other.desktop;\n[Removed Associations]\nx-scheme-handler/fassoc="+entry(o.program().javaPath())+";\n");
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Default Applications]\ninode/directory=other.desktop;\n[Removed Associations]\n", read(list));
     Util.write(list, "");
@@ -565,7 +565,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertTrue(Files.exists(orphan));
     Util.ofV(() -> Files.delete(pack()));
-    Util.ofV(() -> Files.delete(home("applications/"+entry(o1.program()))));
+    Util.ofV(() -> Files.delete(home("applications/"+entry(o1.program().javaPath()))));
     var before= rig.snapshot();
     var refreshes= rig.started.size();
     rig.fa(true).releaseExtensions(familyId, List.of(new Extension("zzz")));
@@ -592,7 +592,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    var e= home("applications/"+entry(o1.program()));
+    var e= home("applications/"+entry(o1.program().javaPath()));
     Util.write(e, read(e).replace("application/x-fassoctest.fassocone;", "application/x-fassoctest.fassocone"));
     var bytes= Util.content(e);
     rig.fa(true).releaseExtensions(familyId, List.of(two));
@@ -617,10 +617,10 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o1= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Removed Associations]\ntext/x-fassocone="+entry(o1.program())+";\n");
+    Util.write(list, "[Removed Associations]\ntext/x-fassocone="+entry(o1.program().javaPath())+";\n");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("[Removed Associations]\n", read(list));
-    assertTrue(Files.exists(home("applications/"+entry(o1.program()))));
+    assertTrue(Files.exists(home("applications/"+entry(o1.program().javaPath()))));
     Util.write(list, "");
   }
   @Test void aPatternThatIsNoRegularExpressionMatchesNothing(){
@@ -635,7 +635,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    var text= "[Default Applications]\n"+entry(o.program())+";other.desktop\n";
+    var text= "[Default Applications]\n"+entry(o.program().javaPath())+";other.desktop\n";
     Util.write(list, text);
     rig.fa(true).eradicateAll(familyId);
     assertEquals(text, read(list));
@@ -644,7 +644,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   @Test void aTypeOfTheFamilyIdIsReadUpToItsDelimiter(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var e= home("applications/"+entry(o.program()));
+    var e= home("applications/"+entry(o.program().javaPath()));
     for (var p : List.of(pack(), e)){ Util.write(p, read(p).replace("fassocone", "a_b")); }
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 2)), List.of());
     var before= rig.snapshot();
@@ -666,7 +666,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   @Test void anEntryOfTheFamilyIdWithLinesEndedByCarriageReturnsIsNotWrittenByAReleaseOfAnotherExtension(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var e= home("applications/"+entry(o.program()));
+    var e= home("applications/"+entry(o.program().javaPath()));
     Util.write(e, read(e).replace("\n", "\r\n"));
     var before= rig.snapshot();
     var refreshes= rig.started.size();
@@ -714,7 +714,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   @Test void anEntryOfTheFamilyIdWithAByteThatIsNotUtf8IsReadAndIsNotInEffect(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var e= home("applications/"+entry(o.program()));
+    var e= home("applications/"+entry(o.program().javaPath()));
     Util.write(e, joined(Util.content(e), new byte[]{(byte)0xff}));
     assertEquals(Rig.kept(o), rig.stored(familyId));
     assertEquals(List.of(), rig.given(familyId));
@@ -724,7 +724,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     for (var release : List.of(false, true)){
       var o= rig.objective(one, "editor", 1);
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-      damage.accept(home("applications/"+entry(o.program())));
+      damage.accept(home("applications/"+entry(o.program().javaPath())));
       assertEquals(List.of(), rig.stored(familyId));
       if (release){ rig.fa(true).releaseExtensions(familyId, List.of(one)); }
       else{ rig.fa(true).eradicateAll(familyId); }
@@ -776,15 +776,15 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(expected, rig.snapshot());
   }
   private void unreadable(Objective o){
-    var e= home("applications/"+entry(o.program()));
+    var e= home("applications/"+entry(o.program().javaPath()));
     if (Files.exists(e)){ Util.write(e, read(e).replaceFirst("Exec=.*", "Exec=41")); }
   }
   @Test void aChoiceThatNamesTheDeletedEntryOfTheFamilyIdLeavesWithEradicateAll(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Default Applications]\ntext/plain="+entry(o.program())+";\n");
-    Util.ofV(() -> Files.delete(home("applications/"+entry(o.program()))));
+    Util.write(list, "[Default Applications]\ntext/plain="+entry(o.program().javaPath())+";\n");
+    Util.ofV(() -> Files.delete(home("applications/"+entry(o.program().javaPath()))));
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Default Applications]\n", read(list));
     Util.write(list, "");
@@ -795,11 +795,11 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o2= rig.objective(two, "viewer", 2);
     var o3= rig.objective(three, "third", 3);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2, o3), List.of());
-    var e1= home("applications/"+entry(o1.program()));
+    var e1= home("applications/"+entry(o1.program().javaPath()));
     Util.write(e1, read(e1).replaceFirst("Exec=.*", "Exec=41"));
-    var e2= home("applications/"+entry(o2.program()));
+    var e2= home("applications/"+entry(o2.program().javaPath()));
     Util.write(e2, read(e2).replaceFirst("MimeType=.*", "MimeType=application/x-fassoctest.zz;"));
-    Util.ofV(() -> Files.delete(home("applications/"+entry(o3.program()))));
+    Util.ofV(() -> Files.delete(home("applications/"+entry(o3.program().javaPath()))));
     assertEquals(List.of(), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
@@ -818,7 +818,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Err.strCmp("[###]<glob pattern=\"*.fassocone\" weight=\"52\"/><sub-class-of type=\"application/x-fassoctest.fassocone\"/><sub-class-of type=\"text/x-fassocone\"/><icon [###]", read(home("mime/packages/fassocother.xml")));
     assertEquals(List.of(rig.iconAssociation(Rig.otherFamilyId, other)), rig.given(Rig.otherFamilyId));
     assertEquals(List.of(), rig.given(familyId));
-    assertEquals(Optional.of(other.program()), rig.opener(one));
+    assertEquals(Optional.of(other.program().javaPath()), rig.opener(one));
   }
   @Test void theParentTypesAreTheTypesOfThePatternsOfOtherNamesThatMakeNoCycle(){
     var o= rig.objective(one, "editor", 1);
@@ -901,7 +901,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o1= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
     var old= FileTime.fromMillis(946684800000L);
-    var entry= home("applications/"+entry(o1.program()));
+    var entry= home("applications/"+entry(o1.program().javaPath()));
     Util.ofV(() -> Files.setLastModifiedTime(entry, old));
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 3)), List.of());
     assertEquals(old, Util.of(() -> Files.getLastModifiedTime(entry)));
@@ -918,7 +918,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
-    var e= home("applications/"+entry(o.program()));
+    var e= home("applications/"+entry(o.program().javaPath()));
     Util.write(e, read(e).replace("MimeType=", "MimeType=application/x-fassoctest.fassocthree;"));
     assertEquals(Rig.kept(o2), Rig.sorted(FileAssociations.desk.inEffect(familyId)));
     rig.fa(true).eradicateAll(familyId);
@@ -935,7 +935,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.variables.put("XDG_DATA_HOME", data.toString());
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var e= data.resolve("applications/"+entry(o.program()));
+    var e= data.resolve("applications/"+entry(o.program().javaPath()));
     Err.strCmp("[###]\nExec=\""+o.program()+"\" %f\n[###]", read(e));
     assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(e, "/tmp/a.fassocone"));
     rig.fa(true).eradicateAll(familyId);
@@ -950,7 +950,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassocone\n50:text/x-pair:*.fassoctwo\n");
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-pair="+entry(o.program())+"\n");
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-pair="+entry(o.program().javaPath())+"\n");
     var before= rig.snapshot();
     assertEquals("NotAble fassoctest [] [fassocone]", refused(() -> rig.fa(true).releaseExtensions(familyId, List.of(one))));
     assertEquals(before, rig.snapshot());
@@ -975,10 +975,10 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Util.write(pack(), read(pack()).replace("</mime-info>", "  <mime-type type=\"application/x-fassoctest.FASSOCONE\"><glob pattern=\"*.FASSOCONE\" weight=\"80\" case-sensitive=\"true\"/></mime-type>\n</mime-info>"));
-    var e= home("applications/"+entry(o.program()));
+    var e= home("applications/"+entry(o.program().javaPath()));
     Util.write(e, read(e).replace("MimeType=", "MimeType=application/x-fassoctest.FASSOCONE;"));
     Util.req(List.of("update-mime-database", home("mime").toString()));
-    assertEquals(Optional.of(o.program()), rig.opener(one));
+    assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(Optional.of(Path.of("viewer")), rig.opener(one));
     assertEquals(before, rig.snapshot());
@@ -998,10 +998,10 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
       var o= rig.objective(two, "editor", 1);
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
       var list= rig.root.resolve("config/mimeapps.list");
-      Util.write(list, "[Removed Associations]\napplication/x-fassoctest.fassoctwo="+entry(o.program())+";\ntext/plain="+entry(o.program())+";other.desktop;\n");
+      Util.write(list, "[Removed Associations]\napplication/x-fassoctest.fassoctwo="+entry(o.program().javaPath())+";\ntext/plain="+entry(o.program().javaPath())+";other.desktop;\n");
       if (release){ rig.fa(true).releaseExtensions(familyId, List.of(two)); }
       else{ rig.fa(true).eradicateAll(familyId); }
-      assertEquals("[Removed Associations]\ntext/plain="+(release ? entry(o.program())+";" : "")+"other.desktop;\n", read(list), "removed, release "+release);
+      assertEquals("[Removed Associations]\ntext/plain="+(release ? entry(o.program().javaPath())+";" : "")+"other.desktop;\n", read(list), "removed, release "+release);
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
       Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassoctwo=viewer.desktop\n");
       Util.ofV(() -> Files.delete(pack()));
@@ -1017,7 +1017,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Default Applications]\ntext/x-pair="+entry(o.program())+"\n");
+    Util.write(list, "[Default Applications]\ntext/x-pair="+entry(o.program().javaPath())+"\n");
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Default Applications]\n", read(list));
     assertEquals(List.of(), rig.stored(familyId));
@@ -1028,7 +1028,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(new Extension("txt"), "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Removed Associations]\ntext/plain="+entry(o.program())+";other.desktop;\n");
+    Util.write(list, "[Removed Associations]\ntext/plain="+entry(o.program().javaPath())+";other.desktop;\n");
     rig.fa(true).releaseExtensions(familyId, List.of(new Extension("txt")));
     assertEquals("[Removed Associations]\ntext/plain=other.desktop;\n", read(list));
     Util.write(list, "");
@@ -1049,7 +1049,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     var q= rig.objective(three, "viewer", 3);
     rig.fa(true).setExtensions(other, List.of(rig.objective(two, "editor", 2), q), List.of());
-    var e= rig.entry(other, q.program());
+    var e= rig.entry(other, q.program().javaPath());
     Util.write(e, read(e).replaceFirst("MimeType=.*", "MimeType=application/x-fassocother.zz;"));
     rig.fa(true).eradicateAll(familyId);
     assertTrue(Files.exists(e));
@@ -1084,7 +1084,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Default Applications]\napplication/x-fassocother.fassoctwo="+entry(o.program())+"\n");
+    Util.write(list, "[Default Applications]\napplication/x-fassocother.fassoctwo="+entry(o.program().javaPath())+"\n");
     rig.fa(true).releaseExtensions(familyId, List.of(two));
     assertEquals("[Default Applications]\n", read(list));
     Util.write(list, "");
@@ -1093,7 +1093,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassoctwo\n50:text/x-pair:*.fassocthree\n");
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-pair="+entry(o.program())+"\n");
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-pair="+entry(o.program().javaPath())+"\n");
     Err.strCmp("NotAble fassoctest [] [fassoctwo]", refused(() -> rig.fa(true).releaseExtensions(familyId, List.of(two))));
     Util.write(rig.root.resolve("config/mimeapps.list"), "");
   }
@@ -1115,7 +1115,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.write(home("applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=text/x-fassocone;text/plain;\n");
     Util.write(home("applications/sub/editor.desktop"), "[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=text/x-fassocone;\n");
     Util.write(rig.root.resolve("sys/applications/editor.desktop"), "[Desktop Entry]\nType=Application\nName=editor\n"+exec+"MimeType=text/x-fassocone;\n");
-    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-fassocone=userapp-editor-A1B2C3.desktop;\ntext/plain=userapp-editor-A1B2C3.desktop;\napplication/x-fassocother.fassoctwo="+rig.entry(Rig.otherFamilyId, o.program()).getFileName()+";\n");
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-fassocone=userapp-editor-A1B2C3.desktop;\ntext/plain=userapp-editor-A1B2C3.desktop;\napplication/x-fassocother.fassoctwo="+rig.entry(Rig.otherFamilyId, o.program().javaPath()).getFileName()+";\n");
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var before= rig.snapshot().lines().filter(l -> !l.contains("fassoctest")).toList();
     rig.fa(true).releaseExtensions(familyId, List.of(one));
@@ -1153,7 +1153,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
       var o1= rig.objective(one, "editor", 1);
       var o2= rig.objective(two, "editor", 2);
       rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-      var damaged= entry ? home("applications/"+entry(o1.program())) : pack();
+      var damaged= entry ? home("applications/"+entry(o1.program().javaPath())) : pack();
       Util.write(damaged, damage.apply(new String(Util.content(damaged), StandardCharsets.ISO_8859_1)).getBytes(StandardCharsets.ISO_8859_1));
       if (!release){
         rig.fa(true).eradicateAll(familyId);
@@ -1163,7 +1163,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
       rig.fa(true).releaseExtensions(familyId, List.of(one));
       var left= rig.snapshot().lines().filter(l -> l.contains("fassoctest_")).toList();
       assertEquals(List.of(), left.stream().filter(l -> l.contains("fassocone")).toList(), "releaseExtensions");
-      var text= new String(Util.content(home("applications/"+entry(o1.program()))), StandardCharsets.ISO_8859_1);
+      var text= new String(Util.content(home("applications/"+entry(o1.program().javaPath()))), StandardCharsets.ISO_8859_1);
       assertTrue(text.contains("fassoctwo") && !text.contains("fassocone"), text);
       assertFalse(new String(Util.content(pack()), StandardCharsets.ISO_8859_1).contains("fassocone"));
       rig.fa(true).eradicateAll(familyId);
@@ -1385,7 +1385,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals("[Added Associations]\ntext/plain=viewer.desktop;\n", read(list));
-    Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone = "+entry(o.program())+"\ntext/plain = "+entry(o.program())+";\n");
+    Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone = "+entry(o.program().javaPath())+"\ntext/plain = "+entry(o.program().javaPath())+";\n");
     assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Default Applications]\n", read(list));
@@ -1403,7 +1403,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(List.of("fassocthree", "fassoctwo"), rig.given(familyId).stream().map(IconAssociation::extension).toList());
     assertEquals("NotAble fassoctest [] [fassocone]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o), List.of())));
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n");
+    Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program().javaPath())+"\n");
     assertEquals(List.of("fassocone", "fassocthree", "fassoctwo"), rig.given(familyId).stream().map(IconAssociation::extension).toList());
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var repainted= rig.objective(one, "editor", 9);
@@ -1413,9 +1413,9 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.write(list, others);
     assertEquals("NotAble fassoctest [] [fassocone]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 8)), List.of())));
     assertEquals(others, read(list));
-    Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n[Added Associations]\napplication/x-fassoctest.fassocone=aaa.desktop;"+entry(o.program())+";\n");
+    Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program().javaPath())+"\n[Added Associations]\napplication/x-fassoctest.fassocone=aaa.desktop;"+entry(o.program().javaPath())+";\n");
     rig.fa(true).setExtensions(familyId, List.of(repainted), List.of());
-    assertEquals("[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program())+"\n[Added Associations]\n", read(list));
+    assertEquals("[Default Applications]\napplication/x-fassoctest.fassocone="+entry(o.program().javaPath())+"\n[Added Associations]\n", read(list));
     assertEquals(List.of(rig.iconAssociation(familyId, repainted)), rig.given(familyId).stream().filter(a -> a.extension().equals("fassocone")).toList());
     Util.write(list, "");
     Util.ofV(() -> Files.delete(home("applications/aaa.desktop")));
@@ -1442,7 +1442,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   }
   @Test void aProgramWhosePathHoldsAQuoteStarts(){
     var program= rig.executable(rig.root.resolve("programs/it's"));
-    var o= new Objective(one, program, rig.picture(1));
+    var o= Rig.objective(one, program, rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(home("applications/"+entry(program)), "/tmp/a.fassocone"));
   }
@@ -1462,10 +1462,10 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    var e= home("applications/"+entry(o2.program()));
+    var e= home("applications/"+entry(o2.program().javaPath()));
     Util.write(e, read(e)+"Comment=x\n");
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(list, "[Added Associations]\ntext/plain="+entry(o2.program())+";\n");
+    Util.write(list, "[Added Associations]\ntext/plain="+entry(o2.program().javaPath())+";\n");
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Added Associations]\n", read(list));
   }

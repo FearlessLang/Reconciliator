@@ -62,7 +62,7 @@ final class WindowsAssociations implements Desk{
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
   public List<FamilyId> families(){ return libraryProgIds().stream().map(k -> new FamilyId(k.substring(0, k.indexOf('.')))).distinct().toList(); }
-  static Optional<Path> runs(String key){ return value(key+"\\shell\\open\\command", "").map(Pattern.compile("\"([^\"<>|?*]*)\".*|([^ \"<>|?*]+)(?: .*)?")::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))); }
+  static Optional<FilePath> runs(String key){ return value(key+"\\shell\\open\\command", "").map(Pattern.compile("\"([^\"<>|?*]*)\".*|([^ \"<>|?*]+)(?: .*)?")::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))).map(FileAssociations::path); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var blocked= icons.keySet().stream().map(o -> o.extension().name()).filter(e -> !ableToChange(f, e)).toList();
     return new Obstacles(ownNotWritable(f), blocked);
@@ -166,7 +166,7 @@ final class WindowsAssociations implements Desk{
     return status;
   }
   private static Path own(){ return Path.of(System.getenv("LOCALAPPDATA"), "fileassociations"); }
-  private static String openCommand(Path program){ return "\""+program+"\" \"%1\""; }
+  private static String openCommand(FilePath program){ return "\""+program.javaPath()+"\" \"%1\""; }
   private static String progId(FamilyId f, String e){ return f.name()+"."+e; }
   static Optional<String> value(String key, String name){
     var size= Arena.ofAuto().allocate(ValueLayout.JAVA_INT);

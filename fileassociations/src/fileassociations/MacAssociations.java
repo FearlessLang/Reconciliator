@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,9 +72,9 @@ final class MacAssociations implements Desk{
   private static List<Path> bundles(FamilyId f){ return bundles().stream().filter(b -> familyOf(b).equals(f)).toList(); }
   private static FamilyId familyOf(Path bundle){ return familyIn(bundle).orElseThrow(); }
   static List<String> objectiveLines(Path bundle){ return Util.lines(bundle.resolve("Contents/Resources/objectives.txt")); }
-  private static Path bundle(FamilyId f, Path program){ return own().resolve(f.name()+"_"+Util.hash(Util.bytes(program))+".app"); }
+  private static Path bundle(FamilyId f, FilePath program){ return own().resolve(f.name()+"_"+Util.hash(program.bytes())+".app"); }
   private static String identifier(Path bundle){ return bundle.getFileName().toString().replaceFirst("[.]app$", "").replace('_', '.'); }
-  static Optional<Path> programIn(List<String> lines){ return lines.stream().map(programLine::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.unhex(m.group(1))); }
+  static Optional<FilePath> programIn(List<String> lines){ return lines.stream().map(programLine::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.filePath(HexFormat.of().parseHex(m.group(1)))); }
   private static List<Item> items(Path bundle){
     var lines= objectiveLines(bundle);
     var program= programIn(lines);
@@ -180,14 +181,14 @@ final class MacAssociations implements Desk{
   private static void edited(FamilyId f, Path bundle, Predicate<String> dropped, List<Item> added){
     var old= objectiveLines(bundle).stream().filter(l -> !itemLine.matcher(l).matches() || !dropped.test(Util.lower(l.substring(0, l.indexOf(' '))))).toList();
     var program= added.stream().map(i -> i.kept().program()).findFirst();
-    var head= program.map(p -> Stream.concat(Stream.of("program "+Util.hex(p)), old.stream().filter(l -> !programLine.matcher(l).matches()))).orElseGet(old::stream);
+    var head= program.map(p -> Stream.concat(Stream.of("program "+p.base16()), old.stream().filter(l -> !programLine.matcher(l).matches()))).orElseGet(old::stream);
     var lines= Stream.concat(head, added.stream().map(i -> i.kept().extension()+" "+i.type()+" "+i.iconName())).toList();
     if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ removed(f, bundle); return; }
     declared(f, bundle, lines);
     program.ifPresent(p -> launched(f, bundle, p));
     registered(bundle);
   }
-  private static void launched(FamilyId f, Path bundle, Path program){
+  private static void launched(FamilyId f, Path bundle, FilePath program){
     var script= bundle.resolve("Contents/MacOS").resolve(f.name());
     Util.write(script, Util.launcher(program, FileAssociations.openedByDesk));
     Util.ofV(() -> Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------")));
