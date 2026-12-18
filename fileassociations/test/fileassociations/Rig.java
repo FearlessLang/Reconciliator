@@ -126,6 +126,7 @@ final class Rig implements AutoCloseable{
       (f, objectives, notWritable, blocked) -> new IllegalStateException("NotAble "+f.name()+" "+extensions(objectives)+" "+notWritable+" "+blocked),
       (f, o) -> new IllegalStateException("ReservedExtension "+f.name()+" "+o.extension().name()),
       (f, o, wrong) -> new IllegalStateException("NoPicture "+f.name()+" "+o.picture().getFileName()+" "+wrong),
+      () -> new IllegalStateException("NoScreen"),
       Rig::svgToPng, ask);
   }
   static String extensions(List<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).collect(Collectors.joining(",", "[", "]")); }

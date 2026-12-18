@@ -23,7 +23,7 @@ final class LockTest{
   public static void main(String[] args){
     var folder= Path.of(args[0]);
     FileAssociations.lockFile = folder.resolve("fileassociations.lock");
-    FileAssociations.locked(() -> heldUntilReleased(folder));
+    new FileAssociations(null, null, null, null, null, null, null).locked(() -> heldUntilReleased(folder));
   }
   private static Path heldUntilReleased(Path folder){
     Util.ofV(() -> Files.createFile(folder.resolve("held")));
@@ -43,7 +43,7 @@ final class LockTest{
     try (var ch= FileChannel.open(file, StandardOpenOption.WRITE)){ assertNull(ch.tryLock()); }
     var ran= new ArrayList<String>();
     Files.createFile(tmp.resolve("release"));
-    FileAssociations.locked(() -> ran.add("second"));
+    new FileAssociations(null, null, null, null, null, null, null).locked(() -> ran.add("second"));
     assertEquals(0, first.waitFor());
     assertEquals(List.of("second"), ran);
     assertTrue(Files.exists(file));

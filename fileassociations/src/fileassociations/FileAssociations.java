@@ -22,12 +22,14 @@ public record FileAssociations(
     NotAble notAble,
     ReservedExtension reservedExtension,
     NoPicture noPicture,
+    NoScreen noScreen,
     BiFunction<Path,Integer,Optional<byte[]>> svgToPng,
     Predicate<List<Objective>> ask){
   public interface Refused{ RuntimeException of(FamilyId familyId, List<Objective> asked); }
   public interface NotAble{ RuntimeException of(FamilyId familyId, List<Objective> objectives, List<Path> notWritable, List<String> blocked); }
   public interface ReservedExtension{ RuntimeException of(FamilyId familyId, Objective objective); }
   public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, String wrong); }
+  public interface NoScreen{ RuntimeException of(); }
   public static final String openedByDesk= "OpenedByDesk";
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
   static Path lockFile= Util.isLinux() ? Path.of(System.getenv("XDG_RUNTIME_DIR"), "fileassociations.lock")
@@ -38,7 +40,6 @@ public record FileAssociations(
     Util.check(name.matches("[a-z]{1,24}"), "The FamilyId \""+name+"\" is not valid: a FamilyId is 1 to 24 lowercase letters from a to z.");
     return new FamilyId(name);
   }
-  public FileAssociations{ if (GraphicsEnvironment.isHeadless()){ throw new Error("FileAssociations needs a desk with a screen, and this Java runtime is headless."); } }
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);
     distinct(all.stream().map(Objective::extension).toList());
@@ -86,7 +87,8 @@ public record FileAssociations(
     var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();
     twice.ifPresent(e -> { throw new IllegalArgumentException("The extension \""+e.name()+"\" is twice in the Objectives or the Extensions of one call: a call names each extension at most once."); });
   }
-  static <T> T locked(Supplier<T> body){
+  <T> T locked(Supplier<T> body){
+    if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
     synchronized (monitor){
       try (var ch= FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE); var _= ch.lock()){ return body.get(); }
       catch (IOException e){ throw new UncheckedIOException(e); }

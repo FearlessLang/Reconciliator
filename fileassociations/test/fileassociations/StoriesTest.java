@@ -781,7 +781,7 @@ final class StoriesTest{
   @Test void associationsWaitsForTheLock() throws Exception{
     var held= new java.util.concurrent.CountDownLatch(1);
     var release= new java.util.concurrent.CountDownLatch(1);
-    var holder= new Thread(() -> FileAssociations.locked(() -> { held.countDown(); try{ return release.await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e){ throw new Error(e); } }));
+    var holder= new Thread(() -> rig.fa(true).locked(() -> { held.countDown(); try{ return release.await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e){ throw new Error(e); } }));
     holder.start();
     held.await();
     var reader= new Thread(() -> rig.fa(true).associations());
