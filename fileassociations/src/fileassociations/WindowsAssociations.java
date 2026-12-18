@@ -29,8 +29,8 @@ final class WindowsAssociations implements Desk{
   private static final int accessDenied= 5;
   private static final int nameMax= 16384;
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
-  public List<Kept> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(Item::kept).toList(); }
-  public byte[] icon(FamilyId f, Kept k){ return Util.content(Util.one(declared(f).stream().filter(i -> i.kept().equals(k))).iconFile()); }
+  public List<IconAssociation> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new IconAssociation(f, i.kept().extension(), i.kept().program(), new AbstractIcon(Util.content(i.iconFile())))).toList(); }
+  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream()).toList(); }
   private static boolean inEffect(Item i){
     var chosen= choice("."+i.kept().extension()).flatMap(WindowsAssociations::item);
     var icon= Util.content(i.iconFile());
@@ -61,7 +61,7 @@ final class WindowsAssociations implements Desk{
   private static String extensionOf(String progId){ return Util.lower(progId.substring(progId.indexOf('.') + 1)); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
-  public List<FamilyId> families(){ return libraryProgIds().stream().map(k -> new FamilyId(k.substring(0, k.indexOf('.')))).distinct().toList(); }
+  private static List<FamilyId> families(){ return libraryProgIds().stream().map(k -> new FamilyId(k.substring(0, k.indexOf('.')))).distinct().toList(); }
   static Optional<FilePath> runs(String key){ return value(key+"\\shell\\open\\command", "").map(Pattern.compile("\"([^\"<>|?*]*)\".*|([^ \"<>|?*]+)(?: .*)?")::matcher).filter(Matcher::matches).flatMap(m -> Util.path(m.group(1) != null ? m.group(1) : m.group(2))).map(FileAssociations::path); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var blocked= icons.keySet().stream().map(o -> o.extension().name()).filter(e -> !ableToChange(f, e)).toList();

@@ -36,7 +36,8 @@ final class MacAssociations implements Desk{
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
-  public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> e.getValue().kept()).toList(); }
+  public List<IconAssociation> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new IconAssociation(f, e.getValue().kept().extension(), e.getValue().kept().program(), new AbstractIcon(iconOf(e.getKey(), e.getValue())))).toList(); }
+  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream()).toList(); }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
     var icon= iconOf(held.getKey(), i);
@@ -56,13 +57,9 @@ final class MacAssociations implements Desk{
     return plist && Arrays.equals(Util.content(launcher), Util.launcher(i.kept().program(), FileAssociations.openedByDesk)) && Files.isExecutable(launcher);
   }
   private static byte[] iconOf(Path bundle, Item i){ return Util.content(bundle.resolve("Contents/Resources").resolve(i.iconName())); }
-  public byte[] icon(FamilyId f, Kept k){
-    var e= Util.one(held(f).values().stream().filter(x -> x.getValue().kept().equals(k)));
-    return iconOf(e.getKey(), e.getValue());
-  }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.icns(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return held(f).values().stream().map(e -> e.getValue().kept()).toList(); }
-  public List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
+  private static List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
   static Path own(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", "fileassociations"); }
   private static List<Path> bundles(){ return Util.entries(own()).stream().filter(p -> familyIn(p).isPresent()).toList(); }
   private static Optional<FamilyId> familyIn(Path bundle){

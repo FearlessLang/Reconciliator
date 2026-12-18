@@ -17,7 +17,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -75,11 +74,6 @@ final class Util{
     var out= new ByteArrayOutputStream();
     parts.forEach(out::writeBytes);
     return out.toByteArray();
-  }
-  static <T> T one(Stream<T> all){
-    var res= all.limit(2).toList();
-    assert res.size() == 1;
-    return res.getFirst();
   }
   static Optional<Path> path(String text){
     try{ return Optional.of(Path.of(text)).filter(Path::isAbsolute); }

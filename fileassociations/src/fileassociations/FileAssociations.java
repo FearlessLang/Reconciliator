@@ -2,7 +2,6 @@ package fileassociations;
 
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,7 +62,7 @@ public record FileAssociations(
   private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made){
     var inEffect= desk.inEffect(familyId);
     var icons= new LinkedHashMap<>(made);
-    icons.keySet().removeIf(o -> inEffect.contains(Kept.of(o)) && Arrays.equals(Util.joined(made.get(o)), desk.icon(familyId, Kept.of(o))));
+    icons.keySet().removeIf(o -> inEffect.contains(new IconAssociation(familyId, o.extension().name(), o.program(), new AbstractIcon(Util.joined(made.get(o))))));
     if (!icons.isEmpty()){ able(familyId, desk.obstacles(familyId, icons)); }
     return icons;
   }
@@ -77,10 +76,7 @@ public record FileAssociations(
     locked(() -> able(familyId, desk.release(familyId, names::contains)));
   }
   public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.eradicate(familyId))); }
-  public List<IconAssociation> associations(){ return locked(() -> desk.families().stream().sorted(Comparator.comparing(FamilyId::name)).flatMap(FileAssociations::iconAssociations).toList()); }
-  private static Stream<IconAssociation> iconAssociations(FamilyId f){
-    return desk.inEffect(f).stream().sorted(Comparator.comparing(Kept::extension)).map(k -> new IconAssociation(f, k.extension(), k.program(), new AbstractIcon(desk.icon(f, k))));
-  }
+  public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing((IconAssociation a) -> a.familyId().name()).thenComparing(IconAssociation::extension)).toList()); }
   private static void distinct(List<Extension> extensions){
     var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();
     twice.ifPresent(e -> { throw new IllegalArgumentException("The extension \""+e.name()+"\" is twice in the Objectives or the Extensions of one call: a call names each extension at most once."); });

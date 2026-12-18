@@ -228,10 +228,11 @@ flock 9; latest && rm "$queue"; flock -u 9
     }
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked, Map<Path,byte[]> launchers){}
-  public List<Kept> inEffect(FamilyId f){
+  public List<IconAssociation> inEffect(FamilyId f){
     var shown= families().stream().flatMap(g -> declared(g).stream().filter(i -> inEffect(g, i))).toList();
-    return declared(f).stream().filter(i -> shown.stream().anyMatch(w -> w.kept().equals(i.kept()) && Arrays.equals(iconBytes(w), iconBytes(i)))).map(Item::kept).toList();
+    return declared(f).stream().filter(i -> shown.stream().anyMatch(w -> w.kept().equals(i.kept()) && Arrays.equals(iconBytes(w), iconBytes(i)))).map(i -> new IconAssociation(f, i.kept().extension(), i.kept().program(), new AbstractIcon(iconBytes(i)))).toList();
   }
+  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream()).toList(); }
   private static byte[] iconBytes(Item i){ return Util.joined(sizes.stream().map(s -> Util.content(iconFile(s, i.iconName()))).toList()); }
   private static boolean inEffect(FamilyId f, Item i){
     var o= i.kept();
@@ -253,7 +254,6 @@ flock 9; latest && rm "$queue"; flock -u 9
     return listed && mine.stream().noneMatch(c -> keeps(c, entryName(f, o.program())));
   }
   private static boolean keeps(Choice c, String entry){ return c.names() && c.values().equals(List.of(entry)); }
-  public byte[] icon(FamilyId f, Kept k){ return iconBytes(Util.one(declared(f).stream().filter(i -> i.kept().equals(k)))); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.pngs(fa, picture, sizes); }
   private static Stream<Path> desktopFiles(Path dir){ return Util.entries(dir).stream().flatMap(p -> Files.isDirectory(p) ? desktopFiles(p) : Stream.of(p).filter(q -> q.getFileName().toString().endsWith(".desktop"))); }
   static Optional<FilePath> programOf(List<String> text){
@@ -363,7 +363,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     if (!system.test(c.key())){ return Optional.of(c.line()); }
     return c.without(named);
   }
-  public List<FamilyId> families(){
+  private static List<FamilyId> families(){
     var names= Util.entries(data("mime/packages")).stream().map(p -> Pattern.compile("([a-z]+)[.]xml").matcher(p.getFileName().toString()));
     return names.filter(Matcher::matches).map(m -> new FamilyId(m.group(1))).toList();
   }

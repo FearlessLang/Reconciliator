@@ -627,7 +627,7 @@ final class StoriesTest{
     assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     assertEquals(List.of(List.of(o), List.of(o)), rig.asked);
-    assertTrue(Arrays.equals(Util.joined(FileAssociations.desk.madeIcon(rig.fa(true), o.picture().javaPath()).orElseThrow()), FileAssociations.desk.icon(familyId, Kept.of(o))));
+    assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
   }
   @Test void aPictureThatCanNotBeReadIsNoPicture(){
     if (Util.isWindows()){ fail("check on Windows: which picture file Windows does not let a program read; then write here a NoPicture that ends with unreadable for that file"); }
