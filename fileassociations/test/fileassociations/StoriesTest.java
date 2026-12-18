@@ -868,19 +868,19 @@ final class StoriesTest{
     finally{ place.toFile().setWritable(true); }
     assertEquals(before, rig.snapshot());
   }
-  @Test void anotherCallDoesNotWaitWhileThePersonIsAsked(){
+  @Test void anotherCallWaitsWhileThePersonIsAsked() throws InterruptedException{
     var o= rig.objective(one, "editor", 1);
-    var other= rig.objective(two, "viewer", 2);
-    rig.fa(_ -> answered(() -> rig.fa(true).setExtensions(otherFamilyId, List.of(other), List.of()))).setExtensions(familyId, List.of(), List.of(o));
+    var other= new Thread(() -> rig.fa(true).eradicateAll(otherFamilyId));
+    rig.fa(_ -> waiting(other)).setExtensions(familyId, List.of(), List.of(o));
+    other.join();
     assertEquals(List.of(o), rig.stored(familyId));
-    assertEquals(List.of(other), rig.stored(otherFamilyId));
   }
-  private static boolean answered(Runnable call){
-    var t= new Thread(call);
+  private static boolean waiting(Thread t){
     t.start();
-    try{ t.join(60_000); }
+    try{ t.join(500); }
     catch (InterruptedException e){ throw new AssertionError(e); }
-    return !t.isAlive();
+    assertEquals(Thread.State.BLOCKED, t.getState());
+    return true;
   }
   @Test void aFileUnderTheFamilyIdWrittenByAnotherProgramLeavesWithEradicateAll(){
     var o= rig.objective(one, "editor", 1);

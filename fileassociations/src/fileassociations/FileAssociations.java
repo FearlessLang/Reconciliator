@@ -1,11 +1,7 @@
 package fileassociations;
 
 import java.awt.GraphicsEnvironment;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.channels.FileChannel;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -32,8 +28,6 @@ public record FileAssociations(
   public interface NoScreen{ RuntimeException of(); }
   public static final String openedByDesk= "OpenedByDesk";
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
-  static Path lockFile= Util.isLinux() ? Path.of(System.getenv("XDG_RUNTIME_DIR"), "fileassociations.lock")
-    : Util.isWindows() ? Path.of(System.getenv("LOCALAPPDATA"), "fileassociations.lock") : Path.of(System.getProperty("user.home"), "Library", "Caches", "fileassociations.lock");
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
   public static FamilyId familyId(String name){
@@ -43,11 +37,14 @@ public record FileAssociations(
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);
     distinct(all.stream().map(Objective::extension).toList());
-    var icons= locked(() -> todo(familyId, made(familyId, all)));
-    if (icons.isEmpty()){ return; }
+    locked(() -> set(familyId, all, asked));
+  }
+  private List<Objective> set(FamilyId familyId, List<Objective> all, List<Objective> asked){
+    var icons= todo(familyId, made(familyId, all));
+    if (icons.isEmpty()){ return List.of(); }
     var question= asked.stream().filter(icons::containsKey).toList();
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
-    locked(() -> able(familyId, List.copyOf(icons.keySet()), desk.commit(familyId, icons)));
+    return able(familyId, List.copyOf(icons.keySet()), desk.commit(familyId, icons));
   }
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
@@ -89,9 +86,6 @@ public record FileAssociations(
   }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
-    synchronized (monitor){
-      try (var ch= FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE); var _= ch.lock()){ return body.get(); }
-      catch (IOException e){ throw new UncheckedIOException(e); }
-    }
+    synchronized (monitor){ return body.get(); }
   }
 }

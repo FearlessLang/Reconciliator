@@ -53,7 +53,6 @@ final class Rig implements AutoCloseable{
   final Map<String,Path> holders= new HashMap<>();
   final Map<String,String> variables= new HashMap<>();
   final List<String> ran= new ArrayList<>();
-  private final Path lockFile= FileAssociations.lockFile;
   private final Function<String,String> env= LinuxAssociations.env;
   private final Consumer<List<String>> start= LinuxAssociations.start;
   private final Consumer<List<String>> run= LinuxAssociations.run;
@@ -67,7 +66,6 @@ final class Rig implements AutoCloseable{
   private final String launchServices= MacAssociations.launchServices;
   Rig(Path root){
     this.root = Util.of(root::toRealPath);
-    FileAssociations.lockFile = this.root.resolve("fileassociations.lock");
     if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = () -> shellNotified.add("SHChangeNotify"); return; }
     if (Rig.isMac()){
       System.setProperty("user.home", path("home"));
@@ -99,7 +97,6 @@ final class Rig implements AutoCloseable{
     finally{ restore(); }
   }
   private void restore(){
-    FileAssociations.lockFile = lockFile;
     if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; return; }
     if (Rig.isMac()){
       System.setProperty("user.home", userHome);
