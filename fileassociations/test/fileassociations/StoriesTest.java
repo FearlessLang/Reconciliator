@@ -89,15 +89,14 @@ final class StoriesTest{
     assertEquals("NoPicture fassoctest picture.txt neitherSvgNorPng", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), text))));
     assertEquals("NoPicture fassoctest missing.png missing", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.png")))));
     assertEquals("NoPicture fassoctest missing.svg missing", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.svg")))));
-    Util.write(unreadable, "not an image");
+    Util.write(unreadable, "x");
     assertEquals("NoPicture fassoctest unreadable.png undecodable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), unreadable))));
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());
   }
   @Test void anExtensionTwiceInOneCallIsABugOfTheCaller(){
     var o1= rig.objective(one, "editor", 1);
-    var e= assertThrows(IllegalArgumentException.class, () -> rig.fa(true).setExtensions(familyId, List.of(o1), List.of(rig.objective(one, "viewer", 2))));
-    assertEquals("The extension \"fassocone\" is twice in the Objectives or the Extensions of one call: a call names each extension at most once.", e.getMessage());
+    assertThrows(IllegalArgumentException.class, () -> rig.fa(true).setExtensions(familyId, List.of(o1), List.of(rig.objective(one, "viewer", 2))));
     assertThrows(IllegalArgumentException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one, one)));
   }
   @Test void oneSettingOfTheDeskForTwoExtensionsIsNotAbleOnMacOsAndHoldsOnLinuxAndWindows(){
@@ -136,15 +135,15 @@ final class StoriesTest{
     assertEquals(List.of("[/tmp/x y.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/x y.fassocone"));
   }
   @Test void aProgramWhosePathHoldsTheSignsOfTheArgumentsOfTheDesk(){
-    if (Util.isWindows()){ fail("check on Windows: a program whose path holds %1, %L and %*; setExtensions, then a double click starts that program with the clicked file"); }
+    if (Util.isWindows()){ fail(); }
     var o= Rig.objective(one, rig.executable(rig.root.resolve("programs/a%1b%Lc%*d")), rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), rig.stored(familyId));
     if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/a.fassocone")); }
   }
   @Test void aProgramAndAPictureWhosePathsAreNotUnicode(){
-    if (Util.isWindows()){ fail("check on Windows: a program and a picture whose file names are not valid UTF-16; setExtensions, a double click, the icon, releaseExtensions and eradicateAll"); }
-    if (Rig.isMac()){ fail("check on macOS: whether a file system of macOS keeps a file name that is not valid UTF-8; if it does, setExtensions, a double click, the icon, releaseExtensions and eradicateAll"); }
+    if (Util.isWindows()){ fail(); }
+    if (Rig.isMac()){ fail(); }
     var before= rig.snapshot();
     var program= rig.executable(rig.raw("programs/ed%FFitor"));
     var picture= rig.raw("pictures/p%FE.png");
@@ -170,7 +169,7 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
   }
   private void unreadable(Objective o){
-    if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+familyId.name()+"."+o.extension().name()+"\\shell\\open\\command", "", "not a program")); return; }
+    if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+familyId.name()+"."+o.extension().name()+"\\shell\\open\\command", "", "x")); return; }
     var e= Rig.isMac() ? MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o.program().javaPath());
     var program= Rig.isMac() ? "program .*" : "Exec=.*";
     Util.write(e, Util.of(() -> Files.readString(e)).replaceFirst(program, Rig.isMac() ? "program 41" : "Exec=41"));
@@ -188,7 +187,7 @@ final class StoriesTest{
     assertEquals(expected, rig.snapshot());
   }
   @Test void storedDataEditedByHandEndsNoCallWithAnError(){
-    if (Util.isWindows()){ fail("check on Windows: the stored program of an Objective of F changed by hand to the program of another Objective; then associations, setExtensions and eradicateAll end with no error and eradicateAll gives back the desk"); }
+    if (Util.isWindows()){ fail(); }
     var before= rig.snapshot();
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
@@ -203,14 +202,14 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
   }
   @Test void setThenReleaseGivesBackTheDesk(){
-    if (Rig.isMac()){ fail("check on macOS: the Story of setThenReleaseGivesBackTheDesk is //unsure on macOS; check it on a Mac, then write here what this test checks"); }
+    if (Rig.isMac()){ fail(); }
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(before, rig.snapshot());
   }
   @Test void setThenEradicateAllGivesBackTheDesk(){
-    if (Rig.isMac()){ fail("check on macOS: the Story of setThenEradicateAllGivesBackTheDesk is //unsure on macOS; check it on a Mac, then write here what this test checks"); }
+    if (Rig.isMac()){ fail(); }
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
     assertEquals(2, rig.stored(familyId).size());
@@ -227,7 +226,7 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
     if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
-    fail("check on macOS: after the release, a double click on a file .fassocone makes the desk ask which program to start; write here what this test can check of that");
+    fail();
   }
   @Test void aChoiceOfThePersonComesBackOnLinuxAndIsGoneElsewhereAfterEradicateAll(){
     rig.chosen(one, "otherProgram");
@@ -236,16 +235,16 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
     if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
-    fail("check on macOS: after eradicateAll, a double click on a file .fassocone makes the desk ask which program to start; write here what this test can check of that");
+    fail();
   }
   @Test void anAssociationThatTheDeskMetadataGainsByOtherMeansIsInTheResultOfAssociations(){
     rig.opened(one, "otherProgram");
     var program= FileAssociations.path(rig.program("otherProgram"));
-    assertTrue(rig.fa(_ -> fail("no question")).associations().stream().anyMatch(a -> a.extension().equals(one.name()) && a.program().equals(program)));
+    assertTrue(rig.fa(_ -> fail()).associations().stream().anyMatch(a -> a.extension().equals(one.name()) && a.program().equals(program)));
   }
   @Test void anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease(){
-    if (Util.isWindows()){ fail("check on Windows: the Story of anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
-    if (Rig.isMac()){ fail("check on macOS: the Story of anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
+    if (Util.isWindows()){ fail(); }
+    if (Rig.isMac()){ fail(); }
     rig.opened(one, "otherProgram");
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
@@ -253,8 +252,8 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
   }
   @Test void aReleaseOfTheSecondFamilyIdForTheSameExtensionGivesTheExtensionBackToTheFirst(){
-    if (Util.isWindows()){ fail("check on Windows: the Story of two FamilyIds for the same extension is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
-    if (Rig.isMac()){ fail("check on macOS: the Story of two FamilyIds for the same extension is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
+    if (Util.isWindows()){ fail(); }
+    if (Rig.isMac()){ fail(); }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
@@ -267,8 +266,8 @@ final class StoriesTest{
     assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
   }
   @Test void aReleaseGivesBackTheAssociationThatAnotherNameKeepsForTheSameProgram(){
-    if (Util.isWindows()){ fail("check on Windows: the Story of a release that gives back the association that another name keeps for the program is //unsure on Windows and macOS; check it on Windows, then write here what this test checks"); }
-    if (Rig.isMac()){ fail("check on macOS: the Story of a release that gives back the association that another name keeps for the program is //unsure on Windows and macOS; check it on a Mac, then write here what this test checks"); }
+    if (Util.isWindows()){ fail(); }
+    if (Rig.isMac()){ fail(); }
     var kept= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(otherFamilyId, List.of(kept), List.of());
     var before= rig.snapshot();
@@ -348,7 +347,7 @@ final class StoriesTest{
   }
   @Test void aProgIdOfTheFamilyIdForTheMachineWithAnExtensionThatIsNotAnExtensionIsNamedByNotAble(){
     if (!Util.isWindows()){ return; }
-    fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.tar.gz, and in another run HKEY_LOCAL_MACHINE\\Software\\Classes\\.fassocthree with the default fassoctest.tar.gz; in each, eradicateAll must end with NotAble with the blocked extension tar.gz and change nothing");
+    fail();
   }
   @Test void onWindowsAProgIdOfTheFamilyIdWithAnExtensionThatHoldsADotLeavesWithEradicateAll(){
     if (!Util.isWindows()){ return; }
@@ -602,7 +601,7 @@ final class StoriesTest{
     assertEquals(List.of(rig.iconAssociation(otherFamilyId, kept), rig.iconAssociation(otherFamilyId, shared)), rig.given(otherFamilyId));
   }
   @Test void releasingOneOfTwoExtensionsOfOneProgramKeepsTheOther(){
-    if (Rig.isMac()){ fail("check on macOS: the Story of releasingOneOfTwoExtensionsOfOneProgramKeepsTheOther is //unsure on macOS; check it on a Mac, then write here what this test checks"); }
+    if (Rig.isMac()){ fail(); }
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
@@ -612,7 +611,7 @@ final class StoriesTest{
     assertEquals(Optional.of(o2.program().javaPath()), rig.opener(two));
   }
   @Test void twoProgramsOfOneFamilyIdLeaveWithEradicateAll(){
-    if (Rig.isMac()){ fail("check on macOS: the Story of twoProgramsOfOneFamilyIdLeaveWithEradicateAll is //unsure on macOS; check it on a Mac, then write here what this test checks"); }
+    if (Rig.isMac()){ fail(); }
     var before= rig.snapshot();
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
@@ -631,11 +630,11 @@ final class StoriesTest{
     assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
   }
   @Test void aPictureThatCanNotBeReadIsNoPicture(){
-    if (Util.isWindows()){ fail("check on Windows: which picture file Windows does not let a program read; then write here a NoPicture that ends with unreadable for that file"); }
+    if (Util.isWindows()){ fail(); }
     var picture= rig.picture(0x123456);
     assertTrue(picture.toFile().setReadable(false));
     try{
-      assertFalse(Files.isReadable(picture), "This test needs a user that the permission denies: run the tests as a normal user, not as root.");
+      assertFalse(Files.isReadable(picture));
       assertEquals("NoPicture fassoctest "+picture.getFileName()+" unreadable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), picture))));
     }
     finally{ picture.toFile().setReadable(true); }
@@ -657,11 +656,11 @@ final class StoriesTest{
     assertEquals("NoPicture fassoctest 1.png undecodable", refused(rig.fa(true), List.of(o), List.of()));
   }
   @Test void associationsReadsNoPicture(){
-    if (Util.isWindows()){ fail("check on Windows: an SVG picture that the person can not read any more; associations must end with the Objective and with no call of the lambdas"); }
+    if (Util.isWindows()){ fail(); }
     var o= Rig.objective(one, rig.program("editor"), rig.svg(0x123456));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertTrue(o.picture().javaPath().toFile().setReadable(false));
-    try{ assertEquals(List.of(o.program()), rig.fa(_ -> fail("no question")).associations().stream().filter(a -> a.familyId().equals(familyId)).map(IconAssociation::program).toList()); }
+    try{ assertEquals(List.of(o.program()), rig.fa(_ -> fail()).associations().stream().filter(a -> a.familyId().equals(familyId)).map(IconAssociation::program).toList()); }
     finally{ o.picture().javaPath().toFile().setReadable(true); }
   }
   @Test void associationsGivesEachAssociationInEffectWithTheIconMadeFromItsPicture(){
@@ -720,18 +719,18 @@ final class StoriesTest{
   }
   @Test void aDeletedBundleOnMacOsIsMadeAgainWithNoQuestion(){
     if (!Rig.isMac()){ return; }
-    fail("check on macOS: the Story of the person deleting the bundle is //unsure; delete the bundle, then associations must not hold the Objective, and setExtensions must make the bundle again with no question");
+    fail();
   }
   @Test void theFirstOpeningOfAFileOnWindowsAsksNothing(){
     if (!Util.isWindows()){ return; }
-    fail("check on Windows: the person never chose a program for .fassocone; after setExtensions, the first double click on a file .fassocone starts the program with no question");
+    fail();
   }
   @Test void aProtectedChoiceOnWindowsIsNotAble(){
     if (!Util.isWindows()){ return; }
-    fail("check on Windows: deny the deletion of the key UserChoice of .fassocone; setExtensions must end with NotAble with the blocked extension fassocone, with no question and no change");
+    fail();
   }
   @Test void aReleaseTheDeskDoesNotAllowEndsWithNotAbleAndChangesNothing(){
-    if (Util.isWindows()){ fail("check on Windows: deny the deletion of the key UserChoice of .fassocone that names the ProgId fassoctest.fassocone; releaseExtensions must end with NotAble with the blocked extension fassocone, and the desk must not change"); }
+    if (Util.isWindows()){ fail(); }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var locked= Rig.isMac() ? Rig.macOwn() : rig.root.resolve("etc/mimeapps.list");
@@ -739,7 +738,7 @@ final class StoriesTest{
     var before= rig.snapshot();
     assertTrue(locked.toFile().setWritable(false));
     try{
-      assertFalse(Files.isWritable(locked), "This test needs a user that the permission denies: run the tests as a normal user, not as root.");
+      assertFalse(Files.isWritable(locked));
       var e= assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one)));
       Err.strCmp("NotAble fassoctest [[###]"+locked+"[###]] []", e.getMessage());
     }
@@ -819,8 +818,8 @@ final class StoriesTest{
     assertNotEquals(Optional.of(o.program().javaPath()), rig.opener(one));
   }
   @Test void dataOfTheFamilyIdInAPlaceThatOnlyAnAdministratorCanChangeIsNotAble(){
-    if (Util.isWindows()){ fail("check on Windows, as an administrator: write HKEY_LOCAL_MACHINE\\Software\\Classes\\fassoctest.fassocone with a command, and in another run HKEY_LOCAL_MACHINE\\Software\\Classes\\.fassocthree with the default fassoctest.fassocone, and in a third run a value fassoctest.fassocone in HKEY_LOCAL_MACHINE\\Software\\Classes\\.fassocthree\\OpenWithProgids; in each, releaseExtensions of fassocone and eradicateAll must end with NotAble with the blocked extension fassocone and change nothing, and releaseExtensions of fassocthree must end with done"); }
-    if (Rig.isMac()){ fail("check on macOS: the Story of the places that a program can not change is //unsure on macOS; find those places on a Mac, then write here what this test checks"); }
+    if (Util.isWindows()){ fail(); }
+    if (Rig.isMac()){ fail(); }
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
@@ -836,7 +835,7 @@ final class StoriesTest{
     Util.ofV(() -> Files.delete(system));
   }
   @Test void aDeskThatChangesWhileThePersonIsAskedEndsWithNotAbleAndChangesNothing(){
-    if (Util.isWindows()){ fail("check on Windows: deny the writing of the key .fassocone while the person is asked; setExtensions must end with NotAble and the desk must not change"); }
+    if (Util.isWindows()){ fail(); }
     var place= readOnlyPlace();
     var o= rig.objective(one, "editor", 1);
     var before= rig.snapshot();
@@ -883,8 +882,8 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "viewer", 2)), List.of());
     rig.fa(true).eradicateAll(familyId);
-    if (Util.isWindows()){ fail("check on Windows: whether SHChangeNotify after each change makes Explorer show the new icon and start the new program; then write here what this test checks"); }
-    if (Rig.isMac()){ fail("check on macOS: whether registering the bundles and restarting lsd after each change makes Finder show the new icon and start the new program; then write here what this test checks"); }
+    if (Util.isWindows()){ fail(); }
+    if (Rig.isMac()){ fail(); }
     var script= List.of("setsid", "sh", "-c", LinuxAssociations.refreshScript, "sh");
     var deleted= List.of("", rig.entry(familyId, rig.program("editor")).getFileName().toString(), "", rig.entry(familyId, rig.program("viewer")).getFileName().toString());
     assertEquals(deleted.stream().map(d -> Util.push(script, List.of(d))).toList(), rig.started);
@@ -937,7 +936,7 @@ final class StoriesTest{
       assertEquals(Optional.of(o.program().javaPath()), Rig.windowsOpener(".FASSOCONE"));
       Err.strCmp("[###]"+Rig.assoc(".FASSOCONE", 15).orElseThrow()+"[###]", Rig.reg("query", Rig.hkcu+"Classes\\fassoctest.fassocone\\DefaultIcon", "/ve"));
     }
-    if (Rig.isMac()){ fail("check on macOS: a double click on a file whose name ends with .FASSOCONE starts the program, and the Finder shows its icon"); }
+    if (Rig.isMac()){ fail(); }
   }
   @Test void aReplacedPictureThenEradicateAllRemovesTheAssociation(){
     var o= rig.objective(one, "editor", 1);
@@ -1030,7 +1029,7 @@ final class StoriesTest{
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(List.of(), rig.stored(familyId));
-    assertEquals(before, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");
+    assertEquals(before, rig.snapshot());
   }
   @Test void releaseExtensionsLeavesNothingOfTheReleasedExtensionsFromADirtyDesk(){
     if (Util.isLinux()){ Util.write(rig.root.resolve("home/applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n"); }
@@ -1064,6 +1063,6 @@ final class StoriesTest{
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(Rig.kept(b), rig.stored(familyId));
-    assertEquals(expected, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");
+    assertEquals(expected, rig.snapshot());
   }
 }

@@ -88,7 +88,7 @@ final class Util{
     return out.toByteArray();
   }
   static byte[] utf8(String text){ return text.getBytes(StandardCharsets.UTF_8); }
-  static void check(boolean ok, String msg){ if (!ok){ throw new IllegalArgumentException(msg); } }
+  static void check(boolean ok){ if (!ok){ throw new IllegalArgumentException(); } }
   static String join(Stream<?> parts, String sep, String end){ return parts.map(String::valueOf).collect(Collectors.joining(sep, "", end)); }
   static String join(List<?> parts, String sep, String end){ return join(parts.stream(), sep, end); }
   static <T> List<T> push(List<T> a, List<T> b){ return Stream.concat(a.stream(), b.stream()).toList(); }

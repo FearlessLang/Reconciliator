@@ -1067,7 +1067,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals("systemctl --user is-active plasma-plasmashell.service\nreturned\n", out);
   }
   @Test void aPackageIsEditedTypeByType(){
-    for (var shape : List.of("</mime-type><mime-type", "one child per line")){
+    for (var shape : List.of("</mime-type><mime-type", ">\n<")){
       var o1= rig.objective(one, "editor", 1);
       var o2= rig.objective(two, "editor", 2);
       rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
@@ -1243,8 +1243,8 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     return script("d='"+tmp+"'; '"+program+"' -c 'while :; do sleep 1; done' & p=$!\n"+body+"\nquitted $p org.example.Fake quit; cat \"$d/log\"", "PATH", bin+":"+System.getenv("PATH"));
   }
   @Test void aQuitIsSentOnlyOnceTheProgramOwnsItsBusName() throws Exception{
-    var out= quitting("echo 0 > $d/step; quit(){ echo \"quit at step $(cat $d/step)\" >> $d/log; kill $p; }; (sleep 1; echo 1 > $d/step; echo $p > $d/owner) &");
-    assertEquals("quit at step 1\n", out);
+    var out= quitting("echo 0 > $d/step; quit(){ echo \"quit $(cat $d/step)\" >> $d/log; kill $p; }; (sleep 1; echo 1 > $d/step; echo $p > $d/owner) &");
+    assertEquals("quit 1\n", out);
   }
   @Test void aQuitThatFailsIsSentAgainOnlyOnceTheProgramOwnsItsBusNameAgain() throws Exception{
     var out= quitting("echo $p > $d/owner; n=0; quit(){ n=$((n+1)); echo \"quit $n, owner $(cat $d/owner)\" >> $d/log; [ $n = 1 ] || { kill $p; return 0; }; : > $d/owner; (sleep 1; echo $p > $d/owner) & return 1; }");

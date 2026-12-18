@@ -175,7 +175,7 @@ final class Rig implements AutoCloseable{
   static void withReadOnly(Path p, Runnable body){
     assertTrue(p.toFile().setWritable(false));
     try{
-      assertFalse(Files.isWritable(p), "This test needs a user that the permission denies: run the tests as a normal user, not as root.");
+      assertFalse(Files.isWritable(p));
       body.run();
     }
     finally{ p.toFile().setWritable(true); }

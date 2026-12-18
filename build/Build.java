@@ -38,7 +38,7 @@ final class Build{
   static final String os= System.getProperty("os.name").toLowerCase(Locale.ROOT);
   static List<String> with(List<String> options, List<String> files){ return Stream.concat(options.stream(), files.stream()).toList(); }
   static void library(){
-    if (!Files.isDirectory(Path.of("fileassociations", "src"))){ throw new Error("Run this program from the top folder of the repository."); }
+    if (!Files.isDirectory(Path.of("fileassociations", "src"))){ throw new Error(); }
     var classes= out.resolve("library");
     fresh(classes);
     tool("javac", with(List.of("--release", "22", "-d", classes.toString()), sources(Path.of("fileassociations", "src"))));

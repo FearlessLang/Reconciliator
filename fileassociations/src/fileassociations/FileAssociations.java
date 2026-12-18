@@ -34,7 +34,7 @@ public record FileAssociations(
   private static final Object monitor= new Object();
   public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
-    Util.check(name.matches("[a-z]{1,24}"), "The FamilyId \""+name+"\" is not valid: a FamilyId is 1 to 24 lowercase letters from a to z.");
+    Util.check(name.matches("[a-z]{1,24}"));
     return new FamilyId(name);
   }
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
@@ -79,7 +79,7 @@ public record FileAssociations(
   public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing((IconAssociation a) -> a.familyId().name()).thenComparing(IconAssociation::extension)).toList()); }
   private static void distinct(List<Extension> extensions){
     var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();
-    twice.ifPresent(e -> { throw new IllegalArgumentException("The extension \""+e.name()+"\" is twice in the Objectives or the Extensions of one call: a call names each extension at most once."); });
+    twice.ifPresent(e -> { throw new IllegalArgumentException(); });
   }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
