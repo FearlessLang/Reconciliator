@@ -382,8 +382,19 @@ flock 9; latest && rm "$queue"; flock -u 9
     foreignFiles(f, List.of(data("applications"))).forEach(p -> iconFiles.put(p, Util.content(p)));
     var entries= objectives.stream().collect(Collectors.toMap(o -> typeOf(f, o.extension().name()), o -> entryName(f, o.program())));
     var edits= rewritten(c -> Optional.of(c.line()).filter(_ -> !entries.containsKey(c.key()) || keeps(c, entries.get(c.key()))));
-    var blocked= objectives.stream().filter(o -> preceded(f, o) || globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(o.extension().name()))).map(o -> o.extension().name()).toList();
-    return plan(f, next, iconFiles, edits, blocked);
+    var blocked= objectives.stream().filter(o -> globs.stream().anyMatch(g -> g.weight() >= 100 && g.matches(o.extension().name()))).map(o -> o.extension().name()).toList();
+    var defaults= objectives.stream().filter(o -> preceded(f, o)).map(o -> typeOf(f, o.extension().name())+"="+entryName(f, o.program())).toList();
+    return plan(f, next, iconFiles, defaulted(edits, defaults), blocked);
+  }
+  private static Map<Path,byte[]> defaulted(Map<Path,byte[]> edits, List<String> defaults){
+    if (defaults.isEmpty()){ return edits; }
+    var file= dir("XDG_CONFIG_HOME", userHome().resolve(".config")).resolve("mimeapps.list");
+    var lines= new ArrayList<>(new String(edits.containsKey(file) ? edits.get(file) : Util.content(file), StandardCharsets.ISO_8859_1).lines().toList());
+    var at= lines.stream().map(String::strip).toList().indexOf("[Default Applications]");
+    lines.addAll(at < 0 ? lines.size() : at + 1, at < 0 ? Util.push(List.of("[Default Applications]"), defaults) : defaults);
+    var res= new LinkedHashMap<>(edits);
+    res.put(file, latin(Util.join(lines, "\n", "\n")));
+    return res;
   }
   private static Plan releasePlan(FamilyId f, Predicate<String> gone){
     var current= declared(f);
