@@ -117,7 +117,7 @@ final class Rig implements AutoCloseable{
   static List<Kept> sorted(List<Kept> kept){ return kept.stream().sorted(Comparator.comparing(Kept::extension)).toList(); }
   static List<Kept> kept(Objective... objectives){ return Stream.of(objectives).map(Kept::of).toList(); }
   List<Kept> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).map(Rig::kept).toList(); }
-  static Kept kept(IconAssociation a){ return new Kept(a.extension(), a.program()); }
+  static Kept kept(IconAssociation a){ return new Kept(a.extension(), a.program().orElseThrow()); }
   boolean shows(FamilyId f, Objective o){
     var icon= ByteBuffer.wrap(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow()));
     return FileAssociations.desk.inEffect(f).stream().anyMatch(s -> s.kept().equals(Kept.of(o)) && s.icon().equals(icon));
@@ -240,7 +240,7 @@ final class Rig implements AutoCloseable{
       Util.write(root.resolve("home/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec=\""+program(program)+"\" %f\nMimeType="+Util.join(Stream.of(es).map(e -> systemType(e)+";"), "", "")+"\n");
     }
     var p= FileAssociations.path(program(program));
-    var named= fa(true).associations().stream().filter(a -> a.program().equals(p)).map(IconAssociation::familyId).distinct().toList();
+    var named= fa(true).associations().stream().filter(a -> a.program().equals(Optional.of(p))).map(IconAssociation::familyId).distinct().toList();
     assertEquals(1, named.size());
     return named.getFirst();
   }

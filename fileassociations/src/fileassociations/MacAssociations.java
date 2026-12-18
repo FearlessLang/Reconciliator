@@ -37,9 +37,11 @@ final class MacAssociations implements Desk{
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
-  public List<Shown> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())), iconFile(e.getKey(), e.getValue()).toString())).toList(); }
-  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream().map(s -> s.association(f, owner(f, s.kept().extension())))).toList(); }
-  private static FamilyId owner(FamilyId f, String e){ return systemTypes.apply(e).map(SystemType::bundle).filter(b -> b.startsWith(own())).flatMap(MacAssociations::familyIn).orElse(f); }
+  public List<Shown> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())))).toList(); }
+  public List<IconAssociation> associations(){
+    var held= families().stream().flatMap(f -> held(f).values().stream()).collect(Collectors.partitioningBy(MacAssociations::holds));
+    return Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), familyOf(e.getKey()))).toList();
+  }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
     var icon= iconOf(held.getKey(), i);

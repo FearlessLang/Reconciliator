@@ -61,9 +61,9 @@ public record FileAssociations(
     return res;
   }
   private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made){
-    var inEffect= desk.inEffect(familyId).stream().map(s -> Map.entry(s.kept(), s.icon())).toList();
+    var inEffect= desk.inEffect(familyId);
     var icons= new LinkedHashMap<>(made);
-    icons.keySet().removeIf(o -> inEffect.contains(Map.entry(Kept.of(o), ByteBuffer.wrap(Util.joined(made.get(o))))));
+    icons.keySet().removeIf(o -> inEffect.contains(new Desk.Shown(Kept.of(o), ByteBuffer.wrap(Util.joined(made.get(o))))));
     if (!icons.isEmpty()){ able(familyId, desk.obstacles(familyId, icons)); }
     return icons;
   }
@@ -77,7 +77,7 @@ public record FileAssociations(
     locked(() -> able(familyId, desk.release(familyId, names::contains)));
   }
   public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.eradicate(familyId))); }
-  public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing((IconAssociation a) -> a.familyId().name()).thenComparing(IconAssociation::extension)).toList()); }
+  public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(IconAssociation::extension)).toList()); }
   private static void distinct(List<Extension> extensions){
     var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();
     twice.ifPresent(e -> { throw new IllegalArgumentException(); });

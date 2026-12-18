@@ -22,6 +22,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -187,6 +188,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   static final List<Integer> sizes= List.of(16, 22, 24, 32, 48, 64, 128, 256);
   private static final String header= "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n";
   private static final Pattern ownEntry= Pattern.compile("(.+)_[0-9a-f]{16}[.]desktop");
+  private static final Pattern globElement= Pattern.compile("<glob\\b[^>]*?\\bpattern=[\"']([^\"']*)[\"'][^>]*>");
   private static final Pattern packaged= Pattern.compile("[ \\t]*(<mime-type\\b[^>]*/>|<mime-type\\b.*?</mime-type>)[ \\t]*\\n?", Pattern.DOTALL);
   record Glob(int weight, String type, String pattern, boolean suffix){
     static Glob of(int weight, String type, String desk){
@@ -230,48 +232,75 @@ flock 9; latest && rm "$queue"; flock -u 9
     }
   }
   record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked, Map<Path,byte[]> launchers){}
-  public List<Shown> inEffect(FamilyId f){ return inEffect(f, effective()); }
-  public List<IconAssociation> associations(){ return given(); }
-  private static List<IconAssociation> given(){
+  public List<Shown> inEffect(FamilyId f){
     var effective= effective();
+    return items(f).stream().map(i -> new Shown(i.kept(), iconBytes(i.iconName()))).distinct().filter(effective::contains).toList();
+  }
+  public List<IconAssociation> associations(){
     var globs= allGlobs();
-    return names().stream().map(FamilyId::new).flatMap(f -> inEffect(f, effective).stream().map(s -> s.association(f, owner(f, s.kept().extension(), globs)))).toList();
+    var owners= owners();
+    var programs= new LinkedHashMap<String,List<FilePath>>();
+    ranked().forEach((t, files) -> programs.put(t, files.stream().flatMap(p -> programOf(Util.lines(p)).stream()).toList()));
+    var held= new LinkedHashMap<FamilyId,List<Item>>();
+    Stream.concat(names().stream(), owners.values().stream()).map(FamilyId::new).forEach(f -> held.computeIfAbsent(f, LinuxAssociations::items));
+    var named= held.entrySet().stream().flatMap(h -> h.getValue().stream().map(i -> Map.entry(Util.lower(i.type()), i.kept().association(h.getKey(), i.iconName(), owner(owners, h.getKey(), i)))));
+    var none= owners.entrySet().stream().filter(o -> held.get(new FamilyId(o.getValue())).stream().noneMatch(i -> Util.lower(i.type()).equals(o.getKey().getKey()))).map(o -> Map.entry(o.getKey().getKey(), new IconAssociation(new FamilyId(o.getValue()), o.getKey().getValue(), Optional.empty(), new AbstractIcon(iconName(o.getKey().getKey())), new FamilyId(o.getValue()))));
+    var byExtension= Stream.concat(named, none).collect(Collectors.groupingBy(a -> a.getValue().extension(), LinkedHashMap::new, Collectors.toList()));
+    var res= new LinkedHashMap<List<Object>,IconAssociation>();
+    byExtension.values().stream().flatMap(same -> ordered(same, globs, programs)).forEach(a -> res.putIfAbsent(List.of(a.familyId(), a.extension(), a.program(), a.icon().toString(), a.owner()), a));
+    return List.copyOf(res.values());
   }
-  private static FamilyId owner(FamilyId f, String e, List<Glob> globs){
-    var type= winner(e, globs);
-    var named= mimeDirs().stream().flatMap(d -> packageNames(d).stream()).filter(n -> type.equals(Optional.of(typeOf(new FamilyId(n), e))));
-    return named.findFirst().map(FamilyId::new).orElse(f);
+  private static Stream<IconAssociation> ordered(List<Map.Entry<String,IconAssociation>> same, List<Glob> globs, Map<String,List<FilePath>> programs){
+    var e= same.getFirst().getValue().extension();
+    var types= globs.stream().filter(g -> g.matches(e)).sorted(Comparator.comparingInt(Glob::weight).reversed()).map(Glob::type).distinct().toList();
+    Comparator<Map.Entry<String,IconAssociation>> byType= Comparator.comparingInt(a -> rank(types, a.getKey()));
+    var byProgram= byType.thenComparingInt(a -> a.getValue().program().map(p -> rank(programs.getOrDefault(a.getKey(), List.of()), p)).orElse(Integer.MAX_VALUE));
+    return same.stream().sorted(byProgram).map(Map.Entry::getValue);
   }
+  private static <T> int rank(List<T> order, T x){ return order.contains(x) ? order.indexOf(x) : order.size(); }
+  private static FamilyId owner(Map<Map.Entry<String,String>,String> owners, FamilyId f, Item i){ return new FamilyId(owners.getOrDefault(Map.entry(Util.lower(i.type()), i.kept().extension()), f.name())); }
+  private static Map<Map.Entry<String,String>,String> owners(){
+    var res= new LinkedHashMap<Map.Entry<String,String>,String>();
+    for (var d : mimeDirs()){
+      for (var n : packageNames(d)){
+        var elements= packaged.matcher(textOf(d.resolve("packages").resolve(n+".xml"))).results().map(MatchResult::group);
+        elements.forEach(m -> declares(m).map(Util::lower).forEach(t -> extensionsIn(m).forEach(e -> res.putIfAbsent(Map.entry(t, e), n))));
+      }
+    }
+    return res;
+  }
+  private static Stream<String> extensionsIn(String element){ return globElement.matcher(element).results().flatMap(r -> Glob.of(0, "", r.group(1)).extension().stream()); }
   private static Optional<String> winner(String e, List<Glob> globs){
     var matching= globs.stream().filter(g -> g.matches(e)).toList();
     var top= matching.stream().mapToInt(Glob::weight).max().orElseThrow();
     var types= matching.stream().filter(g -> g.weight() == top).map(Glob::type).distinct().toList();
     return Optional.of(types).filter(t -> t.size() == 1).map(List::getFirst);
   }
-  private static List<Shown> inEffect(FamilyId f, List<Map.Entry<Kept,ByteBuffer>> effective){
-    var res= new LinkedHashMap<Map.Entry<Kept,ByteBuffer>,String>();
-    items(f).forEach(i -> res.putIfAbsent(Map.entry(i.kept(), iconBytes(i.iconName())), i.iconName()));
-    return res.entrySet().stream().filter(e -> effective.contains(e.getKey())).map(e -> new Shown(e.getKey().getKey(), e.getKey().getValue(), e.getValue())).toList();
-  }
-  private static List<Map.Entry<Kept,ByteBuffer>> effective(){
-    var own= packageNames(data("mime")).stream().map(FamilyId::new).flatMap(g -> declared(g).stream().filter(i -> inEffect(g, i))).map(i -> Map.entry(i.kept(), iconBytes(i.iconName())));
+  private static List<Shown> effective(){
+    var own= packageNames(data("mime")).stream().map(FamilyId::new).flatMap(g -> declared(g).stream().filter(i -> inEffect(g, i))).map(i -> new Shown(i.kept(), iconBytes(i.iconName())));
     var globs= allGlobs();
+    var ranked= ranked();
+    var foreign= globs.stream().flatMap(g -> g.extension().stream()).distinct().flatMap(e -> shown(e, globs, ranked).stream());
+    return Stream.concat(own, foreign).toList();
+  }
+  private static Optional<Shown> shown(String e, List<Glob> globs, Map<String,List<Path>> ranked){
+    var type= winner(e, globs);
+    var first= type.flatMap(t -> ranked.getOrDefault(t, List.of()).stream().findFirst());
+    return first.filter(p -> !ownEntry.matcher(p.getFileName().toString()).matches()).flatMap(p -> programOf(Util.lines(p))).map(p -> new Shown(new Kept(e, p), iconBytes(iconName(type.get()))));
+  }
+  private static Map<String,List<Path>> ranked(){
     var files= new LinkedHashMap<String,Path>();
     appDirs().forEach(d -> ids(d).forEach(e -> files.putIfAbsent(e.getKey(), e.getValue())));
     var listed= new LinkedHashMap<String,List<String>>();
     files.forEach((id, p) -> types(p).map(Util::lower).distinct().forEach(t -> listed.computeIfAbsent(t, _ -> new ArrayList<>()).add(id)));
     var all= choices();
-    var foreign= globs.stream().flatMap(g -> g.extension().stream()).distinct().flatMap(e -> shown(e, globs, files, listed, all).stream());
-    return Stream.concat(own, foreign).toList();
+    var types= Stream.concat(listed.keySet().stream(), all.stream().filter(Choice::names).map(Choice::key)).distinct();
+    return types.collect(Collectors.toMap(t -> t, t -> ranked(t, files, listed, all)));
   }
-  private static Optional<Map.Entry<Kept,ByteBuffer>> shown(String e, List<Glob> globs, Map<String,Path> files, Map<String,List<String>> listed, List<Choice> all){
-    var winner= winner(e, globs);
-    if (winner.isEmpty()){ return Optional.empty(); }
-    var type= winner.get();
+  private static List<Path> ranked(String type, Map<String,Path> files, Map<String,List<String>> listed, List<Choice> all){
     var removed= values(all, type, "[Removed Associations]").toList();
     var chosen= Stream.concat(values(all, type, "[Default Applications]"), values(all, type, "[Added Associations]"));
-    var id= Stream.concat(chosen, listed.getOrDefault(type, List.of()).stream().filter(n -> !removed.contains(n))).filter(files::containsKey).findFirst();
-    return id.filter(n -> !ownEntry.matcher(n).matches()).flatMap(n -> programOf(Util.lines(files.get(n)))).map(p -> Map.entry(new Kept(e, p), iconBytes(iconName(type))));
+    return Stream.concat(chosen, listed.getOrDefault(type, List.of()).stream().filter(n -> !removed.contains(n))).filter(files::containsKey).distinct().map(files::get).toList();
   }
   private static Stream<String> values(List<Choice> all, String type, String section){ return all.stream().filter(c -> c.key().equals(type) && c.section().equals(section)).flatMap(c -> c.values().stream()); }
   private static List<Item> items(FamilyId f){ return Stream.concat(declared(f).stream(), foreignItems(f).stream()).toList(); }
@@ -352,7 +381,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   public Obstacles release(FamilyId f, Predicate<String> gone){
     var globs= allGlobs();
     Predicate<Path> typed= p -> types(p).map(Util::lower).anyMatch(t -> extensionsOf(t, globs).stream().anyMatch(gone));
-    return released(releasePlan(f, gone), systemFiles(f).stream().filter(p -> iconOf(f, p.getFileName().toString()).map(gone::test).orElseGet(() -> typed.test(p) || Util.lines(p).stream().flatMap(l -> named(f, l)).anyMatch(gone))).toList());
+    return released(releasePlan(f, gone), systemFiles(f).stream().filter(p -> iconOf(f, p.getFileName().toString()).map(gone::test).orElseGet(() -> typed.test(p) || Util.lines(p).stream().flatMap(l -> named(f, l)).anyMatch(gone) || extensionsIn(textOf(p)).anyMatch(gone))).toList());
   }
   public Obstacles eradicate(FamilyId f){
     var named= chosenEntries(f);
@@ -401,7 +430,11 @@ flock 9; latest && rm "$queue"; flock -u 9
   }
   private static List<IconAssociation> users(FamilyId f, Predicate<String> affected){
     var ids= appDirs().stream().flatMap(LinuxAssociations::ids).map(Map.Entry::getKey).toList();
-    return given().stream().filter(a -> a.owner().equals(f) && !a.familyId().equals(f) && affected.test(a.extension()) && ids.contains(a.familyId().name())).toList();
+    var effective= effective();
+    var owners= owners();
+    var others= names().stream().filter(ids::contains).map(FamilyId::new).filter(g -> !g.equals(f));
+    Predicate<Map.Entry<FamilyId,Item>> using= u -> owner(owners, u.getKey(), u.getValue()).equals(f) && affected.test(u.getValue().kept().extension()) && effective.contains(new Shown(u.getValue().kept(), iconBytes(u.getValue().iconName())));
+    return others.flatMap(g -> items(g).stream().distinct().map(i -> Map.entry(g, i))).filter(using).map(u -> u.getValue().kept().association(u.getKey(), u.getValue().iconName(), f)).toList();
   }
   private static List<Glob> outside(FamilyId f, FamilyId g){ return allGlobs().stream().filter(x -> !x.type().startsWith(typesOf(f)) && !x.type().startsWith(typesOf(g))).toList(); }
   private static Glob moved(FamilyId f, IconAssociation a){ return new Glob(weight(a.extension(), outside(f, a.familyId())), typeOf(a.familyId(), a.extension()), "."+a.extension(), true); }
@@ -455,7 +488,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static LinkedHashMap<Path,byte[]> strays(FamilyId f, Predicate<String> gone){
     var res= new LinkedHashMap<Path,byte[]>();
     var text= new String(Util.content(packageFile(f)), StandardCharsets.ISO_8859_1);
-    var pack= packaged.matcher(text).replaceAll(r -> released(f, r.group(), gone) ? "" : Matcher.quoteReplacement(r.group()));
+    var pack= packaged.matcher(text).replaceAll(r -> released(f, r.group(), gone) ? "" : Matcher.quoteReplacement(unglobbed(r.group(), gone)));
     if (!(!pack.equals(text) && !pack.contains("<mime-type") || released(f, pack, gone))){ res.put(packageFile(f), latin(pack)); }
     for (var e : entryFiles(f).stream().filter(e -> !released(f, textOf(e), gone)).toList()){
       var lines= Util.lines(e);
@@ -466,6 +499,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     filesOf(f).stream().filter(p -> iconOf(f, p.getFileName().toString()).filter(e -> !gone.test(e)).isPresent()).forEach(p -> res.put(p, Util.content(p)));
     return res;
   }
+  private static String unglobbed(String element, Predicate<String> gone){ return globElement.matcher(element).replaceAll(g -> Glob.of(0, "", g.group(1)).extension().filter(gone).isPresent() ? "" : Matcher.quoteReplacement(g.group())); }
   private static String textOf(Path file){ return String.join("\n", Util.lines(file)); }
   private static boolean released(FamilyId f, String element, Predicate<String> gone){
     var names= named(f, element).toList();
@@ -479,23 +513,25 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static Plan plan(FamilyId f, List<Item> items, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<String> blocked){
     var next= items.stream().sorted(Comparator.comparing(i -> i.kept().extension())).toList();
     var programs= next.stream().map(i -> i.kept().program()).distinct().toList();
-    var chosen= next.isEmpty() ? List.<String>of() : chosenLines(f, next);
+    var staying= next.isEmpty() ? List.<String>of() : stayingLines(f, next);
     var wanted= new LinkedHashMap<Path,byte[]>();
-    if (!next.isEmpty()){ wanted.put(packageFile(f), Util.utf8(header+Util.join(Stream.concat(next.stream().map(Item::line), chosen.stream()).map(l -> l+"\n"), "", "")+"</mime-info>\n")); }
+    if (!next.isEmpty()){ wanted.put(packageFile(f), Util.utf8(header+Util.join(Stream.concat(next.stream().map(Item::line), staying.stream()).map(l -> l+"\n"), "", "")+"</mime-info>\n")); }
     programs.forEach(p -> wanted.put(entryFile(f, p), latin(entry(f, p, next))));
     wanted.putAll(icons);
     var launchers= new LinkedHashMap<Path,byte[]>();
     programs.forEach(p -> launcher(f, p).ifPresent(l -> launchers.put(l, launcherText(p))));
-    var iconNames= Stream.concat(items.stream().map(Item::iconName), chosen.stream().map(LinuxAssociations::iconIn));
+    var iconNames= Stream.concat(items.stream().map(Item::iconName), staying.stream().map(LinuxAssociations::iconIn));
     var keep= Stream.concat(iconNames.flatMap(n -> sizes.stream().map(s -> iconFile(s, n))), launchers.keySet().stream()).collect(Collectors.toUnmodifiableSet());
     var write= new LinkedHashMap<Path,byte[]>(edits);
     wanted.entrySet().stream().filter(e -> !Arrays.equals(Util.content(e.getKey()), e.getValue())).forEach(e -> write.put(e.getKey(), e.getValue()));
     var delete= filesOf(f).stream().filter(p -> !wanted.containsKey(p) && !keep.contains(p)).toList();
     return new Plan(write, delete, blocked, launchers);
   }
-  private static List<String> chosenLines(FamilyId f, List<Item> next){
+  private static List<String> stayingLines(FamilyId f, List<Item> next){
     var chosen= choices().stream().filter(c -> c.names() && c.values().contains(f.name())).map(Choice::key).toList();
-    return declaredTypes(f).values().stream().filter(d -> chosen.contains(Util.lower(d.getKey())) && next.stream().noneMatch(i -> i.type().equalsIgnoreCase(d.getKey()))).map(Map.Entry::getValue).toList();
+    var library= declaredTypes(f).values().stream().filter(d -> chosen.contains(Util.lower(d.getKey())) && next.stream().noneMatch(i -> i.type().equalsIgnoreCase(d.getKey()))).map(Map.Entry::getValue);
+    var foreign= packaged.matcher(textOf(packageFile(f))).results().map(r -> "  "+r.group(1)).filter(l -> declares(l).map(Util::lower).noneMatch(t -> t.startsWith(typesOf(f))));
+    return Stream.concat(library, foreign).toList();
   }
   private static String iconIn(String line){ return Pattern.compile("<icon name=\"([^\"]*)\"").matcher(line).results().map(r -> r.group(1)).findFirst().orElse(""); }
   private static void applied(Plan plan){

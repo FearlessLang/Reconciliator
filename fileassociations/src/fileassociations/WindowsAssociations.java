@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 final class WindowsAssociations implements Desk{
@@ -30,9 +31,11 @@ final class WindowsAssociations implements Desk{
   private static final int accessDenied= 5;
   private static final int nameMax= 16384;
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
-  public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(Util.content(i.iconFile())), i.iconFile().toString())).toList(); }
-  public List<IconAssociation> associations(){ return families().stream().flatMap(f -> inEffect(f).stream().map(s -> s.association(f, owner(f, s.kept().extension())))).toList(); }
-  private static FamilyId owner(FamilyId f, String e){ return value("HKEY_CLASSES_ROOT\\."+e, "").map(Util::lower).filter(p -> p.matches("[a-z]+[.]"+Pattern.quote(e))).map(p -> new FamilyId(p.substring(0, p.indexOf('.')))).orElse(f); }
+  public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(Util.content(i.iconFile())))).toList(); }
+  public List<IconAssociation> associations(){
+    var held= families().stream().flatMap(f -> declared(f).stream().map(i -> Map.entry(f, i))).collect(Collectors.partitioningBy(e -> inEffect(e.getValue())));
+    return Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(e.getKey(), e.getValue().iconFile().toString(), e.getKey())).toList();
+  }
   private static boolean inEffect(Item i){
     var chosen= choice("."+i.kept().extension()).flatMap(WindowsAssociations::item);
     var icon= Util.content(i.iconFile());

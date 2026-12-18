@@ -1,3 +1,5 @@
 package fileassociations;
 
-public record IconAssociation(FamilyId familyId, String extension, FilePath program, AbstractIcon icon, FamilyId owner){}
+import java.util.Optional;
+
+public record IconAssociation(FamilyId familyId, String extension, Optional<FilePath> program, AbstractIcon icon, FamilyId owner){}

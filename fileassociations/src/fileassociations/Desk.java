@@ -11,9 +11,7 @@ interface Desk{
   record Obstacles(List<Path> notWritable, List<String> blocked){
     boolean none(){ return notWritable.isEmpty() && blocked.isEmpty(); }
   }
-  record Shown(Kept kept, ByteBuffer icon, String text){
-    IconAssociation association(FamilyId familyId, FamilyId owner){ return new IconAssociation(familyId, kept.extension(), kept.program(), new AbstractIcon(text), owner); }
-  }
+  record Shown(Kept kept, ByteBuffer icon){}
   List<Shown> inEffect(FamilyId familyId);
   List<IconAssociation> associations();
   Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture);
