@@ -1,5 +1,7 @@
 package fileassociations;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 final class LinuxAssociations implements Desk{
@@ -180,7 +184,6 @@ sleep 6; flock 9; latest && nudge; forget "$1"; flock -u 9
 if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
 """;
   static final List<Integer> sizes= List.of(16, 22, 24, 32, 48, 64, 128, 256);
-  private static final String programKey= "X-FileAssociations-Program=";
   private static final Pattern packaged= Pattern.compile("[ \\t]*(<mime-type\\b[^>]*/>|<mime-type\\b.*?</mime-type>)[ \\t]*\\n?", Pattern.DOTALL);
   record Glob(int weight, String type, String pattern, boolean suffix){
     static Glob of(int weight, String type, String desk){
@@ -223,7 +226,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       return Optional.of(line.substring(0, line.indexOf('=')).strip()+"="+String.join(";", left)+";");
     }
   }
-  record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked){}
+  record Plan(Map<Path,byte[]> write, List<Path> delete, List<String> blocked, Map<Path,byte[]> launchers){}
   public List<Kept> inEffect(FamilyId f){
     var shown= families().stream().flatMap(g -> declared(g).stream().filter(i -> inEffect(g, i))).toList();
     return declared(f).stream().filter(i -> shown.stream().anyMatch(w -> w.kept().equals(i.kept()) && Arrays.equals(iconBytes(w), iconBytes(i)))).map(Item::kept).toList();
@@ -239,7 +242,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var mine= choices().stream().filter(c -> c.key().equals(Util.lower(i.type()))).toList();
     var chosen= mine.stream().allMatch(c -> keeps(c, name));
     var shown= !i.iconName().isEmpty() && sizes.stream().allMatch(s -> Util.content(iconFile(s, i.iconName())).length > 0);
-    var written= Arrays.equals(Util.content(entryFile(f, o.program())), Util.utf8(entry(f, o.program(), declared(f)))) && Arrays.equals(Util.content(launcher(f, o.program())), launcherText(o.program())) && Files.isExecutable(launcher(f, o.program()));
+    var written= Arrays.equals(Util.content(entryFile(f, o.program())), latin(entry(f, o.program(), declared(f)))) && launcher(f, o.program()).filter(l -> !started(l, o.program())).isEmpty();
     return wins && built && (inIndex || !mine.isEmpty()) && chosen && shown && written;
   }
   private static boolean preceded(FamilyId f, Objective o){
@@ -252,12 +255,26 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   public byte[] icon(FamilyId f, Kept k){ return iconBytes(Util.one(declared(f).stream().filter(i -> i.kept().equals(k)))); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.pngs(fa, picture, sizes); }
   private static Stream<Path> desktopFiles(Path dir){ return Util.entries(dir).stream().flatMap(p -> Files.isDirectory(p) ? desktopFiles(p) : Stream.of(p).filter(q -> q.getFileName().toString().endsWith(".desktop"))); }
-  static Optional<Path> programOf(List<String> text){ return text.stream().map(Pattern.compile(programKey+"((?:[0-9a-f]{2})+)")::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.unhex(m.group(1))); }
+  static Optional<Path> programOf(List<String> text){
+    var exec= Pattern.compile("Exec=\"((?:[^\"`$\\\\]|\\\\[\"`$\\\\])*)\" %f");
+    var target= text.stream().map(l -> exec.matcher(l.replace("\\\\", "\\").replace("%%", "%"))).filter(Matcher::matches).findFirst().flatMap(m -> Util.path(latin(m.group(1).replaceAll("\\\\(.)", "$1"))));
+    return target.map(t -> behind(t).orElse(t));
+  }
+  private static Optional<Path> behind(Path launcher){
+    var m= Pattern.compile("([a-z]+)_((?:[0-9a-f]{2})+)").matcher(launcher.getFileName().toString());
+    if (!m.matches()){ return Optional.empty(); }
+    var b= Util.bytes(launcher);
+    var cut= b.length - launcher.getFileName().toString().length();
+    var program= Util.path(Util.joined(List.of(Arrays.copyOf(b, cut), HexFormat.of().parseHex(m.group(2)))));
+    return program.filter(p -> launcher(new FamilyId(m.group(1)), p).equals(Optional.of(launcher)));
+  }
+  private static boolean started(Path launcher, Path program){ return Arrays.equals(Util.content(launcher), launcherText(program)) && Files.isExecutable(launcher); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return obstacles(commitPlan(f, icons)); }
   private static Obstacles obstacles(Plan plan){
     var fixed= Stream.of(data("mime"), data("mime/application"), data("applications/mimeinfo.cache"));
     var paths= Stream.concat(plan.write().keySet().stream(), plan.delete().stream()).flatMap(p -> Stream.of(p, p.getParent()));
-    return new Obstacles(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)).distinct().toList(), plan.blocked());
+    var launchers= plan.launchers().keySet().stream().filter(l -> l.getFileName().toString().length() > 255 || (Files.exists(l) ? !Arrays.equals(Util.content(l), plan.launchers().get(l)) || !Files.isExecutable(l) : !Util.changeable(l)));
+    return new Obstacles(Stream.concat(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)), launchers).distinct().toList(), plan.blocked());
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(commitPlan(f, icons), List.of()); }
   public Obstacles release(FamilyId f, Predicate<String> gone){ return released(releasePlan(f, gone), systemFiles(f).stream().filter(p -> iconOf(f, p.getFileName().toString()).map(gone::test).orElseGet(() -> Util.lines(p).stream().flatMap(l -> named(f, l)).anyMatch(gone))).toList()); }
@@ -329,13 +346,10 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
       var lines= Util.lines(e);
       var edited= lines.stream().filter(l -> l.startsWith("MimeType=") || named(f, l).noneMatch(gone)).map(l -> l.startsWith("MimeType=") && named(f, l).anyMatch(gone) ? "MimeType="+Util.join(split(l.substring("MimeType=".length())).filter(t -> named(f, t).noneMatch(gone)).map(t -> t+";"), "", "") : l).toList();
       res.put(e, edited.equals(lines) ? Util.content(e) : latin(Util.join(edited, "\n", "\n")));
+      programOf(lines).flatMap(q -> launcher(f, q)).filter(Files::exists).ifPresent(l -> res.put(l, Util.content(l)));
     }
-    filesOf(f).stream().filter(p -> kept(f, p, gone)).forEach(p -> res.put(p, Util.content(p)));
+    filesOf(f).stream().filter(p -> iconOf(f, p.getFileName().toString()).filter(e -> !gone.test(e)).isPresent()).forEach(p -> res.put(p, Util.content(p)));
     return res;
-  }
-  private static boolean kept(FamilyId f, Path file, Predicate<String> gone){
-    var name= file.getFileName().toString();
-    return iconOf(f, name).map(e -> !gone.test(e)).orElseGet(() -> file.getParent().equals(own()) && !released(f, textOf(data("applications").resolve(name+".desktop")), gone));
   }
   private static String textOf(Path file){ return String.join("\n", Util.lines(file)); }
   private static boolean released(FamilyId f, String element, Predicate<String> gone){
@@ -352,24 +366,19 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     return names.filter(Matcher::matches).map(m -> new FamilyId(m.group(1))).toList();
   }
   private static Plan plan(FamilyId f, List<Item> items, Map<Path,byte[]> icons, Map<Path,byte[]> edits, List<String> blocked){
-    var made= files(f, items);
-    var wanted= new LinkedHashMap<Path,byte[]>(made);
-    wanted.putAll(icons);
-    var keep= items.stream().flatMap(i -> sizes.stream().map(s -> iconFile(s, i.iconName()))).collect(Collectors.toUnmodifiableSet());
-    var write= new LinkedHashMap<Path,byte[]>(edits);
-    wanted.entrySet().stream().filter(e -> !Arrays.equals(Util.content(e.getKey()), e.getValue()) || made.containsKey(e.getKey()) && e.getKey().getParent().equals(own()) && !Files.isExecutable(e.getKey())).forEach(e -> write.put(e.getKey(), e.getValue()));
-    var delete= filesOf(f).stream().filter(p -> !wanted.containsKey(p) && !keep.contains(p)).toList();
-    return new Plan(write, delete, blocked);
-  }
-  private static Map<Path,byte[]> files(FamilyId f, List<Item> items){
     var next= items.stream().sorted(Comparator.comparing(i -> i.kept().extension())).toList();
-    var res= new LinkedHashMap<Path,byte[]>();
-    if (!next.isEmpty()){ res.put(packageFile(f), Util.utf8("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"+Util.join(next.stream().map(i -> i.line()+"\n"), "", "")+"</mime-info>\n")); }
-    for (var p : next.stream().map(i -> i.kept().program()).toList()){
-      res.put(entryFile(f, p), Util.utf8(entry(f, p, next)));
-      res.put(launcher(f, p), launcherText(p));
-    }
-    return res;
+    var programs= next.stream().map(i -> i.kept().program()).distinct().toList();
+    var wanted= new LinkedHashMap<Path,byte[]>();
+    if (!next.isEmpty()){ wanted.put(packageFile(f), Util.utf8("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"+Util.join(next.stream().map(i -> i.line()+"\n"), "", "")+"</mime-info>\n")); }
+    programs.forEach(p -> wanted.put(entryFile(f, p), latin(entry(f, p, next))));
+    wanted.putAll(icons);
+    var launchers= new LinkedHashMap<Path,byte[]>();
+    programs.forEach(p -> launcher(f, p).ifPresent(l -> launchers.put(l, launcherText(p))));
+    var keep= Stream.concat(items.stream().flatMap(i -> sizes.stream().map(s -> iconFile(s, i.iconName()))), launchers.keySet().stream()).collect(Collectors.toUnmodifiableSet());
+    var write= new LinkedHashMap<Path,byte[]>(edits);
+    wanted.entrySet().stream().filter(e -> !Arrays.equals(Util.content(e.getKey()), e.getValue())).forEach(e -> write.put(e.getKey(), e.getValue()));
+    var delete= filesOf(f).stream().filter(p -> !wanted.containsKey(p) && !keep.contains(p)).toList();
+    return new Plan(write, delete, blocked, launchers);
   }
   private static void applied(Plan plan){
     Predicate<Path> early= p -> p.startsWith(data("mime")) || p.startsWith(data("icons"));
@@ -381,11 +390,15 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     if (Files.isDirectory(theme)){ Util.ofV(() -> Files.setLastModifiedTime(theme, FileTime.fromMillis(Math.max(System.currentTimeMillis(), Files.getLastModifiedTime(theme).toMillis() + 1000)))); }
     plan.delete().stream().filter(early.negate()).forEach(p -> Util.ofV(() -> Files.delete(p)));
     plan.write().forEach((p, b) -> { if (!early.test(p)){ Util.write(p, b); } });
-    plan.write().keySet().stream().filter(p -> p.getParent().equals(own())).forEach(p -> Util.ofV(() -> Files.setPosixFilePermissions(p, PosixFilePermissions.fromString("rwx------"))));
+    plan.launchers().entrySet().stream().filter(e -> !Files.exists(e.getKey())).forEach(e -> launched(e.getKey(), e.getValue()));
     var deleted= plan.delete().stream().filter(p -> p.getParent().equals(data("applications"))).map(p -> p.getFileName().toString()).toList();
     reindexed();
     Optional.ofNullable(env.apply("KDE_SESSION_VERSION")).ifPresent(v -> run.accept(List.of("kbuildsycoca"+v)));
     start.accept(List.of("setsid", "sh", "-c", refreshScript, "sh", String.join(" ", deleted)));
+  }
+  private static void launched(Path launcher, byte[] text){
+    Util.write(launcher, text);
+    Util.ofV(() -> Files.setPosixFilePermissions(launcher, PosixFilePermissions.fromString("rwx------")));
   }
   private static Map<Path,byte[]> rewritten(Function<Choice,Optional<String>> rewrite){
     var res= new LinkedHashMap<Path,byte[]>();
@@ -429,7 +442,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   private static boolean entryOf(FamilyId f, String name){ return name.matches(f.name()+"_[0-9a-f]{16}[.]desktop"); }
   private static List<Path> filesOf(FamilyId f){
     var icons= sizes.stream().flatMap(s -> listed(iconFile(s, "x").getParent(), ".png").stream()).filter(p -> iconOf(f, p.getFileName().toString()).isPresent());
-    var launchers= listed(own(), "").stream().filter(p -> p.getFileName().toString().matches(f.name()+"_[0-9a-f]{16}"));
+    var launchers= entryFiles(f).stream().flatMap(e -> programOf(Util.lines(e)).flatMap(p -> launcher(f, p).filter(l -> Arrays.equals(Util.content(l), launcherText(p)))).stream());
     return Stream.of(Stream.of(packageFile(f)).filter(Files::exists), entryFiles(f).stream(), icons, launchers).flatMap(s -> s).toList();
   }
   static List<Glob> allGlobs(){
@@ -444,11 +457,20 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   private static List<Glob> others(FamilyId f){ return allGlobs().stream().filter(g -> !g.type().startsWith(typesOf(f))).toList(); }
   private static Path data(String folder){ return dataHome().resolve(folder); }
-  private static Path own(){ return data("fileassociations"); }
   private static Path packageFile(FamilyId f){ return data("mime/packages").resolve(f.name()+".xml"); }
   private static String entryName(FamilyId f, Path program){ return entryFile(f, program).getFileName().toString(); }
   private static Path entryFile(FamilyId f, Path program){ return data("applications").resolve(f.name()+"_"+Util.hash(Util.bytes(program))+".desktop"); }
-  private static Path launcher(FamilyId f, Path program){ return own().resolve(f.name()+"_"+Util.hash(Util.bytes(program))); }
+  private static Optional<Path> launcher(FamilyId f, Path program){
+    var b= Util.bytes(program);
+    if (execable(b)){ return Optional.empty(); }
+    var cut= IntStream.range(1, b.length).filter(i -> b[i] == '/' && execable(Arrays.copyOf(b, i))).max().orElse(0);
+    var folder= cut == 0 ? Path.of("/") : Util.path(Arrays.copyOf(b, cut)).orElseThrow();
+    return Optional.of(folder.resolve(f.name()+"_"+HexFormat.of().formatHex(Arrays.copyOfRange(b, cut + 1, b.length))));
+  }
+  private static boolean execable(byte[] b){
+    try{ return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(b)).chars().noneMatch(c -> c < 0x20 || c == 0x7f); }
+    catch (CharacterCodingException _){ return false; }
+  }
   private static byte[] launcherText(Path program){ return Util.launcher(program, "\"$@\""); }
   private static Path iconFile(int size, String iconName){ return data("icons/hicolor/"+size+"x"+size+"/mimetypes").resolve(iconName+".png"); }
   private static String typesOf(FamilyId f){ return "application/x-"+f.name()+"."; }
@@ -479,8 +501,7 @@ NoDisplay=true
 Exec=%s %%f
 Terminal=false
 MimeType=%s
-%s%s
-""".formatted(f.name(), ("\""+launcher(f, program).toString().replaceAll("[\"`$\\\\]", "\\\\$0")+"\"").replace("%", "%%").replace("\\", "\\\\"), Util.join(mine.stream().map(i -> i.type()+";"), "", ""), programKey, Util.hex(program));
+""".formatted(f.name(), ("\""+new String(Util.bytes(launcher(f, program).orElse(program)), StandardCharsets.ISO_8859_1).replaceAll("[\"`$\\\\]", "\\\\$0")+"\"").replace("%", "%%").replace("\\", "\\\\"), Util.join(mine.stream().map(i -> i.type()+";"), "", ""));
   }
   private static List<Path> mimeDirs(){ return dataRoots().stream().map(d -> d.resolve("mime")).toList(); }
   private static List<Path> dataRoots(){ return Util.push(List.of(dataHome()), dataDirs()); }

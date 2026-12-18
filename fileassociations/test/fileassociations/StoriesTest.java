@@ -172,8 +172,8 @@ final class StoriesTest{
   private void unreadable(Objective o){
     if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+familyId.name()+"."+o.extension().name()+"\\shell\\open\\command", "", "not a program")); return; }
     var e= Rig.isMac() ? MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o.program());
-    var program= Rig.isMac() ? "program .*" : "X-FileAssociations-Program=.*";
-    Util.write(e, Util.of(() -> Files.readString(e)).replaceFirst(program, Rig.isMac() ? "program 41" : "X-FileAssociations-Program=41"));
+    var program= Rig.isMac() ? "program .*" : "Exec=.*";
+    Util.write(e, Util.of(() -> Files.readString(e)).replaceFirst(program, Rig.isMac() ? "program 41" : "Exec=41"));
   }
   @Test void storedDataOfTheFamilyIdThatCanNotBeReadLeavesWithTheReleaseOfItsExtension(){
     var o1= rig.objective(one, "editor", 1);
