@@ -72,7 +72,7 @@ final class StoriesTest{
   @Test void anAssociationWithNoProgramAtItsPathIsStored(){
     var o= new Objective(one, tmp.resolve("missing"), rig.picture(0x112233));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
   }
   @Test void aReservedExtensionIsReportedBeforeAnyQuestion(){
     var before= rig.snapshot();
@@ -106,7 +106,7 @@ final class StoriesTest{
       var o= rig.objective(one, "editor", 1);
       var other= rig.opener(two);
       rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
-      assertEquals(List.of(o), rig.stored(familyId));
+      assertEquals(Rig.kept(o), rig.stored(familyId));
       assertEquals(Optional.of(o.program()), rig.opener(one));
       assertEquals(other, rig.opener(two));
       return;
@@ -115,7 +115,7 @@ final class StoriesTest{
     rig.systemTypes.put(two.name(), new SystemType("com.example.both", Path.of("/Applications/Other.app")));
     rig.tags.put("com.example.both", List.of(one.name(), two.name()));
     var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
+    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());
     var o1= rig.objective(one, "editor", 1);
@@ -139,7 +139,7 @@ final class StoriesTest{
     if (Util.isWindows()){ fail("check on Windows: a program whose path holds %1, %L and %*; setExtensions, then a double click starts that program with the clicked file"); }
     var o= new Objective(one, rig.executable(rig.root.resolve("programs/a%1b%Lc%*d")), rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o.program()), "/tmp/a.fassocone")); }
   }
   @Test void aProgramAndAPictureWhosePathsAreNotUnicode(){
@@ -152,10 +152,10 @@ final class StoriesTest{
     var o= new Objective(one, program, picture);
     var o2= new Objective(two, o.program(), picture);
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
-    assertEquals(List.of(o, o2), rig.stored(familyId));
+    assertEquals(Rig.kept(o, o2), rig.stored(familyId));
     if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, program), "/tmp/a.fassocone")); }
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(List.of(o2), rig.stored(familyId));
+    assertEquals(Rig.kept(o2), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
@@ -183,7 +183,7 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     unreadable(o1);
-    assertEquals(List.of(o2), rig.stored(familyId));
+    assertEquals(Rig.kept(o2), rig.stored(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(expected, rig.snapshot());
   }
@@ -223,7 +223,7 @@ final class StoriesTest{
     var before= rig.snapshot();
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
     if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
@@ -306,7 +306,7 @@ final class StoriesTest{
     assertEquals(List.of(), rig.stored(familyId));
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1)), List.of());
     var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
     assertEquals(before, rig.snapshot());
   }
   @Test void onMacOsABundleWithADamagedProgramLineLosesOnlyTheReleasedExtension(){
@@ -329,7 +329,7 @@ final class StoriesTest{
     Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>"+"a".repeat(5000)+"</string><key>LSHandlerRoleAll</key><string>Other</string></dict>");
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoctest."));
     Rig.unpick("Other");
@@ -387,16 +387,16 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program()))+".app");
     var file= bundle.resolve("Contents/Resources/objectives.txt");
-    Util.write(file, Util.of(() -> Files.readString(file))+"tar.gz fassoctest.tar.gz 0123456789abcdef.icns 2f61\n");
+    Util.write(file, Util.of(() -> Files.readString(file))+"tar.gz fassoctest.tar.gz 0123456789abcdef.icns\n");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertTrue(MacAssociations.objectiveLines(bundle).contains("tar.gz fassoctest.tar.gz 0123456789abcdef.icns 2f61"));
+    assertTrue(MacAssociations.objectiveLines(bundle).contains("tar.gz fassoctest.tar.gz 0123456789abcdef.icns"));
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Files.exists(bundle));
   }
   @Test void onMacOsAListOfHandlersThatIsNoArrayIsAFileThatCanNotBeWritten(){
     if (!Rig.isMac()){ return; }
     Rig.defaults("write", Rig.domain(), "LSHandlers", "-string", "x");
-    try{ assertEquals("NotAble fassoctest [fassocone] ["+Rig.choicesFile()+"] []", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())); }
+    try{ assertEquals("NotAble fassoctest ["+Rig.choicesFile()+"] []", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())); }
     finally{ Rig.defaults("delete", Rig.domain(), "LSHandlers"); }
   }
   @Test void onMacOsAnElementThatIsNoDictionaryIsSkipped(){
@@ -418,7 +418,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
     var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o1.program()))+".app");
     assertTrue(MacAssociations.objectiveLines(bundle).stream().anyMatch(l -> l.startsWith("fassoctwo ")));
-    assertEquals(List.of(o1, o2), rig.stored(familyId));
+    assertEquals(Rig.kept(o1, o2), rig.stored(familyId));
   }
   @Test void anObjectiveSetAgainWithAReplacedPictureHoldsForTheFamilyIdWhoseIconTheScreenShows(){
     var o= rig.objective(one, "editor", 1);
@@ -452,7 +452,7 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
     var file= macBundle(o1).resolve("Contents/Resources/objectives.txt");
-    var line= ("a&\u00e9 fassoctest.a&\u00e9 0123456789abcdef.icns 2f61\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+    var line= ("a&\u00e9 fassoctest.a&\u00e9 0123456789abcdef.icns\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
     var text= Util.content(file);
     var edited= Arrays.copyOf(text, text.length + line.length);
     System.arraycopy(line, 0, edited, text.length, line.length);
@@ -493,8 +493,8 @@ final class StoriesTest{
     var refreshes= refreshes();
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
     assertEquals(refreshes, refreshes());
-    assertEquals("NotAble fassoctest [fassocone] [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
-    Err.strCmp("NotAble fassoctest [fassocthree] [] [fassocthree]", refused(rig.fa(true), List.of(rig.objective(three, "editor", 3)), List.of()));
+    assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    Err.strCmp("NotAble fassoctest [] [fassocthree]", refused(rig.fa(true), List.of(rig.objective(three, "editor", 3)), List.of()));
   }
   @Test void onWindowsTheToastOfALongerProgIdStaysWhenAShorterOneLeaves(){
     if (!Util.isWindows()){ return; }
@@ -517,7 +517,7 @@ final class StoriesTest{
     if (Util.isWindows()){
       var key= Rig.hkcu+"Classes\\fassocother.fassocone";
       var own= Rig.hkcu+"Classes\\fassoctest.fassocone";
-      rig.importReg(Rig.regKey(key, "FileAssociationsPicture", Util.hex(o.picture()))+Rig.regKey(key+"\\DefaultIcon", "", WindowsAssociations.value(own+"\\DefaultIcon", "").orElseThrow())+Rig.regKey(key+"\\shell\\open\\command", "", "\""+o.program()+"\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "fassocother.fassocone"));
+      rig.importReg(Rig.regKey(key+"\\DefaultIcon", "", WindowsAssociations.value(own+"\\DefaultIcon", "").orElseThrow())+Rig.regKey(key+"\\shell\\open\\command", "", "\""+o.program()+"\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "fassocother.fassocone"));
     }
     else{
       var copy= Rig.macOwn().resolve("fassocother_"+Util.hash(Util.bytes(o.program()))+".app");
@@ -552,9 +552,9 @@ final class StoriesTest{
     var before= rig.snapshot();
     rig.asked.clear();
     Rig.withReadOnly(place, () -> {
-      Err.strCmp("NotAble fassoctest [fassocone] [[###]"+place+"[###]] []", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 2))));
-      Err.strCmp("NotAble fassoctest [fassocone] [[###]"+place+"[###]] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
-      Err.strCmp("NotAble fassoctest [fassocone] [[###]"+place+"[###]] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
+      Err.strCmp("NotAble fassoctest [[###]"+place+"[###]] []", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 2))));
+      Err.strCmp("NotAble fassoctest [[###]"+place+"[###]] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+      Err.strCmp("NotAble fassoctest [[###]"+place+"[###]] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
     });
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());
@@ -577,7 +577,7 @@ final class StoriesTest{
       assertEquals(List.of(rig.iconAssociation(otherFamilyId, other)), rig.given(otherFamilyId));
       assertEquals(List.of(), rig.given(familyId));
     }
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(otherFamilyId);
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
@@ -611,7 +611,7 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    assertEquals(List.of(o1, o2), rig.stored(familyId));
+    assertEquals(Rig.kept(o1, o2), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
@@ -619,7 +619,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     Util.write(o.picture(), Rig.png(2, 64));
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     assertEquals(List.of(List.of(o), List.of(o)), rig.asked);
     assertTrue(Arrays.equals(Util.joined(FileAssociations.desk.madeIcon(rig.fa(true), o.picture()).orElseThrow()), FileAssociations.desk.icon(familyId, Kept.of(o))));
@@ -644,7 +644,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Util.write(o.picture(), Arrays.copyOf(Rig.png(1, 64), 60));
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     assertEquals("NoPicture fassoctest 1.png is a PNG file that can not be read", refused(rig.fa(true), List.of(o), List.of()));
   }
   @Test void associationsReadsNoPicture(){
@@ -702,19 +702,19 @@ final class StoriesTest{
     threads.forEach(Thread::start);
     for (var t : threads){ t.join(); }
     assertEquals(List.of(), errors);
-    assertEquals(List.of(one, two), rig.stored(familyId).stream().map(Objective::extension).toList());
+    assertEquals(List.of(one.name(), two.name()), rig.stored(familyId).stream().map(Kept::extension).toList());
   }
   @Test void anSvgPictureIsMadeThroughTheLambdasOfTheCaller(){
     var o= new Objective(one, rig.program("editor"), rig.svg(0x123456));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
   }
   @Test void aMovedExtensionLeavesTheEntryOfItsFormerProgram(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(one, "viewer", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of());
     rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
-    assertEquals(List.of(o2, rig.objective(two, "editor", 2)), rig.stored(familyId));
+    assertEquals(Rig.kept(o2, rig.objective(two, "editor", 2)), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.stored(familyId));
   }
@@ -741,11 +741,11 @@ final class StoriesTest{
     try{
       assertFalse(Files.isWritable(locked), "This test needs a user that the permission denies: run the tests as a normal user, not as root.");
       var e= assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one)));
-      Err.strCmp("NotAble fassoctest [fassocone] [[###]"+locked+"[###]] []", e.getMessage());
+      Err.strCmp("NotAble fassoctest [[###]"+locked+"[###]] []", e.getMessage());
     }
     finally{ locked.toFile().setWritable(true); }
     assertEquals(before, rig.snapshot());
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
   }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
@@ -815,7 +815,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
     Util.write(o.picture(), Rig.png(3, 64));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(List.of(o2), rig.stored(familyId));
+    assertEquals(Rig.kept(o2), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void dataOfTheFamilyIdInAPlaceThatOnlyAnAdministratorCanChangeIsNotAble(){
@@ -828,11 +828,11 @@ final class StoriesTest{
     var system= rig.root.resolve("sys/mime/packages/fassoctest.xml");
     Util.write(system, Util.of(() -> Files.readString(rig.root.resolve("home/mime/packages/fassoctest.xml"))).replaceAll("  <mime-type type=\"application/x-fassoctest.fassoctwo\".*\n", ""));
     var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [fassocone,fassoctwo] ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
-    assertEquals("NotAble fassoctest [fassocone] ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    assertEquals("NotAble fassoctest ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
+    assertEquals("NotAble fassoctest ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
     assertEquals(before, rig.snapshot());
     rig.fa(true).releaseExtensions(familyId, List.of(two));
-    assertEquals(List.of(o1), rig.stored(familyId));
+    assertEquals(Rig.kept(o1), rig.stored(familyId));
     Util.ofV(() -> Files.delete(system));
   }
   @Test void aDeskThatChangesWhileThePersonIsAskedEndsWithNotAbleAndChangesNothing(){
@@ -842,7 +842,7 @@ final class StoriesTest{
     var before= rig.snapshot();
     try{
       var e= assertThrows(IllegalStateException.class, () -> rig.fa(_ -> place.toFile().setWritable(false)).setExtensions(familyId, List.of(), List.of(o)));
-      Err.strCmp("NotAble fassoctest [fassocone] [[###]"+place+"[###]] []", e.getMessage());
+      Err.strCmp("NotAble fassoctest [[###]"+place+"[###]] []", e.getMessage());
     }
     finally{ place.toFile().setWritable(true); }
     assertEquals(before, rig.snapshot());
@@ -852,7 +852,7 @@ final class StoriesTest{
     var other= new Thread(() -> rig.fa(true).eradicateAll(otherFamilyId));
     rig.fa(_ -> waiting(other)).setExtensions(familyId, List.of(), List.of(o));
     other.join();
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
   }
   private static boolean waiting(Thread t){
     t.start();
@@ -874,7 +874,7 @@ final class StoriesTest{
     if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fassoctest_"+Util.hash(Util.bytes(o.program()))+".app/Contents/Info.plist"), "foreign"); }
     if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
@@ -892,11 +892,11 @@ final class StoriesTest{
   @Test void aPictureOrAProgramThatChangesWhileThePersonIsAskedIsNotCheckedAgain(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(_ -> deleted(o.picture())).setExtensions(familyId, List.of(), List.of(o));
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     var o2= rig.objective(one, "editor", 2);
     rig.fa(_ -> deleted(o2.program())).setExtensions(familyId, List.of(), List.of(o2));
-    assertEquals(List.of(o2), rig.stored(familyId));
+    assertEquals(Rig.kept(o2), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
   }
   private static boolean deleted(Path file){
@@ -907,7 +907,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(_ -> set(o)).setExtensions(familyId, List.of(), List.of(o));
     assertEquals(2, refreshes());
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
   }
   private boolean set(Objective o){
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -917,8 +917,8 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(otherFamilyId, List.of(o), List.of());
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(o), rig.stored(otherFamilyId));
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(otherFamilyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
     assertEquals(List.of(rig.iconAssociation(otherFamilyId, o)), rig.given(otherFamilyId));
     assertEquals(List.of(rig.iconAssociation(familyId, o)), rig.given(familyId));
     var before= rig.snapshot();
@@ -953,7 +953,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
     Util.ofV(() -> Files.delete(o.picture()));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(List.of(o2), rig.stored(familyId));
+    assertEquals(Rig.kept(o2), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program()), rig.opener(one));
   }
   @Test void aRefusedQuestionAfterThePictureWasReplacedChangesNothing(){
@@ -963,7 +963,7 @@ final class StoriesTest{
     var before= rig.snapshot();
     assertEquals("Refused fassoctest [fassocone]", refused(rig.fa(false), List.of(), List.of(o)));
     assertEquals(before, rig.snapshot());
-    assertEquals(List.of(o), rig.stored(familyId));
+    assertEquals(Rig.kept(o), rig.stored(familyId));
   }
   @Test void aDeletedProgramThenEradicateAllRemovesTheAssociation(){
     var before= rig.snapshot();
@@ -1063,7 +1063,7 @@ final class StoriesTest{
     }
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
-    assertEquals(List.of(b), rig.stored(familyId));
+    assertEquals(Rig.kept(b), rig.stored(familyId));
     assertEquals(expected, rig.snapshot(), "the snapshot holds the names and contents of the files and the keys; the folder times, the time of the hicolor folder and the lock file are not in it");
   }
 }

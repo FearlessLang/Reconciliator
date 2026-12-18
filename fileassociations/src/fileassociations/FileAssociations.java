@@ -22,7 +22,7 @@ public record FileAssociations(
     BiFunction<Path,Integer,Optional<byte[]>> svgToPng,
     Predicate<List<Objective>> ask){
   public interface Refused{ RuntimeException of(FamilyId familyId, List<Objective> asked); }
-  public interface NotAble{ RuntimeException of(FamilyId familyId, List<Objective> objectives, List<Path> notWritable, List<String> blocked); }
+  public interface NotAble{ RuntimeException of(FamilyId familyId, List<Path> notWritable, List<String> blocked); }
   public interface ReservedExtension{ RuntimeException of(FamilyId familyId, Objective objective); }
   public interface NoPicture{ RuntimeException of(FamilyId familyId, Objective objective, String wrong); }
   public interface NoScreen{ RuntimeException of(); }
@@ -39,12 +39,12 @@ public record FileAssociations(
     distinct(all.stream().map(Objective::extension).toList());
     locked(() -> set(familyId, all, asked));
   }
-  private List<Objective> set(FamilyId familyId, List<Objective> all, List<Objective> asked){
+  private Desk.Obstacles set(FamilyId familyId, List<Objective> all, List<Objective> asked){
     var icons= todo(familyId, made(familyId, all));
-    if (icons.isEmpty()){ return List.of(); }
+    if (icons.isEmpty()){ return null; }
     var question= asked.stream().filter(icons::containsKey).toList();
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
-    return able(familyId, List.copyOf(icons.keySet()), desk.commit(familyId, icons));
+    return able(familyId, desk.commit(familyId, icons));
   }
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
@@ -60,22 +60,19 @@ public record FileAssociations(
     var inEffect= desk.inEffect(familyId);
     var icons= new LinkedHashMap<>(made);
     icons.keySet().removeIf(o -> inEffect.contains(Kept.of(o)) && Arrays.equals(Util.joined(made.get(o)), desk.icon(familyId, Kept.of(o))));
-    if (!icons.isEmpty()){ able(familyId, List.copyOf(icons.keySet()), desk.obstacles(familyId, icons)); }
+    if (!icons.isEmpty()){ able(familyId, desk.obstacles(familyId, icons)); }
     return icons;
   }
-  private List<Objective> able(FamilyId familyId, List<Objective> objectives, Desk.Obstacles obstacles){
-    if (!obstacles.none()){ throw notAble.of(familyId, objectives, obstacles.notWritable(), obstacles.blocked()); }
-    return objectives;
+  private Desk.Obstacles able(FamilyId familyId, Desk.Obstacles obstacles){
+    if (!obstacles.none()){ throw notAble.of(familyId, obstacles.notWritable(), obstacles.blocked()); }
+    return obstacles;
   }
   public void releaseExtensions(FamilyId familyId, List<Extension> extensions){
     distinct(extensions);
     var names= extensions.stream().map(Extension::name).toList();
-    locked(() -> able(familyId, under(familyId, names::contains), desk.release(familyId, names::contains)));
+    locked(() -> able(familyId, desk.release(familyId, names::contains)));
   }
-  public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, under(familyId, _ -> true), desk.eradicate(familyId))); }
-  private static List<Objective> under(FamilyId familyId, Predicate<String> gone){
-    return desk.stored(familyId).stream().filter(k -> gone.test(k.extension())).flatMap(k -> Extension.read(k.extension()).map(e -> new Objective(e, k.program(), k.picture())).stream()).sorted(Comparator.comparing(o -> o.extension().name())).toList();
-  }
+  public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.eradicate(familyId))); }
   public List<IconAssociation> associations(){ return locked(() -> desk.families().stream().sorted(Comparator.comparing(FamilyId::name)).flatMap(FileAssociations::iconAssociations).toList()); }
   private static Stream<IconAssociation> iconAssociations(FamilyId f){
     return desk.inEffect(f).stream().sorted(Comparator.comparing(Kept::extension)).map(k -> new IconAssociation(f, k.extension(), k.program(), new AbstractIcon(desk.icon(f, k))));

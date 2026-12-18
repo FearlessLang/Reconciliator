@@ -181,7 +181,6 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
 """;
   static final List<Integer> sizes= List.of(16, 22, 24, 32, 48, 64, 128, 256);
   private static final String programKey= "X-FileAssociations-Program=";
-  private static final String pictureKey= "X-FileAssociations-Picture-";
   private static final Pattern packaged= Pattern.compile("[ \\t]*(<mime-type\\b[^>]*/>|<mime-type\\b.*?</mime-type>)[ \\t]*\\n?", Pattern.DOTALL);
   record Glob(int weight, String type, String pattern, boolean suffix){
     static Glob of(int weight, String type, String desk){
@@ -404,13 +403,10 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
     var types= declaredTypes(f);
     var res= new LinkedHashMap<String,Item>();
     for (var file : entryFiles(f)){
-      var text= Util.lines(file);
-      var program= programOf(text);
-      for (var m : program.isEmpty() ? List.<Matcher>of() : text.stream().map(Pattern.compile(pictureKey+"([^=]+)=((?:[0-9a-f]{2})+)")::matcher).filter(Matcher::matches).toList()){
-        var e= Util.lower(m.group(1));
-        var picture= Util.unhex(m.group(2));
+      var program= programOf(Util.lines(file));
+      for (var e : program.isEmpty() ? List.<String>of() : types(file).flatMap(t -> named(f, t)).toList()){
         var d= types.get(e);
-        if (d != null && picture.isPresent()){ res.put(e, new Item(new Kept(e, program.get(), picture.get()), d.getKey(), Pattern.compile("<icon name=\"([^\"]*)\"").matcher(d.getValue()).results().map(r -> r.group(1)).findFirst().orElse(""), d.getValue())); }
+        if (d != null){ res.put(e, new Item(new Kept(e, program.get()), d.getKey(), Pattern.compile("<icon name=\"([^\"]*)\"").matcher(d.getValue()).results().map(r -> r.group(1)).findFirst().orElse(""), d.getValue())); }
       }
     }
     return List.copyOf(res.values());
@@ -424,8 +420,7 @@ if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
   }
   private static Stream<String> named(FamilyId f, String line){
     var types= Pattern.compile("(?i)"+Pattern.quote(typesOf(f))+"([^;\"'\\s=]+)").matcher(line).results().map(r -> r.group(1));
-    var pictures= Pattern.compile(pictureKey+"([^=]+)=").matcher(line).results().map(r -> r.group(1));
-    return Stream.concat(types, pictures).map(Util::lower);
+    return types.map(Util::lower);
   }
   private static byte[] latin(String text){ return text.getBytes(StandardCharsets.ISO_8859_1); }
   private static List<Path> entryFiles(FamilyId f){
@@ -485,8 +480,7 @@ Exec=%s %%f
 Terminal=false
 MimeType=%s
 %s%s
-%s""".formatted(f.name(), ("\""+launcher(f, program).toString().replaceAll("[\"`$\\\\]", "\\\\$0")+"\"").replace("%", "%%").replace("\\", "\\\\"), Util.join(mine.stream().map(i -> i.type()+";"), "", ""), programKey, Util.hex(program),
-      Util.join(mine.stream().map(i -> pictureKey+i.kept().extension()+"="+Util.hex(i.kept().picture())+"\n"), "", ""));
+""".formatted(f.name(), ("\""+launcher(f, program).toString().replaceAll("[\"`$\\\\]", "\\\\$0")+"\"").replace("%", "%%").replace("\\", "\\\\"), Util.join(mine.stream().map(i -> i.type()+";"), "", ""), programKey, Util.hex(program));
   }
   private static List<Path> mimeDirs(){ return dataRoots().stream().map(d -> d.resolve("mime")).toList(); }
   private static List<Path> dataRoots(){ return Util.push(List.of(dataHome()), dataDirs()); }

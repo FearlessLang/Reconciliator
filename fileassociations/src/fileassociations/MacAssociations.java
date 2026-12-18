@@ -34,7 +34,7 @@ final class MacAssociations implements Desk{
   static List<String> reload= List.of("killall", "lsd");
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
-  private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns) ((?:[0-9a-f]{2})+)");
+  private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
   public List<Kept> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> e.getValue().kept()).toList(); }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
@@ -42,7 +42,7 @@ final class MacAssociations implements Desk{
     return icon.length > 0 && holder.apply(i.kept().extension()).filter(h -> familyIn(h).isPresent()).stream().anyMatch(h -> items(h).stream().anyMatch(x -> serves(h, x, i, icon)));
   }
   private static boolean serves(Path bundle, Item x, Item i, byte[] icon){
-    var same= x.kept().program().equals(i.kept().program()) && x.kept().picture().equals(i.kept().picture()) && (x.kept().extension().equals(i.kept().extension()) || x.type().equalsIgnoreCase(i.type()));
+    var same= x.kept().program().equals(i.kept().program()) && (x.kept().extension().equals(i.kept().extension()) || x.type().equalsIgnoreCase(i.type()));
     return same && Arrays.equals(iconOf(bundle, x), icon) && starts(bundle, x);
   }
   private static boolean starts(Path bundle, Item i){
@@ -78,7 +78,7 @@ final class MacAssociations implements Desk{
     var lines= objectiveLines(bundle);
     var program= programIn(lines);
     if (program.isEmpty()){ return List.of(); }
-    return lines.stream().map(itemLine::matcher).filter(Matcher::matches).flatMap(m -> Util.unhex(m.group(4)).map(p -> new Item(new Kept(low(m), program.get(), p), m.group(2), m.group(3))).stream()).toList();
+    return lines.stream().map(itemLine::matcher).filter(Matcher::matches).map(m -> new Item(new Kept(low(m), program.get()), m.group(2), m.group(3))).toList();
   }
   private static String low(Matcher m){ return Util.lower(m.group(1)); }
   private static Map<String,Map.Entry<Path,Item>> held(FamilyId f){
@@ -88,17 +88,18 @@ final class MacAssociations implements Desk{
   }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
-    var inEffect= Stream.concat(objectives.stream().map(Kept::of), families().stream().flatMap(g -> inEffect(g).stream())).toList();
+    var fresh= objectives.stream().map(o -> fresh(f, o, icons.get(o).getFirst())).toList();
+    var inEffect= Stream.concat(fresh.stream(), families().stream().flatMap(g -> held(g).values().stream().filter(MacAssociations::holds).map(Map.Entry::getValue))).toList();
     var damaged= handlersShaped(storedHandlers()) ? Stream.<Path>empty() : Stream.of(preferences());
     var exts= objectives.stream().map(o -> o.extension().name()).toList();
-    Predicate<Objective> rewrites= o -> Stream.concat(Stream.of(bundle(f, o.program())), touched(f, o.extension().name()::equals, false).stream()).anyMatch(b -> unlisted(b, exts::contains));
-    var blocked= objectives.stream().filter(o -> covered(o, inEffect) || rewrites.test(o)).map(o -> o.extension().name()).toList();
+    Predicate<Kept> rewrites= k -> Stream.concat(Stream.of(bundle(f, k.program())), touched(f, k.extension()::equals, false).stream()).anyMatch(b -> unlisted(b, exts::contains));
+    var blocked= fresh.stream().filter(i -> covered(i, inEffect) || rewrites.test(i.kept())).map(i -> i.kept().extension()).toList();
     return new Obstacles(Stream.concat(notWritable(f).stream(), damaged).toList(), blocked);
   }
-  private static boolean covered(Objective o, List<Kept> held){
-    var type= systemType(o.extension().name()).map(SystemType::type);
-    var set= held.stream().filter(x -> x.program().equals(o.program()) && x.picture().equals(o.picture())).map(Kept::extension).toList();
-    return type.map(t -> tags.apply(t)).orElse(List.of()).stream().map(Util::lower).filter(t -> !t.equals(o.extension().name())).anyMatch(t -> !set.contains(t));
+  private static boolean covered(Item i, List<Item> held){
+    var type= systemType(i.kept().extension()).map(SystemType::type);
+    var set= held.stream().filter(x -> x.kept().program().equals(i.kept().program()) && x.iconName().equals(i.iconName())).map(x -> x.kept().extension()).toList();
+    return type.map(t -> tags.apply(t)).orElse(List.of()).stream().map(Util::lower).filter(t -> !t.equals(i.kept().extension())).anyMatch(t -> !set.contains(t));
   }
   private static List<Matcher> lines(List<Path> bundles){ return bundles.stream().flatMap(b -> objectiveLines(b).stream()).map(itemLine::matcher).filter(Matcher::matches).toList(); }
   private static List<String> blocked(FamilyId f, Predicate<String> gone){
@@ -180,7 +181,7 @@ final class MacAssociations implements Desk{
     var old= objectiveLines(bundle).stream().filter(l -> !itemLine.matcher(l).matches() || !dropped.test(Util.lower(l.substring(0, l.indexOf(' '))))).toList();
     var program= added.stream().map(i -> i.kept().program()).findFirst();
     var head= program.map(p -> Stream.concat(Stream.of("program "+Util.hex(p)), old.stream().filter(l -> !programLine.matcher(l).matches()))).orElseGet(old::stream);
-    var lines= Stream.concat(head, added.stream().map(i -> i.kept().extension()+" "+i.type()+" "+i.iconName()+" "+Util.hex(i.kept().picture()))).toList();
+    var lines= Stream.concat(head, added.stream().map(i -> i.kept().extension()+" "+i.type()+" "+i.iconName())).toList();
     if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ removed(f, bundle); return; }
     declared(f, bundle, lines);
     program.ifPresent(p -> launched(f, bundle, p));

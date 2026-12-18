@@ -23,7 +23,6 @@ final class WindowsAssociations implements Desk{
   private static final String machineClasses= "HKEY_LOCAL_MACHINE\\Software\\Classes\\";
   private static final String fileExts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\";
   private static final String toasts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ApplicationAssociationToasts";
-  private static final String pictureValue= "FileAssociationsPicture";
   private static final int regSz= 1;
   private static final int text= 0x10000006;
   private static final int keyRead= 0x20019;
@@ -43,10 +42,9 @@ final class WindowsAssociations implements Desk{
   private static List<Item> declared(FamilyId f){ return progIds(f).stream().map(WindowsAssociations::item).flatMap(Optional::stream).toList(); }
   private static Optional<Item> item(String progId){
     var program= runs(classes+progId);
-    var picture= value(classes+progId, pictureValue).filter(v -> v.matches("(?:[0-9a-f]{2})+")).flatMap(Util::unhex);
     var icon= value(classes+progId+"\\DefaultIcon", "").filter(v -> v.endsWith(",0")).flatMap(v -> Util.path(v.substring(0, v.length() - 2)));
-    if (program.isEmpty() || picture.isEmpty() || icon.isEmpty()){ return Optional.empty(); }
-    return Optional.of(new Item(new Kept(extensionOf(progId), program.get(), picture.get()), progId, icon.get()));
+    if (program.isEmpty() || icon.isEmpty()){ return Optional.empty(); }
+    return Optional.of(new Item(new Kept(extensionOf(progId), program.get()), progId, icon.get()));
   }
   private static List<String> libraryProgIds(){ return subkeys(classes.substring(0, classes.length() - 1)).stream().map(Util::lower).filter(k -> k.matches("[a-z]+[.].+")).toList(); }
   private static List<String> progIds(FamilyId f){
@@ -111,7 +109,6 @@ final class WindowsAssociations implements Desk{
       var file= own().resolve(f.name()+"_"+Util.hash(ico)+".ico");
       Util.write(file, ico);
       deleteKey(classes+progId);
-      set(classes+progId, pictureValue, Util.hex(o.picture()));
       set(classes+progId+"\\DefaultIcon", "", file+",0");
       set(classes+progId+"\\shell\\open\\command", "", openCommand(o.program()));
       set(classes+e, "", progId);

@@ -28,7 +28,7 @@ public final class Main{
   static final FamilyId familyId= FileAssociations.familyId("csvexample");
   @SuppressWarnings("serial") static final class CanNotOpen extends RuntimeException{ CanNotOpen(Record error){ super(error.toString()); } }
   record Refused(String familyId, List<Objective> objectives){}
-  record NotAble(String familyId, List<Objective> objectives, List<Path> notWritable, List<String> blocked){}
+  record NotAble(String familyId, List<Path> notWritable, List<String> blocked){}
   record ReservedExtension(String familyId, Objective objective){}
   record NoPicture(String familyId, Objective objective, String wrong){}
   record NoScreen(){}
@@ -69,7 +69,7 @@ public final class Main{
   static FileAssociations fileAssociations(){
     return new FileAssociations(
       (f, objectives) -> new CanNotOpen(new Refused(f.name(), objectives)),
-      (f, objectives, notWritable, blocked) -> new CanNotOpen(new NotAble(f.name(), objectives, notWritable, blocked)),
+      (f, notWritable, blocked) -> new CanNotOpen(new NotAble(f.name(), notWritable, blocked)),
       (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
       (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
       () -> new CanNotOpen(new NoScreen()),
