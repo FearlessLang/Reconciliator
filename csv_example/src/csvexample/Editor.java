@@ -1,13 +1,15 @@
-package csvExample;
+package csvexample;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -29,20 +31,20 @@ final class Editor{
   Editor(Optional<Path> file){
     this.file = file;
     var buttons= new JPanel(new FlowLayout(FlowLayout.LEFT));
-    buttons.add(button("Open", this::open));
-    buttons.add(button("Save", this::save));
-    buttons.add(button("Add row", () -> cells.addRow(new Object[cells.getColumnCount()])));
-    buttons.add(button("Add column", () -> cells.addColumn(name(cells.getColumnCount()))));
-    var unregister= button("Unregister", this::unregister);
+    buttons.add(button("open", this::open));
+    buttons.add(button("save", this::save));
+    buttons.add(button("addRow", () -> cells.addRow(new Object[cells.getColumnCount()])));
+    buttons.add(button("addColumn", () -> cells.addColumn(name(cells.getColumnCount()))));
+    var unregister= button("eradicateAll", this::unregister);
     unregister.setMnemonic('U');
     buttons.add(unregister);
     frame.add(buttons, BorderLayout.NORTH);
     frame.add(new JScrollPane(table), BorderLayout.CENTER);
-    frame.setIconImage(Main.rendered(Main.class.getResource("spreadsheet.svg"), 64));
+    frame.setIconImage(Icons.drawn(Icons.loaded(Main.class.getResource("spreadsheet.svg")).orElseThrow(), 64));
     frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
     frame.setSize(720, 480);
     frame.setLocationByPlatform(true);
-    shown(file.map(Editor::read).orElse(List.of(List.of("", "", ""))));
+    displayed(file.map(Editor::read).orElse(List.of(List.of("", "", ""))));
     frame.setVisible(true);
   }
   private static JButton button(String text, Runnable action){
@@ -51,7 +53,7 @@ final class Editor{
     return res;
   }
   private static String name(int column){ return String.valueOf((char)('A' + column % 26)); }
-  private void shown(List<List<String>> rows){
+  private void displayed(List<List<String>> rows){
     var width= rows.stream().mapToInt(List::size).max().orElse(1);
     cells.setDataVector(new Object[0][0], IntStream.range(0, width).mapToObj(Editor::name).toArray());
     rows.forEach(r -> cells.addRow(r.toArray()));
@@ -61,7 +63,7 @@ final class Editor{
     var chooser= new JFileChooser();
     if (chooser.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION){ return; }
     file = Optional.of(chooser.getSelectedFile().toPath());
-    shown(read(file.get()));
+    displayed(read(file.get()));
   }
   private void save(){
     if (table.isEditing()){ table.getCellEditor().stopCellEditing(); }
@@ -70,27 +72,27 @@ final class Editor{
       if (chooser.showSaveDialog(frame) != JFileChooser.APPROVE_OPTION){ return; }
       file = Optional.of(chooser.getSelectedFile().toPath());
     }
-    var rows= IntStream.range(0, cells.getRowCount()).mapToObj(r -> IntStream.range(0, cells.getColumnCount())
-      .mapToObj(c -> quoted(String.valueOf(cells.getValueAt(r, c) == null ? "" : cells.getValueAt(r, c)))).collect(Collectors.joining(","))).toList();
+    var rows= IntStream.range(0, cells.getRowCount()).mapToObj(this::row).toList();
     try{ Files.writeString(file.get(), String.join("\n", rows)+"\n"); }
     catch (IOException e){ throw new UncheckedIOException(e); }
     frame.setTitle(file.get().getFileName()+" - CSV Example");
   }
   private void unregister(){
     try{ Main.unregister(); }
-    catch (Main.Refused e){ JOptionPane.showMessageDialog(frame, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
+    catch (Main.CanNotOpen e){ JOptionPane.showMessageDialog(frame, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
     Main.withoutFonts();
-    var self= ProcessHandle.current();
-    ProcessHandle.allProcesses().filter(p -> !p.equals(self) && p.info().command().equals(self.info().command())).forEach(ProcessHandle::destroy);
+    var launcher= Optional.of(System.getProperty("jpackage.app-path"));
+    ProcessHandle.allProcesses().filter(p -> !p.equals(ProcessHandle.current()) && p.info().command().equals(launcher)).forEach(ProcessHandle::destroy);
     System.exit(0);
   }
+  private String row(int r){ return IntStream.range(0, cells.getColumnCount()).mapToObj(c -> quoted(Objects.requireNonNullElse(cells.getValueAt(r, c), "").toString())).collect(Collectors.joining(",")); }
   private static String quoted(String cell){
     if (cell.chars().noneMatch(c -> c == ',' || c == '"' || c == '\n')){ return cell; }
     return "\""+cell.replace("\"", "\"\"")+"\"";
   }
   static List<List<String>> read(Path file){
     String text;
-    try{ text = Files.readString(file); }
+    try{ text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8); }
     catch (IOException e){ throw new UncheckedIOException(e); }
     var rows= new ArrayList<List<String>>();
     var row= new ArrayList<String>();
@@ -107,6 +109,6 @@ final class Editor{
       if (c == '\n'){ rows.add(List.copyOf(row)); row.clear(); }
     }
     if (cell.length() > 0 || !row.isEmpty()){ row.add(cell.toString()); rows.add(List.copyOf(row)); }
-    return rows;
+    return List.copyOf(rows);
   }
 }
