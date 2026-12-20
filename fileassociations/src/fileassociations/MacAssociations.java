@@ -210,7 +210,7 @@ final class MacAssociations implements Desk{
     var program= added.stream().map(i -> i.kept().program()).findFirst();
     var head= program.map(p -> Stream.concat(Stream.of("program "+HexFormat.of().formatHex(p.bytes())), old.stream().filter(l -> !programLine.matcher(l).matches()))).orElseGet(old::stream);
     var lines= Stream.concat(head, added.stream().map(i -> i.kept().extension()+" "+i.type()+" "+i.iconName())).toList();
-    if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ removed(f, bundle); return; }
+    if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ Util.rmTree(bundle); return; }
     declared(f, bundle, lines);
     programIn(lines).ifPresent(p -> launched(bundle, p));
   }
@@ -237,15 +237,10 @@ final class MacAssociations implements Desk{
     Util.write(bundle.resolve("Contents/Info.plist"), plist(f, identifier(bundle), documents, exported));
   }
   private static boolean exports(FamilyId f, String type, String extension){ return type.equalsIgnoreCase(f.name()+"."+extension); }
-  private static void removed(FamilyId f, Path bundle){
-    Util.rmTree(bundle);
-    Util.write(bundle.resolve("Contents/Info.plist"), plist(f, identifier(bundle), "", ""));
-  }
   private static void settled(Path bundle){
-    registered(bundle);
-    if (!Files.exists(bundle.resolve("Contents/Resources/objectives.txt"))){ Util.rmTree(bundle); }
+    if (!Files.exists(bundle.resolve("Contents/Resources/objectives.txt"))){ Util.rmTree(bundle); return; }
+    if (register.applyAsInt(bundle) != 0){ throw new Error("Broken Environment"); }
   }
-  private static void registered(Path bundle){ if (register.applyAsInt(bundle) != 0){ throw new Error("Broken Environment"); } }
   private static Path preferences(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
   private static boolean handlersShaped(MemorySegment all){ return all.equals(MemorySegment.NULL) || typed(all, "CFArrayGetTypeID"); }
   private static boolean typed(MemorySegment cf, String typeId){ return (long)call("CFGetTypeID", ValueLayout.JAVA_LONG, cf) == (long)call(typeId, ValueLayout.JAVA_LONG); }
@@ -398,9 +393,10 @@ final class MacAssociations implements Desk{
     if (!url.equals(MemorySegment.NULL)){ return Optional.of(new SystemType(name, path(url))); }
     return Optional.of(new SystemType(name, Path.of("/"))).filter(_ -> !name.startsWith("dyn."));
   }
-  private static int registerNatively(Path bundle){
+  private static int registerNatively(Path bundle){ return call("LSRegisterURL", ValueLayout.JAVA_INT, url(bundle), true); }
+  private static MemorySegment url(Path bundle){
     var bytes= Util.bytes(bundle);
-    return call("LSRegisterURL", ValueLayout.JAVA_INT, ptr("CFURLCreateFromFileSystemRepresentation", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length, true), true);
+    return ptr("CFURLCreateFromFileSystemRepresentation", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length, true);
   }
   private static List<String> tagsNatively(String type){
     return elements(ptr("UTTypeCopyAllTagsWithClass", cfString(type), cfString("public.filename-extension"))).map(MacAssociations::text).toList();
