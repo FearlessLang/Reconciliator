@@ -47,7 +47,7 @@ final class Rig implements AutoCloseable{
   final Path root;
   final List<List<Objective>> asked= new ArrayList<>();
   final List<List<String>> started= new ArrayList<>();
-  final List<String> shellNotified= new ArrayList<>();
+  final List<String> refreshed= new ArrayList<>();
   final List<Path> registered= new ArrayList<>();
   final Map<String,SystemType> systemTypes= new HashMap<>();
   final Map<String,List<String>> tags= new HashMap<>();
@@ -66,10 +66,11 @@ final class Rig implements AutoCloseable{
   private final ToIntFunction<Path> macRegister= MacAssociations.register;
   private final Function<String,Optional<Path>> macHolder= MacAssociations.holder;
   private final List<String> reload= MacAssociations.reload;
+  private final Runnable macRefresh= MacAssociations.refresh;
   private final String launchServices= MacAssociations.launchServices;
   Rig(Path root){
     this.root = Util.of(root::toRealPath);
-    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = () -> shellNotified.add("SHChangeNotify"); WindowsAssociations.machineClasses = machine; return; }
+    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = () -> refreshed.add("SHChangeNotify"); WindowsAssociations.machineClasses = machine; return; }
     if (Rig.isMac()){
       System.setProperty("user.home", path("home"));
       Util.ofV(() -> Files.createDirectories(root.resolve("home/Library/Application Support")));
@@ -79,6 +80,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.register = b -> { registered.add(b); return 0; };
       MacAssociations.holder = this::holder;
       MacAssociations.reload = List.of("true");
+      MacAssociations.refresh = () -> refreshed.add("Finder");
       MacAssociations.launchServices = choicesFile().toString().replaceFirst("[.]plist$", "");
       return;
     }
@@ -108,6 +110,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.register = macRegister;
       MacAssociations.holder = macHolder;
       MacAssociations.reload = reload;
+      MacAssociations.refresh = macRefresh;
       MacAssociations.launchServices = launchServices;
       return;
     }
