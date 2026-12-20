@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -271,7 +272,6 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
   }
   @Test void aReleaseOfTheSecondFamilyIdForTheSameExtensionGivesTheExtensionBackToTheFirst(){
-    if (Util.isWindows()){ fail(); }
     if (Rig.isMac()){ fail(); }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -282,10 +282,10 @@ final class StoriesTest{
     assertEquals(Optional.of(other.program().javaPath()), rig.opener(one));
     rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
     assertEquals(List.of(Kept.of(o)), rig.given(familyId));
+    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
   }
   @Test void aReleaseGivesBackTheAssociationThatAnotherNameKeepsForTheSameProgram(){
-    if (Util.isWindows()){ fail(); }
     if (Rig.isMac()){ fail(); }
     var kept= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(otherFamilyId, List.of(kept), List.of());
@@ -295,6 +295,7 @@ final class StoriesTest{
     assertEquals(List.of(Kept.of(o)), rig.given(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(Kept.of(kept)), rig.given(otherFamilyId));
+    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(before, rig.snapshot());
   }
   @Test void settingAgainWhileAnotherFamilyIdHoldsTheExtensionKeepsTheEarlierSetting(){
@@ -774,7 +775,7 @@ final class StoriesTest{
     assertEquals(1, started.size());
     assertEquals(List.of(), Rig.openWith(start));
   }
-  @Test void onWindowsTheFirstOpeningAfterAnotherFamilyIdSetTheExtensionAsksThePerson() throws Exception{
+  @Test void theFirstOpeningAfterAnotherFamilyIdSetTheExtensionOnWindowsAsksNothing() throws Exception{
     if (!Util.isWindows()){ return; }
     var program= rig.root.resolve("programs/opener.exe");
     Util.write(program, Util.content(Path.of(System.getenv("SystemRoot"), "System32", "cmd.exe")));
@@ -784,10 +785,30 @@ final class StoriesTest{
     Util.write(file, "x");
     var start= java.time.Instant.now();
     java.awt.Desktop.getDesktop().open(file.toFile());
-    Thread.sleep(3000);
-    var asked= Rig.openWith(start);
-    asked.forEach(ProcessHandle::destroyForcibly);
-    assertEquals(1, asked.size());
+    var started= Rig.started(program);
+    started.forEach(ProcessHandle::destroyForcibly);
+    assertEquals(1, started.size());
+    assertEquals(List.of(), Rig.openWith(start));
+  }
+  @Test void anotherProgIdThatTheMachineListsForTheExtensionOnWindowsIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    rig.importReg(Rig.regKey(Rig.machine+"fassocother.fassocone\\shell\\open\\command", "", "x")+Rig.regKey(Rig.machine+".fassocone\\OpenWithProgids", "fassocother.fassocone", ""));
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of()));
+    assertEquals(before, rig.snapshot());
+    Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
+  }
+  @Test void onWindowsTheFamilyIdOfAProgIdIsTheTextBeforeItsFirstDot(){
+    if (!Util.isWindows()){ return; }
+    var command= "\""+rig.program("editor")+"\" \"%1\"";
+    var mine= List.of("fassoctest", "FassocTest.Document.12", "FASSOCTEST.x.y");
+    rig.importReg(Util.join(Stream.concat(mine.stream(), Stream.of("fassoctestx.y")).map(k -> Rig.regKey(Rig.hkcu+"Classes\\"+k+"\\shell\\open\\command", "", command)), "", "")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "FassocTest.Document.12"));
+    assertEquals(List.of("fassoctest fassocone fassoctest"), owners());
+    rig.fa(true).eradicateAll(familyId);
+    mine.forEach(k -> assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\"+k)));
+    assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\.fassocone"));
+    Err.strCmp("[###]fassoctestx.y[###]", Rig.reg("query", Rig.hkcu+"Classes\\fassoctestx.y"));
+    Rig.reg("delete", Rig.hkcu+"Classes\\fassoctestx.y", "/f");
   }
   @Test void aProtectedChoiceOnWindowsIsNotAble(){
     if (!Util.isWindows()){ return; }
