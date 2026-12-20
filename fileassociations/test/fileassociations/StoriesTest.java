@@ -147,7 +147,7 @@ final class StoriesTest{
     if (Util.isWindows()){ Err.strCmp("[###]\""+o.program().javaPath()+"\" \"%1\"[###]", Rig.reg("query", Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", "/ve")); return; }
     if (Rig.isMac()){
       var bundle= rig.registered.getLast();
-      assertEquals("#!/bin/sh\nexec '"+o.program().javaPath()+"' OpenedByDesk\n", Util.of(() -> Files.readString(bundle.resolve("Contents/MacOS/fassoctest"))));
+      assertEquals("#!/bin/sh\nexec '"+o.program().javaPath()+"' \"$1\"\n", Util.of(() -> Files.readString(bundle.resolve("Contents/Resources/start"))));
       return;
     }
     assertEquals(List.of("[/tmp/x y.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/x y.fassocone"));
@@ -345,7 +345,7 @@ final class StoriesTest{
     assertEquals(List.of(false, true), List.of(lines.stream().anyMatch(l -> l.startsWith("fassocone ")), lines.stream().anyMatch(l -> l.startsWith("fassoctwo "))));
     var plist= Util.of(() -> Files.readString(bundle.resolve("Contents/Info.plist")));
     assertEquals(List.of(false, true), List.of(plist.contains("fassocone"), plist.contains("fassoctwo")));
-    assertTrue(Files.exists(bundle.resolve("Contents/MacOS/"+familyId.name())));
+    assertTrue(Files.exists(bundle.resolve("Contents/Resources/start")));
   }
   @Test void onMacOsAHandlerWithAValueThatIsNoStringOrAVeryLongStringBreaksNoCall(){
     if (!Rig.isMac()){ return; }
@@ -462,14 +462,21 @@ final class StoriesTest{
     if (!Rig.isMac()){ return; }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertTrue(macBundle(o).resolve("Contents/MacOS/"+familyId.name()).toFile().setExecutable(false));
+    assertTrue(macBundle(o).resolve("Contents/Resources/start").toFile().setExecutable(false));
+    assertEquals(List.of(), Rig.inEffect(familyId));
+  }
+  @Test void onMacOsADropletThatIsChangedIsNotInEffect(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.write(macBundle(o).resolve("Contents/Resources/Scripts/main.scpt"), "x");
     assertEquals(List.of(), Rig.inEffect(familyId));
   }
   @Test void onMacOsAnInfoPlistThatIsMissingDoesNotParseOrNamesAnotherExecutableIsNotInEffect(){
     if (!Rig.isMac()){ return; }
     var o= rig.objective(one, "editor", 1);
     var plist= macBundle(o).resolve("Contents/Info.plist");
-    for (var damage : List.<Runnable>of(() -> Util.ofV(() -> Files.delete(plist)), () -> Util.write(plist, Util.of(() -> Files.readString(plist)).replace("</dict></plist>", "")), () -> Util.write(plist, Util.of(() -> Files.readString(plist)).replace("<key>CFBundleExecutable</key><string>fassoctest</string>", "<key>CFBundleExecutable</key><string>other</string>")))){
+    for (var damage : List.<Runnable>of(() -> Util.ofV(() -> Files.delete(plist)), () -> Util.write(plist, Util.of(() -> Files.readString(plist)).replace("</dict></plist>", "")), () -> Util.write(plist, Util.of(() -> Files.readString(plist)).replace("<key>CFBundleExecutable</key><string>droplet</string>", "<key>CFBundleExecutable</key><string>other</string>")))){
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
       assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
       damage.run();
@@ -486,7 +493,7 @@ final class StoriesTest{
     var edited= Arrays.copyOf(text, text.length + line.length);
     System.arraycopy(line, 0, edited, text.length, line.length);
     Util.write(file, edited);
-    assertEquals(List.of(Kept.of(o1), Kept.of(rig.objective(two, "editor", 2))), Rig.inEffect(familyId));
+    assertEquals(List.of(), Rig.inEffect(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     var kept= Util.content(file);
     assertTrue(new String(kept, java.nio.charset.StandardCharsets.ISO_8859_1).contains(new String(line, java.nio.charset.StandardCharsets.ISO_8859_1)));
@@ -519,9 +526,7 @@ final class StoriesTest{
     var file= macBundle(o1).resolve("Contents/Resources/objectives.txt");
     Util.write(file, Util.of(() -> Files.readString(file)).replaceAll("(?m)^fassoctwo .*\n", ""));
     assertEquals(List.of(Kept.of(o1)), rig.given(familyId));
-    var refreshes= refreshes();
-    rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
-    assertEquals(refreshes, refreshes());
+    Err.strCmp("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(o1), List.of()));
     assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
     Err.strCmp("NotAble fassoctest [] [fassocthree]", refused(rig.fa(true), List.of(rig.objective(three, "editor", 3)), List.of()));
   }
@@ -565,9 +570,12 @@ final class StoriesTest{
     }
     else{
       var copy= MacAssociations.own(new FamilyId("fassocother")).resolve("fassocother_"+Util.hash(Util.bytes(o.program().javaPath()))+".app");
-      Util.tree(macBundle(o)).stream().filter(p -> Files.isRegularFile(p) && !p.getParent().getFileName().toString().equals("MacOS")).forEach(p -> Util.write(copy.resolve(macBundle(o).relativize(p)), new String(Util.content(p), java.nio.charset.StandardCharsets.ISO_8859_1).replace("fassoctest", "fassocother").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
-      Util.write(copy.resolve("Contents/MacOS/fassocother"), Util.launcher(o.program(), ""));
-      assertTrue(copy.resolve("Contents/MacOS/fassocother").toFile().setExecutable(true));
+      Util.tree(macBundle(o)).stream().filter(Files::isRegularFile).forEach(p -> Util.write(copy.resolve(macBundle(o).relativize(p)), Util.content(p)));
+      Stream.of("Contents/Info.plist", "Contents/Resources/objectives.txt").forEach(p -> Util.write(copy.resolve(p), Util.of(() -> Files.readString(copy.resolve(p))).replace("fassoctest", "fassocother")));
+      Util.write(copy.resolve("Contents/Resources/start"), Util.launcher(o.program(), ""));
+      assertTrue(copy.resolve("Contents/Resources/start").toFile().setExecutable(true));
+      assertTrue(copy.resolve("Contents/MacOS/droplet").toFile().setExecutable(true));
+      Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", copy.toString()));
       rig.registered.add(copy);
       Rig.pick(rig.typeOf(one), "fassocother."+Util.hash(Util.bytes(o.program().javaPath())));
     }

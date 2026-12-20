@@ -1,8 +1,6 @@
 package csvexample;
 
-import java.awt.Desktop;
 import java.awt.EventQueue;
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -14,8 +12,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 import javax.swing.JOptionPane;
 
@@ -53,19 +49,8 @@ public final class Main{
   public static void main(String[] args){
     try{ register(); }
     catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); }
-    if (args.length == 1 && args[0].equals(FileAssociations.openedByDesk)){
-      var arrived= new CountDownLatch(1);
-      Desktop.getDesktop().setOpenFileHandler(e -> opened(e.getFiles(), arrived));
-      try{ arrived.await(10, TimeUnit.SECONDS); }
-      catch (InterruptedException e){ throw new AssertionError(e); }
-      return;
-    }
     var file= Optional.of(args).filter(a -> a.length == 1).map(a -> Path.of(a[0]).toAbsolutePath());
     EventQueue.invokeLater(() -> new Editor(file));
-  }
-  private static void opened(List<File> files, CountDownLatch arrived){
-    files.forEach(f -> EventQueue.invokeLater(() -> new Editor(Optional.of(f.toPath()))));
-    arrived.countDown();
   }
   static FileAssociations fileAssociations(){
     return new FileAssociations(

@@ -9,6 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -40,6 +41,7 @@ final class MacAssociations implements Desk{
   static Supplier<List<IconAssociation>> foreign= MacAssociations::foreignNatively;
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
+  private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" \" & quoted form of POSIX path of f & \" > /dev/null 2>&1 &\"", "end repeat", "end open");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("finder"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())))).toList(); }
@@ -63,13 +65,14 @@ final class MacAssociations implements Desk{
   }
   private static boolean starts(Path bundle, Item i){
     var g= familyOf(bundle);
-    var launcher= bundle.resolve("Contents/MacOS").resolve(g.name());
+    var start= bundle.resolve("Contents/Resources/start");
     var file= bundle.resolve("Contents/Info.plist");
     var text= new String(Util.content(file), StandardCharsets.UTF_8);
     var owned= exports(g, i.type(), i.kept().extension());
-    var plist= !parsed(file).equals(MemorySegment.NULL) && text.contains("<key>CFBundleExecutable</key><string>"+g.name()+"</string>") && text.contains(document(i.iconName(), i.type(), owned ? "Owner" : "Alternate")) && (!owned || text.contains(exported(i.type(), i.kept().extension(), i.iconName())));
-    return plist && Arrays.equals(Util.content(launcher), Util.launcher(i.kept().program(), FileAssociations.openedByDesk)) && Files.isExecutable(launcher);
+    var plist= !parsed(file).equals(MemorySegment.NULL) && text.contains("<key>CFBundleExecutable</key><string>droplet</string>") && text.contains(document(i.iconName(), i.type(), owned ? "Owner" : "Alternate")) && (!owned || text.contains(exported(i.type(), i.kept().extension(), i.iconName())));
+    return plist && Arrays.equals(Util.content(start), Util.launcher(i.kept().program(), "\"$1\"")) && Files.isExecutable(start) && signed(bundle);
   }
+  private static boolean signed(Path bundle){ return Util.of(() -> new ProcessBuilder("/usr/bin/codesign", "--verify", "--strict", bundle.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()).onExit().join().exitValue() == 0; }
   private static Path iconFile(Path bundle, Item i){ return bundle.resolve("Contents/Resources").resolve(i.iconName()); }
   private static byte[] iconOf(Path bundle, Item i){ return Util.content(iconFile(bundle, i)); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.icns(fa, picture).map(List::of); }
@@ -209,13 +212,20 @@ final class MacAssociations implements Desk{
     var lines= Stream.concat(head, added.stream().map(i -> i.kept().extension()+" "+i.type()+" "+i.iconName())).toList();
     if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ removed(f, bundle); return; }
     declared(f, bundle, lines);
-    program.ifPresent(p -> launched(f, bundle, p));
+    programIn(lines).ifPresent(p -> launched(bundle, p));
   }
-  private static void launched(FamilyId f, Path bundle, FilePath program){
-    var script= bundle.resolve("Contents/MacOS").resolve(f.name());
-    Util.write(script, Util.launcher(program, FileAssociations.openedByDesk));
-    Util.ofV(() -> Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------")));
+  private static void launched(Path bundle, FilePath program){
+    var start= bundle.resolve("Contents/Resources/start");
+    Util.write(start, Util.launcher(program, "\"$1\""));
+    Util.ofV(() -> Files.setPosixFilePermissions(start, PosixFilePermissions.fromString("rwx------")));
+    var made= bundle.resolve("Contents/droplet.app");
+    Util.rmTree(made);
+    Util.req(Stream.concat(Stream.of("/usr/bin/osacompile", "-o", made.toString()), droplet.stream().flatMap(l -> Stream.of("-e", l))).toList());
+    Stream.of("MacOS/droplet", "Resources/Scripts/main.scpt", "Resources/droplet.rsrc").forEach(p -> moved(made.resolve("Contents").resolve(p), bundle.resolve("Contents").resolve(p)));
+    Util.rmTree(made);
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
   }
+  private static void moved(Path from, Path to){ Util.ofV(() -> Files.move(from, Files.createDirectories(to.getParent()).resolve(to.getFileName()), StandardCopyOption.REPLACE_EXISTING)); }
   private static void declared(FamilyId f, Path bundle, List<String> lines){
     var resources= bundle.resolve("Contents/Resources");
     var items= lines.stream().map(itemLine::matcher).filter(Matcher::matches).toList();
@@ -316,7 +326,7 @@ final class MacAssociations implements Desk{
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>%s</string>
+<key>CFBundleExecutable</key><string>droplet</string>
 <key>CFBundleIdentifier</key><string>%s</string>
 <key>CFBundleName</key><string>%s</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -326,7 +336,7 @@ final class MacAssociations implements Desk{
 <key>UTExportedTypeDeclarations</key><array>
 %s</array>
 </dict></plist>
-""".formatted(f.name(), identifier, f.name(), documents, exported);
+""".formatted(identifier, f.name(), documents, exported);
   }
   private static final class Native{ static final SymbolLookup lib= Util.library("/System/Library/Frameworks/AppKit.framework/AppKit"); }
   private static MemoryLayout layout(Object arg){

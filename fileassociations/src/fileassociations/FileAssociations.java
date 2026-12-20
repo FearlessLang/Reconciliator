@@ -31,7 +31,6 @@ public record FileAssociations(
   public interface NoScreen{ RuntimeException of(); }
   public interface NoOpener{ RuntimeException of(); }
   public record Svg(double width, double height, IntFunction<byte[]> png){}
-  public static final String openedByDesk= "OpenedByDesk";
   public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
