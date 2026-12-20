@@ -187,7 +187,7 @@ final class StoriesTest{
   }
   private void unreadable(Objective o){
     if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+familyId.name()+"."+o.extension().name()+"\\shell\\open\\command", "", "x")); return; }
-    var e= Rig.isMac() ? MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o.program().javaPath());
+    var e= Rig.isMac() ? MacAssociations.own(familyId).resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o.program().javaPath());
     var program= Rig.isMac() ? "program .*" : "Exec=.*";
     Util.write(e, Util.of(() -> Files.readString(e)).replaceFirst(program, Rig.isMac() ? "program 41" : "Exec=41"));
   }
@@ -216,7 +216,7 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
   }
   private void editedByHand(Objective o1, Objective o2){
-    var stored= Rig.isMac() ? MacAssociations.own().resolve("fassoctest_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1.program().javaPath());
+    var stored= Rig.isMac() ? MacAssociations.own(familyId).resolve("fassoctest_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1.program().javaPath());
     var text= Util.of(() -> Files.readString(stored)).replace(java.util.HexFormat.of().formatHex(o1.program().bytes()), java.util.HexFormat.of().formatHex(o2.program().bytes()));
     var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
     Util.write(stored, text+last+"\n");
@@ -340,7 +340,7 @@ final class StoriesTest{
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     unreadable(o1);
-    var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app");
+    var bundle= MacAssociations.own(familyId).resolve(familyId.name()+"_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     var lines= MacAssociations.objectiveLines(bundle);
     assertEquals(List.of(false, true), List.of(lines.stream().anyMatch(l -> l.startsWith("fassocone ")), lines.stream().anyMatch(l -> l.startsWith("fassoctwo "))));
@@ -383,13 +383,13 @@ final class StoriesTest{
     if (Util.isLinux()){ return; }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var icons= Util.isWindows() ? Rig.windowsIcons(familyId) : Rig.macOwn();
+    var icons= Util.isWindows() ? Rig.windowsIcons(familyId) : MacAssociations.own(familyId);
     Util.tree(icons).stream().filter(p -> p.getFileName().toString().matches("(fassoctest_)?[0-9a-f]{16}[.](ico|icns)")).forEach(p -> Util.ofV(() -> Files.delete(p)));
     assertEquals(List.of(), Rig.inEffect(familyId));
   }
   @Test void onWindowsOrMacOsAnOrphanOfTheFamilyIdLeavesOnlyWithEradicateAll(){
     if (Util.isLinux()){ return; }
-    var orphan= Util.isWindows() ? Rig.windowsIcons(familyId).resolve("0000000000000000.ico") : Rig.macOwn().resolve("fassoctest_0000000000000000.app/Contents/Resources/objectives.txt");
+    var orphan= Util.isWindows() ? Rig.windowsIcons(familyId).resolve("0000000000000000.ico") : MacAssociations.own(familyId).resolve("fassoctest_0000000000000000.app/Contents/Resources/objectives.txt");
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Util.write(orphan, Util.isWindows() ? "x" : "program 2f61\n");
     rig.fa(true).releaseExtensions(familyId, List.of(two));
@@ -414,7 +414,7 @@ final class StoriesTest{
     if (!Rig.isMac()){ return; }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app");
+    var bundle= MacAssociations.own(familyId).resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app");
     var file= bundle.resolve("Contents/Resources/objectives.txt");
     Util.write(file, Util.of(() -> Files.readString(file))+"tar.gz fassoctest.tar.gz 0123456789abcdef.icns\n");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
@@ -445,7 +445,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     unreadable(o1);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
-    var bundle= MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app");
+    var bundle= MacAssociations.own(familyId).resolve(familyId.name()+"_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app");
     assertTrue(MacAssociations.objectiveLines(bundle).stream().anyMatch(l -> l.startsWith("fassoctwo ")));
     assertEquals(Rig.kept(o1, o2), rig.stored(familyId));
   }
@@ -458,7 +458,7 @@ final class StoriesTest{
     assertTrue(rig.shows(familyId, o));
     assertEquals(List.of(), Rig.inEffect(otherFamilyId));
   }
-  private Path macBundle(Objective o){ return MacAssociations.own().resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app"); }
+  private Path macBundle(Objective o){ return MacAssociations.own(familyId).resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app"); }
   @Test void onMacOsALauncherThatIsNotExecutableIsNotInEffect(){
     if (!Rig.isMac()){ return; }
     var o= rig.objective(one, "editor", 1);
@@ -565,7 +565,7 @@ final class StoriesTest{
       rig.importReg(Rig.regKey(key+"\\DefaultIcon", "", WindowsAssociations.value(own+"\\DefaultIcon", "").orElseThrow())+Rig.regKey(key+"\\shell\\open\\command", "", "\""+o.program().javaPath()+"\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "fassocother.fassocone"));
     }
     else{
-      var copy= Rig.macOwn().resolve("fassocother_"+Util.hash(Util.bytes(o.program().javaPath()))+".app");
+      var copy= MacAssociations.own(new FamilyId("fassocother")).resolve("fassocother_"+Util.hash(Util.bytes(o.program().javaPath()))+".app");
       Util.tree(macBundle(o)).stream().filter(p -> Files.isRegularFile(p) && !p.getParent().getFileName().toString().equals("MacOS")).forEach(p -> Util.write(copy.resolve(macBundle(o).relativize(p)), new String(Util.content(p), java.nio.charset.StandardCharsets.ISO_8859_1).replace("fassoctest", "fassocother").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
       Util.write(copy.resolve("Contents/MacOS/fassocother"), Util.launcher(o.program(), ""));
       assertTrue(copy.resolve("Contents/MacOS/fassocother").toFile().setExecutable(true));
@@ -593,7 +593,7 @@ final class StoriesTest{
     if (Util.isLinux()){ return; }
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var place= Util.isWindows() ? Util.entries(Rig.windowsIcons(familyId)).getFirst() : Rig.macOwn();
+    var place= Util.isWindows() ? Util.entries(Rig.windowsIcons(familyId)).getFirst() : MacAssociations.own(familyId);
     var before= rig.snapshot();
     rig.asked.clear();
     Rig.withReadOnly(place, () -> {
@@ -838,7 +838,7 @@ final class StoriesTest{
       assertEquals(Rig.kept(o), rig.stored(familyId));
       return;
     }
-    var locked= Rig.isMac() ? Rig.macOwn() : rig.root.resolve("etc/mimeapps.list");
+    var locked= Rig.isMac() ? MacAssociations.own(familyId) : rig.root.resolve("etc/mimeapps.list");
     if (Util.isLinux()){ Util.write(locked, "[Added Associations]\ntext/x-fassocone="+rig.entry(familyId, o.program().javaPath()).getFileName()+";\n"); }
     var before= rig.snapshot();
     assertTrue(locked.toFile().setWritable(false));
@@ -857,7 +857,7 @@ final class StoriesTest{
       Util.write(p, "x");
       return p;
     }
-    var p= Rig.isMac() ? Rig.macOwn() : rig.root.resolve("home/applications");
+    var p= Rig.isMac() ? MacAssociations.own(familyId) : rig.root.resolve("home/applications");
     Util.ofV(() -> Files.createDirectories(p));
     return p;
   }
@@ -988,12 +988,12 @@ final class StoriesTest{
     if (Util.isLinux()){ Util.ofV(() -> Files.createDirectories(rig.root.resolve("home/mime/packages"))); }
     var before= rig.snapshot();
     if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "", "foreign")); }
-    if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fassoctest_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Info.plist"), "foreign"); }
+    if (Rig.isMac()){ Util.write(MacAssociations.own(familyId).resolve("fassoctest_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Info.plist"), "foreign"); }
     if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
     if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\fassoctest.fassocone", "", "foreign")); }
-    if (Rig.isMac()){ Util.write(Rig.macOwn().resolve("fassoctest_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Info.plist"), "foreign"); }
+    if (Rig.isMac()){ Util.write(MacAssociations.own(familyId).resolve("fassoctest_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Info.plist"), "foreign"); }
     if (Util.isLinux()){ Util.write(rig.root.resolve("home/mime/packages/fassoctest.xml"), "<mime-info><mime-type type=\"text/x-foreign\"/></mime-info>\n"); }
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     assertEquals(Rig.kept(o), rig.stored(familyId));

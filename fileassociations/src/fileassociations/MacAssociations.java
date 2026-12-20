@@ -66,8 +66,10 @@ final class MacAssociations implements Desk{
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.icns(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return held(f).values().stream().map(e -> e.getValue().kept()).toList(); }
   private static List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
-  static Path own(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", "fileassociations"); }
-  private static List<Path> bundles(){ return Util.entries(own()).stream().filter(p -> familyIn(p).isPresent()).toList(); }
+  private static Path support(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support"); }
+  static Path own(FamilyId f){ return support().resolve("BundlesFor_"+HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8))+".noindex"); }
+  private static List<Path> folders(){ return Util.entries(support()).stream().filter(p -> p.getFileName().toString().matches("BundlesFor_(?:[0-9A-F]{2})+[.]noindex")).toList(); }
+  private static List<Path> bundles(){ return folders().stream().flatMap(d -> Util.entries(d).stream()).filter(p -> familyIn(p).filter(f -> own(f).equals(p.getParent())).isPresent()).toList(); }
   private static Optional<FamilyId> familyIn(Path bundle){
     var m= Pattern.compile("([a-z]+)_[0-9a-f]{16}[.]app").matcher(bundle.getFileName().toString());
     return m.matches() ? Optional.of(new FamilyId(m.group(1))) : Optional.empty();
@@ -75,7 +77,7 @@ final class MacAssociations implements Desk{
   private static List<Path> bundles(FamilyId f){ return bundles().stream().filter(b -> familyOf(b).equals(f)).toList(); }
   private static FamilyId familyOf(Path bundle){ return familyIn(bundle).orElseThrow(); }
   static List<String> objectiveLines(Path bundle){ return Util.lines(bundle.resolve("Contents/Resources/objectives.txt")); }
-  private static Path bundle(FamilyId f, FilePath program){ return own().resolve(f.name()+"_"+Util.hash(program.bytes())+".app"); }
+  private static Path bundle(FamilyId f, FilePath program){ return own(f).resolve(f.name()+"_"+Util.hash(program.bytes())+".app"); }
   private static String identifier(Path bundle){ return bundle.getFileName().toString().replaceFirst("[.]app$", "").replace('_', '.'); }
   static Optional<FilePath> programIn(List<String> lines){ return lines.stream().map(programLine::matcher).filter(Matcher::matches).findFirst().flatMap(m -> Util.filePath(HexFormat.of().parseHex(m.group(1)))); }
   private static List<Item> items(Path bundle){
@@ -135,9 +137,9 @@ final class MacAssociations implements Desk{
   }
   private static List<Path> notWritable(FamilyId f){
     var bundles= bundles(f).stream().flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
-    return Stream.concat(Stream.of(own()), bundles).filter(p -> !Util.changeable(p)).distinct().toList();
+    return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p)).distinct().toList();
   }
-  private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !d.bundle().startsWith(own())); }
+  private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !folders().contains(d.bundle().getParent())); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
     var res= obstacles(f, icons);
     if (res.none()){ committed(f, icons); }
@@ -181,7 +183,7 @@ final class MacAssociations implements Desk{
     unchosen(f, types, roles, emptied, gone, everything);
     Util.req(reload);
     touched.forEach(MacAssociations::settled);
-    if (Files.isDirectory(own()) && Util.entries(own()).isEmpty()){ Util.ofV(() -> Files.delete(own())); }
+    if (Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty()){ Util.ofV(() -> Files.delete(own(f))); }
   }
   private static void edited(FamilyId f, Path bundle, Predicate<String> dropped, List<Item> added){
     var old= objectiveLines(bundle).stream().filter(l -> !itemLine.matcher(l).matches() || !dropped.test(Util.lower(l.substring(0, l.indexOf(' '))))).toList();
