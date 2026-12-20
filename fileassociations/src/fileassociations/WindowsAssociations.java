@@ -163,8 +163,10 @@ final class WindowsAssociations implements Desk{
   private static Path own(FamilyId f){
     var folder= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
     succeeded(call("SHGetKnownFolderPath", Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, HexFormat.of().parseHex("8527b3f1ba6fcf4f9d557b8e7f157091")), 0, MemorySegment.NULL, folder));
-    var text= folder.get(ValueLayout.ADDRESS, 0);
-    var res= Path.of(text.reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE), "IconsFor_"+HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8)));
+    var text= folder.get(ValueLayout.ADDRESS, 0).reinterpret(Long.MAX_VALUE);
+    var end= 0L;
+    while (text.get(ValueLayout.JAVA_CHAR_UNALIGNED, end) != 0){ end += 2; }
+    var res= Path.of(Util.windowsString(text.asSlice(0, end).toArray(ValueLayout.JAVA_BYTE)), "IconsFor_"+HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8)));
     called("CoTaskMemFree", null, text);
     return res;
   }

@@ -778,6 +778,18 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("", Rig.reg("query", Rig.toasts, "/v", "fassoctest.fassocone_.fassocone"));
   }
+  @Test void theOpeningOfAFileOnWindowsStartsAProgramWhosePathIsNotUnicode() throws Exception{
+    if (!Util.isWindows()){ return; }
+    var program= rig.root.resolve("programs/op\uD800ener.exe");
+    Util.write(program, Util.content(Path.of(System.getenv("SystemRoot"), "System32", "cmd.exe")));
+    rig.fa(true).setExtensions(familyId, List.of(Rig.objective(one, program, rig.picture(1))), List.of());
+    var file= rig.root.resolve("a.fassocone");
+    Util.write(file, "x");
+    java.awt.Desktop.getDesktop().open(file.toFile());
+    var started= Rig.started(program);
+    started.forEach(ProcessHandle::destroyForcibly);
+    assertEquals(1, started.size());
+  }
   @Test void aFamilyIdMadeOnlyOfDotsOnWindowsIsNotAble(){
     if (!Util.isWindows()){ return; }
     var dots= new FamilyId("...");
