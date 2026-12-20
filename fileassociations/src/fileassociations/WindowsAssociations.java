@@ -91,7 +91,7 @@ final class WindowsAssociations implements Desk{
   }
   private static boolean exists(String progId){ return Stream.of(classes, machineClasses).anyMatch(c -> status(c+progId, keyRead) == 0); }
   private static List<Path> ownNotWritable(FamilyId f){ return Stream.concat(Stream.of(own(f)), icons(f).stream()).filter(p -> !Util.changeable(p)).toList(); }
-  private static List<Path> icons(FamilyId f){ return Util.entries(own(f)).stream().filter(p -> p.getFileName().toString().matches(f.name()+"_[0-9a-f]{16}[.]ico")).toList(); }
+  private static List<Path> icons(FamilyId f){ return Util.entries(own(f)).stream().filter(p -> p.getFileName().toString().matches("[0-9a-f]{16}[.]ico")).toList(); }
   private static List<Path> unused(FamilyId f){
     var used= children(classes).stream().flatMap(p -> value(classes+p+"\\DefaultIcon", "").stream()).toList();
     return icons(f).stream().filter(p -> !used.contains(p+",0")).toList();
@@ -121,7 +121,7 @@ final class WindowsAssociations implements Desk{
       var progId= progId(f, o.extension().name());
       userChoices(e).forEach(WindowsAssociations::deleteKey);
       var ico= icons.get(o).getFirst();
-      var file= own(f).resolve(f.name()+"_"+Util.hash(ico)+".ico");
+      var file= own(f).resolve(Util.hash(ico)+".ico");
       Util.write(file, ico);
       deleteKey(classes+progId);
       set(classes+progId+"\\DefaultIcon", "", file+",0");
@@ -164,7 +164,7 @@ final class WindowsAssociations implements Desk{
     var folder= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
     succeeded(call("SHGetKnownFolderPath", Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, HexFormat.of().parseHex("8527b3f1ba6fcf4f9d557b8e7f157091")), 0, MemorySegment.NULL, folder));
     var text= folder.get(ValueLayout.ADDRESS, 0);
-    var res= Path.of(text.reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE), f.name());
+    var res= Path.of(text.reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE), "IconsFor_"+HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8)));
     called("CoTaskMemFree", null, text);
     return res;
   }

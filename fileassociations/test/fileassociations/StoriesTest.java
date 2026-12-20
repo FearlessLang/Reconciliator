@@ -389,7 +389,7 @@ final class StoriesTest{
   }
   @Test void onWindowsOrMacOsAnOrphanOfTheFamilyIdLeavesOnlyWithEradicateAll(){
     if (Util.isLinux()){ return; }
-    var orphan= Util.isWindows() ? Rig.windowsIcons(familyId).resolve("fassoctest_0000000000000000.ico") : Rig.macOwn().resolve("fassoctest_0000000000000000.app/Contents/Resources/objectives.txt");
+    var orphan= Util.isWindows() ? Rig.windowsIcons(familyId).resolve("0000000000000000.ico") : Rig.macOwn().resolve("fassoctest_0000000000000000.app/Contents/Resources/objectives.txt");
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Util.write(orphan, Util.isWindows() ? "x" : "program 2f61\n");
     rig.fa(true).releaseExtensions(familyId, List.of(two));
@@ -853,7 +853,7 @@ final class StoriesTest{
   }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
-      var p= Rig.windowsIcons(otherFamilyId).resolve("fassocother_0000000000000000.ico");
+      var p= Rig.windowsIcons(otherFamilyId).resolve("0000000000000000.ico");
       Util.write(p, "x");
       return p;
     }
