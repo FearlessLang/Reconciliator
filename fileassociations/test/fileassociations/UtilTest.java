@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 final class UtilTest{
   @Test void aWrongFamilyIdOrExtensionIsAnIllegalArgument(){
     for (var n : List.of("CSV", "", "abcdefghijklmno", "tar.gz")){ assertThrows(IllegalArgumentException.class, () -> new Extension(n), n); }
-    for (var n : List.of("abcdefghijklmnopqrstuvwxy", "Fassoc", "", "fassoc1")){ assertThrows(IllegalArgumentException.class, () -> FileAssociations.familyId(n), n); }
+    for (var n : List.of("abcdefghijklmnopqrstuvwxy", "Fassoc", "", "fassoc1", "dyn")){ assertThrows(IllegalArgumentException.class, () -> FileAssociations.familyId(n), n); }
     assertEquals("abcdefghijklm4", new Extension("abcdefghijklm4").name());
     assertEquals(Path.of("a.png").toAbsolutePath(), FileAssociations.path(Path.of("a.png")).javaPath());
     assertEquals("abcdefghijklmnopqrstuvwx", FileAssociations.familyId("abcdefghijklmnopqrstuvwx").name());

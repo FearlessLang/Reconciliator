@@ -171,6 +171,7 @@ final class MacAssociations implements Desk{
     var handlers= new LinkedHashMap<String,String>();
     fresh.forEach(i -> handlers.put(i.type(), identifier(bundle(f, i.kept().program()))));
     choose(handlers);
+    touched.forEach(MacAssociations::settled);
   }
   private void released(FamilyId f, List<Path> touched, Predicate<String> gone, boolean everything){
     var types= lines(touched).stream().filter(m -> gone.test(low(m))).map(m -> Util.lower(m.group(2))).collect(Collectors.toUnmodifiableSet());
@@ -178,8 +179,9 @@ final class MacAssociations implements Desk{
     var emptied= touched.stream().filter(b -> named(b).allMatch(gone)).map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
     touched.forEach(b -> edited(f, b, gone, List.of()));
     unchosen(f, types, roles, emptied, gone, everything);
-    if (Files.isDirectory(own()) && Util.entries(own()).isEmpty()){ Util.ofV(() -> Files.delete(own())); }
     Util.req(reload);
+    touched.forEach(MacAssociations::settled);
+    if (Files.isDirectory(own()) && Util.entries(own()).isEmpty()){ Util.ofV(() -> Files.delete(own())); }
   }
   private static void edited(FamilyId f, Path bundle, Predicate<String> dropped, List<Item> added){
     var old= objectiveLines(bundle).stream().filter(l -> !itemLine.matcher(l).matches() || !dropped.test(Util.lower(l.substring(0, l.indexOf(' '))))).toList();
@@ -189,7 +191,6 @@ final class MacAssociations implements Desk{
     if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ removed(f, bundle); return; }
     declared(f, bundle, lines);
     program.ifPresent(p -> launched(f, bundle, p));
-    registered(bundle);
   }
   private static void launched(FamilyId f, Path bundle, FilePath program){
     var script= bundle.resolve("Contents/MacOS").resolve(f.name());
@@ -210,8 +211,10 @@ final class MacAssociations implements Desk{
   private static void removed(FamilyId f, Path bundle){
     Util.rmTree(bundle);
     Util.write(bundle.resolve("Contents/Info.plist"), plist(f, identifier(bundle), "", ""));
+  }
+  private static void settled(Path bundle){
     registered(bundle);
-    Util.rmTree(bundle);
+    if (!Files.exists(bundle.resolve("Contents/Resources/objectives.txt"))){ Util.rmTree(bundle); }
   }
   private static void registered(Path bundle){ if (register.applyAsInt(bundle) != 0){ throw new Error("Broken Environment"); } }
   private static Path preferences(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
