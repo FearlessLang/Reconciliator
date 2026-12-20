@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 import fileassociations.MacAssociations.SystemType;
@@ -711,6 +712,7 @@ final class StoriesTest{
   }
   @Test void eradicateAllOfAFamilyIdThatAssociationsGivesLeavesNoAssociationOfThatFamilyId(){
     var f= rig.installed("otherprogram", one);
+    if (Rig.isMac()){ notAble(() -> rig.fa(true).eradicateAll(f), "fassocone"); return; }
     rig.fa(true).eradicateAll(f);
     assertEquals(List.of(), rig.given(f));
   }
@@ -719,6 +721,7 @@ final class StoriesTest{
     var kept= rig.given(f);
     assertEquals(1, kept.size());
     var o1= rig.objective(one, "otherprogram", 1);
+    if (Rig.isMac()){ notAble(() -> rig.fa(true).setExtensions(f, List.of(o1), List.of()), "fassocone"); return; }
     assertNotEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
     rig.fa(true).setExtensions(f, List.of(o1), List.of());
     assertEquals(List.of(Kept.of(o1), kept.getFirst()), rig.given(f));
@@ -728,8 +731,14 @@ final class StoriesTest{
     var f= rig.installed("otherprogram", one, two);
     var kept= rig.given(f).stream().filter(a -> a.extension().equals(two.name())).toList();
     assertEquals(2, rig.given(f).size());
+    if (Rig.isMac()){ notAble(() -> rig.fa(true).releaseExtensions(f, List.of(one)), "fassocone"); return; }
     rig.fa(true).releaseExtensions(f, List.of(one));
     assertEquals(kept, rig.given(f));
+  }
+  private void notAble(Executable call, String extensions){
+    var before= rig.snapshot();
+    Err.strCmp("NotAble com.example.otherprogram [[###]otherprogram] ["+extensions+"]", assertThrows(IllegalStateException.class, call).getMessage());
+    assertEquals(before, rig.snapshot());
   }
   @Test void twoThreadsOfOneProgramCallOneAfterTheOther() throws InterruptedException{
     var errors= new CopyOnWriteArrayList<Throwable>();

@@ -67,6 +67,8 @@ final class Rig implements AutoCloseable{
   private final Function<String,Optional<Path>> macHolder= MacAssociations.holder;
   private final List<String> reload= MacAssociations.reload;
   private final Runnable macRefresh= MacAssociations.refresh;
+  private final Supplier<List<IconAssociation>> macForeign= MacAssociations.foreign;
+  final List<IconAssociation> foreign= new ArrayList<>();
   private final String launchServices= MacAssociations.launchServices;
   Rig(Path root){
     this.root = Util.of(root::toRealPath);
@@ -81,6 +83,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.holder = this::holder;
       MacAssociations.reload = List.of("true");
       MacAssociations.refresh = () -> refreshed.add("Finder");
+      MacAssociations.foreign = () -> List.copyOf(foreign);
       MacAssociations.launchServices = choicesFile().toString().replaceFirst("[.]plist$", "");
       return;
     }
@@ -111,6 +114,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.holder = macHolder;
       MacAssociations.reload = reload;
       MacAssociations.refresh = macRefresh;
+      MacAssociations.foreign = macForeign;
       MacAssociations.launchServices = launchServices;
       return;
     }
@@ -273,7 +277,7 @@ final class Rig implements AutoCloseable{
   }
   void opened(Extension e, String program){
     if (Util.isWindows()){ importReg(regKey(hkcu+"Classes\\."+e.name(), "", program+"."+e.name())+regKey(hkcu+"Classes\\"+program+"."+e.name()+"\\shell\\open\\command", "", "\""+program(program)+"\" \"%1\"")); return; }
-    if (Rig.isMac()){ holders.put(e.name(), Path.of("/Applications/"+program+".app")); return; }
+    if (Rig.isMac()){ holders.put(e.name(), Path.of("/Applications/"+program+".app")); foreign.add(new IconAssociation(new FamilyId("com.example."+program), e.name(), Optional.of(FileAssociations.path(program(program))), new AbstractIcon("com.example."+e.name()), new FamilyId("com.example."+program))); return; }
     Util.write(root.resolve("sys/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec=\""+program(program)+"\" %f\nMimeType="+systemType(e)+";\n");
   }
   FamilyId installed(String program, Extension... es){
