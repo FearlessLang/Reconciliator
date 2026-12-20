@@ -281,8 +281,8 @@ final class StoriesTest{
     assertEquals(List.of(List.of(other)), rig.asked);
     assertEquals(Optional.of(other.program().javaPath()), rig.opener(one));
     rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
+    if (Util.isWindows()){ assertEquals(List.of(), rig.given(familyId)); assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(List.of(Kept.of(o)), rig.given(familyId));
-    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
   }
   @Test void aReleaseGivesBackTheAssociationThatAnotherNameKeepsForTheSameProgram(){
@@ -294,8 +294,8 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(Kept.of(o)), rig.given(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
+    if (Util.isWindows()){ assertEquals(List.of(), rig.given(otherFamilyId)); assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(List.of(Kept.of(kept)), rig.given(otherFamilyId));
-    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(before, rig.snapshot());
   }
   @Test void settingAgainWhileAnotherFamilyIdHoldsTheExtensionKeepsTheEarlierSetting(){
@@ -537,16 +537,16 @@ final class StoriesTest{
   @Test void theAssociationsOfOneExtensionAreInTheOrderOfTheDeskTheFirstInEffect(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
-    assertEquals(List.of("fassocother fassocone fassocother", "fassoctest fassocone fassoctest"), owners());
+    assertEquals(Util.isWindows() ? List.of("fassocother fassocone fassocother") : List.of("fassocother fassocone fassocother", "fassoctest fassocone fassoctest"), owners());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 3)), List.of());
-    assertEquals(List.of("fassoctest fassocone fassoctest", "fassocother fassocone fassocother"), owners());
+    assertEquals(Util.isWindows() ? List.of("fassoctest fassocone fassoctest") : List.of("fassoctest fassocone fassoctest", "fassocother fassocone fassocother"), owners());
   }
   private List<String> owners(){ return rig.fa(true).associations().stream().filter(a -> List.of(familyId, otherFamilyId).contains(a.familyId())).map(a -> a.familyId()+" "+a.extension()+" "+a.owner()).toList(); }
   @Test void theLastSetExtensionsOwnsTheExtension(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
     assertEquals(List.of("fassoctest fassocone fassoctest", "fassoctest fassoctwo fassoctest"), owners());
     rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(rig.objective(one, "viewer", 3)));
-    assertEquals(List.of("fassocother fassocone fassocother", "fassoctest fassocone fassoctest", "fassoctest fassoctwo fassoctest"), owners());
+    assertEquals(Util.isWindows() ? List.of("fassocother fassocone fassocother", "fassoctest fassoctwo fassoctest") : List.of("fassocother fassocone fassocother", "fassoctest fassocone fassoctest", "fassoctest fassoctwo fassoctest"), owners());
   }
   @Test void afterAReleaseOrEradicateAllTheFamilyIdOwnsNoExtensionItLeft(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
@@ -622,7 +622,7 @@ final class StoriesTest{
       assertEquals(List.of(Kept.of(other)), Rig.inEffect(otherFamilyId));
       assertEquals(List.of(), Rig.inEffect(familyId));
     }
-    assertEquals(Rig.kept(o), rig.stored(familyId));
+    assertEquals(Util.isWindows() ? List.of() : Rig.kept(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(otherFamilyId);
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
@@ -701,7 +701,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
     rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(rig.objective(two, "editor", 3)));
-    assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
+    assertEquals(Util.isWindows() ? List.of(Kept.of(o1)) : List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
     assertEquals(List.of(Kept.of(o1)), Rig.inEffect(familyId));
   }
   @Test void twoCallsOfAssociationsWithNoChangeInBetweenGiveTheSameFamilyIdsExtensionsAndProgramsInTheSameOrder(){
@@ -774,6 +774,16 @@ final class StoriesTest{
     started.forEach(ProcessHandle::destroyForcibly);
     assertEquals(1, started.size());
     assertEquals(List.of(), Rig.openWith(start));
+    Err.strCmp("[###]fassoctest.fassocone_.fassocone[###]", Rig.reg("query", Rig.toasts, "/v", "fassoctest.fassocone_.fassocone"));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals("", Rig.reg("query", Rig.toasts, "/v", "fassoctest.fassocone_.fassocone"));
+  }
+  @Test void aFamilyIdMadeOnlyOfDotsOnWindowsIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    var dots= new FamilyId("...");
+    var before= rig.snapshot();
+    assertEquals("NotAble ... [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(dots, List.of(rig.objective(one, "editor", 1)), List.of())).getMessage());
+    assertEquals(before, rig.snapshot());
   }
   @Test void theFirstOpeningAfterAnotherFamilyIdSetTheExtensionOnWindowsAsksNothing() throws Exception{
     if (!Util.isWindows()){ return; }
@@ -1029,6 +1039,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(otherFamilyId, List.of(o), List.of());
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    if (Util.isWindows()){ assertEquals(List.of(), rig.stored(otherFamilyId)); assertEquals(Rig.kept(o), rig.stored(familyId)); return; }
     assertEquals(Rig.kept(o), rig.stored(otherFamilyId));
     assertEquals(Rig.kept(o), rig.stored(familyId));
     assertEquals(List.of(Kept.of(o)), rig.given(otherFamilyId));
