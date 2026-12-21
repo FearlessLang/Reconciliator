@@ -555,7 +555,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     var programs= next.stream().map(i -> i.kept().program()).distinct().toList();
     var staying= next.isEmpty() ? List.<String>of() : stayingLines(f, next);
     var wanted= new LinkedHashMap<Path,byte[]>();
-    if (!next.isEmpty()){ wanted.put(packageFile(f), Util.utf8(header+Util.join(Stream.concat(next.stream().map(Item::line), staying.stream()).map(l -> l+"\n"), "", "")+"</mime-info>\n")); }
+    if (!next.isEmpty()){ wanted.put(packageFile(f), latin(header+Util.join(Stream.concat(next.stream().map(Item::line), staying.stream()).map(l -> l+"\n"), "", "")+"</mime-info>\n")); }
     programs.forEach(p -> wanted.put(entryFile(f, p), latin(entry(f, p, next))));
     wanted.putAll(icons);
     var launchers= new LinkedHashMap<Path,byte[]>();

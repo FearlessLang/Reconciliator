@@ -1149,6 +1149,12 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Err.strCmp("[###]text/x-sub=sub-x.desktop;\n", read(home("applications/mimeinfo.cache")));
   }
+  @Test void aSetKeepsTheBytesOfATypeOfAnotherNameInThePackageOfTheFamilyId(){
+    var foreign= "  <mime-type type=\"text/x-fassocfour\"><comment>f\u00fcr</comment><glob pattern=\"*.fassocfour\"/></mime-type>\n";
+    Util.write(pack(), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"+foreign+"</mime-info>\n");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertTrue(read(pack()).contains(foreign));
+  }
   @Test void twoTypesOnOneLineOfThePackageAreReadEachOnItsOwn(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
