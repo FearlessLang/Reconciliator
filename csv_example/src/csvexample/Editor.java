@@ -79,7 +79,7 @@ final class Editor{
   }
   private void unregister(){
     try{ Main.unregister(); }
-    catch (Main.CanNotOpen e){ JOptionPane.showMessageDialog(frame, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
+    catch (Main.CanNotOpen e){ JOptionPane.showMessageDialog(frame, Main.wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
     Main.withoutFonts();
     var launcher= Optional.of(System.getProperty("jpackage.app-path"));
     ProcessHandle.allProcesses().filter(p -> !p.equals(ProcessHandle.current()) && p.info().command().equals(launcher)).forEach(ProcessHandle::destroy);

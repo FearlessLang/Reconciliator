@@ -18,6 +18,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 
 import fileassociations.Extension;
 import fileassociations.FamilyId;
@@ -52,7 +54,7 @@ public final class Main{
   }
   public static void main(String[] args){
     try{ register(); }
-    catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); }
+    catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); }
     if (args.length == 1 && args[0].equals(FileAssociations.openedByDesk)){
       var arrived= new CountDownLatch(1);
       Desktop.getDesktop().setOpenFileHandler(e -> opened(e.getFiles(), arrived));
@@ -62,6 +64,12 @@ public final class Main{
     }
     var file= Optional.of(args).filter(a -> a.length == 1).map(a -> Path.of(a[0]).toAbsolutePath());
     EventQueue.invokeLater(() -> new Editor(file));
+  }
+  static JScrollPane wrapped(String text){
+    var res= new JTextArea(text, 8, 60);
+    res.setLineWrap(true);
+    res.setEditable(false);
+    return new JScrollPane(res);
   }
   private static void opened(List<File> files, CountDownLatch arrived){
     files.forEach(f -> EventQueue.invokeLater(() -> new Editor(Optional.of(f.toPath()))));
