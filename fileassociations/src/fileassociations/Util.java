@@ -138,7 +138,7 @@ final class Util{
     var me= ProcessHandle.current().info().user();
     return ProcessHandle.allProcesses().filter(p -> p.info().user().equals(me) && opens.test(p.info()));
   }
-  static boolean named(ProcessHandle.Info i, Set<String> names){ return i.command().map(c -> lower(c.substring(Math.max(c.lastIndexOf('/'), c.lastIndexOf('\\')) + 1))).filter(names::contains).isPresent(); }
+  static boolean named(ProcessHandle.Info i, Set<String> names){ return i.command().map(c -> lower(c.substring(Math.max(c.lastIndexOf('/'), c.lastIndexOf('\\')) + 1)).replaceFirst(" [(]deleted[)]$", "")).filter(names::contains).isPresent(); }
   static byte[] req(List<String> cmd){ return req(new ProcessBuilder(cmd)); }
   static byte[] req(ProcessBuilder pb){
     Process p;

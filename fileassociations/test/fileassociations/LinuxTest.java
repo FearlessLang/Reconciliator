@@ -1663,6 +1663,17 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
       System.out.flush();
     }
   }
+  @Test void aProgramThatOpensFilesIsFoundAlsoWhenAnUpdateReplacedItsFile() throws Exception{
+    var copy= tmp.resolve("nautilus");
+    Files.copy(Path.of("/bin/sh"), copy);
+    Files.setPosixFilePermissions(copy, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+    var p= new ProcessBuilder(copy.toString(), "-c", "read x").start();
+    try{
+      Files.delete(copy);
+      assertTrue(LinuxAssociations.opens(p.info()));
+    }
+    finally{ p.destroy(); }
+  }
   @Test void theVariablesOfTheProgramThatOpensAFileKeepTheirBytesWithAnyLocaleOfTheCallingProgram(){
     var dir= rig.root.resolve("caf\u00e9");
     var probe= rig.executable(dir.resolve("fassocprobe"));
