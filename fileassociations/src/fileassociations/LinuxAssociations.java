@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -589,15 +588,11 @@ flock 9; latest && rm "$queue"; flock -u 9
     if (Files.isDirectory(theme)){ Util.ofV(() -> Files.setLastModifiedTime(theme, FileTime.fromMillis(Math.max(System.currentTimeMillis(), Files.getLastModifiedTime(theme).toMillis() + 1000)))); }
     plan.delete().stream().filter(early.negate()).forEach(p -> Util.ofV(() -> Files.delete(p)));
     plan.write().forEach((p, b) -> { if (!early.test(p)){ Util.write(p, b); } });
-    plan.launchers().entrySet().stream().filter(e -> !Files.exists(e.getKey())).forEach(e -> launched(e.getKey(), e.getValue()));
+    plan.launchers().entrySet().stream().filter(e -> !Files.exists(e.getKey())).forEach(e -> Util.write(e.getKey(), e.getValue(), "rwx------"));
     var deleted= plan.delete().stream().filter(p -> p.getParent().equals(data("applications"))).map(LinuxAssociations::fileName).toList();
     reindexed();
     Optional.ofNullable(variables.get("KDE_SESSION_VERSION")).ifPresent(v -> run.accept(List.of("kbuildsycoca"+v)));
     start.accept(List.of("setsid", "sh", "-c", refreshScript, "sh", String.join(" ", deleted)));
-  }
-  private static void launched(Path launcher, byte[] text){
-    Util.write(launcher, text);
-    Util.ofV(() -> Files.setPosixFilePermissions(launcher, PosixFilePermissions.fromString("rwx------")));
   }
   private static Map<Path,byte[]> rewritten(Function<Choice,Optional<String>> rewrite){
     var res= new LinkedHashMap<Path,byte[]>();

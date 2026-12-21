@@ -108,7 +108,8 @@ final class Util{
   static byte[] content(Path file){ return Files.isRegularFile(file) && Files.isReadable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
-  static void write(Path file, byte[] content){
+  static void write(Path file, byte[] content){ write(file, content, "rw-rw-rw-"); }
+  static void write(Path file, byte[] content, String made){
     var target= Files.exists(file) ? of(file::toRealPath) : file;
     ofV(() -> Files.createDirectories(target.getParent()));
     if (Files.exists(target) && isWindows()){
@@ -116,7 +117,7 @@ final class Util{
       catch (IOException e){ throw new UncheckedIOException(e); }
       return;
     }
-    var created= isWindows() ? new FileAttribute<?>[0] : new FileAttribute<?>[]{PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-rw-rw-"))};
+    var created= isWindows() ? new FileAttribute<?>[0] : new FileAttribute<?>[]{PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made))};
     var next= of(() -> Files.createTempFile(target.getParent(), null, null, created));
     ofV(() -> Files.write(next, content));
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
