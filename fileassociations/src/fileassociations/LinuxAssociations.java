@@ -488,16 +488,21 @@ flock 9; latest && rm "$queue"; flock -u 9
     for (var a : users){
       var g= a.familyId();
       var e= a.extension();
+      var type= typeOf(g, e);
       var old= a.icon().toString();
       var iconName= g.name()+"_"+e+"_"+Util.hash(iconContent(sizes.getLast(), old));
       sizes.stream().filter(s -> iconContent(s, old).length > 0).forEach(s -> res.put(iconFile(s, iconName), iconContent(s, old)));
       var file= packageFile(g);
       var text= new String(res.containsKey(file) ? res.get(file) : Util.content(file), StandardCharsets.ISO_8859_1);
-      var kept= packaged.matcher(text.contains("</mime-info>") ? text : header+"</mime-info>\n").replaceAll(r -> declares(r.group()).map(Util::lower).anyMatch(typeOf(g, e)::equals) ? "" : Matcher.quoteReplacement(r.group()));
+      var kept= packaged.matcher(text.contains("</mime-info>") ? text : header+"</mime-info>\n").replaceAll(r -> declares(r.group()).map(Util::lower).anyMatch(type::equals) ? "" : Matcher.quoteReplacement(r.group()));
       var at= kept.lastIndexOf("</mime-info>");
       res.put(file, latin(kept.substring(0, at)+mimeType(g, e, iconName, outside(f, g))+"\n"+kept.substring(at)));
       var entry= entryFile(g, a.program().orElseThrow());
-      if (Files.exists(entry)){ res.put(entry, latin(new String(res.containsKey(entry) ? res.get(entry) : Util.content(entry), StandardCharsets.ISO_8859_1).replaceFirst("(?m)^MimeType=.*$", "$0"+Matcher.quoteReplacement(typeOf(g, e)+";")))); }
+      for (var x : entryFiles(g)){
+        var before= new String(res.containsKey(x) ? res.get(x) : Util.content(x), StandardCharsets.ISO_8859_1);
+        var after= before.replaceFirst("(?m)^(MimeType=(.*;)?)"+Pattern.quote(type+";"), "$1").replaceFirst("(?m)^MimeType=.*$", x.equals(entry) ? "$0"+Matcher.quoteReplacement(type+";") : "$0");
+        if (!after.equals(before)){ res.put(x, latin(after)); }
+      }
     }
     return defaulted(res, users.stream().map(a -> typeOf(a.familyId(), a.extension())+"="+chooser(a)).toList());
   }
