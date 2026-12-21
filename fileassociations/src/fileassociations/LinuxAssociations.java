@@ -485,6 +485,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static Glob moved(FamilyId f, IconAssociation a){ return new Glob(weight(a.extension(), outside(f, a.familyId())), typeOf(a.familyId(), a.extension()), "."+a.extension(), true); }
   private static Map<Path,byte[]> evicted(FamilyId f, List<IconAssociation> users, Map<Path,byte[]> edits){
     var res= new LinkedHashMap<>(edits);
+    var defaults= new ArrayList<String>();
     for (var a : users){
       var g= a.familyId();
       var e= a.extension();
@@ -503,12 +504,9 @@ flock 9; latest && rm "$queue"; flock -u 9
         var after= before.replaceFirst("(?m)^(MimeType=(.*;)?)"+Pattern.quote(type+";"), "$1").replaceFirst("(?m)^MimeType=.*$", x.equals(entry) ? "$0"+Matcher.quoteReplacement(type+";") : "$0");
         if (!after.equals(before)){ res.put(x, latin(after)); }
       }
+      defaults.add(type+"="+(Files.exists(entry) ? fileName(entry) : g.name()));
     }
-    return defaulted(res, users.stream().map(a -> typeOf(a.familyId(), a.extension())+"="+chooser(a)).toList());
-  }
-  private static String chooser(IconAssociation a){
-    var entry= entryFile(a.familyId(), a.program().orElseThrow());
-    return Files.exists(entry) ? fileName(entry) : a.familyId().name();
+    return defaulted(res, defaults);
   }
   private static Map<Path,byte[]> defaulted(Map<Path,byte[]> edits, List<String> defaults){
     if (defaults.isEmpty()){ return edits; }
