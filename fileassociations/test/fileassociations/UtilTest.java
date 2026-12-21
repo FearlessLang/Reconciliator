@@ -16,11 +16,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 final class UtilTest{
   @Test void aWrongFamilyIdOrExtensionIsAnIllegalArgument(){
-    for (var n : List.of("CSV", "", "abcdefghijklmno", "tar.gz")){ assertThrows(IllegalArgumentException.class, () -> new Extension(n), n); }
-    for (var n : List.of("abcdefghijklmnopqrstuvwxy", "Fassoc", "", "fassoc1")){ assertThrows(IllegalArgumentException.class, () -> FileAssociations.familyId(n), n); }
-    assertEquals("abcdefghijklm4", new Extension("abcdefghijklm4").name());
+    for (var n : List.of("CSV", "", "tar.gz")){ assertThrows(IllegalArgumentException.class, () -> new Extension(n), n); }
+    for (var n : List.of("Fassoc", "", "fassoc1")){ assertThrows(IllegalArgumentException.class, () -> FileAssociations.familyId(n), n); }
+    assertEquals("a".repeat(300)+"4", new Extension("a".repeat(300)+"4").name());
     assertEquals(Path.of("a.png").toAbsolutePath(), FileAssociations.path(Path.of("a.png")).javaPath());
-    assertEquals("abcdefghijklmnopqrstuvwx", FileAssociations.familyId("abcdefghijklmnopqrstuvwx").name());
+    assertEquals("a".repeat(300), FileAssociations.familyId("a".repeat(300)).name());
     assertEquals("csv", FileAssociations.familyId("csv").toString());
   }
   @Test void aPathRoundTripsThroughItsStoredBytes(){

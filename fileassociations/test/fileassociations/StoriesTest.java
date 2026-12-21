@@ -79,6 +79,7 @@ final class StoriesTest{
     var before= rig.snapshot();
     assertEquals("ReservedExtension fassoctest pdf", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of(rig.objective(new Extension("pdf"), "editor", 2))));
     assertEquals("ReservedExtension fassoctest flatpakref", refused(rig.fa(true), List.of(rig.objective(new Extension("flatpakref"), "editor", 1)), List.of()));
+    assertEquals("ReservedExtension fassoctest cmd", refused(rig.fa(true), List.of(rig.objective(new Extension("cmd"), "editor", 1)), List.of()));
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());
   }
@@ -1207,5 +1208,90 @@ final class StoriesTest{
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(Rig.kept(b), rig.stored(familyId));
     assertEquals(expected, rig.snapshot());
+  }
+  @Test void onWindowsTheIconFileIsInTheFolderNamedAfterTheCodeUnitsOfTheFamilyId(){
+    if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    var folder= Path.of(System.getenv("LOCALAPPDATA"), "IconsFor_0066006100730073006F00630074006500730074");
+    assertEquals(1, Util.entries(folder).stream().filter(p -> p.getFileName().toString().endsWith(".ico")).count());
+  }
+  @Test void onWindowsABatchFileStartsThroughTheDelegatorWithTheClickedFile() throws Exception{
+    if (!Util.isWindows()){ return; }
+    var log= rig.root.resolve("clicked.log");
+    var program= rig.root.resolve("programs/a%1b%PATH%c^d&e/Run.CMD");
+    Util.write(program, "@echo off\r\necho %~1>\""+log+"\"\r\n");
+    var o= Rig.objective(one, program, rig.picture(1));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var copy= Rig.windowsIcons(familyId).resolve("delegator.exe");
+    assertEquals(Optional.of("\""+copy+"\" \""+o.program().base16()+"\" \"%1\""), WindowsAssociations.value(Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", ""));
+    assertEquals(List.of(Kept.of(o)), rig.given(familyId));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+    var file= rig.root.resolve("a b.fassocone");
+    Util.write(file, "x");
+    java.awt.Desktop.getDesktop().open(file.toFile());
+    for (var i= 0; i < 100 && !new String(Util.content(log)).endsWith("\n"); i += 1){ Thread.sleep(100); }
+    assertEquals(file+"\r\n", new String(Util.content(log)));
+    Util.ofV(() -> Files.delete(copy));
+    assertEquals(List.of(), Rig.inEffect(familyId));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertTrue(Files.exists(copy));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertFalse(Files.exists(Rig.windowsIcons(familyId)));
+  }
+  @Test void onWindowsALoneDelegatorLeavesWithEradicateAll(){
+    if (!Util.isWindows()){ return; }
+    var before= rig.snapshot();
+    Util.write(Rig.windowsIcons(familyId).resolve("delegator.exe"), "x");
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onWindowsTheProgramOfACommandIsTheFileThatWindowsStarts(){
+    if (!Util.isWindows()){ return; }
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone"));
+    var editor= rig.program("editor");
+    var expand= "\""+editor.toString().replace(System.getenv("USERPROFILE"), "%USERPROFILE%")+"\" \"%1\"";
+    assertEquals(Optional.of(editor), programOf("@=hex(2):"+java.util.HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes(expand+"\0"))));
+    var spaced= rig.executable(rig.root.resolve("programs/my editor.exe"));
+    assertEquals(Optional.of(spaced), programOf(Rig.regKey("x", "", spaced+" %1").replaceFirst("(?s).*\\]\r\n", "")));
+    assertEquals(Optional.of(Path.of(System.getenv("SystemRoot"), "regedit.exe")), programOf(Rig.regKey("x", "", "regedit.exe \"%1\"").replaceFirst("(?s).*\\]\r\n", "")));
+  }
+  private Optional<Path> programOf(String value){
+    rig.importReg("\r\n["+Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command]\r\n"+value+"\r\n");
+    return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath);
+  }  @Test void onWindowsAProgramWhosePathHasMoreThan256CodeUnitsIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    var folder= rig.root.resolve("programs");
+    var name= 256 - folder.toString().length() - 1;
+    var fits= Rig.objective(one, folder.resolve("a".repeat(name - 4)+".exe"), rig.picture(1));
+    var over= Rig.objective(one, folder.resolve("a".repeat(name - 3)+".exe"), rig.picture(1));
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(over), List.of()));
+    assertEquals(before, rig.snapshot());
+    rig.fa(true).setExtensions(familyId, List.of(fits), List.of());
+    assertEquals(Rig.kept(fits), rig.stored(familyId));
+  }
+  @Test void onWindowsAFamilyIdWhoseIconFileWouldHaveMoreThan259CodeUnitsIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    var room= (259 - System.getenv("LOCALAPPDATA").length() - "\\IconsFor_\\0123456789abcdef.ico".length()) / 4;
+    var fits= FileAssociations.familyId("f".repeat(room));
+    var over= FileAssociations.familyId("f".repeat(room + 1));
+    try{
+      Err.strCmp("NotAble "+over.name()+" [[###]IconsFor_[###].ico] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(over, List.of(o), List.of())).getMessage());
+      assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\"+over.name()+".fassocone"));
+      assertFalse(Files.exists(Rig.windowsIcons(over)));
+      rig.fa(true).setExtensions(fits, List.of(o), List.of());
+      assertEquals(Rig.kept(o), rig.stored(fits));
+    }
+    finally{ rig.fa(true).eradicateAll(fits); }
+  }
+  @Test void onWindowsTheFamilyIdOfAProgIdIsTheTextThatWindowsComparesInLowercase(){
+    if (!Util.isWindows()){ return; }
+    var progId= "FASSOC\u0130.fassocone";
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+progId+"\\shell\\open\\command", "", "\""+rig.program("editor")+"\" \"%1\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", progId));
+    var f= rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).map(IconAssociation::familyId).findFirst().orElseThrow();
+    assertEquals("fassoc\u0130", f.name());
+    rig.fa(true).eradicateAll(f);
+    assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\"+progId));
   }
 }

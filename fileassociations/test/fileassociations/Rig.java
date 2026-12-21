@@ -302,7 +302,7 @@ final class Rig implements AutoCloseable{
     return res;
   }
   static Path choicesFile(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences", "com.apple.LaunchServices", "com.apple.launchservices.secure.plist"); }
-  static Path windowsIcons(FamilyId f){ return Path.of(System.getenv("LOCALAPPDATA"), "IconsFor_"+java.util.HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8))); }
+  static Path windowsIcons(FamilyId f){ return Path.of(System.getenv("LOCALAPPDATA"), "IconsFor_"+Util.join(f.name().chars().mapToObj("%04X"::formatted), "", "")); }
   static Path macOwn(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support", "fileassociations"); }
 
   static String domain(){ return choicesFile().toString().replaceFirst("[.]plist$", ""); }
