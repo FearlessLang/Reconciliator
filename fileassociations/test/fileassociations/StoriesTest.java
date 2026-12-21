@@ -423,11 +423,23 @@ final class StoriesTest{
   @Test void onWindowsAnExtensionKeyThatCanNotBeDeletedStaysEmpty(){
     if (!Util.isWindows()){ return; }
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f");
     Rig.withDeniedDelete(Rig.hkcu+"Classes\\.fassocone", () -> rig.fa(true).releaseExtensions(familyId, List.of(one)));
     assertEquals(List.of(), rig.stored(familyId));
     Err.strCmp("[###]Classes\\.fassocone\r\n[###]", Rig.reg("query", Rig.hkcu+"Classes", "/f", ".fassocone", "/k", "/e"));
     assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\.fassocone", "/s").strip());
+  }
+  @Test void onWindowsAClassesKeyWhereNoKeyCanBeMadeIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    var before= rig.snapshot();
+    Rig.withDenied(Rig.hkcu+"Classes", "CreateSubKey", () -> assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())));
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onWindowsTheChoiceOfThePersonIsTheFirstAssociationOfItsExtension(){
+    if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command", "", "\""+rig.program("viewer")+"\" \"%1\""));
+    rig.chosen(one, "otherProgram");
+    assertEquals(Optional.of(rig.program("viewer")), programOf());
   }
   @Test void onWindowsDefaultsThatNameTheFamilyIdLeaveWithIt(){
     if (!Util.isWindows()){ return; }

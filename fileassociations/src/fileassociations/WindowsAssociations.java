@@ -26,6 +26,7 @@ final class WindowsAssociations implements Desk{
   record Item(Kept kept, String progId, String icon){}
   record Ref(String ext, String progId, String key, Optional<String> value){}
   private static final String classes= "HKEY_CURRENT_USER\\Software\\Classes\\";
+  private static final String merged= "HKEY_CLASSES_ROOT\\";
   static String machineClasses= "HKEY_LOCAL_MACHINE\\Software\\Classes\\";
   private static final String fileExts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\";
   private static final String toasts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ApplicationAssociationToasts";
@@ -42,7 +43,7 @@ final class WindowsAssociations implements Desk{
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("explorer.exe"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(icon(i)))).toList(); }
   public List<IconAssociation> associations(){
-    var held= items().stream().collect(Collectors.partitioningBy(WindowsAssociations::inEffect));
+    var held= items().stream().collect(Collectors.partitioningBy(i -> choice("."+i.kept().extension()).map(WindowsAssociations::osLower).equals(Optional.of(i.progId()))));
     return Stream.concat(held.get(true).stream(), held.get(false).stream()).map(WindowsAssociations::association).toList();
   }
   private static IconAssociation association(Item i){ return i.kept().association(family(i), i.icon(), family(i)); }
@@ -54,15 +55,15 @@ final class WindowsAssociations implements Desk{
   }
   private static boolean runs(Item i){
     var program= i.kept().program();
-    return (!batch(program) || copy(family(i)).isPresent()) && value(command(classes+i.progId()), "").equals(Optional.of(openCommand(family(i), program)));
+    return (!batch(program) || copy(family(i)).isPresent()) && value(command(merged+i.progId()), "").equals(Optional.of(openCommand(family(i), program)));
   }
-  static Optional<String> choice(String ext){ return userChoices(ext).filter(k -> value(k, "Hash").isPresent()).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value("HKEY_CLASSES_ROOT\\"+ext, "")); }
+  static Optional<String> choice(String ext){ return userChoices(ext).filter(k -> value(k, "Hash").isPresent()).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value(merged+ext, "")); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
   private static List<Item> declared(FamilyId f){ return items().stream().filter(i -> of(f, i.progId())).toList(); }
   private static List<Item> items(){ return refs().map(r -> Map.entry(r.ext(), osLower(r.progId()))).distinct().flatMap(e -> item(e.getKey(), e.getValue()).stream()).toList(); }
   private static Optional<Item> item(String ext, String progId){
-    var program= Stream.of(classes, machineClasses).flatMap(c -> runs(c+progId).stream()).findFirst();
-    var icon= Stream.of(classes, machineClasses).flatMap(c -> value(c+progId+"\\DefaultIcon", "").stream()).findFirst().orElse("");
+    var program= runs(merged+progId);
+    var icon= value(merged+progId+"\\DefaultIcon", "").orElse("");
     return program.map(p -> new Item(new Kept(ext, p), progId, icon));
   }
   private static Stream<Ref> refs(){
@@ -122,7 +123,7 @@ final class WindowsAssociations implements Desk{
   private static boolean ableToChange(FamilyId f, Objective o){
     var e= o.extension().name();
     var ext= "."+e;
-    var keys= Stream.of(classes+ext, classes+ext+"\\OpenWithProgids", fileExts+ext+"\\OpenWithProgids").allMatch(WindowsAssociations::writable);
+    var keys= Stream.of(classes.substring(0, classes.length() - 1), classes+ext, classes+ext+"\\OpenWithProgids", fileExts+ext+"\\OpenWithProgids").allMatch(WindowsAssociations::writable);
     var trees= Stream.concat(Stream.of(classes+progId(f, e)), userChoices(ext)).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
     var machine= valueNames(machineClasses+ext+"\\OpenWithProgids").stream().filter(n -> !n.isEmpty() && !osLower(n).equals(osLower(progId(f, e)))).noneMatch(WindowsAssociations::exists);
     var fits= o.program().bytes().length <= 512 && progId(f, e).length() <= 255;
@@ -153,7 +154,7 @@ final class WindowsAssociations implements Desk{
   private static boolean ableToRelease(Ref r){
     if (r.key().startsWith(machineClasses)){ return false; }
     if (r.value().isEmpty()){ return tree(r.key()).stream().allMatch(WindowsAssociations::deletable); }
-    return writable(r.key()) && (r.key().equals(toasts) || deletable(r.key()));
+    return writable(r.key());
   }
   private void committed(FamilyId f, Map<Objective,List<byte[]>> icons){
     if (copy(f).isEmpty()){ Util.write(own(f).resolve(delegator), Util.of(() -> { try (var in= WindowsAssociations.class.getResourceAsStream(delegator)){ return in.readAllBytes(); } })); }
@@ -166,6 +167,7 @@ final class WindowsAssociations implements Desk{
       Util.write(file, ico);
       deleteKey(classes+progId);
       set(classes+progId+"\\DefaultIcon", "", file+",0");
+      set(classes+progId+"\\shell", "", "open");
       set(classes+progId+"\\shell\\open\\command", "", openCommand(f, o.program()));
       set(classes+e, "", progId);
       Stream.of(classes+e+"\\OpenWithProgids", fileExts+e+"\\OpenWithProgids").forEach(k -> valueNames(k).stream().filter(n -> !osLower(n).equals(osLower(progId))).forEach(n -> deleteValue(k, n)));
@@ -274,7 +276,7 @@ final class WindowsAssociations implements Desk{
     return Util.windowsString(wide.asSlice(0, end).toArray(ValueLayout.JAVA_BYTE));
   }
   private static int reg(String function, String key, Object... rest){
-    var root= MemorySegment.ofAddress(key.startsWith("HKEY_CLASSES_ROOT\\") ? 0x80000000 : key.startsWith("HKEY_LOCAL_MACHINE\\") ? 0x80000002 : 0x80000001);
+    var root= MemorySegment.ofAddress(key.startsWith(merged) ? 0x80000000 : key.startsWith("HKEY_LOCAL_MACHINE\\") ? 0x80000002 : 0x80000001);
     var sub= wide(key.substring(key.indexOf('\\') + 1));
     return call(function, Stream.concat(Stream.of(root, sub), Stream.of(rest)).toArray());
   }
