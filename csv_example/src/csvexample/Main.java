@@ -51,6 +51,7 @@ public final class Main{
     try (var all= Files.walk(dir)){ return all.sorted(Comparator.reverseOrder()).toList(); }
   }
   public static void main(String[] args){
+    if (System.getenv("SWAYSOCK") != null && System.getenv("_JAVA_AWT_WM_NONREPARENTING") == null){ System.exit(again(args)); }
     try{ register(); }
     catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); }
     if (args.length == 1 && args[0].equals(FileAssociations.openedByDesk)){
@@ -62,6 +63,16 @@ public final class Main{
     }
     var file= Optional.of(args).filter(a -> a.length == 1).map(a -> Path.of(a[0]).toAbsolutePath());
     EventQueue.invokeLater(() -> new Editor(file));
+  }
+  private static int again(String[] args){
+    var command= new ArrayList<>(List.of(System.getProperty("jpackage.app-path")));
+    command.addAll(List.of(args));
+    var started= new ProcessBuilder(command).inheritIO();
+    started.environment().put("_JAVA_AWT_WM_NONREPARENTING", "1");
+    started.environment().remove("_JPACKAGE_LAUNCHER");
+    try{ return started.start().waitFor(); }
+    catch (IOException e){ throw new UncheckedIOException(e); }
+    catch (InterruptedException e){ throw new AssertionError(e); }
   }
   private static void opened(List<File> files, CountDownLatch arrived){
     files.forEach(f -> EventQueue.invokeLater(() -> new Editor(Optional.of(f.toPath()))));
