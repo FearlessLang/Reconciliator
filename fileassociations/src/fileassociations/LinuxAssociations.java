@@ -447,7 +447,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     var icons= dirs.stream().flatMap(d -> sizes.stream().flatMap(s -> listed(d.resolve("icons/hicolor/"+s+"x"+s+"/mimetypes"), ".png").stream())).filter(p -> iconOf(f, fileName(p)).isPresent());
     return Stream.of(packages, entries, icons).flatMap(s -> s).toList();
   }
-  private static Optional<String> iconOf(FamilyId f, String name){ return Optional.of(name).filter(n -> n.matches(Pattern.quote(f.name())+"_.+_[0-9a-f]{16}[.]png")).map(n -> Util.lower(n.substring(f.name().length() + 1, n.lastIndexOf('_')))); }
+  private static Optional<String> iconOf(FamilyId f, String name){ return Optional.of(name).filter(n -> n.matches(Pattern.quote(f.name())+"_[^_]+_[0-9a-f]{16}[.]png")).map(n -> Util.lower(n.substring(f.name().length() + 1, n.lastIndexOf('_')))); }
   private static Plan commitPlan(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
     var current= declared(f);

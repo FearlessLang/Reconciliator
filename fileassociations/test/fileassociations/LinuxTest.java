@@ -1764,6 +1764,17 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=otherprogram --new %U\nMimeType=text/x-fassocone;\n");
     assertEquals(List.of(Optional.of(FileAssociations.path(program)), Optional.of(FileAssociations.path(program.resolveSibling("viewer")))), rig.fa(true).associations().stream().map(IconAssociation::program).toList());
   }
+  @Test void theIconsOfANameThatStartsWithTheFamilyIdAndAnUnderscoreStayWithEachChangeOfTheFamilyId(){
+    declared(home("mime/packages/fassoctest_person.xml"), "text/x-person", two);
+    var person= given("fassoctest_person");
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(person, List.of(o), List.of());
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(three, "viewer", 2)), List.of());
+    assertTrue(rig.shows(person, o));
+    rig.fa(true).eradicateAll(familyId);
+    assertTrue(rig.shows(person, o));
+    rig.fa(true).eradicateAll(person);
+  }
   private void declared(Path file, String type, Extension e){
     Util.write(file, "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"><mime-type type=\""+type+"\"><glob pattern=\"*."+e.name()+"\"/></mime-type></mime-info>\n");
     Util.ofV(() -> Files.createDirectories(home("mime/packages")));
