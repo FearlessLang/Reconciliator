@@ -1,4 +1,4 @@
 module fileassociations{
-  requires transitive java.desktop;
+  requires java.desktop;
   exports fileassociations;
 }

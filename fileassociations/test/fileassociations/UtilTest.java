@@ -39,8 +39,8 @@ final class UtilTest{
     assertEquals("Broken Environment", assertThrows(Error.class, () -> Util.req(List.of(Path.of("missing").toAbsolutePath().toString()))).getMessage());
   }
   @Test void storedBytesThatAreNotAnAbsolutePathAreNoPath(){
-    assertEquals(Optional.empty(), Util.filePath(new byte[]{0x41}));
-    assertEquals(Optional.empty(), Util.filePath(new byte[]{0x2f, 0, 0x61}));
+    var stored= Util.isWindows() ? List.of(Util.windowsBytes("A"), Util.windowsBytes("/\0a")) : List.of(new byte[]{0x41}, new byte[]{0x2f, 0, 0x61});
+    stored.forEach(b -> assertEquals(Optional.empty(), Util.filePath(b)));
     assertEquals(Optional.empty(), Util.path(new byte[0]));
     var p= Path.of("/tmp/a b").toAbsolutePath();
     assertEquals(Optional.of(p), Util.filePath(Util.bytes(p)).map(FilePath::javaPath));

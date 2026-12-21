@@ -59,7 +59,7 @@ final class Util{
     return out.toByteArray();
   }
   static Optional<Path> path(byte[] bytes){
-    if (isWindows()){ return Optional.of(windowsString(bytes)).filter(t -> t.indexOf(0) < 0).flatMap(Util::path); }
+    if (isWindows()){ return path(windowsString(bytes)); }
     var nul= IntStream.range(0, bytes.length).anyMatch(i -> bytes[i] == 0);
     if (nul || bytes.length == 0){ return Optional.empty(); }
     if (bytes[0] != '/'){ return Optional.empty(); }
@@ -72,6 +72,7 @@ final class Util{
     return res;
   }
   static String windowsString(byte[] b){
+    assert b.length % 2 == 0;
     var res= new StringBuilder();
     for (var i= 0; i + 1 < b.length; i += 2){ res.append((char)((b[i] & 0xff) | (b[i+1] & 0xff) << 8)); }
     return res.toString();
@@ -113,8 +114,8 @@ final class Util{
   static void write(Path file, byte[] content){
     var target= Files.exists(file) ? of(file::toRealPath) : file;
     ofV(() -> Files.createDirectories(target.getParent()));
-    if (Files.exists(target) && isWindows()){
-      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
+    if (isWindows()){
+      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
       catch (IOException e){ throw new UncheckedIOException(e); }
       return;
     }

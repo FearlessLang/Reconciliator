@@ -81,10 +81,7 @@ public record FileAssociations(
   }
   public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.eradicate(familyId))); }
   public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(IconAssociation::extension)).toList()); }
-  private static void distinct(List<Extension> extensions){
-    var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();
-    twice.ifPresent(e -> { throw new IllegalArgumentException(); });
-  }
+  private static void distinct(List<Extension> extensions){ Util.check(extensions.stream().distinct().count() == extensions.size()); }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
     synchronized (monitor){ return desk.call(opener.get().orElseThrow(noOpener::of), body); }

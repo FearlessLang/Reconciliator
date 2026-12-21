@@ -1254,7 +1254,25 @@ final class StoriesTest{
     assertEquals(Optional.of(spaced), programOf(Rig.regKey("x", "", spaced+" %1").replaceFirst("(?s).*\\]\r\n", "")));
     assertEquals(Optional.of(Path.of(System.getenv("SystemRoot"), "regedit.exe")), programOf(Rig.regKey("x", "", "regedit.exe \"%1\"").replaceFirst("(?s).*\\]\r\n", "")));
   }
-  private Optional<Path> programOf(String value){
+  @Test void onWindowsTheProgramOfAProgIdIsTheProgramOfItsDefaultVerb(){
+    if (!Util.isWindows()){ return; }
+    var editor= rig.program("editor");
+    var viewer= rig.program("viewer");
+    var other= Rig.hkcu+"Classes\\otherProgram.fassocone\\shell";
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(other+"\\preview\\command", "", "\""+editor+"\" \"%1\""));
+    assertEquals(Optional.of(editor), programOf());
+    rig.importReg(Rig.regKey(other, "", "edit")+Rig.regKey(other+"\\open\\command", "", "\""+viewer+"\" \"%1\"")+Rig.regKey(other+"\\edit\\command", "", "\""+editor+"\" \"%1\""));
+    assertEquals(Optional.of(editor), programOf());
+    Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f");
+    var o= Rig.objective(one, viewer, rig.picture(1));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var own= Rig.hkcu+"Classes\\fassoctest.fassocone\\shell";
+    rig.importReg(Rig.regKey(own, "", "edit")+Rig.regKey(own+"\\edit\\command", "", "\""+editor+"\" \"%1\""));
+    assertEquals(List.of(editor), Rig.inEffect(familyId).stream().map(k -> k.program().javaPath()).toList());
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+  }
+  private Optional<Path> programOf(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath); }  private Optional<Path> programOf(String value){
     rig.importReg("\r\n["+Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command]\r\n"+value+"\r\n");
     return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath);
   }

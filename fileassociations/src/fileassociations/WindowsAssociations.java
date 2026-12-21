@@ -54,7 +54,7 @@ final class WindowsAssociations implements Desk{
   }
   private static boolean runs(Item i){
     var program= i.kept().program();
-    return (!batch(program) || copy(family(i)).isPresent()) && value(classes+i.progId()+"\\shell\\open\\command", "").equals(Optional.of(openCommand(family(i), program)));
+    return (!batch(program) || copy(family(i)).isPresent()) && value(command(classes+i.progId()), "").equals(Optional.of(openCommand(family(i), program)));
   }
   static Optional<String> choice(String ext){ return userChoices(ext).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value("HKEY_CLASSES_ROOT\\"+ext, "")); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
@@ -82,8 +82,14 @@ final class WindowsAssociations implements Desk{
   private static boolean of(FamilyId f, String progId){ return lower(familyOf(progId)).equals(lower(f.name())); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
+  private static String command(String key){
+    var verbs= subkeys(key+"\\shell");
+    var named= value(key+"\\shell", "").map(v -> v.split("[ ,]")[0]).filter(v -> !v.isEmpty());
+    var verb= named.or(() -> verbs.stream().filter(v -> lower(v).equals("open")).findFirst()).or(() -> verbs.stream().findFirst()).orElse("open");
+    return key+"\\shell\\"+verb+"\\command";
+  }
   static Optional<FilePath> runs(String key){
-    var command= key+"\\shell\\open\\command";
+    var command= command(key);
     var text= value(command, "").map(c -> type(command, "").equals(Optional.of(regExpandSz)) ? expanded(c) : c);
     return text.flatMap(c -> delegated(c).or(() -> started(c)));
   }
