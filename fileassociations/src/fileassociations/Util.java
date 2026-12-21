@@ -17,6 +17,8 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -114,7 +116,8 @@ final class Util{
       catch (IOException e){ throw new UncheckedIOException(e); }
       return;
     }
-    var next= of(() -> Files.createTempFile(target.getParent(), null, null));
+    var created= isWindows() ? new FileAttribute<?>[0] : new FileAttribute<?>[]{PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-rw-rw-"))};
+    var next= of(() -> Files.createTempFile(target.getParent(), null, null, created));
     ofV(() -> Files.write(next, content));
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
     ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target)));

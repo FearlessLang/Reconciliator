@@ -60,4 +60,10 @@ final class UtilTest{
     Util.write(file, "b");
     assertEquals(shared, Util.of(() -> Files.getPosixFilePermissions(file)));
   }
+  @Test void aNewFileGetsThePermissionsThatEveryProgramGivesToANewFile(@TempDir Path tmp){
+    if (Util.isWindows()){ return; }
+    Util.write(tmp.resolve("written.txt"), "a");
+    var made= Util.of(() -> Files.createFile(tmp.resolve("made.txt")));
+    assertEquals(Util.of(() -> Files.getPosixFilePermissions(made)), Util.of(() -> Files.getPosixFilePermissions(tmp.resolve("written.txt"))));
+  }
 }
