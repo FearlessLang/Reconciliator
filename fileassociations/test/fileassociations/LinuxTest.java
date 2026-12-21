@@ -1098,14 +1098,17 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
       rig.fa(true).eradicateAll(familyId);
     }
   }
-  @Test void theChoiceOfThePersonOfAProgramOfTheFamilyIdForATypeOfAnotherFamilyIdLeavesWithThatExtension(){
+  @Test void theChoiceOfThePersonOfAProgramOfTheFamilyIdForATypeOfAnotherFamilyIdIsAnAssociationOfTheFamilyIdUntilItsRelease(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
     var list= rig.root.resolve("config/mimeapps.list");
     Util.write(list, "[Default Applications]\napplication/x-fassocother.fassoctwo="+entry(o.program().javaPath())+"\n");
+    assertEquals(Optional.of(o.program().javaPath()), rig.opener(two));
+    assertEquals(List.of("fassoctest fassocone fassoctest "+o.program(), "fassoctest fassoctwo fassocother "+o.program(), "fassocother fassoctwo fassocother "+FileAssociations.path(rig.program("viewer"))), owned(_ -> true));
     rig.fa(true).releaseExtensions(familyId, List.of(two));
     assertEquals("[Default Applications]\n", read(list));
+    assertEquals(List.of("fassoctest fassocone fassoctest "+o.program(), "fassocother fassoctwo fassocother "+FileAssociations.path(rig.program("viewer"))), owned(_ -> true));
     Util.write(list, "");
   }
   @Test void aReleaseOfAnExtensionTheFamilyIdNeverSetIsBlockedByAChoiceOfThePersonForATypeOfTwoExtensions(){
@@ -1446,7 +1449,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals("[Added Associations]\ntext/plain=viewer.desktop;\n", read(list));
     Util.write(list, "[Default Applications]\napplication/x-fassoctest.fassocone = "+entry(o.program().javaPath())+"\ntext/plain = "+entry(o.program().javaPath())+";\n");
-    assertEquals(List.of(Kept.of(o)), rig.given(familyId));
+    assertEquals(List.of(Kept.of(o), new Kept("txt", o.program())), rig.given(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Default Applications]\n", read(list));
     Util.write(list, "");

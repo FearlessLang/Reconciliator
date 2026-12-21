@@ -342,10 +342,12 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static List<Item> items(FamilyId f){ return Stream.concat(declared(f).stream(), foreignItems(f).stream()).toList(); }
   private static List<Item> foreignItems(FamilyId f){
     var globs= allGlobs();
-    var chosen= choices().stream().filter(c -> c.names() && c.values().contains(f.name())).map(Choice::key).toList();
-    return foreignFiles(f, appDirs()).stream().flatMap(p -> programOf(Util.lines(p)).stream().flatMap(program -> items(program, Stream.concat(types(p).map(Util::lower), chosen.stream()), globs))).toList();
+    var foreign= foreignFiles(f, appDirs()).stream().flatMap(p -> items(p, Stream.concat(types(p).map(Util::lower), chosen(f.name())), globs));
+    var own= entryFiles(f).stream().flatMap(p -> items(p, chosen(fileName(p)).filter(holds(f).negate()), globs));
+    return Stream.concat(foreign, own).toList();
   }
-  private static Stream<Item> items(FilePath program, Stream<String> types, List<Glob> globs){ return types.distinct().flatMap(t -> extensionsOf(t, globs).stream().map(e -> new Item(new Kept(e, program), t, iconName(t), ""))); }
+  private static Stream<String> chosen(String id){ return choices().stream().filter(c -> c.names() && c.values().contains(id)).map(Choice::key); }
+  private static Stream<Item> items(Path entry, Stream<String> types, List<Glob> globs){ return programOf(Util.lines(entry)).stream().flatMap(program -> types.distinct().flatMap(t -> extensionsOf(t, globs).stream().map(e -> new Item(new Kept(e, program), t, iconName(t), "")))); }
   private static List<Path> foreignFiles(FamilyId f, List<Path> dirs){ return dirs.stream().flatMap(LinuxAssociations::ids).filter(e -> e.getKey().equals(f.name()) && !ownEntry.matcher(e.getKey()).matches()).map(Map.Entry::getValue).toList(); }
   private static Stream<Map.Entry<String,Path>> ids(Path dir){ return desktopFiles(dir).sorted().map(p -> Map.entry(text(p).substring(text(dir).length() + 1).replace('/', '-'), p)); }
   private static String nameOf(String id){
