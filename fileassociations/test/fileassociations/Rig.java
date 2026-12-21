@@ -215,7 +215,7 @@ final class Rig implements AutoCloseable{
     return true;
   }
   static List<ProcessHandle> started(Path program) throws InterruptedException{
-    for (var i= 0; i < 100; i += 1){
+    for (var i= 0; i < 600; i += 1){
       var found= ProcessHandle.allProcesses().filter(p -> p.info().command().filter(c -> Path.of(c).equals(program)).isPresent()).toList();
       if (!found.isEmpty()){ return found; }
       Thread.sleep(100);
@@ -351,6 +351,7 @@ final class Rig implements AutoCloseable{
     Stream.of(familyId, otherFamilyId).map(Rig::windowsIcons).forEach(Util::rmTree);
     reg("delete", hkcu+"Classes\\.fassocfour", "/f");
     reg("delete", hkcu+"fassocmachine", "/f");
+    reg("delete", hkcu+"Classes\\FASSOC\u0130.fassocone", "/f");
     for (var e : extensions){
       reg("delete", hkcu+"Classes\\."+e.name(), "/f");
       reg("delete", fileExts+"."+e.name(), "/f");

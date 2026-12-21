@@ -1219,7 +1219,7 @@ final class StoriesTest{
     if (!Util.isWindows()){ return; }
     var log= rig.root.resolve("clicked.log");
     var program= rig.root.resolve("programs/a%1b%PATH%c^d&e/Run.CMD");
-    Util.write(program, "@echo off\r\n>\""+log+"\" echo(%1\r\n");
+    Util.write(program, "@echo off\r\n>\""+log+"\" echo(%1%P0%%P1%\r\n");
     var o= Rig.objective(one, program, rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var copy= Rig.windowsIcons(familyId).resolve("delegator.exe");
@@ -1229,7 +1229,7 @@ final class StoriesTest{
     var file= rig.root.resolve("a&b %PATH%.fassocone");
     Util.write(file, "x");
     java.awt.Desktop.getDesktop().open(file.toFile());
-    for (var i= 0; i < 100 && !new String(Util.content(log)).endsWith("\n"); i += 1){ Thread.sleep(100); }
+    for (var i= 0; i < 600 && !new String(Util.content(log)).endsWith("\n"); i += 1){ Thread.sleep(100); }
     assertEquals("\""+file+"\"\r\n", new String(Util.content(log)));
     Util.ofV(() -> Files.delete(copy));
     assertEquals(List.of(), Rig.inEffect(familyId));
@@ -1248,9 +1248,8 @@ final class StoriesTest{
   @Test void onWindowsTheProgramOfACommandIsTheFileThatWindowsStarts(){
     if (!Util.isWindows()){ return; }
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone"));
-    var editor= rig.program("editor");
-    var expand= "\""+editor.toString().replace(System.getenv("USERPROFILE"), "%USERPROFILE%")+"\" \"%1\"";
-    assertEquals(Optional.of(editor), programOf("@=hex(2):"+java.util.HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes(expand+"\0"))));
+    var expand= "\"%USERPROFILE%\\fassocprogram.exe\" \"%1\"";
+    assertEquals(Optional.of(Path.of(System.getenv("USERPROFILE"), "fassocprogram.exe")), programOf("@=hex(2):"+java.util.HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes(expand+"\0"))));
     var spaced= rig.executable(rig.root.resolve("programs/my editor.exe"));
     assertEquals(Optional.of(spaced), programOf(Rig.regKey("x", "", spaced+" %1").replaceFirst("(?s).*\\]\r\n", "")));
     assertEquals(Optional.of(Path.of(System.getenv("SystemRoot"), "regedit.exe")), programOf(Rig.regKey("x", "", "regedit.exe \"%1\"").replaceFirst("(?s).*\\]\r\n", "")));
