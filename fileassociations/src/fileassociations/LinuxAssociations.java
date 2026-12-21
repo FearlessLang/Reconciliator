@@ -377,7 +377,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     var mine= choices().stream().filter(c -> c.key().equals(Util.lower(i.type()))).toList();
     var chosen= mine.stream().allMatch(c -> keeps(c, name));
     var shown= !i.iconName().isEmpty() && sizes.stream().allMatch(s -> Util.content(iconFile(s, i.iconName())).length > 0);
-    var written= Arrays.equals(Util.content(entryFile(f, o.program())), latin(entry(f, o.program(), declared(f)))) && launcher(f, o.program()).filter(l -> !started(l, o.program())).isEmpty();
+    var written= Arrays.equals(Util.content(entryFile(f, o.program())), latin(entry(f, o.program(), declared(f)))) && launcher(f, o.program()).map(Files::isExecutable).orElse(true);
     return wins && built && (inIndex || !mine.isEmpty()) && chosen && shown && written;
   }
   private static boolean preceded(FamilyId f, Objective o){
@@ -409,7 +409,6 @@ flock 9; latest && rm "$queue"; flock -u 9
     var program= Util.filePath(Util.joined(List.of(Arrays.copyOf(b, cut), HexFormat.of().parseHex(m.group(2)))));
     return program.filter(p -> launcher(new FamilyId(m.group(1)), p).equals(Optional.of(launcher)) && Arrays.equals(Util.content(launcher), launcherText(p)));
   }
-  private static boolean started(Path launcher, FilePath program){ return Arrays.equals(Util.content(launcher), launcherText(program)) && Files.isExecutable(launcher); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return obstacles(commitPlan(f, icons)); }
   private static Obstacles obstacles(Plan plan){
     var fixed= Stream.of(data("mime"), data("mime/application"), data("applications/mimeinfo.cache"));
