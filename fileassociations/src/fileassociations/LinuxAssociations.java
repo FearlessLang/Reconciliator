@@ -427,7 +427,8 @@ flock 9; latest && rm "$queue"; flock -u 9
   }
   public Obstacles eradicate(FamilyId f){
     var named= chosenEntries(f);
-    var edits= rewritten(c -> c.key().startsWith(typesOf(f)) ? Optional.empty() : c.without(named));
+    var ours= holds(f);
+    var edits= rewritten(c -> ours.test(c.key()) ? Optional.empty() : c.without(named));
     return released(plan(f, List.of(), Map.of(), evicted(f, users(f, _ -> true), edits), List.of()), systemFiles(f));
   }
   private static Obstacles released(Plan plan, List<Path> system){
@@ -478,7 +479,10 @@ flock 9; latest && rm "$queue"; flock -u 9
     Predicate<Map.Entry<FamilyId,Item>> using= u -> owner(owners, u.getKey(), u.getValue()).equals(f) && affected.test(u.getValue().kept().extension()) && effective.contains(new Shown(u.getValue().kept(), iconBytes(u.getValue().iconName())));
     return others.flatMap(g -> items(g).stream().distinct().map(i -> Map.entry(g, i))).filter(using).map(u -> u.getValue().kept().association(u.getKey(), u.getValue().iconName(), f)).toList();
   }
-  private static List<Glob> outside(FamilyId f, FamilyId g){ return allGlobs().stream().filter(x -> !x.type().startsWith(typesOf(f)) && !x.type().startsWith(typesOf(g))).toList(); }
+  private static List<Glob> outside(FamilyId f, FamilyId g){
+    var theirs= holds(g);
+    return others(f).stream().filter(x -> !theirs.test(x.type())).toList();
+  }
   private static Glob moved(FamilyId f, IconAssociation a){ return new Glob(weight(a.extension(), outside(f, a.familyId())), typeOf(a.familyId(), a.extension()), "."+a.extension(), true); }
   private static Map<Path,byte[]> evicted(FamilyId f, List<IconAssociation> users, Map<Path,byte[]> edits){
     var res= new LinkedHashMap<>(edits);
@@ -652,7 +656,14 @@ flock 9; latest && rm "$queue"; flock -u 9
     }
     return List.copyOf(res);
   }
-  private static List<Glob> others(FamilyId f){ return allGlobs().stream().filter(g -> !g.type().startsWith(typesOf(f))).toList(); }
+  private static List<Glob> others(FamilyId f){
+    var ours= holds(f);
+    return allGlobs().stream().filter(g -> !ours.test(g.type())).toList();
+  }
+  private static Predicate<String> holds(FamilyId f){
+    var longer= names().stream().map(n -> typesOf(new FamilyId(n))).filter(t -> t.length() > typesOf(f).length() && t.startsWith(typesOf(f))).toList();
+    return t -> t.startsWith(typesOf(f)) && longer.stream().noneMatch(t::startsWith);
+  }
   private static Path data(String folder){ return dataHome().resolve(folder); }
   private static Path packageFile(FamilyId f){ return child(data("mime/packages"), f.name()+".xml"); }
   private static String entryName(FamilyId f, FilePath program){ return fileName(entryFile(f, program)); }

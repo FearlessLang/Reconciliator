@@ -1775,6 +1775,20 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertTrue(rig.shows(person, o));
     rig.fa(true).eradicateAll(person);
   }
+  @Test void theTypesOfANameThatStartsWithTheFamilyIdAndADotAreNotTypesOfTheFamilyId(){
+    Util.write(home("applications/fassoctest.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program("otherprogram")+"\" %f\nMimeType=text/x-fassocone;\n");
+    rig.fa(true).setExtensions(given("fassoctest.desktop"), List.of(rig.objective(two, "editor", 1)), List.of());
+    var o= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Err.strCmp("[###]<glob pattern=\"*.fassoctwo\" weight=\"51\"/>[###]", read(pack()));
+    assertTrue(rig.shows(familyId, o));
+    var list= rig.root.resolve("config/mimeapps.list");
+    var chosen= "[Default Applications]\napplication/x-fassoctest.desktop.fassoctwo=fassoctest.desktop_"+Util.hash(Util.bytes(rig.program("editor")))+".desktop\n";
+    Util.write(list, chosen);
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(chosen, read(list));
+    rig.fa(true).eradicateAll(given("fassoctest.desktop"));
+  }
   private void declared(Path file, String type, Extension e){
     Util.write(file, "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"><mime-type type=\""+type+"\"><glob pattern=\"*."+e.name()+"\"/></mime-type></mime-info>\n");
     Util.ofV(() -> Files.createDirectories(home("mime/packages")));
