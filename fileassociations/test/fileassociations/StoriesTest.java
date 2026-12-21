@@ -1250,6 +1250,8 @@ final class StoriesTest{
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone"));
     var expand= "\"%USERPROFILE%\\fassocprogram.exe\" \"%1\"";
     assertEquals(Optional.of(Path.of(System.getenv("USERPROFILE"), "fassocprogram.exe")), programOf("@=hex(2):"+java.util.HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes(expand+"\0"))));
+    var tooLong= "\"C:\\fassoc\\"+"%PATH%".repeat(100)+".exe\" \"%1\"";
+    assertEquals(Optional.empty(), programOf("@=hex(2):"+java.util.HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes(tooLong+"\0"))));
     var spaced= rig.executable(rig.root.resolve("programs/my editor.exe"));
     assertEquals(Optional.of(spaced), programOf(Rig.regKey("x", "", spaced+" %1").replaceFirst("(?s).*\\]\r\n", "")));
     assertEquals(Optional.of(Path.of(System.getenv("SystemRoot"), "regedit.exe")), programOf(Rig.regKey("x", "", "regedit.exe \"%1\"").replaceFirst("(?s).*\\]\r\n", "")));
@@ -1263,6 +1265,8 @@ final class StoriesTest{
     assertEquals(Optional.of(editor), programOf());
     rig.importReg(Rig.regKey(other, "", "edit")+Rig.regKey(other+"\\open\\command", "", "\""+viewer+"\" \"%1\"")+Rig.regKey(other+"\\edit\\command", "", "\""+editor+"\" \"%1\""));
     assertEquals(Optional.of(editor), programOf());
+    rig.importReg(Rig.regKey(other, "", " edit"));
+    assertEquals(Optional.empty(), programOf());
     Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f");
     var o= Rig.objective(one, viewer, rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());

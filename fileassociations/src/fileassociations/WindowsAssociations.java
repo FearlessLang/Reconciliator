@@ -84,13 +84,13 @@ final class WindowsAssociations implements Desk{
   public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
   private static String command(String key){
     var verbs= subkeys(key+"\\shell");
-    var named= value(key+"\\shell", "").map(v -> v.split("[ ,]")[0]).filter(v -> !v.isEmpty());
+    var named= value(key+"\\shell", "").filter(v -> !v.isEmpty()).map(v -> v.split("[ ,]")[0]);
     var verb= named.or(() -> verbs.stream().filter(v -> lower(v).equals("open")).findFirst()).or(() -> verbs.stream().findFirst()).orElse("open");
     return key+"\\shell\\"+verb+"\\command";
   }
   static Optional<FilePath> runs(String key){
     var command= command(key);
-    var text= value(command, "").map(c -> type(command, "").equals(Optional.of(regExpandSz)) ? expanded(c) : c);
+    var text= value(command, "").flatMap(c -> type(command, "").equals(Optional.of(regExpandSz)) ? expanded(c) : Optional.of(c));
     return text.flatMap(c -> delegated(c).or(() -> started(c)));
   }
   private static Optional<FilePath> delegated(String command){ return matched(delegated, command).flatMap(m -> Util.filePath(HexFormat.of().parseHex(m.group(1)))); }
@@ -101,18 +101,17 @@ final class WindowsAssociations implements Desk{
     return names.flatMap(n -> found(n).stream()).findFirst().or(() -> Util.path(first.orElse(words.getFirst()))).map(FileAssociations::path);
   }
   private static Optional<Path> found(String name){
-    var dirs= name.contains("\\") || name.contains(":") ? Stream.of("") : Stream.of(expanded("%SystemRoot%\\System32;%SystemRoot%;%PATH%").split(";")).map(d -> d+"\\");
+    var dirs= name.contains("\\") || name.contains(":") ? Stream.of("") : Stream.of(expanded("%SystemRoot%\\System32;%SystemRoot%;%PATH%").orElseThrow().split(";")).map(d -> d+"\\");
     return dirs.flatMap(d -> Stream.of(d+name, d+name+".exe")).flatMap(n -> Util.path(n).stream()).filter(Files::isRegularFile).findFirst();
   }
-  private static String expanded(String text){
+  private static Optional<String> expanded(String text){
     var token= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
     var opened= call("OpenProcessToken", MemorySegment.ofAddress(-1), 0xe, token);
     assert opened != 0;
     var res= Arena.ofAuto().allocate(2*32768);
     var ok= call("ExpandEnvironmentStringsForUserW", token.get(ValueLayout.ADDRESS, 0), wide(text), res, 32768);
     call("CloseHandle", token.get(ValueLayout.ADDRESS, 0));
-    assert ok != 0;
-    return string(res);
+    return ok == 0 ? Optional.empty() : Optional.of(string(res));
   }
   private static Optional<Matcher> matched(Pattern p, String text){ return Optional.of(p.matcher(text)).filter(Matcher::matches); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){

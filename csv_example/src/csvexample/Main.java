@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -29,7 +30,6 @@ import fileassociations.Objective;
 public final class Main{
   static final FamilyId familyId= FileAssociations.familyId("csvexample");
   @SuppressWarnings("serial") static final class CanNotOpen extends RuntimeException{ CanNotOpen(Record error){ super(error.toString()); } }
-  record Refused(String familyId, List<Objective> objectives){}
   record NotAble(String familyId, List<Path> notWritable, List<String> blocked){}
   record ReservedExtension(String familyId, Objective objective){}
   record NoPicture(String familyId, Objective objective, FileAssociations.Wrong wrong){}
@@ -55,6 +55,7 @@ public final class Main{
   public static void main(String[] args){
     try{ register(); }
     catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); }
+    catch (CancellationException _){}
     if (args.length == 1 && args[0].equals(FileAssociations.openedByDesk)){
       var arrived= new CountDownLatch(1);
       Desktop.getDesktop().setOpenFileHandler(e -> opened(e.getFiles(), arrived));
@@ -77,7 +78,7 @@ public final class Main{
   }
   static FileAssociations fileAssociations(){
     return new FileAssociations(
-      (f, objectives) -> new CanNotOpen(new Refused(f.name(), objectives)),
+      (_, _) -> new CancellationException(),
       (f, notWritable, blocked) -> new CanNotOpen(new NotAble(f.name(), notWritable, blocked)),
       (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
       (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
