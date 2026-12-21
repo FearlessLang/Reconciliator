@@ -115,7 +115,7 @@ final class Util{
       catch (IOException e){ throw new UncheckedIOException(e); }
       return;
     }
-    var next= of(() -> Files.createTempFile(target.getParent(), target.getFileName().toString(), ".fileassociations"));
+    var next= of(() -> Files.createTempFile(target.getParent(), null, null));
     ofV(() -> Files.write(next, content));
     if (Files.exists(target)){ ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target))); }
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }

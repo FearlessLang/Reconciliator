@@ -391,6 +391,15 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Err.strCmp("NotAble fassoctest [###]fassoctest_"+"e".repeat(300)+"_[###]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(longExtension, "editor", 1)), List.of())));
     assertEquals(before, rig.snapshot());
   }
+  @Test void aFamilyIdWhoseLongestFileNameHas255BytesIsSet(){
+    var longFamily= FileAssociations.familyId("f".repeat(224));
+    var o= rig.objective(one, "editor", 1);
+    try{
+      rig.fa(true).setExtensions(longFamily, List.of(o), List.of());
+      assertEquals(Rig.kept(o), Rig.inEffect(longFamily));
+    }
+    finally{ rig.fa(true).eradicateAll(longFamily); }
+  }
   @Test void anIndexOfProgramsThatCanNotBeWrittenIsNotAble(){
     var cache= home("applications/mimeinfo.cache");
     Util.write(cache, "[MIME Cache]\n");
