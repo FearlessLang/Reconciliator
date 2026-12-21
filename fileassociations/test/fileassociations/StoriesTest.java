@@ -1219,18 +1219,18 @@ final class StoriesTest{
     if (!Util.isWindows()){ return; }
     var log= rig.root.resolve("clicked.log");
     var program= rig.root.resolve("programs/a%1b%PATH%c^d&e/Run.CMD");
-    Util.write(program, "@echo off\r\necho %~1>\""+log+"\"\r\n");
+    Util.write(program, "@echo off\r\n>\""+log+"\" echo(%1\r\n");
     var o= Rig.objective(one, program, rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var copy= Rig.windowsIcons(familyId).resolve("delegator.exe");
     assertEquals(Optional.of("\""+copy+"\" \""+o.program().base16()+"\" \"%1\""), WindowsAssociations.value(Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", ""));
     assertEquals(List.of(Kept.of(o)), rig.given(familyId));
     assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
-    var file= rig.root.resolve("a b.fassocone");
+    var file= rig.root.resolve("a&b %PATH%.fassocone");
     Util.write(file, "x");
     java.awt.Desktop.getDesktop().open(file.toFile());
     for (var i= 0; i < 100 && !new String(Util.content(log)).endsWith("\n"); i += 1){ Thread.sleep(100); }
-    assertEquals(file+"\r\n", new String(Util.content(log)));
+    assertEquals("\""+file+"\"\r\n", new String(Util.content(log)));
     Util.ofV(() -> Files.delete(copy));
     assertEquals(List.of(), Rig.inEffect(familyId));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());

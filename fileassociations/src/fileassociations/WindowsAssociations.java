@@ -95,10 +95,9 @@ final class WindowsAssociations implements Desk{
     return names.flatMap(n -> found(n).stream()).findFirst().or(() -> Util.path(first.orElse(words.getFirst()))).map(FileAssociations::path);
   }
   private static Optional<Path> found(String name){
-    var dirs= name.contains("\\") || name.contains(":") ? Stream.of("") : Stream.concat(Stream.of(expanded("%SystemRoot%\\System32"), expanded("%SystemRoot%")), Stream.of(expanded("%PATH%").split(";"))).map(d -> d+"\\");
+    var dirs= name.contains("\\") || name.contains(":") ? Stream.of("") : Stream.of(expanded("%SystemRoot%\\System32;%SystemRoot%;%PATH%").split(";")).map(d -> d+"\\");
     return dirs.flatMap(d -> Stream.of(d+name, d+name+".exe")).flatMap(n -> Util.path(n).stream()).filter(Files::isRegularFile).findFirst();
   }
-  @SuppressWarnings("restricted")
   private static String expanded(String text){
     var token= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
     var opened= call("OpenProcessToken", MemorySegment.ofAddress(-1), 0xe, token);

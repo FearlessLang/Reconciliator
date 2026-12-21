@@ -129,8 +129,8 @@ final class Util{
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }
     return Stream.iterate(p, Objects::nonNull, Path::getParent).filter(Files::exists).findFirst().filter(Files::isWritable).isPresent();
   }
-  @SuppressWarnings("restricted")
   private static final Map<String,MethodHandle> handles= new ConcurrentHashMap<>();
+  @SuppressWarnings("restricted")
   static Object call(SymbolLookup lib, String function, MemoryLayout res, MemoryLayout[] layouts, Object... args){
     var type= res == null ? FunctionDescriptor.ofVoid(layouts) : FunctionDescriptor.of(res, layouts);
     var handle= handles.computeIfAbsent(function+type, _ -> Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type));

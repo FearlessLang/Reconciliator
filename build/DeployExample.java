@@ -10,7 +10,6 @@ final class DeployExample{
     var modules= Build.libraryJar+File.pathSeparator+Build.svgJar;
     Build.tool("javac", Build.with(List.of("--release", "22", "-d", classes.toString(), "--module-path", modules), Build.sources(Path.of("csv_example", "src"))));
     Build.copied(Path.of("csv_example", "src", "csvexample", "spreadsheet.svg"), classes.resolve("csvexample").resolve("spreadsheet.svg"));
-
     var jar= Build.out.resolve("csv_example.jar");
     Build.gone(jar);
     Build.tool("jar", List.of("--create", "--file", jar.toString(), "--main-class", "csvexample.Main", "-C", classes.toString(), "."));
