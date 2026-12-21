@@ -90,8 +90,9 @@ final class WindowsAssociations implements Desk{
   private static Optional<FilePath> delegated(String command){ return matched(delegated, command).flatMap(m -> Util.filePath(HexFormat.of().parseHex(m.group(1)))); }
   private static Optional<FilePath> started(String command){
     var words= List.of(command.split(" "));
-    var name= matched(quoted, command).map(m -> m.group(1)).orElseGet(() -> IntStream.rangeClosed(1, words.size()).mapToObj(i -> String.join(" ", words.subList(0, i))).filter(w -> found(w).isPresent()).findFirst().orElse(words.getFirst()));
-    return found(name).or(() -> Util.path(name)).map(FileAssociations::path);
+    var first= matched(quoted, command).map(m -> m.group(1));
+    var names= first.map(Stream::of).orElseGet(() -> IntStream.rangeClosed(1, words.size()).mapToObj(i -> String.join(" ", words.subList(0, i))));
+    return names.flatMap(n -> found(n).stream()).findFirst().or(() -> Util.path(first.orElse(words.getFirst()))).map(FileAssociations::path);
   }
   private static Optional<Path> found(String name){
     var dirs= name.contains("\\") || name.contains(":") ? Stream.of("") : Stream.concat(Stream.of(expanded("%SystemRoot%\\System32"), expanded("%SystemRoot%")), Stream.of(expanded("%PATH%").split(";"))).map(d -> d+"\\");
@@ -103,9 +104,9 @@ final class WindowsAssociations implements Desk{
     var opened= call("OpenProcessToken", MemorySegment.ofAddress(-1), 0xe, token);
     assert opened != 0;
     var res= Arena.ofAuto().allocate(2*32768);
-    var length= call("ExpandEnvironmentStringsForUserW", token.get(ValueLayout.ADDRESS, 0), wide(text), res, 32768);
+    var ok= call("ExpandEnvironmentStringsForUserW", token.get(ValueLayout.ADDRESS, 0), wide(text), res, 32768);
     call("CloseHandle", token.get(ValueLayout.ADDRESS, 0));
-    assert length != 0;
+    assert ok != 0;
     return string(res);
   }
   private static Optional<Matcher> matched(Pattern p, String text){ return Optional.of(p.matcher(text)).filter(Matcher::matches); }

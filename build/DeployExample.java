@@ -1,7 +1,4 @@
 import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -12,8 +9,8 @@ final class DeployExample{
     Build.fresh(classes);
     var modules= Build.libraryJar+File.pathSeparator+Build.svgJar;
     Build.tool("javac", Build.with(List.of("--release", "22", "-d", classes.toString(), "--module-path", modules), Build.sources(Path.of("csv_example", "src"))));
-    try{ Files.copy(Path.of("csv_example", "src", "csvexample", "spreadsheet.svg"), classes.resolve("csvexample").resolve("spreadsheet.svg")); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
+    Build.copied(Path.of("csv_example", "src", "csvexample", "spreadsheet.svg"), classes.resolve("csvexample").resolve("spreadsheet.svg"));
+
     var jar= Build.out.resolve("csv_example.jar");
     Build.gone(jar);
     Build.tool("jar", List.of("--create", "--file", jar.toString(), "--main-class", "csvexample.Main", "-C", classes.toString(), "."));

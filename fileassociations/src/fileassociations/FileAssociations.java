@@ -38,7 +38,7 @@ public record FileAssociations(
   static Supplier<Optional<Map<String,String>>> opener= desk::opener;
   public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
-    Util.check(name.matches("[a-z]+"));
+    Util.check(name.matches("[a-z]+") && !name.equals("dyn"));
     return new FamilyId(name);
   }
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){

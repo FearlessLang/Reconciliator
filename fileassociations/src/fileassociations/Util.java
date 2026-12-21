@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
+import java.lang.invoke.MethodHandle;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
@@ -20,9 +21,11 @@ import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -127,9 +130,10 @@ final class Util{
     return Stream.iterate(p, Objects::nonNull, Path::getParent).filter(Files::exists).findFirst().filter(Files::isWritable).isPresent();
   }
   @SuppressWarnings("restricted")
+  private static final Map<String,MethodHandle> handles= new ConcurrentHashMap<>();
   static Object call(SymbolLookup lib, String function, MemoryLayout res, MemoryLayout[] layouts, Object... args){
     var type= res == null ? FunctionDescriptor.ofVoid(layouts) : FunctionDescriptor.of(res, layouts);
-    var handle= Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type);
+    var handle= handles.computeIfAbsent(function+type, _ -> Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type));
     try{ return handle.invokeWithArguments(args); }
     catch (Throwable e){ throw new AssertionError(e); }
   }

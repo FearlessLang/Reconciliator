@@ -1258,7 +1258,8 @@ final class StoriesTest{
   private Optional<Path> programOf(String value){
     rig.importReg("\r\n["+Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command]\r\n"+value+"\r\n");
     return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath);
-  }  @Test void onWindowsAProgramWhosePathHasMoreThan256CodeUnitsIsNotAble(){
+  }
+  @Test void onWindowsAProgramWhosePathHasMoreThan256CodeUnitsIsNotAble(){
     if (!Util.isWindows()){ return; }
     var folder= rig.root.resolve("programs");
     var name= 256 - folder.toString().length() - 1;

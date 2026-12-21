@@ -77,7 +77,7 @@ public final class Main{
       () -> new CanNotOpen(new NoOpener()),
       Icons::svg, Main::allowed);
   }
-  static boolean allowed(List<Objective> objectives){ return JOptionPane.showConfirmDialog(null, objectives.stream().map(o -> o.extension().name()).toArray(), "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION; }
+  static boolean allowed(List<Objective> objectives){ return JOptionPane.showConfirmDialog(null, objectives.stream().map(o -> o.extension().name()+" -> "+o.program().javaPath().getFileName()).toArray(), "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION; }
   static void register(){
     var launcher= Path.of(System.getProperty("jpackage.app-path"));
     var picture= Path.of(System.getProperty("csvexample.pictures"), "database.svg");
