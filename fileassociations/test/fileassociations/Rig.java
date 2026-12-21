@@ -202,15 +202,16 @@ final class Rig implements AutoCloseable{
       else{ p.toFile().setReadable(true); }
     }
   }
-  static void withDeniedDelete(String key, Runnable body){
-    deniedDelete(key);
+  static void withDeniedDelete(String key, Runnable body){ withDenied(key, "Delete", body); }
+  static void withDenied(String key, String rights, Runnable body){
+    acl(key, "AddAccessRule", rights);
     try{ body.run(); }
-    finally{ allowedDelete(key); }
+    finally{ acl(key, "RemoveAccessRule", rights); }
   }
-  static boolean deniedDelete(String key){ return acl(key, "AddAccessRule"); }
-  static boolean allowedDelete(String key){ return acl(key, "RemoveAccessRule"); }
-  private static boolean acl(String key, String change){
-    var script= "$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('"+key.substring("HKEY_CURRENT_USER\\".length())+"', 'ReadWriteSubTree', 'ReadPermissions,ChangePermissions'); $a=$k.GetAccessControl(); $null=$a."+change+"((New-Object Security.AccessControl.RegistryAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')),'Delete','Deny'))); $k.SetAccessControl($a)";
+  static boolean deniedDelete(String key){ return acl(key, "AddAccessRule", "Delete"); }
+  static boolean allowedDelete(String key){ return acl(key, "RemoveAccessRule", "Delete"); }
+  private static boolean acl(String key, String change, String rights){
+    var script= "$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('"+key.substring("HKEY_CURRENT_USER\\".length())+"', 'ReadWriteSubTree', 'ReadPermissions,ChangePermissions'); $a=$k.GetAccessControl(); $null=$a."+change+"((New-Object Security.AccessControl.RegistryAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')),'"+rights+"','Deny'))); $k.SetAccessControl($a)";
     Util.req(List.of("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", java.util.Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE))));
     return true;
   }
@@ -263,7 +264,7 @@ final class Rig implements AutoCloseable{
     return root.relativize(p)+" "+Util.hash(Util.of(() -> Files.readAllBytes(p)));
   }
   void chosen(Extension e, String program){
-    if (Util.isWindows()){ importReg(regKey(fileExts+"."+e.name()+"\\UserChoice", "ProgId", program+"."+e.name())+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest\\ProgId", "ProgId", program+"."+e.name())); return; }
+    if (Util.isWindows()){ importReg(regKey(fileExts+"."+e.name()+"\\UserChoice", "ProgId", program+"."+e.name())+regKey(fileExts+"."+e.name()+"\\UserChoice", "Hash", "x")+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest", "Hash", "x")+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest\\ProgId", "ProgId", program+"."+e.name())); return; }
     if (Rig.isMac()){ pick(typeOf(e), program); return; }
     Util.write(root.resolve("sys/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec="+program+" %f\n");
     Util.write(root.resolve("config/mimeapps.list"), "[Default Applications]\n"+systemType(e)+"="+program+".desktop\n");

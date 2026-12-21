@@ -400,6 +400,35 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Files.exists(orphan));
   }
+  @Test void onWindowsAUserChoiceWithNoHashIsNoChoice(){
+    if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(Rig.fileExts+".fassocone\\UserChoiceLatest\\ProgId", "ProgId", "fassoctest.fassocone"));
+    assertEquals(List.of(), Rig.inEffect(familyId));
+  }
+  @Test void onWindowsADefaultOfTheExtensionThatIsNotTextIsReplaced(){
+    if (!Util.isWindows()){ return; }
+    Rig.reg("add", Rig.hkcu+"Classes\\.fassocone", "/ve", "/t", "REG_DWORD", "/d", "1", "/f");
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+  }
+  @Test void onWindowsAKeyOfTheFamilyIdWhoseSubkeysCanNotBeListedIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    var before= rig.snapshot();
+    Rig.withDenied(Rig.hkcu+"Classes\\fassoctest.fassocone\\shell", "EnumerateSubKeys", () -> assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage()));
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onWindowsAnExtensionKeyThatCanNotBeDeletedStaysEmpty(){
+    if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/ve", "/f");
+    Rig.withDeniedDelete(Rig.hkcu+"Classes\\.fassocone", () -> rig.fa(true).releaseExtensions(familyId, List.of(one)));
+    assertEquals(List.of(), rig.stored(familyId));
+    Err.strCmp("[###]Classes\\.fassocone\r\n[###]", Rig.reg("query", Rig.hkcu+"Classes", "/f", ".fassocone", "/k", "/e"));
+    assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\.fassocone", "/s").strip());
+  }
   @Test void onWindowsDefaultsThatNameTheFamilyIdLeaveWithIt(){
     if (!Util.isWindows()){ return; }
     var o= rig.objective(one, "editor", 1);

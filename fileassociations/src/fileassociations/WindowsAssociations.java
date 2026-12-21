@@ -56,7 +56,7 @@ final class WindowsAssociations implements Desk{
     var program= i.kept().program();
     return (!batch(program) || copy(family(i)).isPresent()) && value(command(classes+i.progId()), "").equals(Optional.of(openCommand(family(i), program)));
   }
-  static Optional<String> choice(String ext){ return userChoices(ext).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value("HKEY_CLASSES_ROOT\\"+ext, "")); }
+  static Optional<String> choice(String ext){ return userChoices(ext).filter(k -> value(k, "Hash").isPresent()).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value("HKEY_CLASSES_ROOT\\"+ext, "")); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
   private static List<Item> declared(FamilyId f){ return items().stream().filter(i -> of(f, i.progId())).toList(); }
   private static List<Item> items(){ return refs().map(r -> Map.entry(r.ext(), osLower(r.progId()))).distinct().flatMap(e -> item(e.getKey(), e.getValue()).stream()).toList(); }
@@ -101,7 +101,7 @@ final class WindowsAssociations implements Desk{
     return names.flatMap(n -> found(n).stream()).findFirst().or(() -> Util.path(first.orElse(words.getFirst()))).map(FileAssociations::path);
   }
   private static Optional<Path> found(String name){
-    var dirs= name.contains("\\") || name.contains(":") ? Stream.of("") : Stream.of(expanded("%SystemRoot%\\System32;%SystemRoot%;%PATH%").orElseThrow().split(";")).map(d -> d+"\\");
+    var dirs= name.contains("\\") || name.contains(":") ? Stream.of("") : expanded("%SystemRoot%\\System32;%SystemRoot%;%PATH%").stream().flatMap(t -> Stream.of(t.split(";"))).map(d -> d+"\\");
     return dirs.flatMap(d -> Stream.of(d+name, d+name+".exe")).flatMap(n -> Util.path(n).stream()).filter(Files::isRegularFile).findFirst();
   }
   private static Optional<String> expanded(String text){
@@ -126,7 +126,7 @@ final class WindowsAssociations implements Desk{
     var trees= Stream.concat(Stream.of(classes+progId(f, e)), userChoices(ext)).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
     var machine= valueNames(machineClasses+ext+"\\OpenWithProgids").stream().filter(n -> !n.isEmpty() && !osLower(n).equals(osLower(progId(f, e)))).noneMatch(WindowsAssociations::exists);
     var fits= o.program().bytes().length <= 512 && progId(f, e).length() <= 255;
-    return fits && keys && trees && machine && of(f, progId(f, e)) && type(classes+ext, "").filter(t -> t != regSz).isEmpty();
+    return fits && keys && trees && machine && of(f, progId(f, e));
   }
   private static boolean exists(String progId){ return Stream.of(classes, machineClasses).anyMatch(c -> status(c+progId, keyRead) == 0); }
   private static List<Path> ownNotWritable(FamilyId f){ return Stream.of(Stream.of(own(f)), icons(f).stream(), copy(f).stream()).flatMap(s -> s).filter(p -> !Util.changeable(p)).toList(); }
@@ -182,7 +182,7 @@ final class WindowsAssociations implements Desk{
     notifyShell.run();
   }
   private static void emptied(String key){
-    if (!subkeys(key).isEmpty() || !valueNames(key).isEmpty()){ return; }
+    if (!subkeys(key).isEmpty() || !valueNames(key).isEmpty() || !deletable(key)){ return; }
     deleteKey(key);
     if (key.endsWith("\\OpenWithProgids")){ emptied(key.substring(0, key.lastIndexOf('\\'))); }
   }
@@ -193,7 +193,7 @@ final class WindowsAssociations implements Desk{
   }
   private static Stream<String> userChoices(String ext){ return Stream.of(fileExts+ext+"\\UserChoiceLatest", fileExts+ext+"\\UserChoice"); }
   private static List<String> tree(String key){ return Stream.concat(Stream.of(key), subkeys(key).stream().flatMap(s -> tree(key+"\\"+s).stream())).toList(); }
-  private static boolean deletable(String key){ return status(key, 0x00010000) != accessDenied; }
+  private static boolean deletable(String key){ return status(key, 0x30019) != accessDenied; }
   private static boolean writable(String key){ return status(key, 0x2001f) != accessDenied; }
   private static int status(String key, int access){
     var result= Arena.ofAuto().allocate(ValueLayout.ADDRESS);
