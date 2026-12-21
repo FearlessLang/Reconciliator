@@ -349,6 +349,7 @@ final class Rig implements AutoCloseable{
   }
   private static void cleanWindows(){
     Stream.of(familyId, otherFamilyId).map(Rig::windowsIcons).forEach(Util::rmTree);
+    Stream.of(familyId, otherFamilyId).forEach(f -> reg("delete", hkcu+"Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache", "/v", windowsIcons(f).resolve("delegator.exe")+".FriendlyAppName", "/f"));
     reg("delete", hkcu+"Classes\\.fassocfour", "/f");
     reg("delete", hkcu+"fassocmachine", "/f");
     reg("delete", hkcu+"Classes\\FASSOC\u0130.fassocone", "/f");
