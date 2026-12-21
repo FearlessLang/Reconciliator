@@ -383,6 +383,14 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Err.strCmp("NotAble fassoctest [[###]/fassoctest_ff[###]] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o), List.of())));
     assertEquals(before, rig.snapshot());
   }
+  @Test void aFamilyIdOrAnExtensionTooLongForTheNameOfAFileIsNotAble(){
+    var before= rig.snapshot();
+    var longFamily= FileAssociations.familyId("f".repeat(300));
+    Err.strCmp("NotAble [###]/"+"f".repeat(300)+".xml[###]", refused(() -> rig.fa(true).setExtensions(longFamily, List.of(rig.objective(one, "editor", 1)), List.of())));
+    var longExtension= new Extension("e".repeat(300));
+    Err.strCmp("NotAble fassoctest [###]fassoctest_"+"e".repeat(300)+"_[###]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(longExtension, "editor", 1)), List.of())));
+    assertEquals(before, rig.snapshot());
+  }
   @Test void anIndexOfProgramsThatCanNotBeWrittenIsNotAble(){
     var cache= home("applications/mimeinfo.cache");
     Util.write(cache, "[MIME Cache]\n");
@@ -1607,6 +1615,32 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var out= Util.req(FileAssociations.desk.call(variables, () -> LinuxAssociations.process(List.of("fassocprobe"))));
     var scope= Files.isDirectory(Path.of("/run/systemd/system")) ? "scope opener\n" : "";
     assertEquals(scope+"opener "+probe.getParent()+"\n", new String(out, StandardCharsets.UTF_8));
+  }
+  static final class Probe{
+    public static void main(String[] args){
+      var variables= LinuxAssociations.environ(ProcessHandle.current().pid()).orElseThrow();
+      var out= Util.req(FileAssociations.desk.call(variables, () -> LinuxAssociations.process(List.of("fassocprobe"))));
+      var program= FileAssociations.desk.call(variables, () -> LinuxAssociations.programOf(List.of("Exec=fassocprobe %f"))).orElseThrow();
+      System.out.writeBytes((new String(out, StandardCharsets.ISO_8859_1)+" "+program.base16()).getBytes(StandardCharsets.ISO_8859_1));
+      System.out.flush();
+    }
+  }
+  @Test void theVariablesOfTheProgramThatOpensAFileKeepTheirBytesWithAnyLocaleOfTheCallingProgram(){
+    var dir= rig.root.resolve("caf\u00e9");
+    var probe= rig.executable(dir.resolve("fassocprobe"));
+    Util.write(probe, "#!/bin/sh\nprintf '%s|%s' \"$FASSOCVARIABLE\" \"$0\"\n");
+    Util.write(rig.executable(dir.resolve("systemd-run")), "#!/bin/sh\n[ \"$1\" = --version ] && { echo 'systemd 255'; exit; }\nwhile [ \"$1\" != -- ]; do shift; done; shift\nexec \"$@\"\n");
+    var bytes= new String(Util.bytes(probe), StandardCharsets.ISO_8859_1);
+    var expected= new String(Util.utf8("\u00e9 \u00ff|"), StandardCharsets.ISO_8859_1)+bytes+" "+FileAssociations.path(probe).base16();
+    for (var locale : List.of("C", "C.UTF-8")){
+      var java= Path.of(System.getProperty("java.home"), "bin", "java").toString();
+      var pb= new ProcessBuilder(java, "-ea", "-cp", System.getProperty("java.class.path"), Probe.class.getName()).redirectErrorStream(true);
+      pb.environment().clear();
+      pb.environment().putAll(Map.of("PATH", dir.toString(), "FASSOCVARIABLE", "\u00e9 \u00ff", "LC_ALL", locale));
+      var p= Util.of(pb::start);
+      assertEquals(expected, new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.ISO_8859_1), locale);
+      assertEquals(0, p.onExit().join().exitValue());
+    }
   }
   private Path chosenForTheTypeOfTheFamilyId(Objective o){
     var program= rig.program("otherprogram");

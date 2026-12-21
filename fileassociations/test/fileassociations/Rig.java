@@ -90,7 +90,7 @@ final class Rig implements AutoCloseable{
     Util.write(this.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
     Util.write(this.root.resolve("sys/applications/viewer.desktop"), "[Desktop Entry]\nType=Application\nName=Viewer\nExec=viewer %f\nMimeType=text/x-fassocone;\n");
   }
-  private String path(String name){ return root.resolve(name).toString(); }
+  private String path(String name){ return new String(Util.bytes(root.resolve(name)), java.nio.charset.StandardCharsets.ISO_8859_1); }
   private void ran(List<String> command){
     ran.add(command.getFirst());
     if (!command.getFirst().startsWith("kbuildsycoca")){ Util.req(command); }
