@@ -96,11 +96,11 @@ mounted(){ awk -v d="$1" -v net="$net" '$3 == d { for (i=7; $i != "-"; i++); if 
 single(){ awk '{ p=substr($0, length($1 " " $2 " ") + 1) } !($1 in d) { d[$1]=$2; f[$1]=p } d[$1] != $2 { bad[$1]=1 } END { for (k in f) if (!(k in bad)) print f[k] }'; }
 found(){
   r=$1; x=$2; shift 2; w=$#; set -- $(for v; do echo "-o -inum $v"; done); shift
-  sh -c 'echo $$; exec "$@"' sh find "$r" -xdev \\( -name '.?*' -o -path "*$nl*" -o -path "$x" \\) -prune -o -type d -user "$me" \\( "$@" \\) -printf '%i %D %p\\n' | { read -r p; d=$(stat -c %d "$r"); n=0; while IFS= read -r l; do t=${l#* }; [ "${t%% *}" = "$d" ] || continue; printf '%s\\n' "$l"; n=$((n+1)); [ $n = $w ] && { kill $p; break; }; done; }
+  sh -c 'echo $$; exec "$@"' sh find "$r" -xdev \\( -name '.?*' -o -path "*$nl*" -o -path "$x" \\) -prune -o -type d -user "$me" \\( "$@" \\) -exec stat -c '%i %d %n' {} + | { read -r p; d=$(stat -c %d "$r"); n=0; while IFS= read -r l; do t=${l#* }; [ "${t%% *}" = "$d" ] || continue; printf '%s\\n' "$l"; n=$((n+1)); [ $n = $w ] && { kill $p; break; }; done; }
 }
 folders(){
-  k=$(places "$2" | while IFS= read -r p; do timeout 2 realpath -m -- "$p"; done)
-  hd=$(findmnt -n -o MAJ:MIN,FSTYPE -T "$hm" | awk -v net="$net" '$2 !~ net { print $1 }')
+  k=$(places "$2" | while IFS= read -r p; do timeout 2 realpath "$p"; done)
+  hd=$(printf '%s/\\n' "$hm" | sed 's/\\\\/\\\\134/g; s/ /\\\\040/g; s/\\t/\\\\011/g' | { IFS= read -r h; h=$h awk -v net="$net" '{ for (i=7; $i != "-"; i++); m=($5 == "/" ? "/" : $5 "/") } index(ENVIRON["h"], m) == 1 && length(m) >= l { l=length(m); d=$3; t=$(i+1) } END { if (t !~ net) print d }' /proc/self/mountinfo; })
   a=$(watched $1 | while read d i; do
     n=; for v in $i; do case "$v" in [89a-f]???????????????) ;; *) n="$n $((0x$v))";; esac; done; [ -n "$n" ] || continue
     dv=$((0x$d >> 20)):$((0x$d & 1048575)); ms=$(mounted $dv); h=; x=$nl

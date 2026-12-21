@@ -1272,6 +1272,19 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     }
     assertEquals(real.toRealPath()+"\n", read(tmp.resolve("searched")));
   }
+  @Test void theFoldersOfAWindowAreFoundWithOnlyTheToolsOfBusybox() throws Exception{
+    var sub= Files.createDirectories(tmp.resolve("home/work/sub"));
+    var bin= Files.createDirectories(tmp.resolve("busybox"));
+    for (var tool : List.of("sh", "find", "realpath", "stat", "awk", "sed", "sort", "grep", "readlink", "timeout", "cat", "tr")){ Files.createSymbolicLink(bin.resolve(tool), Path.of("/usr/bin/busybox")); }
+    var functions= LinuxAssociations.refreshScript.substring(LinuxAssociations.refreshScript.indexOf('\n') + 1, LinuxAssociations.refreshScript.indexOf("\nqueue="));
+    var pb= new ProcessBuilder("/usr/bin/busybox", "sh", "-c", functions+"\nfolders "+ProcessHandle.current().pid()).redirectError(java.lang.ProcessBuilder.Redirect.DISCARD);
+    pb.environment().putAll(java.util.Map.of("HOME", tmp.resolve("home").toString(), "XDG_CONFIG_HOME", tmp.resolve("config").toString(), "PATH", bin.toString()));
+    try (var w= sub.getFileSystem().newWatchService()){
+      sub.register(w, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE);
+      var p= Util.of(pb::start);
+      assertEquals(sub.toRealPath()+"\n", new String(Util.of(() -> p.getInputStream().readAllBytes())));
+    }
+  }
   @Test void aSetWhoseFilesAreInPlaceButNotInEffectIsAppliedAgain(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
