@@ -2,17 +2,21 @@ package fileassociations;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardWatchEventKinds;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 import javax.imageio.ImageIO;
 
@@ -84,6 +88,22 @@ final class ImagesTest{
     Util.write(truncated, Arrays.copyOf(Rig.png(1, 64), 60));
     assertEquals(Optional.of(FileAssociations.Wrong.undecodable), Images.wrong(rig.fa(true), truncated));
     assertEquals(Optional.empty(), Images.pngs(rig.fa(true), truncated, List.of(16)).map(List::getFirst));
+  }
+  @Test void aPictureNamedPngInAnotherFormatIsUndecodable(){
+    var gif= tmp.resolve("gif.png");
+    Util.ofV(() -> ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "gif", gif.toFile()));
+    assertEquals(Optional.of(FileAssociations.Wrong.undecodable), Images.wrong(rig.fa(true), gif));
+  }
+  @Test void makingAnIconWritesNoFile() throws Exception{
+    var picture= rig.picture(0x0000ff);
+    var cache= Files.createDirectory(tmp.resolve("cache"));
+    ImageIO.setCacheDirectory(cache.toFile());
+    try (var watch= cache.getFileSystem().newWatchService()){
+      cache.register(watch, StandardWatchEventKinds.ENTRY_CREATE);
+      Images.pngs(rig.fa(true), picture, List.of(16)).orElseThrow();
+      assertNull(watch.poll(1, TimeUnit.SECONDS));
+    }
+    finally{ ImageIO.setCacheDirectory(null); }
   }
   @Test void aLargePictureIsHalvedUntilItIsSmall(){
     var stripes= new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);

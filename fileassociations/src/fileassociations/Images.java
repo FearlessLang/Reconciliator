@@ -4,6 +4,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import fileassociations.FileAssociations.Wrong;
 
@@ -64,7 +67,8 @@ final class Images{
   }
   private static boolean isSvg(Path picture){ return Util.lower(picture.getFileName().toString()).endsWith(".svg"); }
   private static Optional<BufferedImage> read(Path picture){
-    try (var in= Files.newInputStream(picture)){ return Optional.ofNullable(ImageIO.read(in)); }
+    var png= ImageIO.getImageReadersByFormatName("png").next();
+    try (var in= Files.newInputStream(picture); var s= new MemoryCacheImageInputStream(in)){ png.setInput(s); return Optional.of(png.read(0)); }
     catch (IOException _){ return Optional.empty(); }
   }
   private static BufferedImage scaled(BufferedImage img, int size){
@@ -82,8 +86,8 @@ final class Images{
   }
   private static byte[] png(BufferedImage img){
     var out= new ByteArrayOutputStream();
-    var written= Util.of(() -> ImageIO.write(img, "png", out));
-    assert written;
+    try (var s= new MemoryCacheImageOutputStream(out)){ var written= ImageIO.write(img, "png", s); assert written; }
+    catch (IOException e){ throw new UncheckedIOException(e); }
     return out.toByteArray();
   }
 }
