@@ -1422,6 +1422,21 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.of(pb::start).waitFor();
     assertTrue(Files.exists(tmp.resolve("locked")));
   }
+  @Test void theRefreshReloadsTheDesktopOfXfceAlsoInItsSecondPass() throws Exception{
+    var bin= Files.createDirectories(tmp.resolve("bin"));
+    var log= tmp.resolve("xfdesktop.log");
+    var fakes= Map.of("xfdesktop", "[ \"$1\" = --version ] && echo 'This is xfdesktop version 4.20.1, running on Xfce 4.20.' || echo \"$*\" >> '"+log+"'", "dbus-send", ":", "gdbus", ":", "gsettings", ":", "systemctl", ":");
+    for (var f : fakes.entrySet()){
+      Util.write(bin.resolve(f.getKey()), "#!/bin/sh\n"+f.getValue()+"\n");
+      Files.setPosixFilePermissions(bin.resolve(f.getKey()), java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+    }
+    var stubbed= LinuxAssociations.refreshScript.replace("\nqueue=", "\nsleep(){ :; }; reopened(){ :; }; restarted(){ :; }; forget(){ :; }; mine(){ [ \"$2\" = xfdesktop ]; }\nqueue=");
+    var pb= new ProcessBuilder("sh", "-c", stubbed, "sh", "");
+    pb.environment().put("XDG_RUNTIME_DIR", Files.createDirectories(tmp.resolve("runtime")).toString());
+    pb.environment().put("PATH", bin+":"+System.getenv("PATH"));
+    assertEquals(0, Util.of(pb::start).waitFor());
+    assertEquals("--reload\n--reload\n", Files.readString(log));
+  }
   @Test void theRefreshesOfTwoCallsLeaveNoFileInTheRuntimeFolder() throws Exception{
     var stubbed= LinuxAssociations.refreshScript.replace("\nqueue=", "\nrefresh(){ :; }; nudge(){ :; }; forget(){ :; }; sleep(){ :; }\nqueue=");
     var runtime= Files.createDirectories(tmp.resolve("runtime"));
