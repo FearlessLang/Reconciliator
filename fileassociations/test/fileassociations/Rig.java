@@ -68,7 +68,10 @@ final class Rig implements AutoCloseable{
   private final List<String> reload= MacAssociations.reload;
   private final Runnable macRefresh= MacAssociations.refresh;
   private final Supplier<List<IconAssociation>> macForeign= MacAssociations.foreign;
-  final List<IconAssociation> foreign= new ArrayList<>();
+  private final Function<FamilyId,List<Path>> macApps= MacAssociations.apps;
+  private final Predicate<Path> macDeveloper= MacAssociations.developer;
+  final Map<FamilyId,Path> apps= new HashMap<>();
+  final List<Path> developer= new ArrayList<>();
   private final String launchServices= MacAssociations.launchServices;
   Rig(Path root){
     this.root = Util.of(root::toRealPath);
@@ -76,6 +79,7 @@ final class Rig implements AutoCloseable{
     if (Rig.isMac()){
       System.setProperty("user.home", path("home"));
       Util.ofV(() -> Files.createDirectories(root.resolve("home/Library/Application Support")));
+      Util.ofV(() -> Files.createDirectories(root.resolve("apps")));
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
       MacAssociations.systemTypes = e -> Optional.ofNullable(systemTypes.get(e));
       MacAssociations.tags = t -> tags.getOrDefault(t, List.of());
@@ -83,7 +87,9 @@ final class Rig implements AutoCloseable{
       MacAssociations.holder = this::holder;
       MacAssociations.reload = List.of("true");
       MacAssociations.refresh = () -> refreshed.add("Finder");
-      MacAssociations.foreign = () -> List.copyOf(foreign);
+      MacAssociations.foreign = this::appAssociations;
+      MacAssociations.apps = f -> Optional.ofNullable(apps.get(f)).stream().toList();
+      MacAssociations.developer = developer::contains;
       MacAssociations.launchServices = choicesFile().toString().replaceFirst("[.]plist$", "");
       return;
     }
@@ -115,6 +121,8 @@ final class Rig implements AutoCloseable{
       MacAssociations.reload = reload;
       MacAssociations.refresh = macRefresh;
       MacAssociations.foreign = macForeign;
+      MacAssociations.apps = macApps;
+      MacAssociations.developer = macDeveloper;
       MacAssociations.launchServices = launchServices;
       return;
     }
@@ -232,7 +240,7 @@ final class Rig implements AutoCloseable{
   static List<ProcessHandle> openWith(java.time.Instant since){ return ProcessHandle.allProcesses().filter(p -> Util.named(p.info(), java.util.Set.of("openwith.exe")) && p.info().startInstant().filter(s -> !s.isBefore(since)).isPresent()).toList(); }
   Optional<Path> opener(Extension e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
-    if (Rig.isMac()){ return holder(e.name()).flatMap(b -> Files.exists(b.resolve("Contents/Resources/objectives.txt")) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)).map(FilePath::javaPath) : Optional.of(b)); }
+    if (Rig.isMac()){ return holder(e.name()).flatMap(b -> Files.exists(b.resolve("Contents/Resources/objectives.txt")) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)).map(FilePath::javaPath) : Optional.of(apps.containsValue(b) ? program(app(b)) : b)); }
     return called(() -> linuxOpener(e));
   }
   private static Optional<Path> linuxOpener(Extension e){
@@ -251,7 +259,7 @@ final class Rig implements AutoCloseable{
   static Objective objective(Extension e, Path program, Path picture){ return new Objective(e, FileAssociations.path(program), FileAssociations.path(picture)); }
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
-    var places= Rig.isMac() ? List.of(root.resolve("home")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
+    var places= Rig.isMac() ? List.of(root.resolve("home"), root.resolve("apps")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
     return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !rebuilt(p)).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "") : "");
   }
   private boolean rebuilt(Path p){
@@ -277,7 +285,7 @@ final class Rig implements AutoCloseable{
   }
   void opened(Extension e, String program){
     if (Util.isWindows()){ importReg(regKey(hkcu+"Classes\\."+e.name(), "", program+"."+e.name())+regKey(hkcu+"Classes\\"+program+"."+e.name()+"\\shell\\open\\command", "", "\""+program(program)+"\" \"%1\"")); return; }
-    if (Rig.isMac()){ holders.put(e.name(), Path.of("/Applications/"+program+".app")); foreign.add(new IconAssociation(new FamilyId("com.example."+program), e.name(), Optional.of(FileAssociations.path(program(program))), new AbstractIcon("com.example."+e.name()), new FamilyId("com.example."+program))); return; }
+    if (Rig.isMac()){ holders.put(e.name(), app(program, e)); return; }
     Util.write(root.resolve("sys/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec=\""+program(program)+"\" %f\nMimeType="+systemType(e)+";\n");
   }
   FamilyId installed(String program, Extension... es){
@@ -292,11 +300,28 @@ final class Rig implements AutoCloseable{
     assertEquals(1, named.size());
     return named.getFirst();
   }
+  private Path app(String program, Extension e){
+    var f= new FamilyId("com.example."+program);
+    var bundle= root.resolve("apps").resolve(program+".app");
+    var exts= Stream.concat(Stream.ofNullable(apps.get(f)).flatMap(b -> MacAssociations.declaredIn(b)), Stream.of(e.name())).distinct().toList();
+    var types= Util.join(exts.stream().map(x -> "<dict><key>UTTypeIdentifier</key><string>com.example."+x+"</string><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>"+x+"</string></array></dict></dict>"), "", "");
+    var claims= Util.join(exts.stream().map(x -> "<string>com.example."+x+"</string>"), "", "");
+    Util.write(bundle.resolve("Contents/Info.plist"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>"+f.name()+"</string><key>CFBundleExecutable</key><string>"+program+"</string><key>CFBundlePackageType</key><string>APPL</string>"
+      +"<key>UTExportedTypeDeclarations</key><array>"+types+"</array><key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Owner</string><key>LSItemContentTypes</key><array>"+claims+"</array></dict></array></dict></plist>\n");
+    executable(bundle.resolve("Contents/MacOS").resolve(program));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+    apps.put(f, bundle);
+    return bundle;
+  }
+  private static String app(Path bundle){ return bundle.getFileName().toString().replaceFirst("[.]app$", ""); }
+  private List<IconAssociation> appAssociations(){
+    return apps.entrySet().stream().flatMap(e -> MacAssociations.declaredIn(e.getValue()).distinct().map(x -> new IconAssociation(e.getKey(), x, Optional.of(FileAssociations.path(program(app(e.getValue())))), new AbstractIcon("com.example."+x), e.getKey()))).toList();
+  }
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name(); }
   String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(familyId.name()+"."+e.name()); }
   Optional<Path> holder(String e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
-    var types= Stream.concat(Stream.of(familyId.name()+"."+e, otherFamilyId.name()+"."+e), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).toList();
+    var types= Stream.of(Stream.of(familyId, otherFamilyId).map(f -> f.name()+"."+e), apps.keySet().stream().map(f -> f.name()+"."+e), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).flatMap(t -> t).toList();
     var res= Optional.ofNullable(holders.get(e));
     for (var h : Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).toList()){
       var type= field(h, "LSHandlerContentType");
@@ -304,7 +329,7 @@ final class Rig implements AutoCloseable{
       if (type.isEmpty() || role.isEmpty() || types.stream().noneMatch(type.get()::equalsIgnoreCase)){ continue; }
       var bundle= MacAssociations.own(new FamilyId(role.get().replaceFirst("[.].*", ""))).resolve(role.get().replace('.', '_')+".app");
       if (registered.contains(bundle) && Files.exists(bundle)){ res = Optional.of(bundle); }
-      else if (!role.get().matches("[a-z]+[.][0-9a-f]{16}")){ res = Optional.of(Path.of("/Applications/"+role.get()+".app")); }
+      else if (!role.get().matches("[a-z]+[.][0-9a-f]{16}")){ res = Optional.of(Optional.ofNullable(apps.get(new FamilyId(role.get()))).orElse(Path.of("/Applications/"+role.get()+".app"))); }
     }
     return res;
   }
