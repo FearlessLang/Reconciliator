@@ -94,6 +94,12 @@ final class ImagesTest{
     Util.ofV(() -> ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "gif", gif.toFile()));
     assertEquals(Optional.of(FileAssociations.Wrong.undecodable), Images.wrong(rig.fa(true), gif));
   }
+  @Test void aPictureInTheFormatPngIsMadeIntoAnIconWhateverItsName(){
+    var picture= tmp.resolve("logo");
+    Util.write(picture, Rig.png(0xff0000, 64));
+    assertEquals(Optional.empty(), Images.wrong(rig.fa(true), picture));
+    assertArrayEquals(Images.pngs(rig.fa(true), rig.picture(0xff0000), List.of(16)).orElseThrow().getFirst(), Images.pngs(rig.fa(true), picture, List.of(16)).orElseThrow().getFirst());
+  }
   @Test void makingAnIconWritesNoFile() throws Exception{
     var picture= rig.picture(0x0000ff);
     var cache= Files.createDirectory(tmp.resolve("cache"));

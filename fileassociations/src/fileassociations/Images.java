@@ -27,8 +27,8 @@ final class Images{
     if (!Files.isRegularFile(picture)){ return Optional.of(Wrong.missing); }
     if (!Files.isReadable(picture)){ return Optional.of(Wrong.unreadable); }
     if (isSvg(picture)){ return fa.svg().apply(picture).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
-    if (!Util.lower(picture.getFileName().toString()).endsWith(".png")){ return Optional.of(Wrong.neitherSvgNorPng); }
-    return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(Wrong.undecodable));
+    var named= Util.lower(picture.getFileName().toString()).endsWith(".png");
+    return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(named ? Wrong.undecodable : Wrong.neitherSvgNorPng));
   }
   private static Optional<Wrong> square(boolean square){ return square ? Optional.empty() : Optional.of(Wrong.notSquare); }
   static Optional<List<byte[]>> pngs(FileAssociations fa, Path picture, List<Integer> sizes){
