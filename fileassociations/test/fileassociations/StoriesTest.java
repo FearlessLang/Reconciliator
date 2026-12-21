@@ -246,7 +246,7 @@ final class StoriesTest{
     assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
-    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
+    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals(List.of("", ""), Stream.of("UserChoice", "UserChoiceLatest").map(k -> Rig.reg("query", Rig.fileExts+".fassocone\\"+k)).toList()); return; }
     fail();
   }
   @Test void aChoiceOfThePersonComesBackOnLinuxAndIsGoneElsewhereAfterEradicateAll(){
@@ -255,7 +255,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).eradicateAll(familyId);
     if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
-    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice")); return; }
+    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals(List.of("", ""), Stream.of("UserChoice", "UserChoiceLatest").map(k -> Rig.reg("query", Rig.fileExts+".fassocone\\"+k)).toList()); return; }
     fail();
   }
   @Test void anAssociationThatTheDeskMetadataGainsByOtherMeansIsInTheResultOfAssociations(){
@@ -586,7 +586,7 @@ final class StoriesTest{
     assertEquals(notified, rig.shellNotified.size());
     Err.strCmp("[###]fassoctest.fassoctwo[###]", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+    assertEquals(List.of("", ""), Stream.of("UserChoice", "UserChoiceLatest").map(k -> Rig.reg("query", Rig.fileExts+".fassocone\\"+k)).toList());
     Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocthree", "/s"));
     Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocfour", "/s"));
   }
@@ -609,7 +609,7 @@ final class StoriesTest{
     if (!Util.isWindows()){ return; }
     rig.chosen(one, familyId.name());
     rig.fa(true).eradicateAll(familyId);
-    assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+    assertEquals(List.of("", ""), Stream.of("UserChoice", "UserChoiceLatest").map(k -> Rig.reg("query", Rig.fileExts+".fassocone\\"+k)).toList());
   }
   @Test void twoFamilyIdsSetInTurnHoldOneAssociationAtATime(){
     var before= rig.snapshot();
@@ -682,6 +682,9 @@ final class StoriesTest{
     var wide= rig.root.resolve("pictures/wide.svg");
     Util.write(wide, "<svg viewBox=\"0 0 2 1\"><rect fill=\"#000000\"/></svg>");
     assertEquals("NoPicture fassoctest wide.svg notSquare", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), wide))));
+    var empty= rig.root.resolve("pictures/empty.svg");
+    Util.write(empty, "<svg viewBox=\"0 0 0 0\"></svg>");
+    assertEquals("NoPicture fassoctest empty.svg undecodable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), empty))));
     assertEquals(List.of(), rig.asked);
   }
   @Test void aPictureThatCanNotBeReadAnyMoreKeepsTheAssociationAndSetExtensionsEndsWithNoPicture(){
@@ -769,6 +772,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(Rig.objective(one, program, rig.picture(1))), List.of());
     var file= rig.root.resolve("a.fassocone");
     Util.write(file, "x");
+    assertEquals("", Rig.reg("query", Rig.toasts, "/v", "fassoctest.fassocone_.fassocone"));
     var start= java.time.Instant.now();
     java.awt.Desktop.getDesktop().open(file.toFile());
     var started= Rig.started(program);
@@ -803,6 +807,7 @@ final class StoriesTest{
     var program= rig.root.resolve("programs/opener.exe");
     Util.write(program, Util.content(Path.of(System.getenv("SystemRoot"), "System32", "cmd.exe")));
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    rig.importReg(Rig.regKey(Rig.fileExts+".fassocone\\OpenWithProgids", "otherProgram.fassocone", "")+Rig.regKey(Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command", "", "\""+rig.program("editor")+"\" \"%1\""));
     rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(Rig.objective(one, program, rig.picture(2))));
     var file= rig.root.resolve("a.fassocone");
     Util.write(file, "x");

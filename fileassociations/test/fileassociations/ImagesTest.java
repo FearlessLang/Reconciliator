@@ -53,6 +53,7 @@ final class ImagesTest{
     for (var i= 0; i < 26; i += 1){
       var e= 6 + 16*i;
       sizes.add(Byte.toUnsignedInt(b.get(e)));
+      assertEquals(List.of((int)b.get(e), 1, 32), List.of((int)b.get(e + 1), (int)b.getShort(e + 4), (int)b.getShort(e + 6)));
       var png= new byte[b.getInt(e + 8)];
       b.get(b.getInt(e + 12), png);
       assertEquals(sizes.getLast() == 0 ? 256 : sizes.getLast(), Util.of(() -> javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png))).getWidth());
