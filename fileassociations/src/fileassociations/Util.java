@@ -58,8 +58,7 @@ final class Util{
   static Optional<Path> path(byte[] bytes){
     if (isWindows()){ return Optional.of(windowsString(bytes)).filter(t -> t.indexOf(0) < 0).flatMap(Util::path); }
     var nul= IntStream.range(0, bytes.length).anyMatch(i -> bytes[i] == 0);
-    if (nul || bytes.length == 0){ return Optional.empty(); }
-    if (bytes[0] != '/'){ return Optional.empty(); }
+    if (nul || bytes.length == 0 || bytes[0] != '/'){ return Optional.empty(); }
     var raw= IntStream.range(0, bytes.length).mapToObj(i -> bytes[i] == '/' ? "/" : "%%%02X".formatted(bytes[i] & 0xff));
     return Optional.of(Path.of(URI.create("file://"+join(raw, "", ""))));
   }
@@ -117,8 +116,8 @@ final class Util{
     }
     var next= of(() -> Files.createTempFile(target.getParent(), null, null));
     ofV(() -> Files.write(next, content));
-    if (Files.exists(target)){ ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target))); }
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
+    ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target)));
     try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
