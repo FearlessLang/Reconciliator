@@ -1111,6 +1111,28 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(List.of("fassoctest fassocone fassoctest "+o.program(), "fassocother fassoctwo fassocother "+FileAssociations.path(rig.program("viewer"))), owned(_ -> true));
     Util.write(list, "");
   }
+  @Test void theChoiceOfThePersonOfAProgramOfTheFamilyIdForATypeOfAnotherFamilyIdStaysAfterTheEradicationOfTheOther(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\napplication/x-fassocother.fassoctwo="+entry(o.program().javaPath())+"\n");
+    rig.fa(true).eradicateAll(Rig.otherFamilyId);
+    assertEquals(Optional.of(o.program().javaPath()), rig.opener(two));
+    assertEquals(List.of("fassoctest fassocone fassoctest "+o.program(), "fassoctest fassoctwo fassoctest "+o.program()), owned(_ -> true));
+    rig.fa(true).eradicateAll(familyId);
+    Util.write(rig.root.resolve("config/mimeapps.list"), "");
+  }
+  @Test void theChoiceOfThePersonOfAProgramOfTheFamilyIdForATypeOfAnotherFamilyIdStaysAfterTheReleaseOfTheOther(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\napplication/x-fassocother.fassoctwo="+entry(o.program().javaPath())+"\n");
+    rig.fa(true).releaseExtensions(Rig.otherFamilyId, List.of(two));
+    assertEquals(Optional.of(o.program().javaPath()), rig.opener(two));
+    assertEquals(List.of("fassoctest fassocone fassoctest "+o.program(), "fassoctest fassoctwo fassoctest "+o.program()), owned(_ -> true));
+    rig.fa(true).eradicateAll(familyId);
+    Util.write(rig.root.resolve("config/mimeapps.list"), "");
+  }
   @Test void aReleaseOfAnExtensionTheFamilyIdNeverSetIsBlockedByAChoiceOfThePersonForATypeOfTwoExtensions(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassoctwo\n50:text/x-pair:*.fassocthree\n");
     var o= rig.objective(one, "editor", 1);

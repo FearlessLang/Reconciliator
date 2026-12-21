@@ -322,7 +322,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static Optional<Shown> shown(String e, List<Glob> globs, Map<String,List<Path>> ranked){
     var type= winner(e, globs);
     var first= type.flatMap(t -> ranked.getOrDefault(t, List.of()).stream().findFirst());
-    return first.filter(p -> !ownEntry.matcher(fileName(p)).matches()).flatMap(p -> programOf(Util.lines(p))).map(p -> new Shown(new Kept(e, p), iconBytes(iconName(type.get()))));
+    return first.filter(p -> !ownEntry.matcher(fileName(p)).matches() || !holds(new FamilyId(nameOf(fileName(p)))).test(type.get())).flatMap(p -> programOf(Util.lines(p))).map(p -> new Shown(new Kept(e, p), iconBytes(iconName(type.get()))));
   }
   private static Map<String,List<Path>> ranked(){
     var files= new LinkedHashMap<String,Path>();
@@ -472,10 +472,9 @@ flock 9; latest && rm "$queue"; flock -u 9
     return plan(f, next, iconFiles, defaulted(evicted(f, users, edits), defaults), blocked);
   }
   private static List<IconAssociation> users(FamilyId f, Predicate<String> affected){
-    var ids= appDirs().stream().flatMap(LinuxAssociations::ids).map(Map.Entry::getKey).toList();
     var effective= effective();
     var owners= owners();
-    var others= names().stream().filter(ids::contains).map(FamilyId::new).filter(g -> !g.equals(f));
+    var others= names().stream().map(FamilyId::new).filter(g -> !g.equals(f));
     Predicate<Map.Entry<FamilyId,Item>> using= u -> owner(owners, u.getKey(), u.getValue()).equals(f) && affected.test(u.getValue().kept().extension()) && effective.contains(new Shown(u.getValue().kept(), iconBytes(u.getValue().iconName())));
     return others.flatMap(g -> items(g).stream().distinct().map(i -> Map.entry(g, i))).filter(using).map(u -> u.getValue().kept().association(u.getKey(), u.getValue().iconName(), f)).toList();
   }
@@ -497,8 +496,14 @@ flock 9; latest && rm "$queue"; flock -u 9
       var kept= packaged.matcher(text.contains("</mime-info>") ? text : header+"</mime-info>\n").replaceAll(r -> declares(r.group()).map(Util::lower).anyMatch(typeOf(g, e)::equals) ? "" : Matcher.quoteReplacement(r.group()));
       var at= kept.lastIndexOf("</mime-info>");
       res.put(file, latin(kept.substring(0, at)+mimeType(g, e, iconName, outside(f, g))+"\n"+kept.substring(at)));
+      var entry= entryFile(g, a.program().orElseThrow());
+      if (Files.exists(entry)){ res.put(entry, latin(new String(res.containsKey(entry) ? res.get(entry) : Util.content(entry), StandardCharsets.ISO_8859_1).replaceFirst("(?m)^MimeType=.*$", "$0"+Matcher.quoteReplacement(typeOf(g, e)+";")))); }
     }
-    return defaulted(res, users.stream().map(a -> typeOf(a.familyId(), a.extension())+"="+a.familyId().name()).toList());
+    return defaulted(res, users.stream().map(a -> typeOf(a.familyId(), a.extension())+"="+chooser(a)).toList());
+  }
+  private static String chooser(IconAssociation a){
+    var entry= entryFile(a.familyId(), a.program().orElseThrow());
+    return Files.exists(entry) ? fileName(entry) : a.familyId().name();
   }
   private static Map<Path,byte[]> defaulted(Map<Path,byte[]> edits, List<String> defaults){
     if (defaults.isEmpty()){ return edits; }
