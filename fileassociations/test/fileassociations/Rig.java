@@ -245,12 +245,12 @@ final class Rig implements AutoCloseable{
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
     var places= Rig.isMac() ? List.of(root.resolve("home")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
-    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !rebuilt(p)).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "") : "");
+    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !(p.startsWith(root.resolve("home")) && Files.isDirectory(p))).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "") : "");
   }
   private boolean rebuilt(Path p){
     var home= root.resolve("home");
     var mime= p.startsWith(home.resolve("mime")) && !p.startsWith(home.resolve("mime/packages/"));
-    return p.startsWith(home) && Files.isDirectory(p) || mime || p.equals(home.resolve("applications/mimeinfo.cache"));
+    return mime || p.equals(home.resolve("applications/mimeinfo.cache"));
   }
   private static String windowsSnapshot(){
     var keys= extensions.stream().flatMap(e -> Stream.of(hkcu+"Classes\\."+e.name(), fileExts+"."+e.name(), hkcu+"Classes\\"+familyId.name()+"."+e.name(), hkcu+"Classes\\"+otherFamilyId.name()+"."+e.name()));
@@ -260,6 +260,7 @@ final class Rig implements AutoCloseable{
   }
   private String line(Path p){
     if (Files.isDirectory(p)){ return root.relativize(p)+"/"; }
+    if (rebuilt(p)){ return root.relativize(p).toString(); }
     return root.relativize(p)+" "+Util.hash(Util.of(() -> Files.readAllBytes(p)));
   }
   void chosen(Extension e, String program){

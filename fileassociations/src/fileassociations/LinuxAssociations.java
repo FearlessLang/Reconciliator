@@ -588,8 +588,8 @@ flock 9; latest && rm "$queue"; flock -u 9
     Predicate<Path> early= p -> p.startsWith(data("mime")) || p.startsWith(data("icons"));
     plan.delete().stream().filter(early).forEach(p -> Util.ofV(() -> Files.delete(p)));
     plan.write().forEach((p, b) -> { if (early.test(p)){ Util.write(p, b); } });
-    Util.ofV(() -> Files.createDirectories(data("mime/packages")));
-    run.accept(List.of("update-mime-database", text(data("mime"))));
+    if (Util.entries(data("mime/packages")).isEmpty()){ Util.tree(data("mime")).stream().filter(Files::isRegularFile).forEach(p -> Util.ofV(() -> Files.delete(p))); }
+    else { run.accept(List.of("update-mime-database", text(data("mime")))); }
     var theme= data("icons/hicolor");
     if (Files.isDirectory(theme)){ Util.ofV(() -> Files.setLastModifiedTime(theme, FileTime.fromMillis(Math.max(System.currentTimeMillis(), Files.getLastModifiedTime(theme).toMillis() + 1000)))); }
     plan.delete().stream().filter(early.negate()).forEach(p -> Util.ofV(() -> Files.delete(p)));
@@ -752,6 +752,7 @@ MimeType=%s
     var dir= data("applications");
     var byType= new TreeMap<String,ArrayList<String>>();
     ids(dir).forEach(e -> types(e.getValue()).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(e.getKey())));
+    if (byType.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(dir.resolve("mimeinfo.cache"))); return; }
     Util.write(dir.resolve("mimeinfo.cache"), latin(byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", ""))));
   }
 }

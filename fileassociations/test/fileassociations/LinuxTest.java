@@ -268,8 +268,8 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
       rig.fa(true).eradicateAll(familyId);
     }
     var mime= "update-mime-database";
-    assertEquals(List.of(mime, "kbuildsycoca5", mime, "kbuildsycoca5", mime, "kbuildsycoca5", mime, "kbuildsycoca5",
-      mime, "kbuildsycoca6", mime, "kbuildsycoca6", mime, "kbuildsycoca6", mime, "kbuildsycoca6"), rig.ran);
+    assertEquals(List.of(mime, "kbuildsycoca5", "kbuildsycoca5", mime, "kbuildsycoca5", "kbuildsycoca5",
+      mime, "kbuildsycoca6", "kbuildsycoca6", mime, "kbuildsycoca6", "kbuildsycoca6"), rig.ran);
     rig.ran.clear();
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.ran);
@@ -277,7 +277,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   @Test void onDesksOtherThanKdeNoDatabaseOfProgramsIsRebuilt(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of("update-mime-database", "update-mime-database"), rig.ran);
+    assertEquals(List.of("update-mime-database"), rig.ran);
   }
   @Test void theIndexOfProgramsIsMadeFromAllTheEntriesOfItsFolder(){
     var o= rig.objective(two, "editor", 1);
@@ -289,12 +289,11 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[MIME Cache]\ntext/x-other=other.desktop;\n", read(cache));
   }
-  @Test void theFoldersTheDatabaseAndTheIndexStayAfterTheLastFamilyIdLeft(){
+  @Test void theFoldersStayAndNoFileStaysAfterTheLastFamilyIdLeft(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
     rig.fa(true).eradicateAll(familyId);
-    List.of(home("mime/mime.cache"), home("mime/globs2"), home("applications/mimeinfo.cache")).forEach(f -> assertTrue(Files.isRegularFile(f), f.toString()));
     List.of(home("mime/packages"), home("icons/hicolor/16x16/mimetypes")).forEach(d -> assertTrue(Files.isDirectory(d), d.toString()));
-    assertEquals(List.of(), Util.tree(rig.root.resolve("home")).stream().filter(p -> p.getFileName().toString().startsWith("fassoctest")).toList());
+    assertEquals(List.of(), Util.tree(rig.root.resolve("home")).stream().filter(Files::isRegularFile).toList());
   }
   @Test void aDatabaseOfTypesThatWasNotRebuiltEndsTheObjective(){
     var o= rig.objective(one, "editor", 1);
