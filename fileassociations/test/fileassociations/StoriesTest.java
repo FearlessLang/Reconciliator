@@ -107,7 +107,7 @@ final class StoriesTest{
     assertEquals("NoPicture fassoctest picture.txt neitherSvgNorPng", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), text))));
     assertEquals("NoPicture fassoctest missing.png missing", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.png")))));
     assertEquals("NoPicture fassoctest missing.svg missing", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.svg")))));
-    Util.write(unreadable, "x");
+    Util.write(unreadable, Arrays.copyOf(Rig.png(1, 64), 60));
     assertEquals("NoPicture fassoctest unreadable.png undecodable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), unreadable))));
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());

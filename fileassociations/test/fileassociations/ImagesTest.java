@@ -37,6 +37,7 @@ final class ImagesTest{
     var picture= rig.picture(0x00ff00);
     assertArrayEquals(Images.pngs(rig.fa(true), picture, List.of(48)).map(List::getFirst).orElseThrow(), Images.pngs(rig.fa(true), picture, List.of(48)).map(List::getFirst).orElseThrow());
     assertArrayEquals(Images.icns(rig.fa(true), picture).orElseThrow(), Images.icns(rig.fa(true), picture).orElseThrow());
+    assertArrayEquals(Images.ico(rig.fa(true), picture).orElseThrow(), Images.ico(rig.fa(true), picture).orElseThrow());
   }
   @Test void anSvgPictureIsDrawnByTheLambdaOfTheCaller(){
     var asked= new ArrayList<String>();
@@ -84,6 +85,12 @@ final class ImagesTest{
     Util.write(truncated, Arrays.copyOf(Rig.png(1, 64), 60));
     assertEquals(Optional.of(FileAssociations.Wrong.undecodable), Images.wrong(rig.fa(true), truncated));
     assertEquals(Optional.empty(), Images.pngs(rig.fa(true), truncated, List.of(16)).map(List::getFirst));
+    var named= tmp.resolve("named.jpg");
+    Util.write(named, Rig.png(1, 64));
+    assertEquals(Optional.empty(), Images.wrong(rig.fa(true), named));
+    var gif= tmp.resolve("gif.png");
+    Util.ofV(() -> ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), "gif", gif.toFile()));
+    assertEquals(Optional.of(FileAssociations.Wrong.neitherSvgNorPng), Images.wrong(rig.fa(true), gif));
   }
   @Test void aLargePictureIsHalvedUntilItIsSmall(){
     var stripes= new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
