@@ -89,7 +89,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.refresh = () -> refreshed.add("Finder");
       MacAssociations.foreign = this::appAssociations;
       MacAssociations.apps = f -> Optional.ofNullable(apps.get(f)).stream().toList();
-      MacAssociations.developer = developer::contains;
+      MacAssociations.developer = b -> developer.contains(b) || !b.startsWith(this.root);
       MacAssociations.launchServices = choicesFile().toString().replaceFirst("[.]plist$", "");
       return;
     }

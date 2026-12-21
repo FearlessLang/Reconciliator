@@ -142,6 +142,29 @@ final class StoriesTest{
     assertEquals(List.of(List.of(o1, o2)), rig.asked);
     assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
   }
+  @Test void onMacOsConnectedExtensionsOfABundleNotSignedWithADeveloperIdentityAreTakenOutOfThatBundle(){
+    if (!Rig.isMac()){ return; }
+    var other= rig.installed("otherprogram", one, two);
+    var bundle= rig.apps.get(other);
+    var info= bundle.resolve("Contents/Info.plist");
+    Util.write(info, Util.of(() -> Files.readString(info)).replaceFirst("<key>UTExportedTypeDeclarations</key><array>.*?</array></dict></dict></array>", "<key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>com.example.both</string><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>fassocone</string><string>fassoctwo</string></array></dict></dict></array>"));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+    rig.systemTypes.put(one.name(), new SystemType("com.example.both", bundle));
+    rig.systemTypes.put(two.name(), new SystemType("com.example.both", bundle));
+    rig.tags.put("com.example.both", List.of(one.name(), two.name()));
+    rig.holders.clear();
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
+    assertEquals(List.of(), MacAssociations.declaredIn(bundle).toList());
+    assertEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(Kept.of(o2)), rig.given(familyId));
+    assertEquals(Optional.empty(), rig.opener(one));
+    assertEquals(Optional.of(o2.program().javaPath()), rig.opener(two));
+    Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", bundle.toString()));
+  }
   @Test void aClickStartsTheProgramWithTheFile(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());

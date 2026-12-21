@@ -126,9 +126,8 @@ final class MacAssociations implements Desk{
   }
   private static List<FamilyId> others(FamilyId f, Predicate<String> gone){ return families().stream().filter(g -> !g.equals(f) && !touched(g, gone, false).isEmpty()).toList(); }
   private static boolean covered(Item i, List<Item> held){
-    var type= systemType(i.kept().extension()).map(SystemType::type);
     var set= held.stream().filter(x -> x.kept().program().equals(i.kept().program()) && x.iconName().equals(i.iconName())).map(x -> x.kept().extension()).toList();
-    return type.map(t -> tags.apply(t)).orElse(List.of()).stream().map(Util::lower).filter(t -> !t.equals(i.kept().extension())).anyMatch(t -> !set.contains(t));
+    return tags.apply(i.type()).stream().map(Util::lower).filter(t -> !t.equals(i.kept().extension())).anyMatch(t -> !set.contains(t));
   }
   private static List<Matcher> lines(List<Path> bundles){ return bundles.stream().flatMap(b -> objectiveLines(b).stream()).map(itemLine::matcher).filter(Matcher::matches).toList(); }
   private static List<String> blocked(FamilyId f, Predicate<String> gone){
@@ -208,6 +207,7 @@ final class MacAssociations implements Desk{
     var exts= objectives.stream().map(o -> o.extension().name()).toList();
     others(f, exts::contains).forEach(g -> released(g, touched(g, exts::contains, false), exts::contains, false));
     var fresh= objectives.stream().map(o -> fresh(f, o, icons.get(o).getFirst())).toList();
+    var taken= taken(exts).stream().filter(b -> !b.equals(bundle)).toList();
     objectives.forEach(o -> Util.write(bundle.resolve("Contents/Resources").resolve(Util.hash(icons.get(o).getFirst())+".icns"), icons.get(o).getFirst()));
     var plist= without(bundle, exts::contains, false);
     appended(plist, "CFBundleDocumentTypes", Util.join(fresh.stream().map(i -> document(i.iconName(), i.type(), exports(f, i.type(), i.kept().extension()) ? "Owner" : "Alternate")), "", ""));
@@ -217,6 +217,7 @@ final class MacAssociations implements Desk{
     fresh.forEach(i -> handlers.put(i.type(), f.name()));
     choose(handlers);
     registered(bundle);
+    taken.forEach(MacAssociations::registered);
     refresh.run();
   }
   private static void registered(Path bundle){ if (register.applyAsInt(bundle) != 0){ throw new Error("Broken Environment"); } }
@@ -278,12 +279,19 @@ final class MacAssociations implements Desk{
     var tagged= field(all, i, "LSHandlerContentTagClass").equals(Optional.of("public.filename-extension")) && field(all, i, "LSHandlerContentTag").map(Util::lower).filter(gone).isPresent();
     return everything || tagged || type(all, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent();
   }
-  private static Item fresh(FamilyId f, Objective o, byte[] icns){ return new Item(Kept.of(o), systemType(o.extension().name()).filter(d -> f.made() || !apps.apply(f).contains(d.bundle())).map(SystemType::type).orElse(f.name()+"."+o.extension().name()), Util.hash(icns)+".icns"); }
+  private static Item fresh(FamilyId f, Objective o, byte[] icns){ return new Item(Kept.of(o), systemType(o.extension().name()).filter(d -> (f.made() || !apps.apply(f).contains(d.bundle())) && !takeable(d)).map(SystemType::type).orElse(f.name()+"."+o.extension().name()), Util.hash(icns)+".icns"); }
+  private static boolean takeable(SystemType d){ return !developer.test(d.bundle()) && Util.changeable(d.bundle().resolve("Contents")); }
+  private static List<Path> taken(List<String> exts){
+    var res= exts.stream().flatMap(e -> systemType(e).filter(MacAssociations::takeable).stream()).map(SystemType::bundle).distinct().toList();
+    res.forEach(b -> signedAgain(b, without(b, exts::contains, false)));
+    return res;
+  }
   private void committed(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
     var exts= objectives.stream().map(o -> o.extension().name()).toList();
     others(f, exts::contains).forEach(g -> released(g, touched(g, exts::contains, false), exts::contains, false));
     var fresh= objectives.stream().map(o -> fresh(f, o, icons.get(o).getFirst())).toList();
+    var taken= taken(exts);
     objectives.forEach(o -> Util.write(bundle(f, o.program()).resolve("Contents/Resources").resolve(Util.hash(icons.get(o).getFirst())+".icns"), icons.get(o).getFirst()));
     var touched= Stream.concat(fresh.stream().map(i -> bundle(f, i.kept().program())), touched(f, exts::contains, false).stream()).distinct().toList();
     touched.forEach(b -> edited(f, b, exts::contains, fresh.stream().filter(i -> bundle(f, i.kept().program()).equals(b)).toList()));
@@ -291,6 +299,7 @@ final class MacAssociations implements Desk{
     fresh.forEach(i -> handlers.put(i.type(), identifier(bundle(f, i.kept().program()))));
     choose(handlers);
     touched.forEach(MacAssociations::settled);
+    taken.forEach(MacAssociations::registered);
     refresh.run();
   }
   private void released(FamilyId f, List<Path> touched, Predicate<String> gone, boolean everything){
