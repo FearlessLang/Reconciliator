@@ -139,7 +139,7 @@ final class Rig implements AutoCloseable{
   }
   static String extensions(List<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).collect(Collectors.joining(",", "[", "]")); }
   static Optional<FileAssociations.Svg> svg(Path svg){
-    var text= Util.of(() -> Files.readString(svg));
+    var text= new String(Util.content(svg), java.nio.charset.StandardCharsets.ISO_8859_1);
     var box= Pattern.compile("viewBox=\"0 0 ([0-9]+) ([0-9]+)\"").matcher(text);
     if (!box.find() || !text.contains("fill=")){ return Optional.empty(); }
     var rgb= Integer.parseInt(text.replaceAll("(?s).*fill=\"#([0-9a-f]{6})\".*", "$1"), 16);

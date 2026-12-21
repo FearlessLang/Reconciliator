@@ -26,15 +26,14 @@ final class Images{
   static Optional<Wrong> wrong(FileAssociations fa, Path picture){
     if (!Files.isRegularFile(picture)){ return Optional.of(Wrong.missing); }
     if (!Files.isReadable(picture)){ return Optional.of(Wrong.unreadable); }
-    if (isSvg(picture)){ return fa.svg().apply(picture).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
-    var named= Util.lower(picture.getFileName().toString()).endsWith(".png");
-    return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(named ? Wrong.undecodable : Wrong.neitherSvgNorPng));
+    var square= read(picture).map(i -> i.getWidth() == i.getHeight()).or(() -> fa.svg().apply(picture).map(s -> s.width() == s.height()));
+    var named= Util.lower(picture.getFileName().toString()).matches(".*[.](png|svg)");
+    return square.map(Images::square).orElse(Optional.of(named ? Wrong.undecodable : Wrong.neitherSvgNorPng));
   }
   private static Optional<Wrong> square(boolean square){ return square ? Optional.empty() : Optional.of(Wrong.notSquare); }
   static Optional<List<byte[]>> pngs(FileAssociations fa, Path picture, List<Integer> sizes){
     if (wrong(fa, picture).isPresent()){ return Optional.empty(); }
-    if (!isSvg(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
-    return fa.svg().apply(picture).map(svg -> sizes.stream().map(s -> svg.png().apply(s)).toList());
+    return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()).or(() -> fa.svg().apply(picture).map(svg -> sizes.stream().map(s -> svg.png().apply(s)).toList()));
   }
   static Optional<byte[]> ico(FileAssociations fa, Path picture){
     var sizes= List.of(16, 20, 24, 28, 32, 36, 40, 48, 56, 60, 64, 72, 80, 84, 96, 108, 112, 120, 128, 144, 160, 168, 192, 216, 240, 256);
@@ -65,7 +64,6 @@ final class Images{
     var body= out.toByteArray();
     return Optional.of(ByteBuffer.allocate(8 + body.length).put("icns".getBytes(StandardCharsets.US_ASCII)).putInt(8 + body.length).put(body).array());
   }
-  private static boolean isSvg(Path picture){ return Util.lower(picture.getFileName().toString()).endsWith(".svg"); }
   private static Optional<BufferedImage> read(Path picture){
     var png= ImageIO.getImageReadersByFormatName("png").next();
     try (var in= Files.newInputStream(picture); var s= new MemoryCacheImageInputStream(in)){ png.setInput(s); return Optional.of(png.read(0)); }

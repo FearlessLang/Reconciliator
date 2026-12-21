@@ -100,6 +100,12 @@ final class ImagesTest{
     assertEquals(Optional.empty(), Images.wrong(rig.fa(true), picture));
     assertArrayEquals(Images.pngs(rig.fa(true), rig.picture(0xff0000), List.of(16)).orElseThrow().getFirst(), Images.pngs(rig.fa(true), picture, List.of(16)).orElseThrow().getFirst());
   }
+  @Test void aPictureInTheFormatSvgIsMadeIntoAnIconWhateverItsName(){
+    var picture= tmp.resolve("logo");
+    Util.write(picture, Util.content(rig.svg(0xff0000)));
+    assertEquals(Optional.empty(), Images.wrong(rig.fa(true), picture));
+    assertArrayEquals(Images.pngs(rig.fa(true), rig.svg(0xff0000), List.of(16)).orElseThrow().getFirst(), Images.pngs(rig.fa(true), picture, List.of(16)).orElseThrow().getFirst());
+  }
   @Test void makingAnIconWritesNoFile() throws Exception{
     var picture= rig.picture(0x0000ff);
     var cache= Files.createDirectory(tmp.resolve("cache"));
