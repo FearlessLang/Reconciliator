@@ -81,7 +81,8 @@ END
 unescaped(){ sed 's/\\\\\\([0-7][0-7][0-7]\\)/\\\\0\\1/g' | while IFS= read -r m; do printf '%b\\n' "$m"; done; }
 places(){
   printf '%s\\n' "$HOME" "$HOME/Desktop"
-  sed -n 's|^XDG_[A-Z]*_DIR="\\(.*\\)"$|\\1|p' "$c/user-dirs.dirs" | sed "s|^\\$HOME|$HOME|"
+  x='[A-Z]*'; [ "$1" = pcmanfm-qt ] && x=DESKTOP
+  sed -n 's|^XDG_'"$x"'_DIR="\\(.*\\)"$|\\1|p' "$c/user-dirs.dirs" | sed "s|^\\$HOME|$HOME|"
   sed -n 's|.*Path("\\(.*\\)").*|\\1|p' "$c/cosmic/com.system76.CosmicFiles/v1/favorites"
   awk '{ for (i=7; $i != "-"; i++); print $(i+2), $5 }' /proc/self/mountinfo | while read v m; do r=/sys/class/block/${v##*/}; [ -e "$r/partition" ] && r=$r/..; [ "$(cat "$r/removable")" = 1 ] && printf '%s\\n' "$m"; done | unescaped
   sed -n 's|^file://\\([^ ]*\\).*|\\1|p' "$c/gtk-3.0/bookmarks" | LC_ALL=C awk 'function h(x){ return index("0123456789abcdef", tolower(x)) - 1 } { s=$0; o=""; while (match(s, /%[0-9A-Fa-f][0-9A-Fa-f]/)){ o=o substr(s, 1, RSTART-1) sprintf("%c", h(substr(s, RSTART+1, 1))*16 + h(substr(s, RSTART+2, 1))); s=substr(s, RSTART+3) } print o s }'
@@ -97,7 +98,7 @@ found(){
   sh -c 'echo $$; exec "$@"' sh find "$r" -xdev \\( -name '.?*' -o -path "*$nl*" -o -path "$x" \\) -prune -o -type d -user "$me" \\( "$@" \\) -printf '%i %D %p\\n' | { read -r p; d=$(stat -c %d "$r"); n=0; while IFS= read -r l; do t=${l#* }; [ "${t%% *}" = "$d" ] || continue; printf '%s\\n' "$l"; n=$((n+1)); [ $n = $w ] && { kill $p; break; }; done; }
 }
 folders(){
-  k=$(places | while IFS= read -r p; do timeout 2 realpath -m -- "$p"; done)
+  k=$(places "$2" | while IFS= read -r p; do timeout 2 realpath -m -- "$p"; done)
   hd=$(findmnt -n -o MAJ:MIN,FSTYPE -T "$hm" | awk -v net="$net" '$2 !~ net { print $1 }')
   a=$(watched $1 | while read d i; do
     n=; for v in $i; do case "$v" in [89a-f]???????????????) ;; *) n="$n $((0x$v))";; esac; done; [ -n "$n" ] || continue
@@ -144,7 +145,7 @@ tree(){
 }
 reopened(){
   e=; f=
-  for p in $(mine -xi "$1"); do e=$(environ $p); a=$(arguments $p | grep '^-'); f=$(printf '%s\\n' "$f" "$(folders $p)" | grep .); done
+  for p in $(mine -xi "$1"); do e=$(environ $p); a=$(arguments $p | grep '^-'); f=$(printf '%s\\n' "$f" "$(folders $p "$1")" | grep .); done
   [ -n "$e" ] || return; tree "$1" && f=
   for p in $(mine -xi "$1"); do quitted $p "$2" "$3"; done
   [ -n "$a" ] && { started "$1" "$e" "$a"; sleep 2; }

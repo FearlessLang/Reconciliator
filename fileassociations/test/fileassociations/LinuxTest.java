@@ -1319,6 +1319,17 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
       assertEquals(home.resolve("fb").toRealPath()+"\n", out);
     }
   }
+  @Test void forPcmanfmQtTheFoldersOfThePersonOtherThanTheDesktopOpenAgain() throws Exception{
+    var home= Files.createDirectories(tmp.resolve("home"));
+    var config= Files.createDirectories(tmp.resolve("config"));
+    Util.write(config.resolve("user-dirs.dirs"), "XDG_MUSIC_DIR=\"$HOME/Music\"\nXDG_DESKTOP_DIR=\"$HOME/Bureau\"\n");
+    try (var w= home.getFileSystem().newWatchService()){
+      for (var d : List.of("Music", "Bureau")){ Files.createDirectories(home.resolve(d)).register(w, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE); }
+      var pid= ProcessHandle.current().pid();
+      assertEquals(home.resolve("Music").toRealPath()+"\n", script("folders "+pid+" pcmanfm-qt", "HOME", home.toString(), "XDG_CONFIG_HOME", config.toString()));
+      assertEquals("", script("folders "+pid+" thunar", "HOME", home.toString(), "XDG_CONFIG_HOME", config.toString()));
+    }
+  }
   @Test void aFolderThePersonDoesNotOwnDoesNotOpenAgain() throws Exception{
     var home= Files.createDirectories(tmp.resolve("home"));
     try (var w= home.getFileSystem().newWatchService()){
