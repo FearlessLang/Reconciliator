@@ -1533,6 +1533,13 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(home("applications/"+entry(program)), "/tmp/a.fassocone"));
   }
+  @Test void aProgramNamedLikeTheLauncherOfAnotherProgramIsTheProgramOfItsEntry(){
+    var o= rig.objective(one, "editor_01", 1);
+    rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
+    rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
+    assertEquals(List.of(List.of(o)), rig.asked);
+    assertEquals(List.of(Kept.of(o)), rig.given(familyId));
+  }
   @Test void theIconsOfAnotherFamilyIdStayWhenTheFamilyIdLosesAnotherExtension(){
     rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(one, "viewer", 2), rig.objective(two, "viewer", 3)), List.of());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 4)), List.of());

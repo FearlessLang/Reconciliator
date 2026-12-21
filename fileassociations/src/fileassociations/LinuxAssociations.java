@@ -407,7 +407,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     var b= Util.bytes(launcher);
     var cut= b.length - fileName(launcher).length();
     var program= Util.filePath(Util.joined(List.of(Arrays.copyOf(b, cut), HexFormat.of().parseHex(m.group(2)))));
-    return program.filter(p -> launcher(new FamilyId(m.group(1)), p).equals(Optional.of(launcher)));
+    return program.filter(p -> launcher(new FamilyId(m.group(1)), p).equals(Optional.of(launcher)) && Arrays.equals(Util.content(launcher), launcherText(p)));
   }
   private static boolean started(Path launcher, FilePath program){ return Arrays.equals(Util.content(launcher), launcherText(program)) && Files.isExecutable(launcher); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return obstacles(commitPlan(f, icons)); }
