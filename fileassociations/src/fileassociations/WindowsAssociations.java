@@ -55,7 +55,7 @@ final class WindowsAssociations implements Desk{
   }
   private static boolean runs(Item i){
     var program= i.kept().program();
-    return (!batch(program) || copy(family(i)).isPresent()) && value(command(merged+i.progId()), "").equals(Optional.of(openCommand(family(i), program)));
+    return (!delegates(program) || copy(family(i)).isPresent()) && value(command(merged+i.progId()), "").equals(Optional.of(openCommand(family(i), program)));
   }
   static Optional<String> choice(String ext){ return userChoices(ext).filter(k -> value(k, "Hash").isPresent()).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value(merged+ext, "")); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
@@ -214,12 +214,12 @@ final class WindowsAssociations implements Desk{
   }
   private static Path icoFile(FamilyId f, byte[] ico){ return own(f).resolve(Util.hash(ico)+".ico"); }
   private static String openCommand(FamilyId f, FilePath program){
-    if (!batch(program)){ return "\""+program.javaPath()+"\" \"%1\""; }
+    if (!delegates(program)){ return "\""+program.javaPath()+"\" \"%1\""; }
     return "\""+own(f).resolve(delegator)+"\" \""+program.base16()+"\" \"%1\"";
   }
-  private static boolean batch(FilePath program){
+  private static boolean delegates(FilePath program){
     var text= Util.windowsString(program.bytes());
-    return Set.of("cmd", "bat").contains(osLower(text.substring(text.lastIndexOf('.') + 1)));
+    return text.contains("%") || Set.of("cmd", "bat").contains(osLower(text.substring(text.lastIndexOf('.') + 1)));
   }
   static String osLower(String s){ return mapped(0x100, mapped(0x200, s)); }
   private static String mapped(int flags, String s){

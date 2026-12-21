@@ -157,7 +157,11 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), rig.stored(familyId));
     if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/a.fassocone")); }
-    if (Util.isWindows()){ assertEquals(Optional.of(o.program().javaPath()), Rig.windowsOpener(".fassocone")); }
+    if (!Util.isWindows()){ return; }
+    var copy= Rig.windowsIcons(familyId).resolve("delegator.exe");
+    assertEquals(Optional.of(copy), Rig.windowsOpener(".fassocone"));
+    assertEquals(Optional.of("\""+copy+"\" \""+o.program().base16()+"\" \"%1\""), WindowsAssociations.value(Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", ""));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
   }
   @Test void aProgramAndAPictureWhosePathsAreNotUnicode(){
     if (Rig.isMac()){ fail(); }

@@ -13,6 +13,8 @@ fn main(){
   assert!(hex.len() % 4 == 0);
   let byte= |i: usize| u16::from_str_radix(&hex[i..i + 2], 16).unwrap();
   let program: Vec<u16>= (0..hex.len() / 4).map(|i| byte(4*i) | byte(4*i + 2) << 8).collect();
+  let name= OsString::from_wide(&program).to_string_lossy().to_ascii_lowercase();
+  if !name.ends_with(".cmd") && !name.ends_with(".bat"){ Command::new(OsString::from_wide(&program)).arg(&args[2]).spawn().unwrap(); return; }
   let mut system= vec![0u16; 32768];
   let length= unsafe{ GetSystemDirectoryW(system.as_mut_ptr(), 32768) } as usize;
   assert!(length > 0 && length < 32768);
