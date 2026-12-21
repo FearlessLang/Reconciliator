@@ -1255,6 +1255,7 @@ final class StoriesTest{
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone"));
     var expand= "\"%USERPROFILE%\\fassocprogram.exe\" \"%1\"";
     assertEquals(Optional.of(Path.of(System.getenv("USERPROFILE"), "fassocprogram.exe")), programOf("@=hex(2):"+java.util.HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes(expand+"\0"))));
+    assertEquals(Optional.empty(), programOf("@=\" \""));
     var tooLong= "\"C:\\fassoc\\"+"%PATH%".repeat(100)+".exe\" \"%1\"";
     assertEquals(Optional.empty(), programOf("@=hex(2):"+java.util.HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes(tooLong+"\0"))));
     var spaced= rig.executable(rig.root.resolve("programs/my editor.exe"));
@@ -1272,6 +1273,8 @@ final class StoriesTest{
     assertEquals(Optional.of(editor), programOf());
     rig.importReg(Rig.regKey(other, "", " edit"));
     assertEquals(Optional.empty(), programOf());
+    rig.importReg(Rig.regKey(other, "", " "));
+    assertEquals(Optional.empty(), programOf());
     Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f");
     var o= Rig.objective(one, viewer, rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -1281,9 +1284,10 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
   }
-  private Optional<Path> programOf(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath); }  private Optional<Path> programOf(String value){
+  private Optional<Path> programOf(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath); }
+  private Optional<Path> programOf(String value){
     rig.importReg("\r\n["+Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command]\r\n"+value+"\r\n");
-    return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath);
+    return programOf();
   }
   @Test void onWindowsAProgramWhosePathHasMoreThan256CodeUnitsIsNotAble(){
     if (!Util.isWindows()){ return; }
