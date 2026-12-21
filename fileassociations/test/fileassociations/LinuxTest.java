@@ -1330,6 +1330,18 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
       assertEquals("", script("folders "+pid+" thunar", "HOME", home.toString(), "XDG_CONFIG_HOME", config.toString()));
     }
   }
+  @Test void aFolderNamedDesktopOtherThanTheFolderOfTheDesktopOpensAgain() throws Exception{
+    var home= Files.createDirectories(tmp.resolve("home"));
+    var config= Files.createDirectories(tmp.resolve("config"));
+    Util.write(config.resolve("user-dirs.dirs"), "XDG_DESKTOP_DIR=\"$HOME/Bureau\"\n");
+    try (var w= home.getFileSystem().newWatchService()){
+      for (var d : List.of("Desktop", "Bureau")){ Files.createDirectories(home.resolve(d)).register(w, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE); }
+      var pid= ProcessHandle.current().pid();
+      assertEquals(home.resolve("Desktop").toRealPath()+"\n", script("folders "+pid+" thunar", "HOME", home.toString(), "XDG_CONFIG_HOME", config.toString()));
+      Files.delete(config.resolve("user-dirs.dirs"));
+      assertEquals(home.resolve("Bureau").toRealPath()+"\n", script("folders "+pid+" thunar", "HOME", home.toString(), "XDG_CONFIG_HOME", config.toString()));
+    }
+  }
   @Test void aFolderThePersonDoesNotOwnDoesNotOpenAgain() throws Exception{
     var home= Files.createDirectories(tmp.resolve("home"));
     try (var w= home.getFileSystem().newWatchService()){

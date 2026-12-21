@@ -80,7 +80,8 @@ END
 }
 unescaped(){ sed 's/\\\\\\([0-7][0-7][0-7]\\)/\\\\0\\1/g' | while IFS= read -r m; do printf '%b\\n' "$m"; done; }
 places(){
-  printf '%s\\n' "$HOME" "$HOME/Desktop"
+  printf '%s\\n' "$HOME"
+  grep -q '^XDG_DESKTOP_DIR="' "$c/user-dirs.dirs" || printf '%s\\n' "$HOME/Desktop"
   x='[A-Z]*'; [ "$1" = pcmanfm-qt ] && x=DESKTOP
   sed -n 's|^XDG_'"$x"'_DIR="\\(.*\\)"$|\\1|p' "$c/user-dirs.dirs" | sed "s|^\\$HOME|$HOME|"
   sed -n 's|.*Path("\\(.*\\)").*|\\1|p' "$c/cosmic/com.system76.CosmicFiles/v1/favorites"
