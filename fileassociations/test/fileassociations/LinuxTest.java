@@ -1272,6 +1272,13 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     }
     assertEquals(real.toRealPath()+"\n", read(tmp.resolve("searched")));
   }
+  @Test void theSidePaneOfPcmanfmShowsATreeOfFoldersInAnyProfile(){
+    var config= tmp.resolve("config");
+    Util.write(config.resolve("pcmanfm/LXDE/pcmanfm.conf"), "[ui]\nside_pane_mode=places\n");
+    assertEquals("places\n", script("tree pcmanfm && echo tree || echo places", "XDG_CONFIG_HOME", config.toString()));
+    Util.write(config.resolve("pcmanfm/default/pcmanfm.conf"), "[ui]\nside_pane_mode=dirtree\n");
+    assertEquals("tree\n", script("tree pcmanfm && echo tree || echo places", "XDG_CONFIG_HOME", config.toString()));
+  }
   @Test void theFoldersOfAWindowAreFoundWithOnlyTheToolsOfBusybox() throws Exception{
     var sub= Files.createDirectories(tmp.resolve("home/work/sub"));
     var bin= Files.createDirectories(tmp.resolve("busybox"));
@@ -1297,8 +1304,8 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   @Test void eachWindowOfAFileManagerOpensAgainOnlyAfterEachOfItsProcessesEndedThroughItsCommandToQuit() throws Exception{
     var program= tmp.resolve("fakefm");
     Files.copy(Path.of("/bin/sh"), program);
-    var out= script("for w in one two; do '"+program+"' -c 'while :; do sleep 1; done' $w & sleep 0.2; done; folders(){ arguments $1 | tail -n 1; }; started(){ mine -x fakefm >/dev/null && echo \"$1 started while running\" || echo \"$1 started $3\"; }; quit(){ echo quit; (sleep 6; kill $p) & }; reopened fakefm '' quit");
-    assertEquals("quit\nquit\nfakefm started -c\nfakefm started one\ntwo\n", out);
+    var out= script("for w in /one /two; do '"+program+"' -c 'while :; do sleep 1; done' $w & sleep 0.2; done; folders(){ arguments $1 | tail -n 1; }; started(){ mine -x fakefm >/dev/null && echo \"$1 started while running\" || echo \"$1 started $3\"; }; quit(){ echo quit; (sleep 6; kill $p) & }; reopened fakefm '' quit");
+    assertEquals("quit\nquit\nfakefm started -c\nwhile :; do sleep 1; done\nfakefm started /one\n/two\n", out);
   }
   @Test void aProgramThatTheSessionAlreadyStartedAgainIsNotStartedTwice() throws Exception{
     var program= tmp.resolve("fakedesk");

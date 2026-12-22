@@ -34,7 +34,7 @@ import java.util.stream.Stream;
 final class LinuxAssociations implements Desk{
   static Consumer<List<String>> run= cmd -> Util.req(process(cmd));
   static Consumer<List<String>> start= cmd -> Util.of(process(cmd)::start);
-  private static final Set<String> openers= Set.of("nautilus", "io.elementary.files", "caja", "dolphin", "thunar", "nemo", "nemo-desktop", "cosmic-files", "cosmic-files-applet", "xfdesktop", "pcmanfm-qt", "plasmashell");
+  private static final Set<String> openers= Set.of("nautilus", "io.elementary.files", "caja", "dolphin", "thunar", "nemo", "nemo-desktop", "cosmic-files", "cosmic-files-applet", "xfdesktop", "pcmanfm", "pcmanfm-qt", "plasmashell");
   private static Map<String,String> variables= Map.of();
   static final String refreshScript= """
 exec >/dev/null 2>&1 9<"$XDG_RUNTIME_DIR"
@@ -140,13 +140,14 @@ tree(){
   case "$1" in
     thunar) xfconf-query -c thunar -p /last-side-pane | grep -qxE 'ThunarTreePane|THUNAR_SIDEPANE_TYPE_TREE';;
     nemo) [ "$(gsettings get org.nemo.window-state start-with-sidebar)" = true ] && [ "$(gsettings get org.nemo.window-state side-pane-view)" = "'tree'" ];;
+    pcmanfm) grep -qsx side_pane_mode=dirtree "$c"/pcmanfm/*/pcmanfm.conf;;
     pcmanfm-qt) for t in "$c"/pcmanfm-qt/*/settings.conf; do grep -qx SidePaneMode=dirtree "$t" && grep -qx SidePaneVisible=true "$t" && return 0; done; return 1;;
     *) return 1;;
   esac
 }
 reopened(){
   e=; f=
-  for p in $(mine -xi "$1"); do e=$(environ $p); a=$(arguments $p | grep '^-'); f=$(printf '%s\\n' "$f" "$(folders $p "$1")" | grep .); done
+  for p in $(mine -xi "$1"); do e=$(environ $p); a=$(arguments $p | grep -Ev '^/|^[a-z][a-z0-9+.-]*:'); f=$(printf '%s\\n' "$f" "$(folders $p "$1")" | grep .); done
   [ -n "$e" ] || return; tree "$1" && f=
   for p in $(mine -xi "$1"); do quitted $p "$2" "$3"; done
   [ -n "$a" ] && { started "$1" "$e" "$a"; sleep 2; }
@@ -163,6 +164,7 @@ refresh(){
   nudge
   reopened thunar org.xfce.Thunar 'thunar --quit'; reopened nemo org.Nemo 'nemo --quit'; restarted nemo-desktop org.NemoDesktop 'nemo-desktop --quit'
   for p in $(mine -x cosmic-files-ap); do quitted $p '' 'kill $p'; done; reopened cosmic-files '' 'kill $p'
+  reopened pcmanfm '' 'kill $p'
   mine -x xfdesktop && case "$(xfdesktop --version | head -n 1)" in *" 4.1"[0-8].*) restarted xfdesktop org.xfce.xfdesktop 'xfdesktop --quit';; esac
   if mine -x pcmanfm-qt; then reopened pcmanfm-qt org.pcmanfm.PCManFM 'pcmanfm-qt --quit'; sleep 2; for p in $(mine -x picom); do kill -USR1 $p; done; fi
   s=$(systemctl --user is-active plasma-plasmashell.service); p=
