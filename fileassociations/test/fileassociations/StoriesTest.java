@@ -804,6 +804,23 @@ final class StoriesTest{
     notAble(() -> rig.fa(true).releaseExtensions(f, List.of(one)), "fassocone");
     notAble(() -> rig.fa(true).setExtensions(f, List.of(rig.objective(one, "otherprogram", 1)), List.of()), "fassocone");
   }
+  @Test void onMacOsSetExtensionsOverABundleSignedWithADeveloperIdentityKeepsItsDeclaration(){
+    if (!Rig.isMac()){ return; }
+    var other= rig.installed("otherprogram", one);
+    var bundle= rig.apps.get(other);
+    rig.developer.add(bundle);
+    rig.systemTypes.put(one.name(), new SystemType("com.example."+one.name(), bundle));
+    var before= plist(bundle);
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var all= rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).map(a -> List.of(a.familyId(), a.program(), a.owner())).toList();
+    assertEquals(List.of(List.of(familyId, Optional.of(o.program()), other), List.of(other, Optional.of(FileAssociations.path(rig.program("otherprogram"))), other)), all);
+    assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
+    assertEquals(before, plist(bundle));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(), rig.given(familyId));
+    assertEquals(Optional.of(rig.program("otherprogram")), rig.opener(one));
+  }
   @Test void onMacOsSetThenReleaseOfAFamilyIdThatAssociationsGivesLeavesItsBundleAsItWas(){
     if (!Rig.isMac()){ return; }
     var f= rig.installed("otherprogram", one);

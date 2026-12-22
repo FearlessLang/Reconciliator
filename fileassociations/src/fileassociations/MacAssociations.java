@@ -49,9 +49,10 @@ final class MacAssociations implements Desk{
   public List<Shown> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())))).toList(); }
   public List<IconAssociation> associations(){
     var held= families().stream().flatMap(f -> held(f).values().stream()).collect(Collectors.partitioningBy(MacAssociations::holds));
-    var mine= Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), familyOf(e.getKey())));
+    var mine= Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), owner(familyOf(e.getKey()), e.getValue())));
     return Stream.concat(mine, foreign.get().stream()).toList();
   }
+  private static FamilyId owner(FamilyId f, Item i){ return exports(f, i.type(), i.kept().extension()) ? f : systemType(i.kept().extension()).flatMap(d -> family(url(d.bundle()))).orElse(f); }
   private static Obstacles foreign(FamilyId f, Predicate<String> gone){
     var held= foreign.get().stream().filter(a -> a.familyId().equals(f) && gone.test(a.extension())).toList();
     return new Obstacles(held.stream().flatMap(a -> a.program().stream()).map(FilePath::javaPath).distinct().toList(), held.stream().map(IconAssociation::extension).toList());
@@ -475,18 +476,20 @@ final class MacAssociations implements Desk{
   private static Stream<IconAssociation> foreign(String type){
     var app= ptr("LSCopyDefaultApplicationURLForContentType", cfString(type), -1, MemorySegment.NULL);
     var declarer= ptr("UTTypeCopyDeclaringBundleURL", cfString(type));
-    var user= app.equals(MemorySegment.NULL) ? declarer : app;
+    var ours= !app.equals(MemorySegment.NULL) && folders().contains(path(app).getParent());
+    var user= app.equals(MemorySegment.NULL) || ours ? declarer : app;
     if (user.equals(MemorySegment.NULL) || folders().contains(path(user).getParent())){ return Stream.empty(); }
     var familyId= family(user);
     var owner= family(declarer);
     if (familyId.isEmpty() || owner.isEmpty()){ return Stream.empty(); }
-    var program= app.equals(MemorySegment.NULL) ? Optional.<FilePath>empty() : executable(app);
+    var program= app.equals(MemorySegment.NULL) ? Optional.<FilePath>empty() : executable(user);
     return tags.apply(type).stream().map(Util::lower).filter(e -> text(ptr("UTTypeCreatePreferredIdentifierForTag", cfString("public.filename-extension"), cfString(e), MemorySegment.NULL)).equalsIgnoreCase(type)).map(e -> new IconAssociation(familyId.get(), e, program, new AbstractIcon(type), owner.get()));
   }
   private static Optional<FamilyId> family(MemorySegment url){
     if (url.equals(MemorySegment.NULL)){ return Optional.empty(); }
     if (folders().contains(path(url).getParent())){ return familyIn(path(url)); }
-    var id= ptr("CFBundleGetIdentifier", ptr("CFBundleCreate", MemorySegment.NULL, url));
+    var bundle= ptr("CFBundleCreate", MemorySegment.NULL, url);
+    var id= bundle.equals(MemorySegment.NULL) ? bundle : ptr("CFBundleGetIdentifier", bundle);
     return id.equals(MemorySegment.NULL) ? Optional.empty() : Optional.of(new FamilyId(text(id)));
   }
   private static Optional<FilePath> executable(MemorySegment app){
