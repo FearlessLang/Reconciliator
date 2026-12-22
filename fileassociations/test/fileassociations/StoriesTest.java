@@ -874,6 +874,30 @@ final class StoriesTest{
     assertEquals("00c1;6b28d730;Safari;\n", new String(Util.req(List.of("/usr/bin/xattr", "-p", "com.apple.quarantine", bundle.toString())), StandardCharsets.UTF_8));
     Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", bundle.toString()));
   }
+  @Test void onMacOsAFileThatCanNotBeReadInABundleOfAFamilyIdThatAssociationsGivesIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one, two);
+    var resource= rig.apps.get(f).resolve("Contents/Resources/data.txt");
+    Util.write(resource, "x");
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", rig.apps.get(f).toString()));
+    var before= rig.snapshot();
+    Rig.withUnreadable(resource, () -> {
+      Err.strCmp("NotAble "+f+" ["+resource+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(f, List.of(rig.objective(one, "otherprogram", 1)), List.of())).getMessage());
+      Err.strCmp("NotAble "+f+" ["+resource+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).getMessage());
+    });
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onMacOsAFileThatCanNotBeReadInABundleWhoseTypeIsTakenIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var other= rig.installed("otherprogram", one);
+    var resource= rig.apps.get(other).resolve("Contents/Resources/data.txt");
+    Util.write(resource, "x");
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", rig.apps.get(other).toString()));
+    rig.systemTypes.put(one.name(), new SystemType("com.example."+one.name(), rig.apps.get(other)));
+    var before= rig.snapshot();
+    Rig.withUnreadable(resource, () -> Err.strCmp("NotAble fassoctest ["+resource+"] []", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())));
+    assertEquals(before, rig.snapshot());
+  }
   @Test void setExtensionsOfAFamilyIdThatAssociationsGivesKeepsItsOtherAssociations(){
     var f= rig.installed("otherprogram", two);
     var kept= rig.given(f);

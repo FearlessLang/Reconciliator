@@ -121,9 +121,10 @@ final class MacAssociations implements Desk{
     var others= others(f, exts::contains);
     var blocked= Stream.concat(fresh.stream().filter(i -> covered(i, inEffect) || rewrites.test(i.kept())).map(i -> i.kept().extension()), others.stream().flatMap(g -> blocked(g, exts::contains).stream())).toList();
     var rewritten= Stream.concat(objectives.stream().map(o -> bundle(f, o.program())), touched(f, exts::contains, false).stream());
-    var mine= f.made() ? Stream.concat(notWritable(f).stream(), unreadable(rewritten)).toList() : apps.apply(f).stream().map(b -> b.resolve("Contents")).filter(c -> !Util.changeable(c)).toList();
+    var mine= f.made() ? Stream.concat(notWritable(f).stream(), unreadable(rewritten)).toList() : foreignNotWritable(apps.apply(f)).toList();
     var theirs= others.stream().flatMap(g -> Stream.concat(notWritable(g).stream(), unreadable(touched(g, exts::contains, false).stream())));
-    return new Obstacles(Stream.of(mine.stream(), theirs, damaged).flatMap(s -> s).toList(), blocked);
+    var taken= unreadable(exts.stream().flatMap(e -> systemType(e).filter(MacAssociations::takeable).stream()).map(SystemType::bundle));
+    return new Obstacles(Stream.of(mine.stream(), theirs, taken, damaged).flatMap(s -> s).distinct().toList(), blocked);
   }
   private static boolean adoptable(FamilyId f, List<Objective> objectives){
     var programs= foreign.get().stream().filter(a -> a.familyId().equals(f)).flatMap(a -> a.program().stream()).toList();
@@ -167,6 +168,7 @@ final class MacAssociations implements Desk{
     var bundles= bundles(f).stream().flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
     return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p) || p.getFileName().toString().length() > 255).distinct().toList();
   }
+  private static Stream<Path> foreignNotWritable(List<Path> bundles){ return Stream.concat(bundles.stream().map(b -> b.resolve("Contents")).filter(c -> !Util.changeable(c)), unreadable(bundles.stream())); }
   private static Stream<Path> unreadable(Stream<Path> bundles){ return bundles.distinct().flatMap(b -> Util.tree(b).stream()).filter(p -> Files.isRegularFile(p) && !(Files.isReadable(p) && Util.changeable(p))); }
   private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !ours(d.bundle())); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
@@ -199,7 +201,7 @@ final class MacAssociations implements Desk{
     var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i));
     if (bundles.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
     var blocked= everything ? List.<String>of() : bundles.stream().flatMap(b -> claimed(b).filter(t -> !declares(b, t))).flatMap(t -> split(t, gone)).distinct().toList();
-    var res= new Obstacles(bundles.stream().map(b -> b.resolve("Contents")).filter(c -> !Util.changeable(c)).toList(), blocked);
+    var res= new Obstacles(foreignNotWritable(bundles).toList(), blocked);
     if (!res.none()){ return res; }
     bundles.forEach(b -> signedAgain(b, without(b, gone, everything)));
     unchosen(f, Set.of(), Set.of(), Set.of(), gone, everything);
