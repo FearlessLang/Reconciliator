@@ -289,9 +289,27 @@ final class StoriesTest{
     if (!Rig.isMac()){ return; }
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    Rig.pick(familyId.name()+"."+one, "com.apple.textedit");
+    Rig.pick(familyId.name()+"."+one.name(), "com.apple.textedit");
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
+  }
+  @Test void onMacOsEradicateAllKeepsAChoiceOfThePersonForATypeOfAnotherExtension(){
+    if (!Rig.isMac()){ return; }
+    rig.tags.put("public.fassoctwo", List.of(two.name()));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    Rig.pick("public.fassoctwo", "com.apple.textedit");
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals("({LSHandlerContentType=\"public.fassoctwo\";LSHandlerRoleAll=\"com.apple.textedit\";})", Rig.defaults("read", Rig.domain(), "LSHandlers").replaceAll("\\s", ""));
+  }
+  @Test void onMacOsEradicateAllOfAFamilyIdNamedAsTheStartOfATypeKeepsAChoiceOfThePersonForThatType(){
+    if (!Rig.isMac()){ return; }
+    var com= FileAssociations.familyId("com");
+    rig.tags.put("com.example.fassoctwo", List.of(two.name()));
+    Rig.pick("com.example.fassoctwo", "com.apple.textedit");
+    var before= rig.snapshot();
+    rig.fa(true).eradicateAll(com);
+    assertEquals(before, rig.snapshot());
+    assertEquals(List.of(), rig.refreshed);
   }
   @Test void aChoiceOfThePersonComesBackOnLinuxAndIsGoneElsewhere(){
     rig.chosen(one, "otherProgram");

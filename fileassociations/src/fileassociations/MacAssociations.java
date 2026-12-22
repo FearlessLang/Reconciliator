@@ -292,7 +292,7 @@ final class MacAssociations implements Desk{
     Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", "--preserve-metadata=entitlements,requirements,flags,runtime", bundle.toString()));
   }
   private static boolean ofRelease(FamilyId f, Predicate<String> gone, boolean everything, MemorySegment all, long i){
-    var made= f.made() && type(all, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent();
+    var made= f.made() && type(all, i).filter(t -> ownType(f, gone, Util.lower(t))).isPresent();
     if (!made && roles(all, i).noneMatch(r -> roleOf(f, r))){ return false; }
     var tagged= field(all, i, "LSHandlerContentTagClass").equals(Optional.of("public.filename-extension")) && field(all, i, "LSHandlerContentTag").map(Util::lower).filter(gone).isPresent();
     return everything && f.made() || tagged || type(all, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent();
@@ -415,10 +415,8 @@ final class MacAssociations implements Desk{
     var named= roles(all, i).filter(roles::contains).toList();
     return !named.isEmpty() && (named.stream().anyMatch(emptied::contains) || typeIn(all, i, types));
   }
-  private static boolean releasedType(FamilyId f, Predicate<String> gone, String type){
-    var own= type.startsWith(f.name()+".") && gone.test(type.substring(f.name().length() + 1));
-    return own || tags.apply(type).stream().map(Util::lower).anyMatch(gone);
-  }
+  private static boolean releasedType(FamilyId f, Predicate<String> gone, String type){ return ownType(f, gone, type) || tags.apply(type).stream().map(Util::lower).anyMatch(gone); }
+  private static boolean ownType(FamilyId f, Predicate<String> gone, String type){ return type.matches(Pattern.quote(f.name())+"[.][a-z0-9]+") && gone.test(type.substring(f.name().length() + 1)); }
   private static boolean roleOf(FamilyId f, String role){ return f.made() ? role.matches(f.name()+"[.][0-9a-f]{16}") : role.equalsIgnoreCase(f.name()); }
   private static long count(MemorySegment array){ return call("CFArrayGetCount", ValueLayout.JAVA_LONG, array); }
   private static Optional<String> type(MemorySegment array, long i){ return field(array, i, "LSHandlerContentType"); }
