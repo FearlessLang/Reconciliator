@@ -53,6 +53,15 @@ final class StoriesTest{
     assertEquals(List.of(List.of(o2)), rig.asked);
     assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
   }
+  @Test void aFamilyIdOfManyLettersSetsAndEradicates(){
+    var many= FileAssociations.familyId("abcdefghijklmnopqrstuvwxyzabcdefghij");
+    var o1= rig.objective(one, "editor", 0x112233);
+    var before= rig.snapshot();
+    rig.fa(false).setExtensions(many, List.of(o1), List.of());
+    assertEquals(List.of(Kept.of(o1)), rig.given(many));
+    rig.fa(false).eradicateAll(many);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void anObjectiveThatHoldsIsNotAsked(){
     var o1= rig.objective(one, "editor", 0x112233);
     var o2= rig.objective(two, "editor", 0x445566);

@@ -43,7 +43,7 @@ final class MacAssociations implements Desk{
   static Predicate<Path> developer= MacAssociations::developerNatively;
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final Pattern programLine= Pattern.compile("program ((?:[0-9a-f]{2})+)");
-  private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" \" & quoted form of POSIX path of f & \" > /dev/null 2>&1 &\"", "end repeat", "end open");
+  private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script \"/usr/bin/open -n -a \" & quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" --args \" & quoted form of POSIX path of f", "end repeat", "end open");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("finder"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())))).toList(); }
@@ -83,7 +83,9 @@ final class MacAssociations implements Desk{
   private static List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
   private static Path support(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support"); }
   static Path own(FamilyId f){ return support().resolve("BundlesFor_"+HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8))+".noindex"); }
-  private static List<Path> folders(){ return Util.entries(support()).stream().filter(p -> p.getFileName().toString().matches("BundlesFor_(?:[0-9A-F]{2})+[.]noindex")).toList(); }
+  private static List<Path> folders(){ return Util.entries(support()).stream().filter(MacAssociations::folder).toList(); }
+  private static boolean folder(Path p){ return support().equals(p.getParent()) && p.getFileName().toString().matches("BundlesFor_(?:[0-9A-F]{2})+[.]noindex"); }
+  private static boolean ours(Path bundle){ return bundle.startsWith(support()) && folder(bundle.getParent()); }
   private static List<Path> bundles(){ return folders().stream().flatMap(d -> Util.entries(d).stream()).filter(p -> familyIn(p).filter(f -> own(f).equals(p.getParent())).isPresent()).toList(); }
   private static Optional<FamilyId> familyIn(Path bundle){
     var m= Pattern.compile("([a-z]+)_[0-9a-f]{16}[.]app").matcher(bundle.getFileName().toString());
@@ -162,7 +164,7 @@ final class MacAssociations implements Desk{
     var bundles= bundles(f).stream().flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
     return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p)).distinct().toList();
   }
-  private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !folders().contains(d.bundle().getParent())); }
+  private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !ours(d.bundle())); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
     var res= obstacles(f, icons);
     if (!res.none()){ return res; }
@@ -346,8 +348,8 @@ final class MacAssociations implements Desk{
   }
   private static boolean exports(FamilyId f, String type, String extension){ return type.equalsIgnoreCase(f.name()+"."+extension); }
   private static void settled(Path bundle){
-    if (!Files.exists(bundle.resolve("Contents/Resources/objectives.txt"))){ Util.rmTree(bundle); return; }
-    if (register.applyAsInt(bundle) != 0){ throw new Error("Broken Environment"); }
+    if (!Files.exists(bundle.resolve("Contents/Resources/objectives.txt"))){ Util.rmTree(bundle); }
+    registered(bundle);
   }
   private static Path preferences(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
   private static boolean handlersShaped(MemorySegment all){ return all.equals(MemorySegment.NULL) || typed(all, "CFArrayGetTypeID"); }
@@ -476,9 +478,8 @@ final class MacAssociations implements Desk{
   private static Stream<IconAssociation> foreign(String type){
     var app= ptr("LSCopyDefaultApplicationURLForContentType", cfString(type), -1, MemorySegment.NULL);
     var declarer= ptr("UTTypeCopyDeclaringBundleURL", cfString(type));
-    var ours= !app.equals(MemorySegment.NULL) && folders().contains(path(app).getParent());
-    var user= app.equals(MemorySegment.NULL) || ours ? declarer : app;
-    if (user.equals(MemorySegment.NULL) || folders().contains(path(user).getParent())){ return Stream.empty(); }
+    var user= app.equals(MemorySegment.NULL) || ours(path(app)) ? declarer : app;
+    if (user.equals(MemorySegment.NULL) || ours(path(user))){ return Stream.empty(); }
     var familyId= family(user);
     var owner= family(declarer);
     if (familyId.isEmpty() || owner.isEmpty()){ return Stream.empty(); }
@@ -487,7 +488,7 @@ final class MacAssociations implements Desk{
   }
   private static Optional<FamilyId> family(MemorySegment url){
     if (url.equals(MemorySegment.NULL)){ return Optional.empty(); }
-    if (folders().contains(path(url).getParent())){ return familyIn(path(url)); }
+    if (ours(path(url))){ return familyIn(path(url)); }
     var bundle= ptr("CFBundleCreate", MemorySegment.NULL, url);
     var id= bundle.equals(MemorySegment.NULL) ? bundle : ptr("CFBundleGetIdentifier", bundle);
     return id.equals(MemorySegment.NULL) ? Optional.empty() : Optional.of(new FamilyId(text(id)));
@@ -510,7 +511,11 @@ final class MacAssociations implements Desk{
     if (!url.equals(MemorySegment.NULL)){ return Optional.of(new SystemType(name, path(url))); }
     return Optional.of(new SystemType(name, Path.of("/"))).filter(_ -> !name.startsWith("dyn."));
   }
-  private static int registerNatively(Path bundle){ return call("LSRegisterURL", ValueLayout.JAVA_INT, url(bundle), true); }
+  private static int registerNatively(Path bundle){
+    if (Files.exists(bundle)){ return call("LSRegisterURL", ValueLayout.JAVA_INT, url(bundle), true); }
+    Util.of(new ProcessBuilder("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", "-u", bundle.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)::start).onExit().join();
+    return 0;
+  }
   private static MemorySegment url(Path bundle){
     var bytes= Util.bytes(bundle);
     return ptr("CFURLCreateFromFileSystemRepresentation", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length, true);
