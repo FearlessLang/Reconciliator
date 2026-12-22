@@ -901,6 +901,21 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(f, List.of(two));
     assertEquals(before, List.of(rig.given(f), Util.entries(bundle.resolve("Contents/Resources")), plist(bundle)));
   }
+  @Test void onMacOsSetThenReleaseOfATypeOfTheDeskForAFamilyIdThatAssociationsGivesLeavesItsBundleAsItWas(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one);
+    var bundle= rig.apps.get(f);
+    var info= bundle.resolve("Contents/Info.plist");
+    Util.write(info, Util.of(() -> Files.readString(info)).replace("UTExportedTypeDeclarations", "UTImportedTypeDeclarations"));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+    rig.systemTypes.put(two.name(), new SystemType("public.fassoctwo", Path.of("/")));
+    rig.tags.put("public.fassoctwo", List.of(two.name()));
+    var before= List.of(rig.given(f), Util.entries(bundle.resolve("Contents/Resources")), plist(bundle));
+    rig.fa(true).setExtensions(f, List.of(rig.objective(two, "otherprogram", 1)), List.of());
+    assertEquals(Optional.of(rig.program("otherprogram")), rig.opener(two));
+    rig.fa(true).releaseExtensions(f, List.of(two));
+    assertEquals(before, List.of(rig.given(f), Util.entries(bundle.resolve("Contents/Resources")), plist(bundle)));
+  }
   private static String plist(Path bundle){ return new String(Util.req(List.of("/usr/bin/plutil", "-convert", "xml1", "-o", "-", bundle.resolve("Contents/Info.plist").toString())), StandardCharsets.UTF_8); }
   @Test void onMacOsAReleaseKeepsTheEntitlementsAndTheQuarantineOfABundleNotSignedWithADeveloperIdentity() throws Exception{
     if (!Rig.isMac()){ return; }

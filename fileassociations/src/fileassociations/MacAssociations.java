@@ -75,11 +75,10 @@ final class MacAssociations implements Desk{
     return same && Arrays.equals(iconOf(bundle, x), icon) && starts(bundle, x);
   }
   private static boolean starts(Path bundle, Item i){
-    var g= familyOf(bundle);
     var start= bundle.resolve("Contents/Resources/start");
     var file= bundle.resolve("Contents/Info.plist");
     var text= new String(Util.content(file), StandardCharsets.UTF_8);
-    var owned= exports(g, i.type(), i.kept().extension());
+    var owned= exports(familyOf(bundle), i.type(), i.kept().extension());
     var plist= !parsed(file).equals(MemorySegment.NULL) && text.contains("<key>CFBundleExecutable</key><string>droplet</string>") && text.contains(document(i.iconName(), i.type(), owned ? "Owner" : "Alternate")) && (!owned || text.contains(exported(i.type(), i.kept().extension(), i.iconName())));
     return plist && Arrays.equals(Util.content(start), Util.launcher(i.kept().program(), "\"$1\"")) && Files.isExecutable(start) && signed(bundle);
   }
@@ -155,11 +154,9 @@ final class MacAssociations implements Desk{
   private static List<Path> touched(FamilyId f, Predicate<String> gone, boolean everything){ return bundles(f).stream().filter(b -> everything || named(b).anyMatch(gone) || declaredIn(b).anyMatch(gone)).toList(); }
   private static Stream<String> named(Path bundle){ return lines(List.of(bundle)).stream().map(MacAssociations::low); }
   static Stream<String> declaredIn(Path bundle){
-    var file= bundle.resolve("Contents/Info.plist");
-    var plist= parsed(file);
-    var exported= Stream.of("UTExportedTypeDeclarations", "UTImportedTypeDeclarations").flatMap(k -> elements(value(plist, k))).flatMap(t -> strings(value(value(t, "UTTypeTagSpecification"), "public.filename-extension")));
-    var documents= elements(value(plist, "CFBundleDocumentTypes")).flatMap(d -> strings(value(d, "CFBundleTypeExtensions")));
-    return Stream.concat(exported, documents).map(Util::lower);
+    var plist= parsed(bundle.resolve("Contents/Info.plist"));
+    var documents= elements(value(plist, "CFBundleDocumentTypes")).flatMap(d -> strings(value(d, "CFBundleTypeExtensions"))).map(Util::lower);
+    return Stream.concat(Stream.of("UTExportedTypeDeclarations", "UTImportedTypeDeclarations").flatMap(k -> elements(value(plist, k))).flatMap(MacAssociations::tagsOf), documents);
   }
   private static MemorySegment value(MemorySegment dict, String key){ return dict.equals(MemorySegment.NULL) || !typed(dict, "CFDictionaryGetTypeID") ? MemorySegment.NULL : ptr("CFDictionaryGetValue", dict, cfString(key)); }
   private static Stream<MemorySegment> elements(MemorySegment array){
@@ -279,6 +276,7 @@ final class MacAssociations implements Desk{
     drop.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, v, i));
   }
   private static void appended(MemorySegment plist, String key, String items){
+    if (items.isEmpty()){ return; }
     var array= value(plist, key);
     if (array.equals(MemorySegment.NULL)){ array= ptr("CFArrayCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeArrayCallBacks")); call("CFDictionarySetValue", null, plist, cfString(key), array); }
     var target= array;
