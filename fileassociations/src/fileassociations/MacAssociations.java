@@ -47,7 +47,14 @@ final class MacAssociations implements Desk{
   private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script \"/usr/bin/open -n -a \" & quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" --args \" & quoted form of POSIX path of f", "end repeat", "end open");
   private static final Pattern itemLine= Pattern.compile("(\\S+) (\\S+) ([0-9a-f]{16}[.]icns)");
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("finder"))).findFirst().map(_ -> Map.of()); }
-  public List<Shown> inEffect(FamilyId f){ return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())))).toList(); }
+  public List<Shown> inEffect(FamilyId f){
+    if (!f.made()){ return foreign.get().stream().filter(a -> a.familyId().equals(f)).flatMap(a -> a.program().stream().flatMap(p -> apps.apply(f).stream().flatMap(b -> icons(b, a.extension())).map(i -> new Shown(new Kept(a.extension(), p), ByteBuffer.wrap(i))))).toList(); }
+    return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())))).toList();
+  }
+  private static Stream<byte[]> icons(Path bundle, String extension){
+    var plist= parsed(bundle.resolve("Contents/Info.plist"));
+    return elements(value(plist, "CFBundleDocumentTypes")).filter(d -> documentTags(plist, d).anyMatch(extension::equals)).flatMap(d -> strings(value(d, "CFBundleTypeIconFile"))).map(n -> Util.content(bundle.resolve("Contents/Resources").resolve(n)));
+  }
   public List<IconAssociation> associations(){
     var held= families().stream().flatMap(f -> held(f).values().stream()).collect(Collectors.partitioningBy(MacAssociations::holds));
     var mine= Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), owner(familyOf(e.getKey()), e.getValue())));

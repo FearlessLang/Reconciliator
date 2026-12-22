@@ -81,6 +81,17 @@ final class StoriesTest{
     assertEquals(List.of(List.of(o1)), rig.asked);
   }
   private int refreshes(){ return rig.started.size() + rig.refreshed.size(); }
+  @Test void aSecondEqualCallOfAFamilyIdThatAssociationsGivesChangesNothingAndRefreshesNothing(){
+    var f= rig.installed("otherprogram", two);
+    var o1= rig.objective(one, "otherprogram", 0x112233);
+    rig.fa(true).setExtensions(f, List.of(), List.of(o1));
+    var before= rig.snapshot();
+    var refreshes= refreshes();
+    rig.fa(false).setExtensions(f, List.of(), List.of(o1));
+    assertEquals(before, rig.snapshot());
+    assertEquals(refreshes, refreshes());
+    assertEquals(List.of(List.of(o1)), rig.asked);
+  }
   @Test void anAssociationWithNoProgramAtItsPathIsStored(){
     var o= Rig.objective(one, tmp.resolve("missing"), rig.picture(0x112233));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
