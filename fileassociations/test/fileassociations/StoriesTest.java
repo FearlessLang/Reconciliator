@@ -858,6 +858,14 @@ final class StoriesTest{
     assertEquals(List.of(), rig.given(f));
     assertTrue(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassocscheme"));
   }
+  @Test void onMacOsEradicateAllOfAFamilyIdThatAssociationsGivesKeepsItsChoiceForATypeWithNoExtension(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one);
+    Rig.pick("public.folder", f.toString());
+    rig.fa(true).eradicateAll(f);
+    assertEquals(List.of(), rig.given(f));
+    assertTrue(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("public.folder"));
+  }
   @Test void onMacOsAFamilyIdThatAssociationsGivesForABundleSignedWithADeveloperIdentityIsNotAble(){
     if (!Rig.isMac()){ return; }
     var f= rig.installed("otherprogram", one, two);
