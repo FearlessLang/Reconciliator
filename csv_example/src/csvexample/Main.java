@@ -1,6 +1,9 @@
 package csvexample;
 
 import java.awt.Desktop;
+import java.awt.Dialog;
+import java.awt.Image;
+import java.awt.Window;
 import java.awt.EventQueue;
 import java.io.File;
 import java.io.IOException;
@@ -17,7 +20,9 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
+import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -54,7 +59,7 @@ public final class Main{
   }
   public static void main(String[] args){
     try{ register(); }
-    catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); }
+    catch (CanNotOpen e){ answer(wrapped(e.getMessage()), JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION); }
     catch (CancellationException _){}
     if (args.length == 1 && args[0].equals(FileAssociations.openedByDesk)){
       var arrived= new CountDownLatch(1);
@@ -86,7 +91,22 @@ public final class Main{
       () -> new CanNotOpen(new NoOpener()),
       Icons::svg, Main::allowed);
   }
-  static boolean allowed(List<Objective> objectives){ return JOptionPane.showConfirmDialog(null, objectives.stream().map(o -> o.extension().name()+" -> "+o.program().javaPath().getFileName()).toArray(), "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION; }
+  static boolean allowed(List<Objective> objectives){
+    var text= "Open these files with CSV Example, and show its icon for them?\n"+objectives.stream().map(o -> "."+o.extension().name()).collect(Collectors.joining("\n"));
+    return Integer.valueOf(JOptionPane.YES_OPTION).equals(answer(text, JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_OPTION));
+  }
+  static Object answer(Object message, int type, int options){
+    var pane= new JOptionPane(message, type, options);
+    var dialog= new JDialog((Window)null, "CSV Example", Dialog.ModalityType.APPLICATION_MODAL);
+    pane.addPropertyChangeListener(JOptionPane.VALUE_PROPERTY, _ -> dialog.dispose());
+    dialog.setContentPane(pane);
+    dialog.setIconImage(icon());
+    dialog.pack();
+    dialog.setLocationRelativeTo(null);
+    dialog.setVisible(true);
+    return pane.getValue();
+  }
+  static Image icon(){ return Icons.drawn(Icons.loaded(Main.class.getResource("spreadsheet.svg")).orElseThrow(), 64); }
   static void register(){
     var launcher= Path.of(System.getProperty("jpackage.app-path"));
     var picture= Path.of(System.getProperty("csvexample.pictures"), "database.svg");

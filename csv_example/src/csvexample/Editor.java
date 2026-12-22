@@ -38,7 +38,7 @@ final class Editor{
     buttons.add(button("eradicateAll", this::unregister));
     frame.add(buttons, BorderLayout.NORTH);
     frame.add(new JScrollPane(table), BorderLayout.CENTER);
-    frame.setIconImage(Icons.drawn(Icons.loaded(Main.class.getResource("spreadsheet.svg")).orElseThrow(), 64));
+    frame.setIconImage(Main.icon());
     frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
     frame.setSize(720, 480);
     frame.setLocationByPlatform(true);
@@ -76,6 +76,8 @@ final class Editor{
     frame.setTitle(file.get().getFileName()+" - CSV Example");
   }
   private void unregister(){
+    var asked= "Stop opening .csv files with CSV Example, and close every window of CSV Example?\nChanges that are not saved are lost.";
+    if (JOptionPane.showConfirmDialog(frame, asked, "CSV Example", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION){ return; }
     try{ Main.unregister(); }
     catch (Main.CanNotOpen e){ JOptionPane.showMessageDialog(frame, Main.wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
     Main.withoutFonts();
