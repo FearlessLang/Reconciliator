@@ -1,10 +1,14 @@
 package fileassociations;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -19,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -478,7 +483,28 @@ final class MacAssociations implements Desk{
     return Path.of(buffer.getString(0));
   }
   private static MemorySegment global(String name){ return symbol(name).reinterpret(ValueLayout.ADDRESS.byteSize()).get(ValueLayout.ADDRESS, 0); }
+  private static CompletableFuture<Boolean> iconsCleared;
+  static void iconsReplied(MemorySegment block, boolean ok, MemorySegment error){ iconsCleared.complete(ok); }
+  private static MemorySegment sent(MemorySegment to, String selector){ return ptr("objc_msgSend", to, ptr("sel_registerName", Arena.global().allocateFrom(selector))); }
+  @SuppressWarnings("restricted")
+  private static void iconsClearedNatively(){
+    Util.library("/System/Library/PrivateFrameworks/IconServices.framework/IconServices");
+    var a= Arena.global();
+    var desc= a.allocate(24);
+    desc.set(ValueLayout.JAVA_LONG, 8, 32L);
+    desc.set(ValueLayout.ADDRESS, 16, a.allocateFrom("v20@?0B8@\"NSError\"12"));
+    var block= a.allocate(32);
+    block.set(ValueLayout.ADDRESS, 0, symbol("_NSConcreteGlobalBlock"));
+    block.set(ValueLayout.JAVA_INT, 8, (1 << 28) | (1 << 30));
+    try{ block.set(ValueLayout.ADDRESS, 16, Linker.nativeLinker().upcallStub(MethodHandles.lookup().findStatic(MacAssociations.class, "iconsReplied", MethodType.methodType(void.class, MemorySegment.class, boolean.class, MemorySegment.class)), FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_BOOLEAN, ValueLayout.ADDRESS), a)); }
+    catch (ReflectiveOperationException e){ throw new AssertionError(e); }
+    block.set(ValueLayout.ADDRESS, 24, desc);
+    iconsCleared= new CompletableFuture<>();
+    call("objc_msgSend", null, sent(sent(sent(ptr("objc_getClass", a.allocateFrom("ISIconManager")), "sharedInstance"), "connection"), "remoteObjectProxy"), ptr("sel_registerName", a.allocateFrom("clearAllCachedItemsWithReply:")), block);
+    if (!iconsCleared.join()){ throw new Error("Broken Environment"); }
+  }
   private static void refreshNatively(){
+    iconsClearedNatively();
     var unset= ptr("CFPreferencesCopyValue", cfString("NSQuitAlwaysKeepsWindows"), cfString("com.apple.finder"), global("kCFPreferencesCurrentUser"), global("kCFPreferencesAnyHost")).equals(MemorySegment.NULL);
     if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", global("kCFBooleanTrue")); }
     var old= Util.mine(i -> Util.named(i, Set.of("finder"))).toList();
