@@ -392,6 +392,7 @@ final class StoriesTest{
     var plist= Util.of(() -> Files.readString(bundle.resolve("Contents/Info.plist")));
     assertEquals(List.of(false, true), List.of(plist.contains("fassocone"), plist.contains("fassoctwo")));
     assertTrue(Files.exists(bundle.resolve("Contents/Resources/start")));
+    Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", bundle.toString()));
   }
   @Test void onMacOsAHandlerWithAValueThatIsNoStringOrAVeryLongStringBreaksNoCall(){
     if (!Rig.isMac()){ return; }
@@ -848,6 +849,14 @@ final class StoriesTest{
     var f= rig.installed("otherprogram", one);
     rig.fa(true).eradicateAll(f);
     assertEquals(List.of(), rig.given(f));
+  }
+  @Test void onMacOsEradicateAllOfAFamilyIdThatAssociationsGivesKeepsItsChoiceForAUrlScheme(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one);
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerURLScheme</key><string>fassocscheme</string><key>LSHandlerRoleAll</key><string>"+f+"</string></dict>");
+    rig.fa(true).eradicateAll(f);
+    assertEquals(List.of(), rig.given(f));
+    assertTrue(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassocscheme"));
   }
   @Test void onMacOsAFamilyIdThatAssociationsGivesForABundleSignedWithADeveloperIdentityIsNotAble(){
     if (!Rig.isMac()){ return; }

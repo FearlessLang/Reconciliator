@@ -297,7 +297,7 @@ final class MacAssociations implements Desk{
   private static boolean ofRelease(FamilyId f, Predicate<String> gone, boolean everything, MemorySegment all, long i){
     if (roles(all, i).noneMatch(r -> roleOf(f, r))){ return false; }
     var tagged= field(all, i, "LSHandlerContentTagClass").equals(Optional.of("public.filename-extension")) && field(all, i, "LSHandlerContentTag").map(Util::lower).filter(gone).isPresent();
-    return everything || tagged || type(all, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent();
+    return everything && field(all, i, "LSHandlerURLScheme").isEmpty() || tagged || type(all, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent();
   }
   private static Item fresh(FamilyId f, Objective o, byte[] icns){ return new Item(Kept.of(o), systemType(o.extension().name()).filter(d -> (f.made() || !apps.apply(f).contains(d.bundle())) && !takeable(d)).map(SystemType::type).orElse(f.name()+"."+o.extension().name()), Util.hash(icns)+".icns"); }
   private static boolean takeable(SystemType d){ return !developer.test(d.bundle()) && Util.changeable(d.bundle().resolve("Contents")); }
@@ -343,6 +343,7 @@ final class MacAssociations implements Desk{
     if (lines.stream().noneMatch(l -> itemLine.matcher(l).matches())){ Util.rmTree(bundle); return; }
     declared(f, bundle, lines);
     programIn(lines).ifPresent(p -> launched(bundle, p));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
   }
   private static void launched(Path bundle, FilePath program){
     var start= bundle.resolve("Contents/Resources/start");
@@ -353,7 +354,6 @@ final class MacAssociations implements Desk{
     Util.req(Stream.concat(Stream.of("/usr/bin/osacompile", "-o", made.toString()), droplet.stream().flatMap(l -> Stream.of("-e", l))).toList());
     Stream.of("MacOS/droplet", "Resources/Scripts/main.scpt", "Resources/droplet.rsrc").forEach(p -> moved(made.resolve("Contents").resolve(p), bundle.resolve("Contents").resolve(p)));
     Util.rmTree(made);
-    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
   }
   private static void moved(Path from, Path to){ Util.ofV(() -> Files.move(from, Files.createDirectories(to.getParent()).resolve(to.getFileName()), StandardCopyOption.REPLACE_EXISTING)); }
   private static void declared(FamilyId f, Path bundle, List<String> lines){
@@ -431,12 +431,7 @@ final class MacAssociations implements Desk{
   }
   private static String text(MemorySegment cf){
     long length= call("CFStringGetLength", ValueLayout.JAVA_LONG, cf);
-    var res= new StringBuilder();
-    for (long i= 0; i < length; i += 1){
-      char c= call("CFStringGetCharacterAtIndex", ValueLayout.JAVA_CHAR, cf, i);
-      res.append(c);
-    }
-    return res.toString();
+    return LongStream.range(0, length).mapToObj(i -> String.valueOf(MacAssociations.<Character>call("CFStringGetCharacterAtIndex", ValueLayout.JAVA_CHAR, cf, i))).collect(Collectors.joining());
   }
   private static String string(String value){ return "<string>"+value.replace("&", "&amp;").replace("<", "&lt;")+"</string>"; }
   private static String document(String icon, String type, String rank){
