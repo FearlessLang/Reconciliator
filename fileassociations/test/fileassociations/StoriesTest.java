@@ -261,14 +261,12 @@ final class StoriesTest{
     Util.write(stored, text+last+"\n");
   }
   @Test void setThenReleaseGivesBackTheDesk(){
-    if (Rig.isMac()){ fail(); }
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(before, rig.snapshot());
   }
   @Test void setThenEradicateAllGivesBackTheDesk(){
-    if (Rig.isMac()){ fail(); }
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
     assertEquals(2, rig.stored(familyId).size());
@@ -302,7 +300,6 @@ final class StoriesTest{
     assertTrue(rig.fa(_ -> fail()).associations().stream().anyMatch(a -> a.extension().equals(one.name()) && a.program().equals(Optional.of(program))));
   }
   @Test void anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease(){
-    if (Rig.isMac()){ fail(); }
     rig.opened(one, "otherProgram");
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
@@ -727,7 +724,6 @@ final class StoriesTest{
     assertEquals(List.of(Kept.of(kept), Kept.of(shared)), rig.given(otherFamilyId));
   }
   @Test void releasingOneOfTwoExtensionsOfOneProgramKeepsTheOther(){
-    if (Rig.isMac()){ fail(); }
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
@@ -737,7 +733,6 @@ final class StoriesTest{
     assertEquals(Optional.of(o2.program().javaPath()), rig.opener(two));
   }
   @Test void twoProgramsOfOneFamilyIdLeaveWithEradicateAll(){
-    if (Rig.isMac()){ fail(); }
     var before= rig.snapshot();
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);

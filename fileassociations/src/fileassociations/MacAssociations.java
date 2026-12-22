@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -199,7 +200,7 @@ final class MacAssociations implements Desk{
     if (!res.none()){ return res; }
     bundles.forEach(b -> signedAgain(b, without(b, gone, everything)));
     unchosen(f, Set.of(), Set.of(), Set.of(), gone, everything);
-    Util.req(reload);
+    reloaded();
     bundles.forEach(MacAssociations::registered);
     refresh.run();
     return res;
@@ -311,7 +312,7 @@ final class MacAssociations implements Desk{
     var emptied= touched.stream().filter(b -> named(b).allMatch(gone)).map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
     touched.forEach(b -> edited(f, b, gone, List.of()));
     unchosen(f, types, roles, emptied, gone, everything);
-    Util.req(reload);
+    reloaded();
     touched.forEach(MacAssociations::settled);
     if (Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty()){ Util.ofV(() -> Files.delete(own(f))); }
   }
@@ -376,6 +377,11 @@ final class MacAssociations implements Desk{
     LongStream.range(0, count(all)).filter(i -> typeIn(all, i, types)).boxed().toList().reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
     chosen.forEach((t, id) -> call("CFArrayAppendValue", null, all, handler(t, id)));
     store(launchServices, "LSHandlers", all);
+    reloaded();
+  }
+  private static void reloaded(){
+    var saved= Util.mine(i -> Util.named(i, Set.of("lsd"))).flatMap(p -> p.info().startInstant().stream()).map(t -> t.plusSeconds(20)).max(Instant::compareTo).orElse(Instant.MIN);
+    while (Instant.now().isBefore(saved)){ LockSupport.parkNanos(100_000_000L); }
     Util.req(reload);
   }
   private static MemorySegment handler(String type, String identifier){

@@ -17,9 +17,11 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -49,6 +51,7 @@ final class Rig implements AutoCloseable{
   final List<List<String>> started= new ArrayList<>();
   final List<String> refreshed= new ArrayList<>();
   final List<Path> registered= new ArrayList<>();
+  final Set<Path> known= new HashSet<>();
   final Map<String,SystemType> systemTypes= new HashMap<>();
   final Map<String,List<String>> tags= new HashMap<>();
   final Map<String,Path> holders= new HashMap<>();
@@ -83,7 +86,7 @@ final class Rig implements AutoCloseable{
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
       MacAssociations.systemTypes = e -> Optional.ofNullable(systemTypes.get(e));
       MacAssociations.tags = t -> tags.getOrDefault(t, List.of());
-      MacAssociations.register = b -> { registered.add(b); return 0; };
+      MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(b); } return 0; };
       MacAssociations.holder = this::holder;
       MacAssociations.reload = List.of("true");
       MacAssociations.refresh = () -> refreshed.add("Finder");
@@ -261,7 +264,7 @@ final class Rig implements AutoCloseable{
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
     var places= Rig.isMac() ? List.of(root.resolve("home"), root.resolve("apps")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
-    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !(p.startsWith(root.resolve("home")) && Files.isDirectory(p))).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "") : "");
+    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !(p.startsWith(root.resolve("home")) && Files.isDirectory(p))).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "")+"\nstale "+known.stream().filter(b -> !Files.exists(b)).sorted().toList() : "");
   }
   private boolean rebuilt(Path p){
     var home= root.resolve("home");
