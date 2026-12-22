@@ -866,6 +866,18 @@ final class StoriesTest{
     assertEquals(List.of(), rig.given(f));
     assertTrue(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("public.folder"));
   }
+  @Test void onMacOsEradicateAllOfAFamilyIdThatAssociationsGivesKeepsItsDocumentTypeForATypeWithNoExtension(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one);
+    var bundle= rig.apps.get(f);
+    var info= bundle.resolve("Contents/Info.plist");
+    var folder= "<dict><key>CFBundleTypeRole</key><string>Viewer</string><key>LSItemContentTypes</key><array><string>public.folder</string></array></dict>";
+    Util.write(info, Util.of(() -> Files.readString(info)).replace("<key>CFBundleDocumentTypes</key><array>", "<key>CFBundleDocumentTypes</key><array>"+folder));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+    rig.fa(true).eradicateAll(f);
+    assertEquals(List.of(), rig.given(f));
+    Err.strCmp("[###]<key>CFBundleDocumentTypes</key>[###]<string>public.folder</string>[###]", plist(bundle));
+  }
   @Test void onMacOsAFamilyIdThatAssociationsGivesForABundleSignedWithADeveloperIdentityIsNotAble(){
     if (!Rig.isMac()){ return; }
     var f= rig.installed("otherprogram", one, two);

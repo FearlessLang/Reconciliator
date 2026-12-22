@@ -200,16 +200,16 @@ final class MacAssociations implements Desk{
     return res;
   }
   private Obstacles foreignRelease(FamilyId f, Predicate<String> gone, boolean everything){
-    var bundles= apps.apply(f).stream().filter(b -> everything || named(b, gone)).toList();
+    var bundles= apps.apply(f).stream().filter(b -> named(b, gone)).toList();
     if (bundles.stream().anyMatch(developer)){ return foreign(f, gone); }
     if (!handlersShaped(storedHandlers())){ return new Obstacles(List.of(preferences()), List.of()); }
     var all= handlersCopy();
     var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i));
     if (bundles.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
-    var blocked= everything ? List.<String>of() : bundles.stream().flatMap(b -> claimed(b).filter(t -> !declares(b, t))).flatMap(t -> split(t, gone)).distinct().toList();
+    var blocked= bundles.stream().flatMap(b -> claimed(b).filter(t -> !declares(b, t))).flatMap(t -> split(t, gone)).distinct().toList();
     var res= new Obstacles(foreignNotWritable(bundles).toList(), blocked);
     if (!res.none()){ return res; }
-    bundles.forEach(b -> signedAgain(b, without(b, gone, everything)));
+    bundles.forEach(b -> signedAgain(b, without(b, gone)));
     unchosen(f, Set.of(), Set.of(), Set.of(), gone, everything);
     reloaded();
     bundles.forEach(MacAssociations::registered);
@@ -224,7 +224,7 @@ final class MacAssociations implements Desk{
     var taken= taken(exts).stream().filter(b -> !b.equals(bundle)).toList();
     var settle= others(f, exts::contains).stream().map(g -> released(g, touched(g, exts::contains, false), exts::contains, false)).toList();
     objectives.forEach(o -> Util.write(bundle.resolve("Contents/Resources").resolve(Util.hash(icons.get(o).getFirst())+".icns"), icons.get(o).getFirst()));
-    var plist= without(bundle, exts::contains, false);
+    var plist= without(bundle, exts::contains);
     appended(plist, "CFBundleDocumentTypes", Util.join(fresh.stream().map(i -> document(i.iconName(), i.type(), exports(f, i.type(), i.kept().extension()) ? "Owner" : "Alternate")), "", ""));
     appended(plist, "UTExportedTypeDeclarations", Util.join(fresh.stream().filter(i -> exports(f, i.type(), i.kept().extension())).map(i -> exported(i.type(), i.kept().extension(), i.iconName())), "", ""));
     signedAgain(bundle, plist);
@@ -247,9 +247,8 @@ final class MacAssociations implements Desk{
     var all= tags.apply(type).stream().map(Util::lower).toList();
     return all.stream().allMatch(gone) ? Stream.empty() : all.stream().filter(gone);
   }
-  private static MemorySegment without(Path bundle, Predicate<String> gone, boolean everything){
+  private static MemorySegment without(Path bundle, Predicate<String> gone){
     var plist= ptr("CFPropertyListCreateDeepCopy", MemorySegment.NULL, parsed(bundle.resolve("Contents/Info.plist")), 2L);
-    if (everything){ Stream.of("CFBundleDocumentTypes", "UTExportedTypeDeclarations", "UTImportedTypeDeclarations").forEach(k -> call("CFDictionaryRemoveValue", null, plist, cfString(k))); return plist; }
     dropped(value(plist, "CFBundleDocumentTypes"), d -> documentTags(plist, d), gone);
     elements(value(plist, "CFBundleDocumentTypes")).forEach(d -> pruned(d, "CFBundleTypeExtensions", gone));
     elements(value(plist, "CFBundleDocumentTypes")).forEach(d -> pruned(d, "LSItemContentTypes", t -> allGone(typeTags(plist, t).toList(), gone)));
@@ -301,7 +300,7 @@ final class MacAssociations implements Desk{
   private static boolean takeable(SystemType d){ return !developer.test(d.bundle()) && Util.changeable(d.bundle().resolve("Contents")); }
   private static List<Path> taken(List<String> exts){
     var res= exts.stream().flatMap(e -> systemType(e).filter(MacAssociations::takeable).stream()).map(SystemType::bundle).distinct().toList();
-    res.forEach(b -> signedAgain(b, without(b, exts::contains, false)));
+    res.forEach(b -> signedAgain(b, without(b, exts::contains)));
     return res;
   }
   private void committed(FamilyId f, Map<Objective,List<byte[]>> icons){
