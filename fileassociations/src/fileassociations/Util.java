@@ -15,6 +15,7 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -104,8 +105,9 @@ final class Util{
     return of(() -> { try (var s= Files.list(dir)){ return s.sorted().toList(); } });
   }
   static List<Path> tree(Path root){
-    if (!Files.exists(root)){ return List.of(); }
-    return of(() -> { try (var s= Files.walk(root)){ return s.toList(); } });
+    if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)){ return List.of(); }
+    var below= Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) ? entries(root) : List.<Path>of();
+    return Stream.concat(Stream.of(root), below.stream().flatMap(p -> tree(p).stream())).toList();
   }
   static void rmTree(Path root){ tree(root).stream().sorted(Comparator.reverseOrder()).forEach(f -> ofV(() -> Files.delete(f))); }
   static byte[] content(Path file){ return Files.isRegularFile(file) && Files.isReadable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }

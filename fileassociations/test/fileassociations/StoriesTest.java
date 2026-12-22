@@ -582,6 +582,21 @@ final class StoriesTest{
     });
     assertEquals(before, rig.snapshot());
   }
+  @Test void onMacOsAFolderOfTheBundleThatCanNotBeReadIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o, rig.objective(two, "editor", 2)), List.of());
+    var before= rig.snapshot();
+    var folder= macBundle(o).resolve("Contents/Resources");
+    rig.asked.clear();
+    Rig.withUnreadable(folder, () -> {
+      assertEquals("NotAble fassoctest ["+folder+"] []", refused(rig.fa(true), List.of(), List.of(rig.objective(three, "editor", 3))));
+      assertEquals("NotAble fassoctest ["+folder+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+      assertEquals("NotAble fassoctest ["+folder+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
+    });
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void onMacOsAnInfoPlistThatIsMissingDoesNotParseOrNamesAnotherExecutableIsNotInEffect(){
     if (!Rig.isMac()){ return; }
     var o= rig.objective(one, "editor", 1);
@@ -895,6 +910,17 @@ final class StoriesTest{
     Rig.withUnreadable(resource, () -> {
       Err.strCmp("NotAble "+f+" ["+resource+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(f, List.of(rig.objective(one, "otherprogram", 1)), List.of())).getMessage());
       Err.strCmp("NotAble "+f+" ["+resource+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).getMessage());
+    });
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onMacOsAFolderThatCanNotBeReadInABundleOfAFamilyIdThatAssociationsGivesIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one, two);
+    var folder= rig.apps.get(f).resolve("Contents/MacOS");
+    var before= rig.snapshot();
+    Rig.withUnreadable(folder, () -> {
+      Err.strCmp("NotAble "+f+" ["+folder+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(f, List.of(rig.objective(one, "otherprogram", 1)), List.of())).getMessage());
+      Err.strCmp("NotAble "+f+" ["+folder+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).getMessage());
     });
     assertEquals(before, rig.snapshot());
   }

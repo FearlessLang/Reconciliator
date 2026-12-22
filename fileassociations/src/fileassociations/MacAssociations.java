@@ -173,10 +173,10 @@ final class MacAssociations implements Desk{
   }
   private static List<Path> notWritable(FamilyId f){
     var bundles= bundles(f).stream().flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
-    return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p) || p.getFileName().toString().length() > 255).distinct().toList();
+    return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p) || Files.exists(p) && !Files.isReadable(p) || p.getFileName().toString().length() > 255).distinct().toList();
   }
   private static Stream<Path> foreignNotWritable(List<Path> bundles){ return Stream.concat(bundles.stream().map(b -> b.resolve("Contents")).filter(c -> !Util.changeable(c)), unreadable(bundles.stream())); }
-  private static Stream<Path> unreadable(Stream<Path> bundles){ return bundles.distinct().flatMap(b -> Util.tree(b).stream()).filter(p -> Files.isRegularFile(p) && !(Files.isReadable(p) && Util.changeable(p))); }
+  private static Stream<Path> unreadable(Stream<Path> bundles){ return bundles.distinct().flatMap(b -> Util.tree(b).stream()).filter(p -> !Files.isReadable(p) || Files.isRegularFile(p) && !Util.changeable(p)); }
   private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !ours(d.bundle())); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
     var res= obstacles(f, icons);
@@ -194,7 +194,7 @@ final class MacAssociations implements Desk{
     var all= handlersCopy();
     var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i));
     if (touched.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
-    var res= new Obstacles(Stream.concat(notWritable(f).stream(), unreadable(touched.stream().filter(b -> !named(b).allMatch(gone)))).toList(), blocked(f, gone));
+    var res= new Obstacles(Stream.concat(notWritable(f).stream(), unreadable(touched.stream().filter(b -> !named(b).allMatch(gone)))).distinct().toList(), blocked(f, gone));
     if (!res.none()){ return res; }
     var settle= released(f, touched, gone, everything);
     reloaded();
