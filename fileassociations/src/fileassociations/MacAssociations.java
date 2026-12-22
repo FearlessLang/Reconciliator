@@ -292,7 +292,8 @@ final class MacAssociations implements Desk{
     Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", "--preserve-metadata=entitlements,requirements,flags,runtime", bundle.toString()));
   }
   private static boolean ofRelease(FamilyId f, Predicate<String> gone, boolean everything, MemorySegment all, long i){
-    if (roles(all, i).noneMatch(r -> roleOf(f, r))){ return false; }
+    var made= f.made() && type(all, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent();
+    if (!made && roles(all, i).noneMatch(r -> roleOf(f, r))){ return false; }
     var tagged= field(all, i, "LSHandlerContentTagClass").equals(Optional.of("public.filename-extension")) && field(all, i, "LSHandlerContentTag").map(Util::lower).filter(gone).isPresent();
     return everything && f.made() || tagged || type(all, i).filter(t -> releasedType(f, gone, Util.lower(t))).isPresent();
   }

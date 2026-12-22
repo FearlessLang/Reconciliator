@@ -285,6 +285,14 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
     assertEquals(List.of(), rig.stored(familyId));
   }
+  @Test void onMacOsAChoiceOfThePersonForATypeOfTheFamilyIdLeavesWithEradicateAll(){
+    if (!Rig.isMac()){ return; }
+    var before= rig.snapshot();
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    Rig.pick(familyId.name()+"."+one, "com.apple.textedit");
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void aChoiceOfThePersonComesBackOnLinuxAndIsGoneElsewhere(){
     rig.chosen(one, "otherProgram");
     var before= rig.snapshot();
