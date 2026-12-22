@@ -9,6 +9,8 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,14 +25,14 @@ final class Images{
   static Optional<Wrong> wrong(FileAssociations fa, Path picture){
     if (!Files.isRegularFile(picture)){ return Optional.of(Wrong.missing); }
     if (!Files.isReadable(picture)){ return Optional.of(Wrong.unreadable); }
-    if (isSvg(picture)){ return fa.svg().apply(picture).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
-    if (!Util.lower(picture.getFileName().toString()).endsWith(".png")){ return Optional.of(Wrong.neitherSvgNorPng); }
-    return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(Wrong.undecodable));
+    if (isPng(picture)){ return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
+    if (!isSvg(picture)){ return Optional.of(Wrong.neitherSvgNorPng); }
+    return fa.svg().apply(picture).filter(s -> s.width() > 0).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(Wrong.undecodable));
   }
   private static Optional<Wrong> square(boolean square){ return square ? Optional.empty() : Optional.of(Wrong.notSquare); }
   static Optional<List<byte[]>> pngs(FileAssociations fa, Path picture, List<Integer> sizes){
     if (wrong(fa, picture).isPresent()){ return Optional.empty(); }
-    if (!isSvg(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
+    if (isPng(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
     return fa.svg().apply(picture).map(svg -> sizes.stream().map(s -> svg.png().apply(s)).toList());
   }
   static Optional<byte[]> ico(FileAssociations fa, Path picture){
@@ -62,6 +64,7 @@ final class Images{
     var body= out.toByteArray();
     return Optional.of(ByteBuffer.allocate(8 + body.length).put("icns".getBytes(StandardCharsets.US_ASCII)).putInt(8 + body.length).put(body).array());
   }
+  private static boolean isPng(Path picture){ return Arrays.equals(Arrays.copyOf(Util.content(picture), 8), HexFormat.of().parseHex("89504e470d0a1a0a")); }
   private static boolean isSvg(Path picture){ return Util.lower(picture.getFileName().toString()).endsWith(".svg"); }
   private static Optional<BufferedImage> read(Path picture){
     try (var in= Files.newInputStream(picture)){ return Optional.ofNullable(ImageIO.read(in)); }

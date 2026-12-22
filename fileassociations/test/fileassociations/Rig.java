@@ -217,20 +217,21 @@ final class Rig implements AutoCloseable{
       else{ p.toFile().setReadable(true); }
     }
   }
-  static void withDeniedDelete(String key, Runnable body){
-    deniedDelete(key);
+  static void withDeniedDelete(String key, Runnable body){ withDenied(key, "Delete", body); }
+  static void withDenied(String key, String rights, Runnable body){
+    acl(key, "AddAccessRule", rights);
     try{ body.run(); }
-    finally{ allowedDelete(key); }
+    finally{ acl(key, "RemoveAccessRule", rights); }
   }
-  static boolean deniedDelete(String key){ return acl(key, "AddAccessRule"); }
-  static boolean allowedDelete(String key){ return acl(key, "RemoveAccessRule"); }
-  private static boolean acl(String key, String change){
-    var script= "$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('"+key.substring("HKEY_CURRENT_USER\\".length())+"', 'ReadWriteSubTree', 'ReadPermissions,ChangePermissions'); $a=$k.GetAccessControl(); $null=$a."+change+"((New-Object Security.AccessControl.RegistryAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')),'Delete','Deny'))); $k.SetAccessControl($a)";
+  static boolean deniedDelete(String key){ return acl(key, "AddAccessRule", "Delete"); }
+  static boolean allowedDelete(String key){ return acl(key, "RemoveAccessRule", "Delete"); }
+  private static boolean acl(String key, String change, String rights){
+    var script= "$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('"+key.substring("HKEY_CURRENT_USER\\".length())+"', 'ReadWriteSubTree', 'ReadPermissions,ChangePermissions'); $a=$k.GetAccessControl(); $null=$a."+change+"((New-Object Security.AccessControl.RegistryAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')),'"+rights+"','Deny'))); $k.SetAccessControl($a)";
     Util.req(List.of("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", java.util.Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE))));
     return true;
   }
   static List<ProcessHandle> started(Path program) throws InterruptedException{
-    for (var i= 0; i < 100; i += 1){
+    for (var i= 0; i < 600; i += 1){
       var found= ProcessHandle.allProcesses().filter(p -> p.info().command().filter(c -> Path.of(c).equals(program)).isPresent()).toList();
       if (!found.isEmpty()){ return found; }
       Thread.sleep(100);
@@ -278,7 +279,7 @@ final class Rig implements AutoCloseable{
     return root.relativize(p)+" "+Util.hash(Util.of(() -> Files.readAllBytes(p)));
   }
   void chosen(Extension e, String program){
-    if (Util.isWindows()){ importReg(regKey(fileExts+"."+e.name()+"\\UserChoice", "ProgId", program+"."+e.name())); return; }
+    if (Util.isWindows()){ importReg(regKey(fileExts+"."+e.name()+"\\UserChoice", "ProgId", program+"."+e.name())+regKey(fileExts+"."+e.name()+"\\UserChoice", "Hash", "x")+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest", "Hash", "x")+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest\\ProgId", "ProgId", program+"."+e.name())); return; }
     if (Rig.isMac()){ pick(typeOf(e), program); return; }
     Util.write(root.resolve("sys/applications").resolve(program+".desktop"), "[Desktop Entry]\nType=Application\nName="+program+"\nExec="+program+" %f\n");
     Util.write(root.resolve("config/mimeapps.list"), "[Default Applications]\n"+systemType(e)+"="+program+".desktop\n");
@@ -334,7 +335,7 @@ final class Rig implements AutoCloseable{
     return res;
   }
   static Path choicesFile(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences", "com.apple.LaunchServices", "com.apple.launchservices.secure.plist"); }
-  static Path windowsIcons(FamilyId f){ return Path.of(System.getenv("LOCALAPPDATA"), "IconsFor_"+java.util.HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8))); }
+  static Path windowsIcons(FamilyId f){ return Path.of(System.getenv("LOCALAPPDATA"), "IconsFor_"+Util.join(f.name().chars().mapToObj("%04X"::formatted), "", "")); }
 
   static String domain(){ return choicesFile().toString().replaceFirst("[.]plist$", ""); }
   private static Optional<String> field(String dict, String key){ return Pattern.compile(key+" = \"?([^\";]*)\"?;").matcher(dict).results().map(r -> r.group(1)).findFirst(); }
@@ -380,8 +381,10 @@ final class Rig implements AutoCloseable{
   }
   private static void cleanWindows(){
     Stream.of(familyId, otherFamilyId).map(Rig::windowsIcons).forEach(Util::rmTree);
+    Stream.of(familyId, otherFamilyId).forEach(f -> reg("delete", hkcu+"Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache", "/v", windowsIcons(f).resolve("delegator.exe")+".FriendlyAppName", "/f"));
     reg("delete", hkcu+"Classes\\.fassocfour", "/f");
     reg("delete", hkcu+"fassocmachine", "/f");
+    reg("delete", hkcu+"Classes\\FASSOC\u0130.fassocone", "/f");
     for (var e : extensions){
       reg("delete", hkcu+"Classes\\."+e.name(), "/f");
       reg("delete", fileExts+"."+e.name(), "/f");

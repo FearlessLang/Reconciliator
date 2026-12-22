@@ -12,8 +12,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 
 import fileassociations.Extension;
 import fileassociations.FamilyId;
@@ -23,7 +26,6 @@ import fileassociations.Objective;
 public final class Main{
   static final FamilyId familyId= FileAssociations.familyId("csvexample");
   @SuppressWarnings("serial") static final class CanNotOpen extends RuntimeException{ CanNotOpen(Record error){ super(error.toString()); } }
-  record Refused(String familyId, List<Objective> objectives){}
   record NotAble(String familyId, List<Path> notWritable, List<String> blocked){}
   record ReservedExtension(String familyId, Objective objective){}
   record NoPicture(String familyId, Objective objective, FileAssociations.Wrong wrong){}
@@ -48,13 +50,20 @@ public final class Main{
   }
   public static void main(String[] args){
     try{ register(); }
-    catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); }
+    catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); }
+    catch (CancellationException _){}
     var file= Optional.of(args).filter(a -> a.length == 1).map(a -> Path.of(a[0]).toAbsolutePath());
     EventQueue.invokeLater(() -> new Editor(file));
   }
+  static JScrollPane wrapped(String text){
+    var res= new JTextArea(text, 8, 60);
+    res.setLineWrap(true);
+    res.setEditable(false);
+    return new JScrollPane(res);
+  }
   static FileAssociations fileAssociations(){
     return new FileAssociations(
-      (f, objectives) -> new CanNotOpen(new Refused(f.name(), objectives)),
+      (_, _) -> new CancellationException(),
       (f, notWritable, blocked) -> new CanNotOpen(new NotAble(f.name(), notWritable, blocked)),
       (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
       (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
@@ -62,7 +71,7 @@ public final class Main{
       () -> new CanNotOpen(new NoOpener()),
       Icons::svg, Main::allowed);
   }
-  static boolean allowed(List<Objective> objectives){ return JOptionPane.showConfirmDialog(null, objectives.toArray(), "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION; }
+  static boolean allowed(List<Objective> objectives){ return JOptionPane.showConfirmDialog(null, objectives.stream().map(o -> o.extension().name()+" -> "+o.program().javaPath().getFileName()).toArray(), "CSV Example", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION; }
   static void register(){
     var launcher= Path.of(System.getProperty("jpackage.app-path"));
     var picture= Path.of(System.getProperty("csvexample.pictures"), "database.svg");

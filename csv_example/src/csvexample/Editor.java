@@ -35,9 +35,7 @@ final class Editor{
     buttons.add(button("save", this::save));
     buttons.add(button("addRow", () -> cells.addRow(new Object[cells.getColumnCount()])));
     buttons.add(button("addColumn", () -> cells.addColumn(name(cells.getColumnCount()))));
-    var unregister= button("eradicateAll", this::unregister);
-    unregister.setMnemonic('U');
-    buttons.add(unregister);
+    buttons.add(button("eradicateAll", this::unregister));
     frame.add(buttons, BorderLayout.NORTH);
     frame.add(new JScrollPane(table), BorderLayout.CENTER);
     frame.setIconImage(Icons.drawn(Icons.loaded(Main.class.getResource("spreadsheet.svg")).orElseThrow(), 64));
@@ -79,7 +77,7 @@ final class Editor{
   }
   private void unregister(){
     try{ Main.unregister(); }
-    catch (Main.CanNotOpen e){ JOptionPane.showMessageDialog(frame, e.getMessage(), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
+    catch (Main.CanNotOpen e){ JOptionPane.showMessageDialog(frame, Main.wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
     Main.withoutFonts();
     var launcher= Optional.of(System.getProperty("jpackage.app-path"));
     ProcessHandle.allProcesses().filter(p -> !p.equals(ProcessHandle.current()) && p.info().command().equals(launcher)).forEach(ProcessHandle::destroy);

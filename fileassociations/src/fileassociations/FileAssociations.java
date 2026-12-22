@@ -31,15 +31,14 @@ public record FileAssociations(
   public interface NoScreen{ RuntimeException of(); }
   public interface NoOpener{ RuntimeException of(); }
   public record Svg(double width, double height, IntFunction<byte[]> png){}
-  public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
+  public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref", "exe", "com", "bat", "cmd", "lnk", "pif", "scr", "cpl", "msi", "msix", "msixbundle", "appx", "appxbundle", "appinstaller", "ps1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "msc", "msp", "msu", "application", "diagcab", "xbap", "psc1", "url", "website", "scf", "reg").map(Extension::new).toList();
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
   static Supplier<Optional<Map<String,String>>> opener= desk::opener;
   public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
-    var res= new FamilyId(name);
-    Util.check(res.made());
-    return res;
+    Util.check(name.matches("[a-z]+") && !name.equals("dyn"));
+    return new FamilyId(name);
   }
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);
@@ -81,10 +80,7 @@ public record FileAssociations(
   }
   public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.eradicate(familyId))); }
   public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(IconAssociation::extension)).toList()); }
-  private static void distinct(List<Extension> extensions){
-    var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();
-    twice.ifPresent(e -> { throw new IllegalArgumentException(); });
-  }
+  private static void distinct(List<Extension> extensions){ Util.check(extensions.stream().distinct().count() == extensions.size()); }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
     synchronized (monitor){ return desk.call(opener.get().orElseThrow(noOpener::of), body); }
