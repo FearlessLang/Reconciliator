@@ -38,7 +38,7 @@ final class LinuxTest{
   private Path home(String file){ return rig.root.resolve("home").resolve(file); }
   private static String entry(Path program){ return "fassoctest_"+Util.hash(Util.bytes(program))+".desktop"; }
   private Objective rawObjective(Extension e, int rgb){ return Rig.objective(e, rig.executable(rig.raw("programs/ed%FFitor")), rig.picture(rgb)); }
-  private Path launcher(){ return rig.root.resolve("programs/fassoctest_6564ff69746f72"); }
+  private Path launcher(){ return home("applications/fassoctest_"+Util.hash(Util.bytes(rig.raw("programs/ed%FFitor")))); }
   private Path pack(){ return home("mime/packages/fassoctest.xml"); }
   private static String icon(Extension e, int rgb){ return "fassoctest_"+e.name()+"_"+Util.hash(Rig.png(rgb, 256)); }
   private String read(Path file){ return Util.of(() -> Files.readString(file)); }
@@ -337,7 +337,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     Err.strCmp("[###]weight=\"51\"/><sub-class-of type=\"text/x-c\"/><icon [###]", read(pack()));
   }
-  @Test void aProgramWhosePathIsNotUnicodeStartsFromALauncherInTheDeepestFolderWhosePathIsUnicode(){
+  @Test void aProgramWhosePathIsNotUnicodeStartsFromALauncherNamedAfterItsEntry(){
     var o= rawObjective(one, 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals("#!/bin/sh\nexec '"+rig.root.resolve("programs")+"/ed\u00ffitor' \"$@\"\n", new String(Util.content(launcher()), StandardCharsets.ISO_8859_1));
@@ -370,17 +370,19 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(before, rig.snapshot());
     assertEquals("x", read(launcher()));
   }
-  @Test void aLauncherInAFolderThatCanNotBeWrittenIsNotAble(){
-    var o= rawObjective(one, 1);
-    var before= rig.snapshot();
-    Rig.withReadOnly(launcher().getParent(), () -> Err.strCmp("NotAble fassoctest [[###]"+launcher()+"[###]] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o), List.of()))));
-    assertEquals(before, rig.snapshot());
+  @Test void aProgramWithALongPathThatIsNotUnicodeStartsFromItsLauncher(){
+    var o= Rig.objective(one, rig.executable(rig.raw("programs/%FF"+"a".repeat(250))), rig.picture(1));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), rig.given(familyId));
+    assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(home("applications/"+entry(o.program().javaPath())), "/tmp/a.fassocone"));
   }
-  @Test void aLauncherWhoseNameIsTooLongIsNotAble(){
-    var o= Rig.objective(one, rig.raw("programs/%FF"+"a".repeat(130)), rig.picture(1));
-    var before= rig.snapshot();
-    Err.strCmp("NotAble fassoctest [[###]/fassoctest_ff[###]] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o), List.of())));
-    assertEquals(before, rig.snapshot());
+  @Test void eradicateAllDeletesALauncherWhoseEntryThePersonDeleted(){
+    var o= rawObjective(one, 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertTrue(Files.isExecutable(launcher()));
+    Util.ofV(() -> Files.delete(home("applications/"+entry(o.program().javaPath()))));
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Files.exists(launcher()));
   }
   @Test void aFamilyIdOrAnExtensionTooLongForTheNameOfAFileIsNotAble(){
     var before= rig.snapshot();
@@ -1619,7 +1621,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(home("applications/"+entry(program)), "/tmp/a.fassocone"));
   }
   @Test void aProgramNamedLikeTheLauncherOfAnotherProgramIsTheProgramOfItsEntry(){
-    var o= rig.objective(one, "editor_01", 1);
+    var o= rig.objective(one, "fassoctest_0123456789abcdef", 1);
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
     assertEquals(List.of(List.of(o)), rig.asked);

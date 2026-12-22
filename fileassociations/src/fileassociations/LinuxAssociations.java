@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +27,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 final class LinuxAssociations implements Desk{
@@ -401,11 +399,10 @@ flock 9; latest && rm "$queue"; flock -u 9
     return all.stream().filter(p -> Files.isRegularFile(p.javaPath()) && Files.isExecutable(p.javaPath())).findFirst().or(() -> all.stream().findFirst());
   }
   private static Optional<FilePath> behind(Path launcher){
-    var m= Pattern.compile("(.+)_((?:[0-9a-f]{2})+)").matcher(fileName(launcher));
-    if (!m.matches()){ return Optional.empty(); }
-    var b= Util.bytes(launcher);
-    var cut= b.length - fileName(launcher).length();
-    var program= Util.filePath(Util.joined(List.of(Arrays.copyOf(b, cut), HexFormat.of().parseHex(m.group(2)))));
+    var m= Pattern.compile("(.+)_[0-9a-f]{16}").matcher(fileName(launcher));
+    if (!m.matches() || !launcher.getParent().equals(data("applications"))){ return Optional.empty(); }
+    var text= Pattern.compile("#!/bin/sh\nexec '(.*)' \"\\$@\"\n", Pattern.DOTALL).matcher(new String(Util.content(launcher), StandardCharsets.ISO_8859_1));
+    var program= Optional.of(text).filter(Matcher::matches).flatMap(x -> Util.filePath(latin(x.group(1).replace("'\\''", "'"))));
     return program.filter(p -> launcher(new FamilyId(m.group(1)), p).equals(Optional.of(launcher)) && Arrays.equals(Util.content(launcher), launcherText(p)));
   }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return obstacles(commitPlan(f, icons)); }
@@ -414,7 +411,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     var paths= Stream.concat(plan.write().keySet().stream(), plan.delete().stream()).flatMap(p -> Stream.of(p, p.getParent()));
     var launchers= plan.launchers().keySet().stream().filter(l -> Files.exists(l) ? !Arrays.equals(Util.content(l), plan.launchers().get(l)) || !Files.isExecutable(l) : !Util.changeable(l));
     var unread= Stream.concat(Stream.of(data("applications/mimeinfo.cache")), plan.write().keySet().stream()).filter(p -> Files.exists(p) && !Files.isReadable(p));
-    var tooLong= Stream.concat(plan.write().keySet().stream(), plan.launchers().keySet().stream()).filter(p -> fileName(p).length() > 255);
+    var tooLong= plan.write().keySet().stream().filter(p -> fileName(p).length() > 255);
     return new Obstacles(Stream.of(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)), launchers, unread, tooLong).flatMap(x -> x).distinct().toList(), plan.blocked());
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(commitPlan(f, icons), List.of()); }
@@ -645,7 +642,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static boolean entryOf(FamilyId f, String name){ return ownEntry.matcher(name).matches() && nameOf(name).equals(f.name()); }
   private static List<Path> filesOf(FamilyId f){
     var icons= sizes.stream().flatMap(s -> listed(iconFile(s, "x").getParent(), ".png").stream()).filter(p -> iconOf(f, fileName(p)).isPresent());
-    var launchers= entryFiles(f).stream().flatMap(e -> programOf(Util.lines(e)).flatMap(p -> launcher(f, p).filter(l -> Arrays.equals(Util.content(l), launcherText(p)))).stream());
+    var launchers= Util.entries(data("applications")).stream().filter(l -> behind(l).flatMap(p -> launcher(f, p)).equals(Optional.of(l)));
     return Stream.of(Stream.of(packageFile(f)).filter(Files::exists), entryFiles(f).stream(), icons, launchers, foreignFiles(f, List.of(data("applications"))).stream()).flatMap(s -> s).toList();
   }
   static List<Glob> allGlobs(){
@@ -671,11 +668,8 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static String entryName(FamilyId f, FilePath program){ return fileName(entryFile(f, program)); }
   private static Path entryFile(FamilyId f, FilePath program){ return child(data("applications"), f.name()+"_"+Util.hash(program.bytes())+".desktop"); }
   private static Optional<Path> launcher(FamilyId f, FilePath program){
-    var b= program.bytes();
-    if (execable(b)){ return Optional.empty(); }
-    var cut= IntStream.range(1, b.length).filter(i -> b[i] == '/' && execable(Arrays.copyOf(b, i))).max().orElse(0);
-    var folder= cut == 0 ? Path.of("/") : Util.path(Arrays.copyOf(b, cut)).orElseThrow();
-    return Optional.of(child(folder, f.name()+"_"+HexFormat.of().formatHex(Arrays.copyOfRange(b, cut + 1, b.length))));
+    if (execable(program.bytes())){ return Optional.empty(); }
+    return Optional.of(child(data("applications"), f.name()+"_"+Util.hash(program.bytes())));
   }
   private static boolean execable(byte[] b){
     try{ return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(b)).chars().noneMatch(c -> c < 0x20 || c == 0x7f); }
