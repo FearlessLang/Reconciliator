@@ -900,6 +900,15 @@ final class StoriesTest{
     assertEquals("00c1;6b28d730;Safari;\n", new String(Util.req(List.of("/usr/bin/xattr", "-p", "com.apple.quarantine", bundle.toString())), StandardCharsets.UTF_8));
     Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", bundle.toString()));
   }
+  @Test void onMacOsAReleaseKeepsTheFilesOfTheBundleOfAFamilyIdThatAssociationsGivesThatItsInfoPlistDoesNotName(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one, two);
+    var own= rig.apps.get(f).resolve("Contents/Resources/0123456789abcdef.icns");
+    Util.write(own, "x");
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", rig.apps.get(f).toString()));
+    rig.fa(true).releaseExtensions(f, List.of(one));
+    assertTrue(Files.exists(own));
+  }
   @Test void onMacOsAFileThatCanNotBeReadInABundleOfAFamilyIdThatAssociationsGivesIsNotAble(){
     if (!Rig.isMac()){ return; }
     var f= rig.installed("otherprogram", one, two);

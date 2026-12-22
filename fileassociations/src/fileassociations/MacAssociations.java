@@ -288,9 +288,10 @@ final class MacAssociations implements Desk{
     var data= ptr("CFPropertyListCreateData", MemorySegment.NULL, plist, 100L, 0L, MemorySegment.NULL);
     long length= call("CFDataGetLength", ValueLayout.JAVA_LONG, data);
     var bytes= ptr("CFDataGetBytePtr", data).reinterpret(length).toArray(ValueLayout.JAVA_BYTE);
+    var old= new String(Util.content(bundle.resolve("Contents/Info.plist")), StandardCharsets.UTF_8);
     Util.write(bundle.resolve("Contents/Info.plist"), bytes);
     var text= new String(bytes, StandardCharsets.UTF_8);
-    Util.entries(bundle.resolve("Contents/Resources")).stream().map(r -> r.getFileName().toString()).filter(n -> n.matches("[0-9a-f]{16}[.]icns") && !text.contains(n)).forEach(n -> Util.ofV(() -> Files.delete(bundle.resolve("Contents/Resources").resolve(n))));
+    Util.entries(bundle.resolve("Contents/Resources")).stream().map(r -> r.getFileName().toString()).filter(n -> n.matches("[0-9a-f]{16}[.]icns") && old.contains(n) && !text.contains(n)).forEach(n -> Util.ofV(() -> Files.delete(bundle.resolve("Contents/Resources").resolve(n))));
     Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", "--preserve-metadata=entitlements,requirements,flags,runtime", bundle.toString()));
   }
   private static boolean ofRelease(FamilyId f, Predicate<String> gone, boolean everything, MemorySegment all, long i){
