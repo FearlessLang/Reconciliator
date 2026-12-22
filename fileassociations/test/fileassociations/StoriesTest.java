@@ -1457,6 +1457,19 @@ final class StoriesTest{
     }
     finally{ rig.fa(true).eradicateAll(fits); }
   }
+  @Test void onMacOsAFamilyIdWhoseFolderNameWouldHaveMoreThan255BytesIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    var fits= FileAssociations.familyId("f".repeat(118));
+    var over= FileAssociations.familyId("f".repeat(119));
+    var before= rig.snapshot();
+    Err.strCmp("NotAble "+over.name()+" [[###]/BundlesFor_[###].noindex] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(over, List.of(o), List.of())).getMessage());
+    assertEquals(before, rig.snapshot());
+    rig.fa(true).setExtensions(fits, List.of(o), List.of());
+    assertEquals(Rig.kept(o), rig.stored(fits));
+    rig.fa(true).eradicateAll(fits);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void onWindowsTheFamilyIdOfAProgIdIsTheTextThatWindowsComparesInLowercase(){
     if (!Util.isWindows()){ return; }
     var progId= "FASSOC\u0130.fassocone";

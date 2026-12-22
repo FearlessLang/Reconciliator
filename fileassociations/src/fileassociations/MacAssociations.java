@@ -162,7 +162,7 @@ final class MacAssociations implements Desk{
   }
   private static List<Path> notWritable(FamilyId f){
     var bundles= bundles(f).stream().flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
-    return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p)).distinct().toList();
+    return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p) || p.getFileName().toString().length() > 255).distinct().toList();
   }
   private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !ours(d.bundle())); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
