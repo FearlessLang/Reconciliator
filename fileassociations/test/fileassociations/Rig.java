@@ -73,6 +73,7 @@ final class Rig implements AutoCloseable{
   private final Supplier<List<IconAssociation>> macForeign= MacAssociations.foreign;
   private final Function<FamilyId,List<Path>> macApps= MacAssociations.apps;
   private final Predicate<Path> macDeveloper= MacAssociations.developer;
+  private final Supplier<List<Path>> macRecorded= MacAssociations.recorded;
   final Map<FamilyId,Path> apps= new HashMap<>();
   final List<Path> developer= new ArrayList<>();
   private final String launchServices= MacAssociations.launchServices;
@@ -93,6 +94,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.foreign = this::appAssociations;
       MacAssociations.apps = f -> Optional.ofNullable(apps.get(f)).stream().toList();
       MacAssociations.developer = b -> developer.contains(b) || !b.startsWith(this.root);
+      MacAssociations.recorded = () -> Stream.concat(known.stream(), apps.values().stream()).distinct().toList();
       MacAssociations.launchServices = choicesFile().toString().replaceFirst("[.]plist$", "");
       return;
     }
@@ -126,6 +128,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.foreign = macForeign;
       MacAssociations.apps = macApps;
       MacAssociations.developer = macDeveloper;
+      MacAssociations.recorded = macRecorded;
       MacAssociations.launchServices = launchServices;
       return;
     }

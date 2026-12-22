@@ -1448,6 +1448,30 @@ final class StoriesTest{
     assertEquals(List.of(), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program().javaPath()), rig.opener(one));
   }
+  @Test void onMacOsACallRegistersAgainABundleWhoseRegistrationIsLost(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.known.clear();
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    assertTrue(rig.known.contains(macBundle(o)));
+  }
+  @Test void onMacOsACallUnregistersARecordedBundleThatIsGone(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.fa(true).eradicateAll(familyId);
+    rig.known.add(macBundle(o));
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    assertFalse(rig.known.contains(macBundle(o)));
+  }
+  @Test void onMacOsACallRegistersAgainARecordedBundleChangedJustBefore(){
+    if (!Rig.isMac()){ return; }
+    var bundle= rig.apps.get(rig.installed("otherprogram", one));
+    rig.known.add(bundle);
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    assertTrue(rig.registered.contains(bundle));
+  }
   @Test void eradicateAllLeavesNothingOfTheFamilyIdFromADirtyDesk(){
     if (Util.isLinux()){ Util.write(rig.root.resolve("home/applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n"); }
     rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(three, "editor", 3)), List.of());
