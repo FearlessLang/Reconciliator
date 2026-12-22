@@ -2,17 +2,21 @@ package fileassociations;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardWatchEventKinds;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 import javax.imageio.ImageIO;
 
@@ -92,6 +96,29 @@ final class ImagesTest{
     var gif= tmp.resolve("gif.png");
     Util.ofV(() -> ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), "gif", gif.toFile()));
     assertEquals(Optional.of(FileAssociations.Wrong.neitherSvgNorPng), Images.wrong(rig.fa(true), gif));
+  }
+  @Test void aPictureInTheFormatPngIsMadeIntoAnIconWhateverItsName(){
+    var picture= tmp.resolve("logo");
+    Util.write(picture, Rig.png(0xff0000, 64));
+    assertEquals(Optional.empty(), Images.wrong(rig.fa(true), picture));
+    assertArrayEquals(Images.pngs(rig.fa(true), rig.picture(0xff0000), List.of(16)).orElseThrow().getFirst(), Images.pngs(rig.fa(true), picture, List.of(16)).orElseThrow().getFirst());
+  }
+  @Test void aPictureInTheFormatSvgIsMadeIntoAnIconWhateverItsName(){
+    var picture= tmp.resolve("logo");
+    Util.write(picture, Util.content(rig.svg(0xff0000)));
+    assertEquals(Optional.empty(), Images.wrong(rig.fa(true), picture));
+    assertArrayEquals(Images.pngs(rig.fa(true), rig.svg(0xff0000), List.of(16)).orElseThrow().getFirst(), Images.pngs(rig.fa(true), picture, List.of(16)).orElseThrow().getFirst());
+  }
+  @Test void makingAnIconWritesNoFile() throws Exception{
+    var picture= rig.picture(0x0000ff);
+    var cache= Files.createDirectory(tmp.resolve("cache"));
+    ImageIO.setCacheDirectory(cache.toFile());
+    try (var watch= cache.getFileSystem().newWatchService()){
+      cache.register(watch, StandardWatchEventKinds.ENTRY_CREATE);
+      Images.pngs(rig.fa(true), picture, List.of(16)).orElseThrow();
+      assertNull(watch.poll(1, TimeUnit.SECONDS));
+    }
+    finally{ ImageIO.setCacheDirectory(null); }
   }
   @Test void aLargePictureIsHalvedUntilItIsSmall(){
     var stripes= new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);

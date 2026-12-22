@@ -101,7 +101,7 @@ final class Rig implements AutoCloseable{
     Util.write(this.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
     Util.write(this.root.resolve("sys/applications/viewer.desktop"), "[Desktop Entry]\nType=Application\nName=Viewer\nExec=viewer %f\nMimeType=text/x-fassocone;\n");
   }
-  private String path(String name){ return root.resolve(name).toString(); }
+  private String path(String name){ return new String(Util.bytes(root.resolve(name)), java.nio.charset.StandardCharsets.ISO_8859_1); }
   private void ran(List<String> command){
     ran.add(command.getFirst());
     if (!command.getFirst().startsWith("kbuildsycoca")){ Util.req(command); }
@@ -154,7 +154,7 @@ final class Rig implements AutoCloseable{
   }
   static String extensions(List<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).collect(Collectors.joining(",", "[", "]")); }
   static Optional<FileAssociations.Svg> svg(Path svg){
-    var text= Util.of(() -> Files.readString(svg));
+    var text= new String(Util.content(svg), java.nio.charset.StandardCharsets.ISO_8859_1);
     var box= Pattern.compile("viewBox=\"0 0 ([0-9]+) ([0-9]+)\"").matcher(text);
     if (!box.find() || !text.contains("fill=")){ return Optional.empty(); }
     var rgb= Integer.parseInt(text.replaceAll("(?s).*fill=\"#([0-9a-f]{6})\".*", "$1"), 16);
@@ -261,12 +261,12 @@ final class Rig implements AutoCloseable{
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
     var places= Rig.isMac() ? List.of(root.resolve("home"), root.resolve("apps")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
-    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !rebuilt(p)).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "") : "");
+    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !(p.startsWith(root.resolve("home")) && Files.isDirectory(p))).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "") : "");
   }
   private boolean rebuilt(Path p){
     var home= root.resolve("home");
     var mime= p.startsWith(home.resolve("mime")) && !p.startsWith(home.resolve("mime/packages/"));
-    return p.startsWith(home) && Files.isDirectory(p) || mime || p.equals(home.resolve("applications/mimeinfo.cache"));
+    return mime || p.equals(home.resolve("applications/mimeinfo.cache"));
   }
   private static String windowsSnapshot(){
     var keys= extensions.stream().flatMap(e -> Stream.of(hkcu+"Classes\\."+e.name(), fileExts+"."+e.name(), hkcu+"Classes\\"+familyId.name()+"."+e.name(), hkcu+"Classes\\"+otherFamilyId.name()+"."+e.name()));
@@ -276,6 +276,7 @@ final class Rig implements AutoCloseable{
   }
   private String line(Path p){
     if (Files.isDirectory(p)){ return root.relativize(p)+"/"; }
+    if (rebuilt(p)){ return root.relativize(p).toString(); }
     return root.relativize(p)+" "+Util.hash(Util.of(() -> Files.readAllBytes(p)));
   }
   void chosen(Extension e, String program){

@@ -49,6 +49,7 @@ public final class Main{
     try (var all= Files.walk(dir)){ return all.sorted(Comparator.reverseOrder()).toList(); }
   }
   public static void main(String[] args){
+    if (System.getenv("SWAYSOCK") != null && System.getenv("_JAVA_AWT_WM_NONREPARENTING") == null){ System.exit(again(args)); }
     try{ register(); }
     catch (CanNotOpen e){ JOptionPane.showMessageDialog(null, wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); }
     catch (CancellationException _){}
@@ -60,6 +61,16 @@ public final class Main{
     res.setLineWrap(true);
     res.setEditable(false);
     return new JScrollPane(res);
+  }
+  private static int again(String[] args){
+    var command= new ArrayList<>(List.of(System.getProperty("jpackage.app-path")));
+    command.addAll(List.of(args));
+    var started= new ProcessBuilder(command).inheritIO();
+    started.environment().put("_JAVA_AWT_WM_NONREPARENTING", "1");
+    started.environment().remove("_JPACKAGE_LAUNCHER");
+    try{ return started.start().waitFor(); }
+    catch (IOException e){ throw new UncheckedIOException(e); }
+    catch (InterruptedException e){ throw new AssertionError(e); }
   }
   static FileAssociations fileAssociations(){
     return new FileAssociations(

@@ -18,6 +18,8 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -61,8 +63,7 @@ final class Util{
   static Optional<Path> path(byte[] bytes){
     if (isWindows()){ return path(windowsString(bytes)); }
     var nul= IntStream.range(0, bytes.length).anyMatch(i -> bytes[i] == 0);
-    if (nul || bytes.length == 0){ return Optional.empty(); }
-    if (bytes[0] != '/'){ return Optional.empty(); }
+    if (nul || bytes.length == 0 || bytes[0] != '/'){ return Optional.empty(); }
     var raw= IntStream.range(0, bytes.length).mapToObj(i -> bytes[i] == '/' ? "/" : "%%%02X".formatted(bytes[i] & 0xff));
     return Optional.of(Path.of(URI.create("file://"+join(raw, "", ""))));
   }
@@ -111,7 +112,8 @@ final class Util{
   static byte[] content(Path file){ return Files.isRegularFile(file) && Files.isReadable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
-  static void write(Path file, byte[] content){
+  static void write(Path file, byte[] content){ write(file, content, "rw-rw-rw-"); }
+  static void write(Path file, byte[] content, String made){
     var target= Files.exists(file) ? of(file::toRealPath) : file;
     ofV(() -> Files.createDirectories(target.getParent()));
     if (isWindows()){
@@ -119,10 +121,11 @@ final class Util{
       catch (IOException e){ throw new UncheckedIOException(e); }
       return;
     }
-    var next= of(() -> Files.createTempFile(target.getParent(), target.getFileName().toString(), ".fileassociations"));
+    var created= isWindows() ? new FileAttribute<?>[0] : new FileAttribute<?>[]{PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made))};
+    var next= of(() -> Files.createTempFile(target.getParent(), null, null, created));
     ofV(() -> Files.write(next, content));
-    if (Files.exists(target)){ ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target))); }
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
+    ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target)));
     try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
@@ -144,7 +147,7 @@ final class Util{
     var me= ProcessHandle.current().info().user();
     return ProcessHandle.allProcesses().filter(p -> p.info().user().equals(me) && opens.test(p.info()));
   }
-  static boolean named(ProcessHandle.Info i, Set<String> names){ return i.command().map(c -> lower(Path.of(c).getFileName().toString())).filter(names::contains).isPresent(); }
+  static boolean named(ProcessHandle.Info i, Set<String> names){ return i.command().map(c -> lower(c.substring(Math.max(c.lastIndexOf('/'), c.lastIndexOf('\\')) + 1)).replaceFirst(" [(]deleted[)]$", "")).filter(names::contains).isPresent(); }
   static byte[] req(List<String> cmd){ return req(new ProcessBuilder(cmd)); }
   static byte[] req(ProcessBuilder pb){
     Process p;
