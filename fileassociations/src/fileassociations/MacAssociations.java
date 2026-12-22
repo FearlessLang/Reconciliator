@@ -120,8 +120,10 @@ final class MacAssociations implements Desk{
     Predicate<Kept> rewrites= k -> Stream.concat(Stream.of(bundle(f, k.program())), touched(f, k.extension()::equals, false).stream()).anyMatch(b -> unlisted(b, exts::contains));
     var others= others(f, exts::contains);
     var blocked= Stream.concat(fresh.stream().filter(i -> covered(i, inEffect) || rewrites.test(i.kept())).map(i -> i.kept().extension()), others.stream().flatMap(g -> blocked(g, exts::contains).stream())).toList();
-    var mine= f.made() ? notWritable(f) : apps.apply(f).stream().map(b -> b.resolve("Contents")).filter(c -> !Util.changeable(c)).toList();
-    return new Obstacles(Stream.of(mine.stream(), others.stream().flatMap(g -> notWritable(g).stream()), damaged).flatMap(s -> s).toList(), blocked);
+    var rewritten= Stream.concat(objectives.stream().map(o -> bundle(f, o.program())), touched(f, exts::contains, false).stream());
+    var mine= f.made() ? Stream.concat(notWritable(f).stream(), unreadable(rewritten)).toList() : apps.apply(f).stream().map(b -> b.resolve("Contents")).filter(c -> !Util.changeable(c)).toList();
+    var theirs= others.stream().flatMap(g -> Stream.concat(notWritable(g).stream(), unreadable(touched(g, exts::contains, false).stream())));
+    return new Obstacles(Stream.of(mine.stream(), theirs, damaged).flatMap(s -> s).toList(), blocked);
   }
   private static boolean adoptable(FamilyId f, List<Objective> objectives){
     var programs= foreign.get().stream().filter(a -> a.familyId().equals(f)).flatMap(a -> a.program().stream()).toList();
@@ -165,6 +167,7 @@ final class MacAssociations implements Desk{
     var bundles= bundles(f).stream().flatMap(b -> Util.tree(b).stream().filter(Files::isDirectory));
     return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p) || p.getFileName().toString().length() > 255).distinct().toList();
   }
+  private static Stream<Path> unreadable(Stream<Path> bundles){ return bundles.distinct().flatMap(b -> Util.tree(b).stream()).filter(p -> Files.isRegularFile(p) && !(Files.isReadable(p) && Util.changeable(p))); }
   private static Optional<SystemType> systemType(String e){ return systemTypes.apply(e).filter(d -> !ours(d.bundle())); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
     var res= obstacles(f, icons);
@@ -182,7 +185,7 @@ final class MacAssociations implements Desk{
     var all= handlersCopy();
     var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i));
     if (touched.isEmpty() && !handled){ return new Obstacles(List.of(), List.of()); }
-    var res= new Obstacles(notWritable(f), blocked(f, gone));
+    var res= new Obstacles(Stream.concat(notWritable(f).stream(), unreadable(touched.stream().filter(b -> !named(b).allMatch(gone)))).toList(), blocked(f, gone));
     if (!res.none()){ return res; }
     released(f, touched, gone, everything);
     refresh.run();
@@ -302,7 +305,7 @@ final class MacAssociations implements Desk{
     var handlers= new LinkedHashMap<String,String>();
     fresh.forEach(i -> handlers.put(i.type(), identifier(bundle(f, i.kept().program()))));
     choose(handlers);
-    touched.forEach(MacAssociations::settled);
+    touched.forEach(MacAssociations::registered);
     taken.forEach(MacAssociations::registered);
     refresh.run();
   }
@@ -313,7 +316,7 @@ final class MacAssociations implements Desk{
     touched.forEach(b -> edited(f, b, gone, List.of()));
     unchosen(f, types, roles, emptied, gone, everything);
     reloaded();
-    touched.forEach(MacAssociations::settled);
+    touched.forEach(MacAssociations::registered);
     if (Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty()){ Util.ofV(() -> Files.delete(own(f))); }
   }
   private static void edited(FamilyId f, Path bundle, Predicate<String> dropped, List<Item> added){
@@ -348,10 +351,6 @@ final class MacAssociations implements Desk{
     Util.write(bundle.resolve("Contents/Info.plist"), plist(f, identifier(bundle), documents, exported));
   }
   private static boolean exports(FamilyId f, String type, String extension){ return type.equalsIgnoreCase(f.name()+"."+extension); }
-  private static void settled(Path bundle){
-    if (!Files.exists(bundle.resolve("Contents/Resources/objectives.txt"))){ Util.rmTree(bundle); }
-    registered(bundle);
-  }
   private static Path preferences(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
   private static boolean handlersShaped(MemorySegment all){ return all.equals(MemorySegment.NULL) || typed(all, "CFArrayGetTypeID"); }
   private static boolean typed(MemorySegment cf, String typeId){ return (long)call("CFGetTypeID", ValueLayout.JAVA_LONG, cf) == (long)call(typeId, ValueLayout.JAVA_LONG); }

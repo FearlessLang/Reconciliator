@@ -548,6 +548,29 @@ final class StoriesTest{
     Util.write(macBundle(o).resolve("Contents/Resources/Scripts/main.scpt"), "x");
     assertEquals(List.of(), Rig.inEffect(familyId));
   }
+  @Test void onMacOsAFileOfTheBundleThatCanNotBeReadIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var before= rig.snapshot();
+    var plist= macBundle(o).resolve("Contents/Info.plist");
+    rig.asked.clear();
+    Rig.withUnreadable(plist, () -> assertEquals("NotAble fassoctest ["+plist+"] []", refused(rig.fa(true), List.of(), List.of(rig.objective(two, "editor", 2)))));
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onMacOsAFileOfTheBundleThatCanNotBeReadIsNotAbleForAReleaseThatKeepsTheBundleAndLeavesWithEradicateAll(){
+    if (!Rig.isMac()){ return; }
+    var before= rig.snapshot();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o, rig.objective(two, "editor", 2)), List.of());
+    var plist= macBundle(o).resolve("Contents/Info.plist");
+    Rig.withUnreadable(plist, () -> {
+      assertEquals("NotAble fassoctest ["+plist+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+      rig.fa(true).eradicateAll(familyId);
+    });
+    assertEquals(before, rig.snapshot());
+  }
   @Test void onMacOsAnInfoPlistThatIsMissingDoesNotParseOrNamesAnotherExecutableIsNotInEffect(){
     if (!Rig.isMac()){ return; }
     var o= rig.objective(one, "editor", 1);
