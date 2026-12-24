@@ -251,23 +251,27 @@ final class Rig implements AutoCloseable{
     return called(() -> linuxOpener(e));
   }
   private static Optional<Path> linuxOpener(Extension e){
-    var type= LinuxAssociations.allGlobs().stream().filter(g -> g.matches(e.name())).max(Comparator.comparingInt(LinuxAssociations.Glob::weight)).map(LinuxAssociations.Glob::type);
-    return type.flatMap(Rig::defaultEntry).flatMap(p -> LinuxAssociations.programOf(Util.lines(p)).map(FilePath::javaPath).or(() -> Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0]))));
+    var type= LinuxData.allGlobs().stream().filter(g -> g.matches(e.name())).max(Comparator.comparingInt(LinuxData.Glob::weight)).map(LinuxData.Glob::type);
+    return type.flatMap(Rig::defaultEntry).flatMap(p -> LinuxData.programOf(Util.lines(p)).map(FilePath::javaPath).or(() -> Util.lines(p).stream().filter(l -> l.startsWith("Exec=")).findFirst().map(l -> Path.of(l.substring(5).split(" ")[0]))));
   }
   private static Optional<Path> defaultEntry(String type){
-    var lines= LinuxAssociations.choices().stream().filter(c -> c.key().equals(type)).toList();
+    var lines= new LinuxData().choices().stream().filter(c -> c.key().equals(type)).toList();
     var removed= lines.stream().filter(c -> c.section().equals("[Removed Associations]")).flatMap(c -> c.values().stream()).toList();
     var named= Stream.of("[Default Applications]", "[Added Associations]").flatMap(s -> lines.stream().filter(c -> c.section().equals(s))).flatMap(c -> c.values().stream());
-    var found= LinuxAssociations.appDirs().stream().flatMap(d -> Util.entries(d).stream()).filter(p -> p.getFileName().toString().endsWith(".desktop") && Util.lines(p).stream().anyMatch(l -> l.startsWith("MimeType=") && List.of(Util.lower(l.substring(9)).split(";")).contains(type))).map(p -> p.getFileName().toString()).filter(n -> !removed.contains(n));
-    return Stream.concat(named, found).flatMap(n -> LinuxAssociations.appDirs().stream().map(d -> d.resolve(n)).filter(Files::isRegularFile).limit(1)).findFirst();
+    var found= LinuxData.appDirs().stream().flatMap(d -> Util.entries(d).stream()).filter(p -> p.getFileName().toString().endsWith(".desktop") && Util.lines(p).stream().anyMatch(l -> l.startsWith("MimeType=") && List.of(Util.lower(l.substring(9)).split(";")).contains(type))).map(p -> p.getFileName().toString()).filter(n -> !removed.contains(n));
+    return Stream.concat(named, found).flatMap(n -> LinuxData.appDirs().stream().map(d -> d.resolve(n)).filter(Files::isRegularFile).limit(1)).findFirst();
   }
-  Path entry(FamilyId f, Path program){ return root.resolve("home/applications/"+f.name()+"_"+Util.hash(Util.bytes(program))+".desktop"); }
+  Path entry(FamilyId f, Objective o){ return root.resolve("home/applications/"+f.name()+"_"+entryHash(o)+".desktop"); }
+  static String entryHash(Objective o){
+    var picture= Util.of(() -> ImageIO.read(new java.io.ByteArrayInputStream(Util.content(o.picture().javaPath())))).getRGB(0, 0) & 0xffffff;
+    return Util.hash(Util.joined(List.of(o.program().bytes(), Util.utf8(Util.hash(png(picture, 256))))));
+  }
   Objective objective(Extension e, String program, int rgb){ return objective(e, program(program), picture(rgb)); }
   static Objective objective(Extension e, Path program, Path picture){ return new Objective(e, FileAssociations.path(program), FileAssociations.path(picture)); }
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
     var places= Rig.isMac() ? List.of(root.resolve("home"), root.resolve("apps")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
-    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !(p.startsWith(root.resolve("home")) && Files.isDirectory(p))).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "")+"\nstale "+known.stream().filter(b -> !Files.exists(b)).sorted().toList() : "");
+    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !((p.startsWith(root.resolve("home")) || p.startsWith(root.resolve("config"))) && Files.isDirectory(p))).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "")+"\nstale "+known.stream().filter(b -> !Files.exists(b)).sorted().toList() : "");
   }
   private boolean rebuilt(Path p){
     var home= root.resolve("home");

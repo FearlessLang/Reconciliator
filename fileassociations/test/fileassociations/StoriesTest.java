@@ -139,9 +139,9 @@ final class StoriesTest{
     assertThrows(IllegalArgumentException.class, () -> rig.fa(true).setExtensions(familyId, List.of(o1), List.of(rig.objective(one, "viewer", 2))));
     assertThrows(IllegalArgumentException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one, one)));
   }
-  @Test void oneSettingOfTheDeskForTwoExtensionsIsNotAbleOnMacOsAndHoldsOnLinuxAndWindows(){
-    if (!Rig.isMac()){
-      if (Util.isLinux()){ Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassocone\n50:text/x-pair:*.fassoctwo\n"); }
+  @Test void oneSettingOfTheDeskForTwoExtensionsIsNotAbleOnMacOsAndLinuxAndHoldsOnWindows(){
+    if (Util.isLinux()){ Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassocone\n50:text/x-pair:*.fassoctwo\n"); }
+    if (Util.isWindows()){
       var o= rig.objective(one, "editor", 1);
       var other= rig.opener(two);
       rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
@@ -150,9 +150,11 @@ final class StoriesTest{
       assertEquals(other, rig.opener(two));
       return;
     }
-    rig.systemTypes.put(one.name(), new SystemType("com.example.both", Path.of("/Applications/Other.app")));
-    rig.systemTypes.put(two.name(), new SystemType("com.example.both", Path.of("/Applications/Other.app")));
-    rig.tags.put("com.example.both", List.of(one.name(), two.name()));
+    if (Rig.isMac()){
+      rig.systemTypes.put(one.name(), new SystemType("com.example.both", Path.of("/Applications/Other.app")));
+      rig.systemTypes.put(two.name(), new SystemType("com.example.both", Path.of("/Applications/Other.app")));
+      rig.tags.put("com.example.both", List.of(one.name(), two.name()));
+    }
     var before= rig.snapshot();
     assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
     assertEquals(List.of(), rig.asked);
@@ -195,13 +197,13 @@ final class StoriesTest{
       assertEquals("#!/bin/sh\nexec '"+o.program().javaPath()+"' \"$1\"\n", Util.of(() -> Files.readString(bundle.resolve("Contents/Resources/start"))));
       return;
     }
-    assertEquals(List.of("[/tmp/x y.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/x y.fassocone"));
+    assertEquals(List.of("[/tmp/x y.fassocone]"), rig.launched(rig.entry(familyId, o), "/tmp/x y.fassocone"));
   }
   @Test void aProgramWhosePathHoldsTheSignsOfTheArgumentsOfTheDesk(){
     var o= Rig.objective(one, rig.executable(rig.root.resolve(Util.isWindows() ? "programs/a%1b%Lc%2d%TEMP%e.exe" : "programs/a%1b%Lc%*d")), rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), rig.stored(familyId));
-    if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o.program().javaPath()), "/tmp/a.fassocone")); }
+    if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o), "/tmp/a.fassocone")); }
     if (!Util.isWindows()){ return; }
     var copy= Rig.windowsIcons(familyId).resolve("delegator.exe");
     assertEquals(Optional.of(copy), Rig.windowsOpener(".fassocone"));
@@ -218,7 +220,7 @@ final class StoriesTest{
     var o2= Rig.objective(two, o.program().javaPath(), picture);
     rig.fa(true).setExtensions(familyId, List.of(o, o2), List.of());
     assertEquals(Rig.kept(o, o2), rig.stored(familyId));
-    if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, program), "/tmp/a.fassocone")); }
+    if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o), "/tmp/a.fassocone")); }
     if (Util.isWindows()){ assertEquals(Optional.of(program), rig.opener(one)); }
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(Rig.kept(o2), rig.stored(familyId));
@@ -237,7 +239,7 @@ final class StoriesTest{
   }
   private void unreadable(Objective o){
     if (Util.isWindows()){ rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+familyId.name()+"."+o.extension().name()+"\\shell\\open\\command", "", "x")); return; }
-    var e= Rig.isMac() ? MacAssociations.own(familyId).resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o.program().javaPath());
+    var e= Rig.isMac() ? MacAssociations.own(familyId).resolve(familyId.name()+"_"+Util.hash(Util.bytes(o.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o);
     var program= Rig.isMac() ? "program .*" : "Exec=.*";
     Util.write(e, Util.of(() -> Files.readString(e)).replaceFirst(program, Rig.isMac() ? "program 41" : "Exec=41"));
   }
@@ -266,7 +268,7 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
   }
   private void editedByHand(Objective o1, Objective o2){
-    var stored= Rig.isMac() ? MacAssociations.own(familyId).resolve("fassoctest_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1.program().javaPath());
+    var stored= Rig.isMac() ? MacAssociations.own(familyId).resolve("fassoctest_"+Util.hash(Util.bytes(o1.program().javaPath()))+".app/Contents/Resources/objectives.txt") : rig.entry(familyId, o1);
     var text= Util.of(() -> Files.readString(stored)).replace(java.util.HexFormat.of().formatHex(o1.program().bytes()), java.util.HexFormat.of().formatHex(o2.program().bytes()));
     var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
     Util.write(stored, text+last+"\n");
@@ -1156,7 +1158,7 @@ final class StoriesTest{
       return;
     }
     var locked= Rig.isMac() ? MacAssociations.own(familyId) : rig.root.resolve("etc/mimeapps.list");
-    if (Util.isLinux()){ Util.write(locked, "[Added Associations]\ntext/x-fassocone="+rig.entry(familyId, o.program().javaPath()).getFileName()+";\n"); }
+    if (Util.isLinux()){ Util.write(locked, "[Added Associations]\ntext/x-fassocone="+rig.entry(familyId, o).getFileName()+";\n"); }
     var before= rig.snapshot();
     assertTrue(locked.toFile().setWritable(false));
     try{
@@ -1259,8 +1261,10 @@ final class StoriesTest{
     var system= rig.root.resolve("sys/mime/packages/fassoctest.xml");
     Util.write(system, Util.of(() -> Files.readString(rig.root.resolve("home/mime/packages/fassoctest.xml"))).replaceAll("  <mime-type type=\"application/x-fassoctest.fassoctwo\".*\n", ""));
     var before= rig.snapshot();
-    assertEquals("NotAble fassoctest ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
-    assertEquals("NotAble fassoctest ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    Rig.withReadOnly(system, () -> {
+      assertEquals("NotAble fassoctest ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
+      assertEquals("NotAble fassoctest ["+system+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    });
     assertEquals(before, rig.snapshot());
     rig.fa(true).releaseExtensions(familyId, List.of(two));
     assertEquals(Rig.kept(o1), rig.stored(familyId));
@@ -1325,7 +1329,7 @@ final class StoriesTest{
     if (Util.isWindows()){ assertEquals(List.of("SHChangeNotify", "SHChangeNotify", "SHChangeNotify", "SHChangeNotify"), rig.refreshed); return; }
     if (Rig.isMac()){ assertEquals(List.of("Finder", "Finder", "Finder", "Finder"), rig.refreshed); return; }
     var script= List.of("setsid", "sh", "-c", LinuxAssociations.refreshScript, "sh");
-    var deleted= List.of("", rig.entry(familyId, rig.program("editor")).getFileName().toString(), "", rig.entry(familyId, rig.program("viewer")).getFileName().toString());
+    var deleted= List.of("", rig.entry(familyId, rig.objective(one, "editor", 1)).getFileName().toString(), "", rig.entry(familyId, rig.objective(two, "viewer", 2)).getFileName().toString());
     assertEquals(deleted.stream().map(d -> Util.push(script, List.of(d))).toList(), rig.started);
   }
   @Test void aPictureOrAProgramThatChangesWhileThePersonIsAskedIsNotCheckedAgain(){
@@ -1486,7 +1490,7 @@ final class StoriesTest{
     Util.write(o1.picture().javaPath(), Rig.png(9, 64));
     Util.ofV(() -> Files.delete(o2.program().javaPath()));
     if (Util.isLinux()){
-      var e= rig.entry(familyId, o2.program().javaPath());
+      var e= rig.entry(familyId, o2);
       Util.write(e, Util.content(e).length == 0 ? new byte[]{(byte)0xff} : Arrays.copyOf(Util.content(e), Util.content(e).length + 1));
       Util.write(rig.root.resolve("sys/mime/globs2"), "90:text/x-winner:*.fassocone\n50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
       Util.write(rig.root.resolve("sys/applications/winner.desktop"), "[Desktop Entry]\nType=Application\nName=winner\nExec=winner %f\nMimeType=text/x-winner;\n");
