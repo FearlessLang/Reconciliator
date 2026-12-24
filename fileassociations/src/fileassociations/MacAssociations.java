@@ -151,9 +151,9 @@ final class MacAssociations implements Desk{
     Predicate<Item> rewrites= i -> Stream.concat(bundleOf(f, i), touched(f, i.kept().extension()::equals, false).stream()).anyMatch(b -> unlisted(b, exts::contains));
     var others= others(f, exts::contains);
     var blocked= Stream.concat(fresh.stream().filter(i -> covered(i, inEffect) || rewrites.test(i)).map(i -> i.kept().extension()), others.stream().flatMap(g -> blocked(g, exts::contains).stream())).toList();
-    var rewritten= Stream.concat(fresh.stream().flatMap(i -> bundleOf(f, i)), touched(f, exts::contains, false).stream());
-    var mine= f.made() ? Stream.of(notWritable(f).stream(), unreadable(rewritten), opaque(f)).flatMap(s -> s).toList() : foreignNotWritable(apps.apply(f)).toList();
-    var theirs= others.stream().flatMap(g -> Stream.concat(notWritable(g).stream(), unreadable(touched(g, exts::contains, false).stream())));
+    var rewritten= Stream.concat(fresh.stream().flatMap(i -> bundleOf(f, i)), touched(f, exts::contains, false).stream()).distinct().toList();
+    var mine= f.made() ? Stream.of(notWritable(f, rewritten).stream(), unreadable(rewritten.stream()), opaque(f)).flatMap(s -> s).toList() : foreignNotWritable(apps.apply(f)).toList();
+    var theirs= others.stream().flatMap(g -> Stream.concat(notWritable(g, touched(g, exts::contains, false)).stream(), unreadable(touched(g, exts::contains, false).stream())));
     var taken= unreadable(exts.stream().flatMap(e -> systemType(e).filter(MacAssociations::takeable).stream()).map(SystemType::bundle));
     return new Obstacles(Stream.of(mine.stream(), theirs, taken, damaged).flatMap(s -> s).distinct().toList(), blocked);
   }
@@ -193,9 +193,9 @@ final class MacAssociations implements Desk{
     if (typed(value, "CFStringGetTypeID")){ return Stream.of(text(value)); }
     return elements(value).filter(v -> typed(v, "CFStringGetTypeID")).map(MacAssociations::text);
   }
-  private static List<Path> notWritable(FamilyId f){
-    var bundles= bundles(f).stream().flatMap(b -> Stream.concat(Stream.of(b.getParent()), Util.tree(b).stream().filter(Files::isDirectory)));
-    return Stream.concat(Stream.of(own(f)), bundles).filter(p -> !Util.changeable(p) || Files.exists(p) && !Files.isReadable(p) || p.getFileName().toString().length() > 255).distinct().toList();
+  private static List<Path> notWritable(FamilyId f, List<Path> bundles){
+    var inside= bundles.stream().flatMap(b -> Stream.concat(Stream.of(b.getParent()), Util.tree(b).stream().filter(Files::isDirectory)));
+    return Stream.concat(Stream.of(own(f)), inside).filter(p -> !Util.changeable(p) || Files.exists(p) && !Files.isReadable(p) || p.getFileName().toString().length() > 255).distinct().toList();
   }
   private static Stream<Path> opaque(FamilyId f){ return bundles(f).stream().map(b -> b.resolve("Contents/Info.plist")).filter(p -> Files.exists(p) && !Files.isReadable(p)); }
   private static Stream<Path> foreignNotWritable(List<Path> bundles){ return Stream.concat(bundles.stream().map(b -> b.resolve("Contents")).filter(c -> !Util.changeable(c)), unreadable(bundles.stream())); }
@@ -219,7 +219,7 @@ final class MacAssociations implements Desk{
     var empty= everything && Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty();
     var opaque= everything ? List.<Path>of() : opaque(f).toList();
     if (touched.isEmpty() && !handled && !empty && opaque.isEmpty()){ return new Obstacles(List.of(), List.of()); }
-    var res= new Obstacles(Stream.of(notWritable(f).stream(), unreadable(touched.stream().filter(b -> !named(b).allMatch(gone))), opaque.stream()).flatMap(s -> s).distinct().toList(), blocked(f, gone));
+    var res= new Obstacles(Stream.of(notWritable(f, touched).stream(), unreadable(touched.stream().filter(b -> !named(b).allMatch(gone))), opaque.stream()).flatMap(s -> s).distinct().toList(), blocked(f, gone));
     if (!res.none()){ return res; }
     released(f, touched, gone, everything);
     reloaded();
