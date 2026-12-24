@@ -56,7 +56,7 @@ final class MacAssociations implements Desk{
   private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script \"/usr/bin/open -n -a \" & quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" --args \" & quoted form of POSIX path of f", "end repeat", "end open");
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("finder"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){
-    if (!f.made()){ return foreign.get().stream().filter(a -> a.familyId().equals(f)).flatMap(a -> a.program().stream().flatMap(p -> apps.apply(f).stream().flatMap(b -> icons(b, a.extension())).map(i -> new Shown(new Kept(a.extension(), p), ByteBuffer.wrap(i))))).toList(); }
+    if (!f.made()){ return foreign.get().stream().filter(a -> a.familyId().equals(f) && holder.apply(a.extension()).filter(apps.apply(f)::contains).isPresent()).flatMap(a -> a.program().stream().flatMap(p -> apps.apply(f).stream().flatMap(b -> icons(b, a.extension())).map(i -> new Shown(new Kept(a.extension(), p), ByteBuffer.wrap(i))))).toList(); }
     return held(f).values().stream().filter(MacAssociations::holds).map(e -> new Shown(e.getValue().kept(), ByteBuffer.wrap(iconOf(e.getKey(), e.getValue())))).toList();
   }
   private static Stream<byte[]> icons(Path bundle, String extension){
@@ -523,17 +523,28 @@ final class MacAssociations implements Desk{
     while (Util.mine(i -> Util.named(i, Set.of("finder"))).findAny().isEmpty()){ LockSupport.parkNanos(100_000_000L); }
     if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", MemorySegment.NULL); }
   }
-  private static List<IconAssociation> foreignNatively(){ return elements(ptr("_UTCopyDeclaredTypeIdentifiers")).map(MacAssociations::text).flatMap(MacAssociations::foreign).toList(); }
-  private static Stream<IconAssociation> foreign(String type){
-    var app= ptr("LSCopyDefaultApplicationURLForContentType", cfString(type), -1, MemorySegment.NULL);
-    var declarer= ptr("UTTypeCopyDeclaringBundleURL", cfString(type));
-    var user= app.equals(MemorySegment.NULL) || ours(path(app)) ? declarer : app;
-    if (user.equals(MemorySegment.NULL) || ours(path(user))){ return Stream.empty(); }
-    var familyId= family(user);
+  private static List<IconAssociation> foreignNatively(){
+    var claims= recorded.get().stream().filter(b -> !ours(b) && Files.isReadable(b.resolve("Contents/Info.plist"))).distinct().flatMap(b -> documented(b).distinct().map(e -> Map.entry(e, b))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+    var declared= elements(ptr("_UTCopyDeclaredTypeIdentifiers")).flatMap(t -> tags.apply(text(t)).stream()).map(Util::lower);
+    return Stream.concat(declared, claims.keySet().stream().sorted()).filter(e -> !e.isEmpty() && !e.equals("*")).distinct().flatMap(e -> foreign(e, claims.getOrDefault(e, List.of()))).toList();
+  }
+  private static Stream<String> documented(Path bundle){
+    var plist= parsed(bundle.resolve("Contents/Info.plist"));
+    var own= Stream.of("UTExportedTypeDeclarations", "UTImportedTypeDeclarations").flatMap(k -> elements(value(plist, k)))
+      .flatMap(t -> strings(value(t, "UTTypeIdentifier")).map(i -> Map.entry(Util.lower(i), tagsOf(t).toList()))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.flatMapping(e -> e.getValue().stream(), Collectors.toList())));
+    var documents= elements(value(plist, "CFBundleDocumentTypes")).toList();
+    var types= documents.stream().flatMap(d -> strings(value(d, "LSItemContentTypes"))).map(Util::lower).distinct().flatMap(t -> own.containsKey(t) ? own.get(t).stream() : tags.apply(t).stream().map(Util::lower));
+    return Stream.concat(documents.stream().flatMap(d -> strings(value(d, "CFBundleTypeExtensions"))).map(Util::lower), types);
+  }
+  private static Stream<IconAssociation> foreign(String e, List<Path> claiming){
+    var type= ptr("UTTypeCreatePreferredIdentifierForTag", cfString("public.filename-extension"), cfString(e), MemorySegment.NULL);
+    var icon= new AbstractIcon(text(type));
+    var declarer= ptr("UTTypeCopyDeclaringBundleURL", type);
     var owner= family(declarer);
-    if (familyId.isEmpty() || owner.isEmpty()){ return Stream.empty(); }
-    var program= app.equals(MemorySegment.NULL) ? Optional.<FilePath>empty() : executable(user);
-    return tags.apply(type).stream().map(Util::lower).filter(e -> text(ptr("UTTypeCreatePreferredIdentifierForTag", cfString("public.filename-extension"), cfString(e), MemorySegment.NULL)).equalsIgnoreCase(type)).map(e -> new IconAssociation(familyId.get(), e, program, new AbstractIcon(type), owner.get()));
+    var kept= Stream.concat(holderNatively(e).filter(h -> !ours(h)).stream(), claiming.stream()).distinct()
+      .flatMap(b -> family(url(b)).map(f -> new IconAssociation(f, e, executable(b), icon, owner.orElse(f))).stream()).distinct().toList();
+    var bare= owner.filter(o -> !ours(path(declarer)) && kept.stream().noneMatch(k -> k.familyId().equals(o))).map(o -> new IconAssociation(o, e, Optional.empty(), icon, o));
+    return Stream.concat(kept.stream(), bare.stream());
   }
   private static Optional<FamilyId> family(MemorySegment url){
     if (url.equals(MemorySegment.NULL)){ return Optional.empty(); }
@@ -542,9 +553,10 @@ final class MacAssociations implements Desk{
     var id= bundle.equals(MemorySegment.NULL) ? bundle : ptr("CFBundleGetIdentifier", bundle);
     return id.equals(MemorySegment.NULL) ? Optional.empty() : Optional.of(new FamilyId(text(id)));
   }
-  private static Optional<FilePath> executable(MemorySegment app){
-    var url= ptr("CFBundleCopyExecutableURL", ptr("CFBundleCreate", MemorySegment.NULL, app));
-    return url.equals(MemorySegment.NULL) ? Optional.empty() : Optional.of(FileAssociations.path(path(url)));
+  private static Optional<FilePath> executable(Path app){
+    var url= ptr("CFBundleCopyExecutableURL", ptr("CFBundleCreate", MemorySegment.NULL, url(app)));
+    if (!url.equals(MemorySegment.NULL)){ return Optional.of(FileAssociations.path(path(url))); }
+    return strings(value(parsed(app.resolve("Contents/Info.plist")), "CFBundleExecutable")).findFirst().map(n -> FileAssociations.path(app.resolve("Contents/MacOS").resolve(n)));
   }
   private static List<Path> appsNatively(FamilyId f){ return elements(ptr("LSCopyApplicationURLsForBundleIdentifier", cfString(f.name()), MemorySegment.NULL)).map(MacAssociations::path).toList(); }
   private static boolean developerNatively(Path bundle){
