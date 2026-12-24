@@ -5,8 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.awt.Color;
+import java.awt.Transparency;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ComponentColorModel;
+import java.awt.image.DataBuffer;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -79,6 +84,27 @@ final class ImagesTest{
     assertEquals(List.of("icp4 16", "icp5 32", "icp6 64", "ic07 128", "ic08 256", "ic09 512", "ic10 1024", "ic11 32", "ic12 64", "ic13 256", "ic14 512"), found);
   }
   private static String type(ByteBuffer b, int at){ return new String(b.array(), at, 4, StandardCharsets.US_ASCII); }
+  @Test void aGrayPngWithTransparencyKeepsItsGray(){
+    for (var type : List.of(DataBuffer.TYPE_BYTE, DataBuffer.TYPE_USHORT)){
+      var model= new ComponentColorModel(ColorSpace.getInstance(ColorSpace.CS_GRAY), true, false, Transparency.TRANSLUCENT, type);
+      var raster= model.createCompatibleWritableRaster(64, 64);
+      var shift= DataBuffer.getDataTypeSize(type) - 8;
+      for (var i= 0; i < 64 * 64; i += 1){ raster.setPixel(i % 64, i / 64, new int[]{0x33 << shift, 0xff << shift}); }
+      var picture= rig.root.resolve("gray.png");
+      var out= new ByteArrayOutputStream();
+      Util.ofV(() -> ImageIO.write(new BufferedImage(model, raster, false, null), "png", out));
+      Util.write(picture, out.toByteArray());
+      var png= Util.of(() -> ImageIO.read(new ByteArrayInputStream(Images.pngs(rig.fa(true), picture, List.of(16)).map(List::getFirst).orElseThrow())));
+      assertEquals(0xff333333, png.getRGB(8, 8));
+    }
+  }
+  @Test void aPngThatDeclaresAnEnormousSizeIsUndecodable(){
+    var picture= rig.root.resolve("enormous.png");
+    var bytes= Rig.png(0xff0000, 64);
+    bytes[16] = 1;
+    Util.write(picture, bytes);
+    assertEquals(Optional.empty(), Images.pngs(rig.fa(true), picture, List.of(16)));
+  }
   @Test void whatIsWrongWithAPicture(){
     var wide= tmp.resolve("wide.png");
     Util.ofV(() -> ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_ARGB), "png", wide.toFile()));

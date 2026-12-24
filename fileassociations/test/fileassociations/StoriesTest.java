@@ -5,6 +5,7 @@ import static fileassociations.Rig.one;
 import static fileassociations.Rig.otherFamilyId;
 import static fileassociations.Rig.three;
 import static fileassociations.Rig.two;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -17,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
@@ -335,6 +337,13 @@ final class StoriesTest{
     rig.opened(one, "otherProgram");
     var program= FileAssociations.path(rig.program("otherProgram"));
     assertTrue(rig.fa(_ -> fail()).associations().stream().anyMatch(a -> a.extension().equals(one.name()) && a.program().equals(Optional.of(program))));
+    assertTrue(rig.fa(_ -> fail()).knownExtensions().contains(one.name()));
+  }
+  @Test void knownExtensionsHoldsEachExtensionOfAssociationsOnce(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
+    var fa= rig.fa(_ -> fail());
+    assertEquals(fa.associations().stream().map(IconAssociation::extension).distinct().toList(), fa.knownExtensions());
+    assertTrue(fa.knownExtensions().containsAll(List.of(one.name(), two.name())));
   }
   @Test void anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease(){
     rig.opened(one, "otherProgram");
@@ -1580,6 +1589,28 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(two));
     assertEquals(1, Util.entries(folder).size());
   }
+  @Test void onWindowsADamagedOrDeletedFileOfTheFamilyIdIsWrittenAgain(){
+    if (!Util.isWindows()){ return; }
+    var batch= Rig.objective(one, rig.root.resolve("programs/run.bat"), rig.picture(1));
+    rig.fa(true).setExtensions(familyId, List.of(batch), List.of());
+    var before= rig.snapshot();
+    for (var file : Util.entries(Rig.windowsIcons(familyId))){
+      var content= Util.content(file);
+      for (Runnable damage : List.<Runnable>of(() -> Util.write(file, "x"), () -> Util.ofV(() -> Files.delete(file)))){
+        damage.run();
+        rig.fa(true).setExtensions(familyId, List.of(batch), List.of());
+        assertArrayEquals(content, Util.content(file));
+        assertEquals(List.of(Kept.of(batch)), Rig.inEffect(familyId));
+      }
+    }
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onWindowsAProgramThatIsTheRootFolderIsAssociated(){
+    if (!Util.isWindows()){ return; }
+    var o= Rig.objective(one, rig.root.getRoot(), rig.picture(1));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(Rig.kept(o), rig.stored(familyId));
+  }
   @Test void onWindowsTheMenuOpenWithNamesTheFileOfTheProgramAndShowsTheIconOfThePicture(){
     if (!Util.isWindows()){ return; }
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
@@ -1588,15 +1619,6 @@ final class StoriesTest{
     var icon= WindowsAssociations.value(progId+"\\DefaultIcon", "");
     assertTrue(icon.isPresent());
     assertEquals(icon, WindowsAssociations.value(progId+"\\Application", "ApplicationIcon"));
-  }
-  @Test void eachExtensionOfAssociationsIsKnownOnce(){
-    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
-    var known= rig.fa(true).knownExtensions();
-    assertEquals(known.stream().distinct().toList(), known);
-    assertEquals(rig.fa(true).associations().stream().map(IconAssociation::extension).distinct().toList(), known);
-    assertTrue(known.containsAll(List.of(one.name(), two.name())));
-    rig.fa(true).eradicateAll(familyId);
-    assertTrue(rig.fa(true).knownExtensions().stream().noneMatch(two.name()::equals));
   }
   private String shownOne(){ return Util.join(rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).map(a -> a.familyId()+" "+a.program().map(p -> p.javaPath().toString()).orElse("none")), ",", ""); }
   @Test void onWindowsAProgIdWithAnIconAndNoProgramIsKeptWithNoProgram(){
@@ -1625,6 +1647,53 @@ final class StoriesTest{
       assertEquals("otherprogram "+system+"fassocmissing.exe", shownOne());
     }
   }
+  @Test void onWindowsAMissingProgramOfACommandWithNoQuotesIsItsWholePath(){
+    if (!Util.isWindows()){ return; }
+    var commands= Map.of("C:\\Program Files\\fassocgone\\gone.EXE /a \"%1\"", "C:\\Program Files\\fassocgone\\gone.EXE", "C:\\fassoc gone\\run.cmd C:\\fassoc\\app.exe \"%1\"", "C:\\fassoc gone\\run.cmd", "C:\\fassoc\\tool /with C:\\fassoc\\app.exe %1", "C:\\fassoc\\tool");
+    commands.forEach((command, program) -> {
+      rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command", "", command));
+      assertEquals("otherprogram "+program, shownOne());
+    });
+  }
+  private FamilyId familyOfOne(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).map(IconAssociation::familyId).findFirst().orElseThrow(); }
+  @Test void onWindowsAFamilyIdWhoseProgIdIsANestedKeyWorksLikeAnyFamilyId(){
+    if (!Util.isWindows()){ return; }
+    var nested= Rig.hkcu+"Classes\\Applications\\fassocprog.";
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "Applications\\fassocprog.exe")+Rig.regKey(nested+"exe\\shell\\open\\command", "", "\""+rig.program("viewer")+"\" \"%1\""));
+    var f= familyOfOne();
+    var o= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(f, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(f));
+    rig.fa(true).eradicateAll(f);
+    assertEquals("", Rig.reg("query", nested+"exe")+Rig.reg("query", nested+two.name()));
+    assertFalse(Files.exists(Rig.windowsIcons(f)));
+  }
+  @Test void onWindowsAReleaseKeepsAProgIdThatAnotherExtensionNames(){
+    if (!Util.isWindows()){ return; }
+    var shared= Rig.hkcu+"Classes\\otherProgram.fassocone";
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(Rig.hkcu+"Classes\\.fassoctwo", "", "otherProgram.fassocone")+Rig.regKey(shared+"\\shell\\open\\command", "", "\""+rig.program("viewer")+"\" \"%1\""));
+    var f= familyOfOne();
+    rig.fa(true).releaseExtensions(f, List.of(one));
+    assertEquals(List.of(two.name()), rig.given(f).stream().map(Kept::extension).toList());
+    rig.fa(true).eradicateAll(f);
+    assertEquals("", Rig.reg("query", shared));
+  }
+  @Test void onWindowsAProgIdThatIsThereForTheWholeMachineIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    rig.importReg(Rig.regKey(Rig.machine+"fassoctest.fassocone\\shell\\open\\command", "DelegateExecute", "{00000000-0000-0000-0000-000000000000}"));
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
+    assertEquals(before, rig.snapshot());
+    Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
+  }
+  @Test void onWindowsTheKeyOfAProtocolStaysWithEradicateAll(){
+    if (!Util.isWindows()){ return; }
+    var protocol= Rig.hkcu+"Classes\\fassoctest";
+    rig.importReg(Rig.regKey(protocol, "URL Protocol", ""));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    rig.fa(true).eradicateAll(familyId);
+    assertTrue(Rig.reg("query", protocol).contains("URL Protocol"));
+  }
   @Test void onWindowsAPackagedProgramIsTheProgramOfItsManifest(){
     if (!Util.isWindows()){ return; }
     var packaged= rig.fa(true).associations().stream().filter(a -> a.familyId().name().startsWith("appx")).toList();
@@ -1639,6 +1708,10 @@ final class StoriesTest{
     for (var place : List.of(shortcut, linked)){
       rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(shortcut+"\\shell\\open\\command", "", "\""+rig.program("viewer")+"\" \"%1\"")+Rig.regKey(place, "IsShortcut", ""));
       assertEquals("", shownOne());
+      var confused= Rig.reg("query", shortcut, "/s")+Rig.reg("query", linked, "/s")+Rig.reg("query", Rig.hkcu+"Classes\\.fassocone", "/s");
+      rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+      assertEquals(confused, Rig.reg("query", shortcut, "/s")+Rig.reg("query", linked, "/s")+Rig.reg("query", Rig.hkcu+"Classes\\.fassocone", "/s"));
+      rig.fa(true).eradicateAll(familyId);
       var o= rig.objective(one, "editor", 1);
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
       assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));

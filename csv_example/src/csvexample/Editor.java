@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
@@ -60,8 +61,10 @@ final class Editor{
   private void open(){
     var chooser= new JFileChooser();
     if (chooser.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION){ return; }
-    file = Optional.of(chooser.getSelectedFile().toPath());
-    displayed(read(file.get()));
+    var chosen= chooser.getSelectedFile().toPath();
+    var rows= read(chosen);
+    file = Optional.of(chosen);
+    displayed(rows);
   }
   private void save(){
     if (table.isEditing()){ table.getCellEditor().stopCellEditing(); }
@@ -81,8 +84,9 @@ final class Editor{
     try{ Main.unregister(); }
     catch (Main.CanNotOpen e){ JOptionPane.showMessageDialog(frame, Main.wrapped(e.getMessage()), "CSV Example", JOptionPane.WARNING_MESSAGE); return; }
     Main.withoutFonts();
-    var launcher= Optional.of(System.getProperty("jpackage.app-path"));
-    ProcessHandle.allProcesses().filter(p -> !p.equals(ProcessHandle.current()) && p.info().command().equals(launcher)).forEach(ProcessHandle::destroy);
+    var launcher= ProcessHandle.current().info().command();
+    var own= Stream.concat(Stream.of(ProcessHandle.current()), ProcessHandle.current().parent().stream()).toList();
+    ProcessHandle.allProcesses().filter(p -> !own.contains(p) && p.info().command().equals(launcher)).forEach(ProcessHandle::destroy);
     System.exit(0);
   }
   private String row(int r){ return IntStream.range(0, cells.getColumnCount()).mapToObj(c -> quoted(Objects.requireNonNullElse(cells.getValueAt(r, c), "").toString())).collect(Collectors.joining(",")); }

@@ -47,8 +47,11 @@ public record FileAssociations(
     locked(() -> set(familyId, all, asked));
   }
   private Desk.Obstacles set(FamilyId familyId, List<Objective> all, List<Objective> asked){
-    var icons= todo(familyId, made(familyId, all));
+    var icons= made(familyId, all);
+    var inEffect= desk.inEffect(familyId);
+    icons.keySet().removeIf(o -> inEffect.contains(new Desk.Shown(Kept.of(o), ByteBuffer.wrap(Util.joined(icons.get(o))))));
     if (icons.isEmpty()){ return null; }
+    able(familyId, desk.obstacles(familyId, icons));
     var question= asked.stream().filter(icons::containsKey).toList();
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
     return able(familyId, desk.commit(familyId, icons));
@@ -62,13 +65,6 @@ public record FileAssociations(
       res.put(o, icon.get());
     }
     return res;
-  }
-  private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made){
-    var inEffect= desk.inEffect(familyId);
-    var icons= new LinkedHashMap<>(made);
-    icons.keySet().removeIf(o -> inEffect.contains(new Desk.Shown(Kept.of(o), ByteBuffer.wrap(Util.joined(made.get(o))))));
-    if (!icons.isEmpty()){ able(familyId, desk.obstacles(familyId, icons)); }
-    return icons;
   }
   private Desk.Obstacles able(FamilyId familyId, Desk.Obstacles obstacles){
     if (!obstacles.none()){ throw notAble.of(familyId, obstacles.notWritable(), obstacles.blocked()); }
