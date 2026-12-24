@@ -86,7 +86,7 @@ final class Rig implements AutoCloseable{
       Util.ofV(() -> Files.createDirectories(root.resolve("apps")));
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
       MacAssociations.systemTypes = e -> Optional.ofNullable(systemTypes.get(e));
-      MacAssociations.tags = t -> tags.getOrDefault(t, List.of());
+      MacAssociations.tags = t -> tags.getOrDefault(t, systemTypes.entrySet().stream().filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).toList());
       MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(b); } return 0; };
       MacAssociations.holder = this::holder;
       MacAssociations.reload = List.of("true");
@@ -247,7 +247,7 @@ final class Rig implements AutoCloseable{
   static List<ProcessHandle> openWith(java.time.Instant since){ return ProcessHandle.allProcesses().filter(p -> Util.named(p.info(), java.util.Set.of("openwith.exe")) && p.info().startInstant().filter(s -> !s.isBefore(since)).isPresent()).toList(); }
   Optional<Path> opener(Extension e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
-    if (Rig.isMac()){ return holder(e.name()).flatMap(b -> Files.exists(b.resolve("Contents/Resources/objectives.txt")) ? MacAssociations.programIn(MacAssociations.objectiveLines(b)).map(FilePath::javaPath) : Optional.of(apps.containsValue(b) ? program(app(b)) : b)); }
+    if (Rig.isMac()){ return holder(e.name()).flatMap(b -> Files.exists(b.resolve("Contents/Resources/start")) ? MacAssociations.program(b).map(FilePath::javaPath) : Optional.of(apps.containsValue(b) ? program(app(b)) : b)); }
     return called(() -> linuxOpener(e));
   }
   private static Optional<Path> linuxOpener(Extension e){
@@ -262,6 +262,10 @@ final class Rig implements AutoCloseable{
     return Stream.concat(named, found).flatMap(n -> LinuxAssociations.appDirs().stream().map(d -> d.resolve(n)).filter(Files::isRegularFile).limit(1)).findFirst();
   }
   Path entry(FamilyId f, Path program){ return root.resolve("home/applications/"+f.name()+"_"+Util.hash(Util.bytes(program))+".desktop"); }
+  Path macBundle(FamilyId f, Objective o){
+    var icon= Util.hash(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow().getFirst())+".icns";
+    return MacAssociations.slot(f, o.program(), icon).resolve(o.program().javaPath().getFileName()+".app");
+  }
   Objective objective(Extension e, String program, int rgb){ return objective(e, program(program), picture(rgb)); }
   static Objective objective(Extension e, Path program, Path picture){ return new Objective(e, FileAssociations.path(program), FileAssociations.path(picture)); }
   String snapshot(){
@@ -335,8 +339,8 @@ final class Rig implements AutoCloseable{
       var type= field(h, "LSHandlerContentType");
       var role= field(h, "LSHandlerRoleAll");
       if (type.isEmpty() || role.isEmpty() || types.stream().noneMatch(type.get()::equalsIgnoreCase)){ continue; }
-      var bundle= MacAssociations.own(new FamilyId(role.get().replaceFirst("[.].*", ""))).resolve(role.get().replace('.', '_')+".app");
-      if (registered.contains(bundle) && Files.exists(bundle)){ res = Optional.of(bundle); }
+      var bundle= MacAssociations.bundleIn(MacAssociations.own(new FamilyId(role.get().replaceFirst("[.].*", ""))).resolve(role.get().replaceFirst(".*[.]", "")));
+      if (bundle.filter(registered::contains).isPresent()){ res = bundle; }
       else if (!role.get().matches("[a-z]+[.][0-9a-f]{16}")){ res = Optional.of(Optional.ofNullable(apps.get(new FamilyId(role.get()))).orElse(Path.of("/Applications/"+role.get()+".app"))); }
     }
     return res;
