@@ -386,20 +386,14 @@ final class Rig implements AutoCloseable{
     var valueName= name.isEmpty() ? "@" : "\""+name+"\"";
     return "\r\n["+key+"]\r\n"+valueName+"=\""+data.replace("\\", "\\\\").replace("\"", "\\\"")+"\"\r\n";
   }
-  private static void cleanWindows(){
-    Stream.of(familyId, otherFamilyId).map(Rig::windowsIcons).forEach(Util::rmTree);
-    Stream.of(familyId, otherFamilyId).forEach(f -> reg("delete", hkcu+"Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache", "/v", windowsIcons(f).resolve("delegator.exe")+".FriendlyAppName", "/f"));
-    reg("delete", hkcu+"Classes\\.fassocfour", "/f");
-    reg("delete", hkcu+"fassocmachine", "/f");
-    reg("delete", hkcu+"Classes\\FASSOC\u0130.fassocone", "/f");
-    for (var e : extensions){
-      reg("delete", hkcu+"Classes\\."+e.name(), "/f");
-      reg("delete", fileExts+"."+e.name(), "/f");
-      reg("delete", hkcu+"Classes\\otherProgram."+e.name(), "/f");
-      for (var f : List.of(familyId, otherFamilyId)){
-        reg("delete", hkcu+"Classes\\"+f.name()+"."+e.name(), "/f");
-        reg("delete", toasts, "/v", f.name()+"."+e.name()+"_."+e.name(), "/f");
-      }
-    }
+  private void cleanWindows(){
+    var own= List.of(familyId, otherFamilyId);
+    own.stream().map(Rig::windowsIcons).forEach(Util::rmTree);
+    var keys= Stream.concat(Stream.of("Classes\\.fassocfour", "fassocmachine", "Classes\\FASSOC\u0130.fassocone").map(k -> hkcu+k), extensions.stream().flatMap(e -> Stream.concat(
+      Stream.of(hkcu+"Classes\\."+e.name(), fileExts+"."+e.name(), hkcu+"Classes\\otherProgram."+e.name(), hkcu+"Classes\\SystemFileAssociations\\."+e.name()), own.stream().map(f -> hkcu+"Classes\\"+f.name()+"."+e.name()))));
+    var muiCache= own.stream().map(f -> regGone(hkcu+"Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache", windowsIcons(f).resolve("delegator.exe")+".FriendlyAppName"));
+    var opened= extensions.stream().flatMap(e -> own.stream().map(f -> regGone(toasts, f.name()+"."+e.name()+"_."+e.name())));
+    importReg(Util.join(Stream.of(keys.map(k -> "\r\n[-"+k+"]\r\n"), muiCache, opened).flatMap(s -> s), "", ""));
   }
+  private static String regGone(String key, String name){ return "\r\n["+key+"]\r\n\""+name.replace("\\", "\\\\")+"\"=-\r\n"; }
 }
