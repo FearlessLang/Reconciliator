@@ -68,14 +68,16 @@ final class Editor{
   }
   private void save(){
     if (table.isEditing()){ table.getCellEditor().stopCellEditing(); }
-    if (file.isEmpty()){
+    var chosen= file;
+    if (chosen.isEmpty()){
       var chooser= new JFileChooser();
       if (chooser.showSaveDialog(frame) != JFileChooser.APPROVE_OPTION){ return; }
-      file = Optional.of(chooser.getSelectedFile().toPath());
+      chosen = Optional.of(chooser.getSelectedFile().toPath());
     }
     var rows= IntStream.range(0, cells.getRowCount()).mapToObj(this::row).toList();
-    try{ Files.writeString(file.get(), String.join("\n", rows)+"\n"); }
+    try{ Files.writeString(chosen.get(), String.join("\n", rows)+"\n"); }
     catch (IOException e){ throw new UncheckedIOException(e); }
+    file = chosen;
     frame.setTitle(file.get().getFileName()+" - CSV Example");
   }
   private void unregister(){

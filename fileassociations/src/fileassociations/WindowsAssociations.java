@@ -89,9 +89,8 @@ final class WindowsAssociations implements Desk{
   }
   private static Stream<Ref> toasted(){ return valueNames(toasts).stream().filter(n -> n.contains("_.")).map(n -> ref(n.substring(n.lastIndexOf("_.") + 1), n.substring(0, n.lastIndexOf("_.")), toasts, Optional.of(n))); }
   private static Stream<Ref> keys(FamilyId f, List<Ref> refs){
-    return Stream.of(classes, machineClasses).flatMap(r -> Stream.concat(children(r).stream().filter(k -> of(f, k) && value(r+k, "URL Protocol").isEmpty()), named(r, refs)).map(k -> ref(k.substring(familyOf(k).length()), k, r+k, Optional.empty())));
+    return Stream.of(classes, machineClasses).flatMap(r -> Stream.concat(children(r).stream().filter(k -> of(f, k) && value(merged+k, "URL Protocol").isEmpty()), refs.stream().map(Ref::progId).filter(p -> status(r+p, keyRead) == 0)).map(k -> ref(k.substring(familyOf(k).length()), k, r+k, Optional.empty())));
   }
-  private static Stream<String> named(String root, List<Ref> refs){ return refs.stream().map(Ref::progId).distinct().filter(p -> status(root+p, keyRead) == 0); }
   private static Ref ref(String ext, String progId, String key, Optional<String> value){ return new Ref(osLower(ext.replaceFirst("^[.]", "")), progId, key, value); }
   private static Stream<String> extensions(String root){ return children(root).stream().filter(k -> k.startsWith(".")); }
   private static List<String> children(String root){ return subkeys(root.substring(0, root.length() - 1)); }
@@ -134,7 +133,7 @@ final class WindowsAssociations implements Desk{
   private static Optional<FilePath> started(String command){
     var words= List.of(command.split(" ", -1));
     var names= matched(quoted, command).map(m -> List.of(m.group(1))).orElseGet(() -> IntStream.rangeClosed(1, words.size()).mapToObj(i -> String.join(" ", words.subList(0, i))).toList());
-    var gone= names.stream().filter(n -> osLower(n).matches("(?s).*[.](exe|com|bat|cmd)")).flatMap(n -> missing(n).stream()).findFirst();
+    var gone= names.stream().filter(n -> n.matches("(?is).*[.](exe|com|bat|cmd)")).flatMap(n -> missing(n).stream()).findFirst();
     return names.stream().flatMap(n -> found(n).stream()).findFirst().or(() -> gone).or(() -> missing(names.getFirst())).map(FileAssociations::path);
   }
   private static boolean withFolder(String name){ return name.contains("\\") || name.contains(":"); }
@@ -178,7 +177,7 @@ final class WindowsAssociations implements Desk{
   private static boolean delegatorKept(FamilyId f){ return Arrays.equals(Util.content(own(f).resolve(delegator)), delegatorContent()); }
   private static List<Path> icons(FamilyId f){ return Util.entries(own(f)).stream().filter(p -> p.getFileName().toString().matches("[0-9a-f]{16}[.]ico")).toList(); }
   private static List<Path> unused(FamilyId f, List<Ref> refs){
-    var progIds= Stream.concat(children(classes).stream(), named(classes, refs)).toList();
+    var progIds= Stream.concat(children(classes).stream(), refs.stream().map(Ref::progId)).distinct().toList();
     var icons= progIds.stream().flatMap(p -> value(classes+p+"\\DefaultIcon", "").stream()).toList();
     var commands= progIds.stream().flatMap(p -> value(classes+p+"\\shell\\open\\command", "").stream()).toList();
     return Stream.concat(icons(f).stream().filter(p -> !icons.contains(p+",0")), copy(f).stream().filter(p -> commands.stream().noneMatch(c -> c.startsWith("\""+p+"\" ")))).toList();

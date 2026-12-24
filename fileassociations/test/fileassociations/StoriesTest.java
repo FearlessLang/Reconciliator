@@ -1693,6 +1693,10 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).eradicateAll(familyId);
     assertTrue(Rig.reg("query", protocol).contains("URL Protocol"));
+    Rig.reg("delete", protocol, "/f");
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "fassoctest")+Rig.regKey(protocol, "URL Protocol", "")+Rig.regKey(protocol+"\\shell\\open\\command", "", "\""+rig.program("viewer")+"\" \"%1\""));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals("", Rig.reg("query", protocol));
   }
   @Test void onWindowsAPackagedProgramIsTheProgramOfItsManifest(){
     if (!Util.isWindows()){ return; }
