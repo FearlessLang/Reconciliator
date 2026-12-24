@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -165,16 +166,33 @@ refresh(){
   until grep -q setStage "$k" || ! kill -0 ${n#0} || ! kill -0 $m; do sleep 0.1; done
   kill $m; rm -f "$k"
 }
+mime=${XDG_DATA_HOME:-$HOME/.local/share}/mime
+empty(){ [ -d "$mime/packages" ] && [ -z "$(ls -A "$mime/packages")" ]; }
+bare(){ empty || return; find "$mime" -type f -exec rm -f {} +; empty || update-mime-database "$mime"; }
 latest(){ [ "$(cat "$queue")" = "$ticket" ]; }
 queue=$XDG_RUNTIME_DIR/fileassociations.refresh; ticket="$$ $(date +%s%N)"; echo "$ticket" > "$queue"
 flock 9
 latest && refresh "$1"
 flock -u 9
 sleep 6; flock 9; latest && nudge; forget "$1"; flock -u 9
-if [ -n "$1" ]; then sleep 30; flock 9; forget "$1"; flock -u 9; fi
+if [ -n "$1" ] || empty; then sleep 30; flock 9; forget "$1"; latest && bare; flock -u 9; fi
 flock 9; latest && rm "$queue"; flock -u 9
 """;
-  public Optional<Map<String,String>> opener(){ return Util.mine(LinuxAssociations::opens).flatMap(p -> environ(p.pid()).stream()).findFirst(); }
+  public Optional<Map<String,String>> opener(){ return awaited(() -> Util.mine(LinuxAssociations::opens).flatMap(p -> environ(p.pid()).stream()).findFirst(), LinuxAssociations::refreshing); }
+  static <T> Optional<T> awaited(Supplier<Optional<T>> found, BooleanSupplier refreshing){
+    for (var i= 0; i < 100; i += 1){
+      var res= found.get();
+      if (res.isPresent() || !refreshing.getAsBoolean()){ return res; }
+      try{ Thread.sleep(100); }
+      catch (InterruptedException e){ throw new AssertionError(e); }
+    }
+    return found.get();
+  }
+  static boolean refreshing(){ return Util.mine(_ -> true).anyMatch(p -> new String(proc(p.pid(), "cmdline"), StandardCharsets.ISO_8859_1).contains("\nqueue=$XDG_RUNTIME_DIR/fileassociations.refresh;")); }
+  private static byte[] proc(long pid, String file){
+    try{ return Files.readAllBytes(Path.of("/proc/"+pid+"/"+file)); }
+    catch (IOException _){ return new byte[0]; }
+  }
   @Override public <T> T call(Map<String,String> environment, Supplier<T> body){
     var outer= variables;
     variables= environment;
@@ -183,11 +201,9 @@ flock 9; latest && rm "$queue"; flock -u 9
   }
   static boolean opens(ProcessHandle.Info i){ return Util.named(i, openers) || i.arguments().filter(a -> a.length > 0 && a[0].endsWith("/ding.js")).isPresent(); }
   static Optional<Map<String,String>> environ(long pid){
-    byte[] bytes;
-    try{ bytes= Files.readAllBytes(Path.of("/proc/"+pid+"/environ")); }
-    catch (IOException _){ return Optional.empty(); }
-    var all= new String(bytes, StandardCharsets.ISO_8859_1).split("\0");
-    return Optional.of(Stream.of(all).filter(v -> v.indexOf('=') > 0).collect(Collectors.toMap(v -> v.substring(0, v.indexOf('=')), v -> v.substring(v.indexOf('=') + 1), (a, _) -> a)));
+    var all= Stream.of(new String(proc(pid, "environ"), StandardCharsets.ISO_8859_1).split("\0")).filter(v -> v.indexOf('=') > 0).toList();
+    if (all.isEmpty()){ return Optional.empty(); }
+    return Optional.of(all.stream().collect(Collectors.toMap(v -> v.substring(0, v.indexOf('=')), v -> v.substring(v.indexOf('=') + 1), (a, _) -> a)));
   }
   static ProcessBuilder process(List<String> cmd){ return own(Util.push(scope(), Util.push(List.of(found(cmd.getFirst())), cmd.subList(1, cmd.size())))); }
   private static ProcessBuilder own(List<String> cmd){
@@ -249,8 +265,8 @@ flock 9; latest && rm "$queue"; flock -u 9
     Util.of(() -> Files.createSymbolicLink(link, target));
   }
   private static void rebuilt(Path mime){
-    if (!Util.entries(mime.resolve("packages")).isEmpty()){ run.accept(List.of("update-mime-database", LinuxData.latin(mime))); return; }
-    Util.tree(mime).stream().filter(Files::isRegularFile).forEach(p -> Util.ofV(() -> Files.delete(p)));
+    Util.ofV(() -> Files.createDirectories(mime.resolve("packages")));
+    run.accept(List.of("update-mime-database", LinuxData.latin(mime)));
   }
   private static void newer(Path icons){
     for (var theme : Util.entries(icons)){

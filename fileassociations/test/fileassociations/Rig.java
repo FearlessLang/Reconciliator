@@ -100,13 +100,20 @@ final class Rig implements AutoCloseable{
     }
     variables.putAll(Map.of("XDG_DATA_HOME", path("home"), "XDG_DATA_DIRS", path("sys"), "XDG_CONFIG_HOME", path("config"), "XDG_CONFIG_DIRS", path("etc"), "XDG_CURRENT_DESKTOP", "", "HOME", path("user")));
     FileAssociations.opener = () -> Optional.of(new HashMap<>(variables));
-    LinuxAssociations.start = started::add;
+    LinuxAssociations.start = this::started;
     LinuxAssociations.run = this::ran;
     Util.ofV(() -> Files.createDirectories(this.root.resolve("home")));
     Util.write(this.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/plain:*.txt\n");
     Util.write(this.root.resolve("sys/applications/viewer.desktop"), "[Desktop Entry]\nType=Application\nName=Viewer\nExec=viewer %f\nMimeType=text/x-fassocone;\n");
   }
   private String path(String name){ return new String(Util.bytes(root.resolve(name)), java.nio.charset.StandardCharsets.ISO_8859_1); }
+  private void started(List<String> command){
+    started.add(command);
+    var script= LinuxAssociations.refreshScript;
+    var pb= new ProcessBuilder("sh", "-c", script.substring(script.indexOf('\n') + 1, script.indexOf("\nqueue="))+"\nbare; :");
+    pb.environment().putAll(Map.of("XDG_DATA_HOME", variables.get("XDG_DATA_HOME"), "HOME", variables.get("HOME")));
+    Util.req(pb);
+  }
   private void ran(List<String> command){
     ran.add(command.getFirst());
     if (!command.getFirst().startsWith("kbuildsycoca")){ Util.req(command); }

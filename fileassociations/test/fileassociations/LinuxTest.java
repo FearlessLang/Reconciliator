@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -267,8 +268,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
       rig.fa(true).eradicateAll(familyId);
     }
     var mime= "update-mime-database";
-    assertEquals(List.of(mime, "kbuildsycoca5", "kbuildsycoca5", mime, "kbuildsycoca5", "kbuildsycoca5",
-      mime, "kbuildsycoca6", "kbuildsycoca6", mime, "kbuildsycoca6", "kbuildsycoca6"), rig.ran);
+    assertEquals(Stream.of("kbuildsycoca5", "kbuildsycoca6").flatMap(k -> Stream.of(mime, k, mime, k, mime, k, mime, k)).toList(), rig.ran);
     rig.ran.clear();
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.ran);
@@ -276,7 +276,32 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   @Test void onDesksOtherThanKdeNoDatabaseOfProgramsIsRebuilt(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).eradicateAll(familyId);
-    assertEquals(List.of("update-mime-database"), rig.ran);
+    assertEquals(List.of("update-mime-database", "update-mime-database"), rig.ran);
+  }
+  @Test void aCallWaitsForTheProgramThatOpensAFileOnlyWhileARefreshStartsItAgain(){
+    var asked= new int[1];
+    Supplier<Optional<String>> third= () -> { asked[0] += 1; return Optional.of("opener").filter(_ -> asked[0] == 3); };
+    assertEquals(Optional.of("opener"), LinuxAssociations.awaited(third, () -> true));
+    asked[0]= 0;
+    assertEquals(Optional.empty(), LinuxAssociations.awaited(third, () -> false));
+    assertEquals(1, asked[0]);
+  }
+  @Test void aRefreshIsFoundWhileItRuns() throws Exception{
+    assertFalse(LinuxAssociations.refreshing());
+    var p= new ProcessBuilder("sh", "-c", "read x; exit\n"+LinuxAssociations.refreshScript).start();
+    try{ assertTrue(LinuxAssociations.refreshing()); }
+    finally{ p.getOutputStream().close(); p.waitFor(); }
+    assertFalse(LinuxAssociations.refreshing());
+  }
+  @Test void theEmptiedDatabaseOfTypesIsBuiltWithNothingInItAndTheRefreshDeletesIt(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    var start= LinuxAssociations.start;
+    var seen= new ArrayList<String>();
+    LinuxAssociations.start= c -> { seen.add(read(home("mime/globs2"))); start.accept(c); };
+    try{ rig.fa(true).eradicateAll(familyId); }
+    finally{ LinuxAssociations.start= start; }
+    assertFalse(seen.getFirst().contains("fassoc"));
+    assertFalse(Files.exists(home("mime/globs2")));
   }
   @Test void theIndexOfProgramsIsMadeFromAllTheEntriesOfItsFolder(){
     var o= rig.objective(two, "editor", 1);
