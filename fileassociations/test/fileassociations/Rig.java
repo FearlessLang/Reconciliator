@@ -53,6 +53,7 @@ final class Rig implements AutoCloseable{
   final List<Path> registered= new ArrayList<>();
   final Set<Path> known= new HashSet<>();
   final Map<String,SystemType> systemTypes= new HashMap<>();
+  final Map<String,SystemType> folderTypes= new HashMap<>();
   final Map<String,List<String>> tags= new HashMap<>();
   final Map<String,Path> holders= new HashMap<>();
   final Map<String,String> variables= new HashMap<>();
@@ -65,9 +66,10 @@ final class Rig implements AutoCloseable{
   static final String machine= hkcu+"fassocmachine\\Classes\\";
   private final String userHome= System.getProperty("user.home");
   private final Function<String,Optional<SystemType>> macSystemTypes= MacAssociations.systemTypes;
+  private final Function<String,Optional<SystemType>> macFolderTypes= MacAssociations.folderTypes;
   private final Function<String,List<String>> macTags= MacAssociations.tags;
   private final ToIntFunction<Path> macRegister= MacAssociations.register;
-  private final Function<String,Optional<Path>> macHolder= MacAssociations.holder;
+  private final Function<String,List<Path>> macHolder= MacAssociations.holder;
   private final List<String> reload= MacAssociations.reload;
   private final Runnable macRefresh= MacAssociations.refresh;
   private final Supplier<List<IconAssociation>> macForeign= MacAssociations.foreign;
@@ -86,9 +88,10 @@ final class Rig implements AutoCloseable{
       Util.ofV(() -> Files.createDirectories(root.resolve("apps")));
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
       MacAssociations.systemTypes = e -> Optional.ofNullable(systemTypes.get(e));
-      MacAssociations.tags = t -> tags.getOrDefault(t, systemTypes.entrySet().stream().filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).toList());
+      MacAssociations.folderTypes = e -> Optional.ofNullable(folderTypes.get(e));
+      MacAssociations.tags = t -> tags.getOrDefault(t, Stream.of(systemTypes, folderTypes).flatMap(m -> m.entrySet().stream()).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
       MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(b); } return 0; };
-      MacAssociations.holder = this::holder;
+      MacAssociations.holder = e -> Stream.concat(holder(e).stream(), Optional.ofNullable(folderTypes.get(e)).stream().flatMap(d -> holder(e, List.of(d.type(), familyId.name()+"."+e+"-folder")).stream())).distinct().toList();
       MacAssociations.reload = List.of("true");
       MacAssociations.refresh = () -> refreshed.add("Finder");
       MacAssociations.foreign = this::appAssociations;
@@ -120,6 +123,7 @@ final class Rig implements AutoCloseable{
     if (Rig.isMac()){
       System.setProperty("user.home", userHome);
       MacAssociations.systemTypes = macSystemTypes;
+      MacAssociations.folderTypes = macFolderTypes;
       MacAssociations.tags = macTags;
       MacAssociations.register = macRegister;
       MacAssociations.holder = macHolder;
@@ -334,6 +338,9 @@ final class Rig implements AutoCloseable{
   Optional<Path> holder(String e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
     var types= Stream.of(Stream.of(familyId, otherFamilyId).map(f -> f.name()+"."+e), apps.keySet().stream().map(f -> f.name()+"."+e), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).flatMap(t -> t).toList();
+    return holder(e, types);
+  }
+  private Optional<Path> holder(String e, List<String> types){
     var res= Optional.ofNullable(holders.get(e));
     for (var h : Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).toList()){
       var type= field(h, "LSHandlerContentType");
