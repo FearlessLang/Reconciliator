@@ -286,9 +286,7 @@ final class MacAssociations implements Desk{
     drop.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, v, i));
   }
   private static void signedAgain(Path bundle, MemorySegment plist){
-    var data= ptr("CFPropertyListCreateData", MemorySegment.NULL, plist, 100L, 0L, MemorySegment.NULL);
-    long length= call("CFDataGetLength", ValueLayout.JAVA_LONG, data);
-    var bytes= ptr("CFDataGetBytePtr", data).reinterpret(length).toArray(ValueLayout.JAVA_BYTE);
+    var bytes= bytes(ptr("CFPropertyListCreateData", MemorySegment.NULL, plist, 100L, 0L, MemorySegment.NULL));
     var old= new String(Util.content(bundle.resolve("Contents/Info.plist")), StandardCharsets.UTF_8);
     Util.write(bundle.resolve("Contents/Info.plist"), bytes);
     var text= new String(bytes, StandardCharsets.UTF_8);
@@ -430,10 +428,8 @@ final class MacAssociations implements Desk{
     var value= value(ptr("CFArrayGetValueAtIndex", array, i), key);
     return value.equals(MemorySegment.NULL) || !typed(value, "CFStringGetTypeID") ? Optional.empty() : Optional.of(text(value));
   }
-  private static String text(MemorySegment cf){
-    long length= call("CFStringGetLength", ValueLayout.JAVA_LONG, cf);
-    return LongStream.range(0, length).mapToObj(i -> String.valueOf(MacAssociations.<Character>call("CFStringGetCharacterAtIndex", ValueLayout.JAVA_CHAR, cf, i))).collect(Collectors.joining());
-  }
+  private static String text(MemorySegment cf){ return Util.windowsString(bytes(ptr("CFStringCreateExternalRepresentation", MemorySegment.NULL, cf, 0x14000100, 0))); }
+  private static byte[] bytes(MemorySegment data){ return ptr("CFDataGetBytePtr", data).reinterpret(call("CFDataGetLength", ValueLayout.JAVA_LONG, data)).toArray(ValueLayout.JAVA_BYTE); }
   static String string(String value){ return "<string>"+value.replace("&", "&amp;").replace("<", "&lt;")+"</string>"; }
   private static String document(String icon, String type, String rank){
     return "<dict><key>CFBundleTypeRole</key>"+string("Viewer")+"<key>CFBundleTypeIconFile</key>"+string(icon)
