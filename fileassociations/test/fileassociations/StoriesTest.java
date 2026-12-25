@@ -2042,6 +2042,24 @@ final class StoriesTest{
     Util.ofV(() -> Files.delete(file));
     return true;
   }
+  @Test void whatOtherCallsSetWhileThePersonIsAskedStaysAndTheAskedSetWins(){
+    var o= rig.objective(one, "editor", 1);
+    var meanwhile= rig.objective(three, "editor", 1);
+    var same= rig.objective(one, "viewer", 2);
+    var other= rig.objective(two, "viewer", 2);
+    rig.fa(_ -> {
+      rig.fa(true).setExtensions(otherFamilyId, List.of(same, other), List.of());
+      rig.fa(true).setExtensions(familyId, List.of(meanwhile), List.of());
+      return true;
+    }).setExtensions(familyId, List.of(), List.of(o));
+    List.of(o, meanwhile).forEach(x -> assertTrue(rig.associated(familyId, x)));
+    assertTrue(rig.associated(otherFamilyId, other));
+    assertEquals(Util.isWindows() ? Rig.kept(other) : Rig.kept(same, other), rig.given(otherFamilyId));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertTrue(rig.associated(familyId, meanwhile));
+    if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); return; }
+    assertTrue(rig.associated(otherFamilyId, same));
+  }
   @Test void afterThePermissionTheChangeIsCommittedAndRefreshedAlsoWhenAnotherCallSetItMeanwhile(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(_ -> set(o)).setExtensions(familyId, List.of(), List.of(o));
