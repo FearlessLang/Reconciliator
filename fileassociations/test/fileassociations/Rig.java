@@ -102,6 +102,7 @@ final class Rig implements AutoCloseable{
       Util.ofV(() -> Files.createDirectories(root.resolve("home/Library/Application Support")));
       Util.ofV(() -> Files.createDirectories(root.resolve("apps")));
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
+      FileAssociations.opener = () -> Optional.of(Map.of());
       MacAssociations.fileTypes = e -> Stream.concat(Stream.ofNullable(systemTypes.get(e)), exported(e, "")).toList();
       MacAssociations.folderTypes = e -> Stream.concat(Stream.ofNullable(folderTypes.get(e)), exported(e, "-folder")).toList();
       MacAssociations.tags = t -> tags.getOrDefault(t, Stream.concat(Stream.of(systemTypes, folderTypes).flatMap(m -> m.entrySet().stream()), exported()).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
@@ -147,6 +148,7 @@ final class Rig implements AutoCloseable{
     finally{ restore(); }
   }
   private void restore(){
+    FileAssociations.opener = opener;
     if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; WindowsAssociations.machineClasses = machineClasses; return; }
     if (Rig.isMac()){
       System.setProperty("user.home", userHome);
@@ -167,7 +169,6 @@ final class Rig implements AutoCloseable{
       MacAssociations.launchServices = launchServices;
       return;
     }
-    FileAssociations.opener = opener;
     LinuxAssociations.start = start;
     LinuxAssociations.run = run;
   }
