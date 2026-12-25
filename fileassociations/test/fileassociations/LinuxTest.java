@@ -1185,7 +1185,6 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertEquals(before, rig.snapshot());
   }
   @Test void blanksAroundTheEqualSignOfAnEntryDoNotChangeWhichProgramOpensAnExtension(){
-    if (Util.isLinux()){ throw new Error(".."); }
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/x-child:*.fassoctwo\n");
     Util.write(rig.root.resolve("sys/mime/subclasses"), "text/x-child text/x-fassocone\n");
     var viewer= rig.program("viewer");

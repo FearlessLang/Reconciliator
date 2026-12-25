@@ -1309,7 +1309,6 @@ final class StoriesTest{
     assertEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
   }
   @Test void aFamilyIdOfOddCharactersThatAssociationsGivesWorksLikeAnyFamilyId(){
-    if (Util.isLinux()){ throw new Error(".."); }
     for (var name : List.of("it's r&d", "\u00e9diteur", "a%b=c")){
       var f= rig.installed(name, one);
       var kept= rig.given(f);
@@ -1324,7 +1323,6 @@ final class StoriesTest{
     }
   }
   @Test void aFamilyIdThatAssociationsGivesShowsAsTheTextOfTheDesk(){
-    if (Util.isLinux()){ throw new Error(".."); }
     assertEquals(Util.isWindows() ? "\u00e9diteur" : Rig.isMac() ? "com.example.\u00e9diteur" : "\u00e9diteur.desktop", rig.installed("\u00e9diteur", one).name());
   }
   @Test void anExtensionThatAssociationsGivesWorksLikeAnyExtension(){
