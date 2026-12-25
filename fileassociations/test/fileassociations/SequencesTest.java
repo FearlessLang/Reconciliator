@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,7 +42,7 @@ final class SequencesTest{
         rig.fa(true).setExtensions(f, os, List.of());
         os.forEach(o -> set(kept.get(o.extension()), f, o));
       }
-      var expected= kept.entrySet().stream().sorted(Map.Entry.comparingByKey(java.util.Comparator.comparing(Extension::name))).flatMap(e -> e.getValue().entrySet().stream().map(k -> k.getKey()+" "+Kept.of(k.getValue()))).toList();
+      var expected= kept.entrySet().stream().sorted(Map.Entry.comparingByKey(Comparator.comparing(Extension::name))).flatMap(e -> e.getValue().entrySet().stream().map(k -> k.getKey()+" "+Kept.of(k.getValue()))).toList();
       assertEquals(expected, rig.fa(true).associations().stream().filter(a -> families.contains(a.familyId())).map(a -> a.familyId()+" "+Rig.kept(a)).toList(), calls.toString());
       kept.forEach((e, all) -> all.values().stream().findFirst().ifPresent(o -> assertEquals(Optional.of(o.program().javaPath()), rig.opener(e), calls.toString())));
     }
