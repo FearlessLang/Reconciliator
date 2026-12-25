@@ -37,14 +37,12 @@ public record FileAssociations(
   static Supplier<Optional<Map<String,String>>> opener= desk::opener;
   public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
-    var res= new FamilyId(name);
-    Util.check(res.made());
-    return res;
+    Util.check(name.matches("[a-z]+") && !List.of("dyn", "public").contains(name));
+    return new FamilyId(name);
   }
   public static Extension extension(String name){
-    var res= new Extension(name);
-    Util.check(res.made());
-    return res;
+    Util.check(name.matches("[a-z0-9]+"));
+    return new Extension(name);
   }
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);

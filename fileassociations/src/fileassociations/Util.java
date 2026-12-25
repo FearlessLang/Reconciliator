@@ -21,7 +21,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,10 +41,7 @@ final class Util{
     try{ return f.run(); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
-  static void ofV(RunVoid f){
-    try{ f.run(); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-  }
+  static void ofV(RunVoid f){ of(() -> { f.run(); return null; }); }
   private static final String os= lower(System.getProperty("os.name"));
   static boolean isWindows(){ return os.contains("win"); }
   static boolean isLinux(){ return os.contains("linux"); }
@@ -110,7 +106,7 @@ final class Util{
     var below= Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) ? entries(root) : List.<Path>of();
     return Stream.concat(Stream.of(root), below.stream().flatMap(p -> tree(p).stream())).toList();
   }
-  static void rmTree(Path root){ tree(root).stream().sorted(Comparator.reverseOrder()).forEach(f -> ofV(() -> Files.delete(f))); }
+  static void rmTree(Path root){ tree(root).reversed().forEach(f -> ofV(() -> Files.delete(f))); }
   static byte[] content(Path file){ return Files.isRegularFile(file) && Files.isReadable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
