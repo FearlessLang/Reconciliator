@@ -14,9 +14,7 @@ interface Desk{
     boolean able(){ return notWritable.isEmpty() && blocked.isEmpty(); }
     Change done(){ commit.run(); return this; }
   }
-  record Shown(String extension, FilePath program, ByteBuffer icon){
-    Shown(Kept kept, ByteBuffer icon){ this(kept.extension(), kept.program(), icon); }
-  }
+  record Shown(String extension, FilePath program, ByteBuffer icon){}
   List<Shown> inEffect(FamilyId familyId);
   List<IconAssociation> associations();
   List<byte[]> madeIcon(IntFunction<byte[]> drawn);
