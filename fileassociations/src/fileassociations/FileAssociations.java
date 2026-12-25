@@ -64,11 +64,7 @@ public record FileAssociations(
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
     var res= new LinkedHashMap<Objective,List<byte[]>>();
-    for (var o : objectives){
-      var icon= desk.madeIcon(this, o.picture().javaPath());
-      if (icon.isEmpty()){ throw noPicture.of(familyId, o, Images.wrong(this, o.picture().javaPath()).orElseThrow()); }
-      res.put(o, icon.get());
-    }
+    objectives.forEach(o -> res.put(o, desk.madeIcon(Images.drawn(svg, o.picture().javaPath(), wrong -> noPicture.of(familyId, o, wrong)))));
     return res;
   }
   private Desk.Obstacles able(FamilyId familyId, Desk.Obstacles obstacles){

@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -178,7 +179,7 @@ final class Rig implements AutoCloseable{
   List<Kept> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).map(Rig::kept).toList(); }
   static Kept kept(IconAssociation a){ return new Kept(a.extension().name(), a.program().orElseThrow()); }
   boolean shows(FamilyId f, Objective o){
-    var icon= ByteBuffer.wrap(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow()));
+    var icon= ByteBuffer.wrap(Util.joined(madeIcon(o)));
     return called(() -> FileAssociations.desk.inEffect(f)).stream().anyMatch(s -> s.kept().equals(Kept.of(o)) && s.icon().equals(icon));
   }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }
@@ -192,6 +193,8 @@ final class Rig implements AutoCloseable{
       () -> new IllegalStateException("NoOpener"),
       Rig::svg, ask);
   }
+  static IntFunction<byte[]> drawn(Path picture){ return Images.drawn(Rig::svg, picture, wrong -> new IllegalStateException(wrong.name())); }
+  static List<byte[]> madeIcon(Objective o){ return FileAssociations.desk.madeIcon(drawn(o.picture().javaPath())); }
   static String extensions(List<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).collect(Collectors.joining(",", "[", "]")); }
   static Optional<FileAssociations.Svg> svg(Path svg){
     var text= new String(Util.content(svg), java.nio.charset.StandardCharsets.ISO_8859_1);
@@ -301,7 +304,7 @@ final class Rig implements AutoCloseable{
     return Util.hash(Util.joined(List.of(o.program().bytes(), Util.utf8(Util.hash(png(picture, 256))))));
   }
   Path macBundle(FamilyId f, Objective o){
-    var icon= Util.hash(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow().getFirst())+".icns";
+    var icon= Util.hash(madeIcon(o).getFirst())+".icns";
     return MacAssociations.slot(f, o.program(), icon).resolve(o.program().javaPath().getFileName()+".app");
   }
   Objective objective(Extension e, String program, int rgb){ return objective(e, program(program), picture(rgb)); }

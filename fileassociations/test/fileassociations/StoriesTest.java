@@ -1014,6 +1014,13 @@ final class StoriesTest{
     assertEquals(Rig.kept(o), rig.stored(familyId));
     assertEquals("NoPicture fassoctest 1.png undecodable", refused(rig.fa(true), List.of(o), List.of()));
   }
+  @Test void aSetReadsEachPictureOnce(){
+    var o= Rig.objective(one, rig.program("editor"), rig.svg(0x123456));
+    var read= new CopyOnWriteArrayList<Path>();
+    var fa= rig.fa(true);
+    new FileAssociations(fa.refused(), fa.notAble(), fa.reservedExtension(), fa.noPicture(), fa.noScreen(), fa.noOpener(), p -> { read.add(p); return Rig.svg(p); }, fa.ask()).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(o.picture().javaPath()), read);
+  }
   @Test void associationsReadsNoPicture(){
     var o= Rig.objective(one, rig.program("editor"), rig.svg(0x123456));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());

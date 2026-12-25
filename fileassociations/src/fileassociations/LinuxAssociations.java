@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -230,7 +231,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   public List<Shown> inEffect(FamilyId f){ return new LinuxData().inEffect(f); }
   public List<IconAssociation> associations(){ return new LinuxData().associations(); }
   public List<Kept> stored(FamilyId f){ return new LinuxData().items().getOrDefault(f, List.of()).stream().map(LinuxData.Item::kept).distinct().toList(); }
-  public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.pngs(fa, picture, LinuxData.sizes); }
+  public List<byte[]> madeIcon(IntFunction<byte[]> drawn){ return LinuxData.sizes.stream().map(drawn::apply).toList(); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return new LinuxData().set(f, icons).obstacles(); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(new LinuxData().set(f, icons), true); }
   public Obstacles release(FamilyId f, Predicate<String> gone){ return carried(new LinuxData().release(f, gone, false), false); }

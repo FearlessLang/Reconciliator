@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -15,7 +16,7 @@ interface Desk{
   record Shown(Kept kept, ByteBuffer icon){}
   List<Shown> inEffect(FamilyId familyId);
   List<IconAssociation> associations();
-  Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture);
+  List<byte[]> madeIcon(IntFunction<byte[]> drawn);
   List<Kept> stored(FamilyId familyId);
   Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
