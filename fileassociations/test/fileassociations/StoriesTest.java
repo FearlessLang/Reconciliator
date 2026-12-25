@@ -13,9 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
@@ -34,6 +38,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
+
+import com.sun.nio.file.ExtendedOpenOption;
 
 import fileassociations.MacAssociations.SystemType;
 
@@ -640,6 +646,18 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(Rig.fileExts+".fassocone\\UserChoiceLatest\\ProgId", "ProgId", "fassoctest.fassocone"));
     assertEquals(List.of(), Rig.inEffect(familyId));
+  }
+  @Test void onWindowsAUserChoiceOfTheFamilyIdStaysWithTheNextSet(){
+    if (!Util.isWindows()){ return; }
+    var choice= Rig.fileExts+".fassocone\\UserChoice";
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    rig.importReg(Rig.regKey(choice, "ProgId", "fassoctest.fassocone")+Rig.regKey(choice, "Hash", "x"));
+    var o= rig.objective(one, "editor", 2);
+    var before= Rig.reg("query", choice);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertNotEquals("", before);
+    assertEquals(before, Rig.reg("query", choice));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
   }
   @Test void onWindowsADefaultOfTheExtensionThatIsNotTextIsReplaced(){
     if (!Util.isWindows()){ return; }
@@ -1417,6 +1435,30 @@ final class StoriesTest{
       assertEquals(before, rig.snapshot());
     }
     assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\goneProgram.doc"));
+  }
+  @Test void onWindowsAProgIdThatAnInstalledPackageDeclaresIsHiddenWhileAnExtensionNeedsIt(){
+    if (!Util.isWindows()){ return; }
+    rig.importReg(Rig.regKey(Rig.machine+"otherProgram.doc\\shell\\open\\command", "", "x")+Rig.regKey(Rig.machine+WindowsAssociations.packages+".fassocone\\otherProgram.doc", "package", "")+Rig.regKey(Rig.machine+WindowsAssociations.packages+".fassoctwo\\otherProgram.doc", "package", "")+Rig.regKey(Rig.hkcu+"Classes\\.fassoctwo", "", "otherProgram.fassoctwo")+Rig.regKey(Rig.hkcu+"Classes\\otherProgram.fassoctwo\\shell\\open\\command", "", "x"));
+    var before= rig.snapshot();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+    Err.strCmp(isHidden, Rig.reg("query", shared));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals("", Rig.reg("query", shared));
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onWindowsAnIconFileThatCanNotBeWrittenChangesNothing() throws IOException{
+    if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    var icon= Util.entries(Rig.windowsIcons(familyId)).stream().filter(p -> p.toString().endsWith(".ico")).findFirst().orElseThrow();
+    Files.write(icon, new byte[]{1});
+    rig.importReg(Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "ProgId", "otherProgram.doc")+Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "Hash", "x"));
+    var before= rig.snapshot();
+    try (var _= FileChannel.open(icon, StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_WRITE)){
+      assertThrows(UncheckedIOException.class, () -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of()));
+    }
+    assertEquals(before, rig.snapshot());
   }
   @Test void onWindowsAReleaseKeepsAProgIdHiddenForTheFamilyIdThatTookTheExtension(){
     if (!Util.isWindows()){ return; }
@@ -2278,6 +2320,18 @@ final class StoriesTest{
     assertEquals(List.of(editor), Rig.inEffect(familyId).stream().map(k -> k.program().javaPath()).toList());
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+  }
+  @Test void onWindowsAVerbWithNeverDefaultIsNotTheDefaultVerb(){
+    if (!Util.isWindows()){ return; }
+    var progId= Rig.hkcu+"Classes\\otherProgram.fassocone";
+    var editor= rig.program("editor");
+    var viewer= rig.program("viewer");
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+opens(progId, "aprint", editor)+Rig.regKey(progId+"\\shell\\aprint", "NeverDefault", ""));
+    assertEquals("", shownOne());
+    rig.importReg(Rig.regKey(progId+"\\DefaultIcon", "", "x.ico,0")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids", "fassocother.fassocone", "")+opens(Rig.hkcu+"Classes\\fassocother.fassocone", "open", viewer));
+    assertEquals("fassocother "+viewer+",otherprogram none", shownOne());
+    rig.importReg(opens(progId, "edit", editor));
+    assertEquals("otherprogram "+editor+",fassocother "+viewer, shownOne());
   }
   private Optional<Path> programOf(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one)).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath); }
   private Optional<Path> programOf(String value){
