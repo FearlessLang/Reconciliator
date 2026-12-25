@@ -868,22 +868,29 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     }
   }
   @Test void aProgramThatTheDeskDoesNotOfferIsNotInTheResultOfAssociations(){
-    var offered= rig.program("offered");
     var list= rig.root.resolve("config/mimeapps.list");
-    Util.write(rig.root.resolve("sys/applications/offered.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+offered+"\" %f\nMimeType=text/x-fassocone;\n");
-    var other= "[Desktop Entry]\nType=Application\nName=x\nExec=\""+rig.program("notoffered")+"\" %f\nMimeType=text/x-fassocone;\n";
-    var entry= rig.root.resolve("sys/applications/notoffered.desktop");
-    Util.write(entry, other);
-    Util.write(list, "[Default Applications]\ntext/x-fassocone=notoffered.desktop\n");
-    assertEquals(List.of("notoffered", "offered"), programsOfOne());
-    Util.write(entry, other+"Hidden=true\n");
+    for (var n : List.of("offered", "other")){ Util.write(rig.root.resolve("sys/applications/"+n+".desktop"), "[Desktop Entry]\nType=Application\nName="+n+"\nExec=\""+rig.program(n)+"\" %f\nMimeType=text/x-fassocone;\n"); }
+    var entry= rig.root.resolve("sys/applications/other.desktop");
+    var text= read(entry);
+    var chosen= "[Default Applications]\ntext/x-fassocone=other.desktop\n";
+    Util.write(list, chosen);
+    assertEquals(List.of("other", "offered"), programsOfOne());
+    Util.write(entry, text+"Hidden=true\n");
+    assertEquals(List.of("other", "offered"), programsOfOne());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
     assertEquals(List.of("offered"), programsOfOne());
-    Util.write(entry, other);
-    Util.write(home("applications/notoffered.desktop"), "[Desktop Entry]\nType=Application\nHidden = true\n");
+    rig.variables.remove("KDE_SESSION_VERSION");
+    Util.write(list, "");
     assertEquals(List.of("offered"), programsOfOne());
-    Util.of(() -> Files.deleteIfExists(home("applications/notoffered.desktop")));
-    Util.write(list, "[Removed Associations]\ntext/x-fassocone=notoffered.desktop;\n");
+    Util.write(entry, text);
+    Util.write(list, "[Removed Associations]\ntext/x-fassocone=other.desktop;\n");
     assertEquals(List.of("offered"), programsOfOne());
+    Util.write(list, chosen);
+    Util.write(home("applications/other.desktop"), "[Desktop Entry]\nHidden = true\n");
+    assertEquals(List.of("offered"), programsOfOne());
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(Rig.kept(o), Rig.inEffect(familyId));
   }
   @Test void anEntryWhoseProgramIsMissingOpensNothingAndTheNextProgramIsInTheResultOfAssociations(){
     var types= new java.util.LinkedHashMap<String,String>();
@@ -895,6 +902,8 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertEquals(List.of("missing", "tried", "editor"), programsOfOne());
     rig.variables.put("KDE_SESSION_VERSION", "6");
     assertEquals(List.of("missing", "tried"), programsOfOne());
+    for (var n : List.of("missing", "viewer")){ Util.of(() -> Files.deleteIfExists(rig.root.resolve("sys/applications/"+n+".desktop"))); }
+    assertEquals(List.of("tried", "editor"), programsOfOne());
   }
   @Test void anEntryAndAChoiceThatNameAnAliasOfTheTypeAreAssociationsOfItsExtension(){
     Util.write(rig.root.resolve("sys/mime/aliases"), "text/x-alias text/x-fassocone\n");

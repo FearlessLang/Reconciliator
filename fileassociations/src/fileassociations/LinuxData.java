@@ -442,17 +442,19 @@ MimeType=%s
   private Map<String,Path> offered(){
     if (offered != null){ return offered; }
     offered= new LinkedHashMap<>(ids());
-    offered.values().removeIf(p -> lines(p).stream().anyMatch(l -> l.matches("Hidden[ \\t]*=[ \\t]*true[ \\t]*")));
+    offered.values().removeIf(p -> says(p, "Hidden", "true"));
     listed= new LinkedHashMap<>();
     offered.forEach((id, p) -> types(p).distinct().forEach(t -> listed.computeIfAbsent(t, _ -> new ArrayList<>()).add(id)));
     return offered;
   }
+  private boolean says(Path entry, String key, String value){ return lines(entry).stream().anyMatch(l -> l.matches(key+"[ \\t]*=[ \\t]*"+value+"[ \\t]*")); }
+  private boolean choosable(String id){ return offered().containsKey(id) || !onKde() && ids().containsKey(id) && says(ids().get(id), "Type", "Application"); }
   private List<String> ranked(String type){ return rankings.computeIfAbsent(type, this::ranking); }
   private List<String> ranking(String type){
-    var all= offered();
+    var chosen= Stream.concat(values(type, defaults), values(type, "[Added Associations]")).filter(this::choosable).toList();
     var removed= values(type, "[Removed Associations]").toList();
-    var chosen= Stream.concat(values(type, defaults), values(type, "[Added Associations]"));
-    return Stream.concat(chosen, listed.getOrDefault(type, List.of()).stream().filter(n -> !removed.contains(n))).filter(all::containsKey).distinct().toList();
+    offered();
+    return Stream.concat(chosen.stream(), listed.getOrDefault(type, List.of()).stream().filter(n -> !removed.contains(n))).distinct().toList();
   }
   private Stream<String> values(String type, String section){ return heeded().stream().filter(c -> c.key().equals(type) && c.section().equals(section)).flatMap(c -> c.values().stream()); }
 
@@ -503,8 +505,8 @@ MimeType=%s
   private boolean starts(String id){
     var text= lines(ids().get(id));
     var tried= text.stream().filter(l -> l.startsWith("TryExec=")).findFirst().map(l -> LinuxAssociations.onPath(l.substring(8).strip()));
-    var executed= Optional.of(programOf(text)).filter(_ -> text.stream().anyMatch(l -> l.startsWith("Exec=")));
-    return onKde() || Stream.of(tried, executed).flatMap(Optional::stream).allMatch(p -> p.filter(x -> Files.isExecutable(x.javaPath())).isPresent());
+    var executed= Optional.of(programOf(text)).filter(_ -> !onKde() && text.stream().anyMatch(l -> l.startsWith("Exec=")));
+    return Stream.of(tried, executed).flatMap(Optional::stream).allMatch(p -> p.filter(x -> Files.isExecutable(x.javaPath())).isPresent());
   }
   List<IconAssociation> associations(){
     var held= items();
