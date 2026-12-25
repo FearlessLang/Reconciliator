@@ -81,6 +81,11 @@ final class Look{
     var shown= fitted(g, s, width);
     g.drawString(shown, (float)x, (float)baseline);
   }
+  static double right(Graphics2D g, String s, Font f, Color c, double end, double baseline){
+    var x= end - g.getFontMetrics(f).getStringBounds(s, g).getWidth();
+    text(g, s, f, c, x, baseline, 1000);
+    return x;
+  }
   static void centered(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
     g.setFont(f);
     g.setColor(c);

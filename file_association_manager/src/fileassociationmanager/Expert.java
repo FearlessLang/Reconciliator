@@ -1,6 +1,7 @@
 package fileassociationmanager;
 
 import java.awt.Component;
+import java.awt.EventQueue;
 import java.awt.Graphics2D;
 import java.nio.file.Path;
 import java.time.format.DateTimeFormatter;
@@ -22,6 +23,8 @@ import java.util.stream.Stream;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 
 import fileassociations.Extension;
 import fileassociations.FamilyId;
@@ -44,6 +47,7 @@ final class Expert{
     String familyId= Library.mine.name();
     Verb verb= Verb.set;
     String others= "";
+    Runnable rebuild= () -> {};
   }
   enum Verb{ set, release, eradicate, extensions }
   private final JFrame frame;
@@ -55,9 +59,9 @@ final class Expert{
   private final Ui.Field search= new Ui.Field("", "Search by extension, program, FamilyId or icon", Pic.of("symbol/search"), _ -> filter());
   private final List<Filter> filters= List.of(
     new Filter("All", _ -> true),
-    new Filter("First choice", this::isFirst),
+    new Filter("In use", this::isFirst),
     new Filter("No program", a -> a.program().isEmpty()),
-    new Filter("Made here", a -> a.familyId().equals(Library.mine)));
+    new Filter("Mine", a -> a.familyId().equals(Library.mine)));
   private Filter filter= filters.getFirst();
   private Optional<FamilyId> only= Optional.empty();
   private final JPanel chips= Flex.row(2);
@@ -65,7 +69,9 @@ final class Expert{
   private final JPanel inspector= Flex.col(5);
   private final State state;
   private final Ui.Field familyId;
-  private final JComponent code= Ui.code("");
+  private final JTextArea code= Ui.code("");
+  private final JScrollPane room= Ui.scroll(null);
+  private final Ui.Field others;
   private final javax.swing.JLabel trouble= Ui.label(" ", 12.5, false, Look.t.soft());
   private Ui.Btn run;
   Expert(JFrame frame, Stage stage, Model model, State state){
@@ -74,6 +80,12 @@ final class Expert{
       state.familyId = t;
       preview();
     });
+    others = new Ui.Field(state.others, "extensions, such as csv, txt", null, t -> {
+      state.others = t;
+      preview();
+    });
+    state.rebuild = this::rebuild;
+    calls.blank("symbol/history", "No calls yet\nEach change you make is listed here.");
     this.frame = frame;
     this.stage = stage;
     this.model = model;
@@ -97,7 +109,7 @@ final class Expert{
     var bottom= Flex.row(0, Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, Flex.padded(inspector, 12, 16, 8, 12)), 10, 10))), Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, journal), 10, 10))));
     inspect(List.of());
     var right= Flex.padded(command, 16, 16, 14, 16);
-    var centre= Flex.tall(Flex.grow(Flex.col(4, Flex.grow(Ui.card(16, 6, middle)), Flex.sized(bottom, 10, 190))));
+    var centre= Flex.tall(Flex.grow(Flex.col(4, Flex.grow(Ui.card(16, 6, middle)), Flex.sized(bottom, 10, frame.getHeight() < 620 ? 132 : 190))));
     var slim= frame.getWidth() < 1150;
     rebuild();
     return Flex.padded(Flex.row(4, Flex.tall(Flex.sized(Ui.card(16, 6, left), slim ? 200 : 240, 10)), centre, Flex.tall(Flex.sized(Ui.card(16, 6, right), slim ? 340 : 392, 10))), 0, 12, 12, 12);
@@ -109,7 +121,8 @@ final class Expert{
     families.show(Stream.concat(Stream.of(new Family(Optional.empty(), model.all.size(), Optional.empty())), list.stream()).toList());
     calls.show(model.journal);
     filter();
-    rebuild();
+    if (state.verb == Verb.set){ preview(); }
+    else{ rebuild(); }
   }
   private boolean isFirst(IconAssociation a){ return model.byExtension.get(a.extension().name()).getFirst() == a; }
   private void filter(){
@@ -127,7 +140,7 @@ final class Expert{
     inspector.removeAll();
     if (chosen.size() != 1){
       inspector.add(Ui.label(chosen.isEmpty() ? "No association is selected" : chosen.size()+" associations are selected", 13, true, Look.t.soft()));
-      inspector.add(Ui.words("Select a row to see all of it here. A double click on a row takes its extension and its program to Set.", 13, Look.t.soft()));
+      inspector.add(Ui.words("Select a row to see all of it here. A double click takes it to Set.", 13, Look.t.soft()));
     }
     else{
       var a= chosen.getFirst();
@@ -162,9 +175,9 @@ final class Expert{
     marked(g, c);
     f.program().ifPresentOrElse(p -> Pic.program(p).paint(g, c.where(), 10, 11, 24), () -> Pic.of(f.id().isEmpty() ? "symbol/globe" : "symbol/question").paint(g, c.where(), 10, 11, 24));
     var mine= f.id().equals(Optional.of(Library.mine));
-    Look.text(g, mine ? "This program" : f.program().map(model::programName).orElse(f.id().isEmpty() ? "All of them" : "No program"), Look.font(12.5, true), mine ? Look.t.warm() : Look.t.ink(), 42, 20, c.w() - 88);
-    Look.text(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Look.font(12, false), Look.t.soft(), 42, 35, c.w() - 88);
-    Look.text(g, ""+f.count(), Look.font(12, false), Look.t.faint(), c.w() - 40, 27, 36);
+    var room= Look.right(g, ""+f.count(), Look.font(12, false), Look.t.faint(), c.w() - 14, 27) - 46;
+    Look.text(g, mine ? "This program" : f.program().map(model::programName).orElse(f.id().isEmpty() ? "All of them" : "No program"), Look.font(12.5, true), mine ? Look.t.warm() : Look.t.ink(), 40, 20, room);
+    Look.text(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Look.font(12, false), Look.t.soft(), 40, 35, room);
   }
   static void marked(Graphics2D g, Listed.Cell c){
     if (!c.hot() && !c.chosen()){ return; }
@@ -237,7 +250,8 @@ final class Expert{
       command.add(Ui.label("FamilyId", 12.5, true, Look.t.soft()));
       command.add(familyId);
       run = new Ui.Btn(state.verb == Verb.set ? "Set these extensions" : state.verb == Verb.release ? "Release these extensions" : "Eradicate this FamilyId", null, state.verb == Verb.set ? Ui.Kind.primary : Ui.Kind.danger, this::run);
-      command.add(Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(state.verb == Verb.set ? drafts() : leaving())), 10, 10)));
+      Ui.replaced(room, new Ui.Filling(state.verb == Verb.set ? drafts() : leaving()));
+      command.add(Flex.grow(Flex.sized(room, 10, 10)));
       command.add(Ui.label("The call", 12.5, true, Look.t.soft()));
       command.add(Flex.sized(Ui.scroll(new Ui.Filling(code)), 10, frame.getHeight() < 700 ? 54 : 96));
       command.add(trouble);
@@ -253,6 +267,7 @@ final class Expert{
     res.add(new Ui.Btn("One more extension", Pic.of("symbol/add"), Ui.Kind.soft, () -> {
       state.drafts.add(new Draft());
       rebuild();
+      EventQueue.invokeLater(() -> room.getVerticalScrollBar().setValue(room.getVerticalScrollBar().getMaximum()));
     }));
     return Flex.padded(res, 0, 0, 0, 8);
   }
@@ -274,14 +289,14 @@ final class Expert{
     return Ui.card(12, 0, Flex.padded(Flex.col(8, Flex.row(6, Flex.grow(extension), gone), program, picture, asked), 10, 10, 10, 10));
   }
   private void pickProgram(Draft d){
-    var picker= new ProgramPicker(frame, model, d.extension.isEmpty() ? List.of() : List.of(d.extension), o -> picked(() -> d.opening = Optional.of(o)));
-    stage.open(picker.view(stage::close), 760, 620, () -> model.watchers.remove(picker.watcher));
+    var picker= new ProgramPicker(model, d.extension.isEmpty() ? List.of() : List.of(d.extension), o -> picked(() -> d.opening = Optional.of(o)));
+    stage.open(picker.view("", new Ui.Btn("Cancel", null, Ui.Kind.ghost, stage::close)), 760, 620, () -> model.watchers.remove(picker.watcher));
   }
-  private void pickPicture(Draft d){ stage.open(new IconPicker(frame, d.extension, p -> picked(() -> d.picture = Optional.of(p))).view(stage::close), 860, 640, () -> {}); }
+  private void pickPicture(Draft d){ stage.open(new IconPicker(d.extension, p -> picked(() -> d.picture = Optional.of(p))).view(stage::close), 860, 640, () -> {}); }
   private void picked(Runnable change){
     change.run();
     stage.close();
-    rebuild();
+    state.rebuild.run();
   }
   private List<IconAssociation> owned(){ return model.all.stream().filter(a -> a.familyId().name().equals(familyId.getText())).toList(); }
   private List<String> selected(){ return table.getSelectedValuesList().stream().filter(a -> a.familyId().name().equals(familyId.getText())).map(a -> a.extension().name()).distinct().toList(); }
@@ -290,12 +305,7 @@ final class Expert{
     var going= state.verb == Verb.eradicate ? owned().stream().map(a -> a.extension().name()).distinct().toList() : selected();
     var text= state.verb == Verb.eradicate ? "Everything stored under this FamilyId goes away: "+(going.size() == 1 ? "1 extension." : going.size()+" extensions.") : "Select rows of this FamilyId in the table, or write extensions here.";
     var res= Flex.col(8, Ui.words(text, 13, Look.t.soft()));
-    if (state.verb == Verb.release){
-      res.add(new Ui.Field(state.others, "extensions, such as csv, txt", null, t -> {
-        state.others = t;
-        preview();
-      }));
-    }
+    if (state.verb == Verb.release){ res.add(others); }
     going.forEach(e -> res.add(type(e)));
     return Flex.padded(res, 0, 0, 0, 8);
   }
@@ -314,7 +324,7 @@ final class Expert{
       if (reserved){ Pic.of("symbol/lock").paint(g, c.where(), 6, 9, 16); }
       if (!reserved){ Pic.type(e.name()).paint(g, c.where(), 6, 9, 16); }
       Look.text(g, "."+e, Look.font(12.5, false), reserved ? Look.t.faint() : Look.t.ink(), 28, 22, c.w() - 36);
-    });
+    }).filled(104);
     var known= model.byExtension.values().stream().map(l -> l.getFirst().extension());
     list.show(Stream.concat(known, FileAssociations.reservedExtensions.stream()).distinct().sorted(Comparator.comparing(Extension::name)).toList());
     list.onOpen(e -> search.setText("."+e), 1);
@@ -351,7 +361,8 @@ final class Expert{
     var problem= wrong();
     trouble.setText(problem.orElse(" "));
     run.setEnabled(problem.isEmpty() && model.busy == 0);
-    ((javax.swing.JTextArea)code).setText(text());
+    code.setText(text());
+    code.setCaretPosition(0);
   }
   private String text(){
     var f= "familyId(\""+familyId.getText()+"\")";
@@ -372,17 +383,18 @@ final class Expert{
       model.set(text(), f, changes(false), changes(true), failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), () -> wasSet(f)));
       return;
     }
-    var going= released().stream().map(model::extension).toList();
-    Consumer<FileAssociations> action= state.verb == Verb.eradicate ? l -> l.eradicateAll(f) : l -> l.releaseExtensions(f, going);
+    var all= state.verb == Verb.eradicate;
+    var going= all ? List.<Extension>of() : released().stream().map(model::extension).toList();
+    Consumer<FileAssociations> action= all ? l -> l.eradicateAll(f) : l -> l.releaseExtensions(f, going);
     if (f.equals(Library.mine)){ go(action); return; }
-    var gone= state.verb == Verb.eradicate ? owned().size() : going.size();
+    var gone= all ? owned().size() : going.size();
     var text= "The FamilyId "+familyId.getText()+" belongs to another program. This call removes "+(gone == 1 ? "1 association" : gone+" associations")+" of that program, and this window can not bring them back. With the rights of an administrator, the call changes also what every other user of this computer sees.";
     stage.open(Dialogs.told("symbol/warning", "Remove what another program made?", text, new Ui.Btn("Cancel", null, Ui.Kind.soft, stage::close), new Ui.Btn("Remove them", null, Ui.Kind.danger, () -> {
       stage.close();
       go(action);
     })), 520, 270, () -> {});
   }
-  private void go(Consumer<FileAssociations> action){ model.run(text(), action, failure -> failure.ifPresent(_ -> shown(model.journal.getFirst()))); }
+  private void go(Consumer<FileAssociations> action){ model.run(text(), action, failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), model::forgotten)); }
   private void wasSet(FamilyId f){
     var waiting= model.waiting(f).stream().filter(e -> state.drafts.stream().anyMatch(d -> d.extension.equals(e))).toList();
     empty();

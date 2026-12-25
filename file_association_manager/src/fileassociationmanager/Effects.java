@@ -1,5 +1,6 @@
 package fileassociationmanager;
 
+import java.awt.EventQueue;
 import java.awt.Graphics;
 import java.awt.Point;
 import java.awt.geom.AffineTransform;
@@ -36,6 +37,12 @@ import javax.swing.Timer;
     setVisible(timer.isRunning());
   }
   void party(List<Pic> pics){
+    Pic.painters.execute(() -> {
+      pics.stream().limit(46).forEach(p -> p.at(64));
+      EventQueue.invokeLater(() -> flying(pics));
+    });
+  }
+  private void flying(List<Pic> pics){
     var r= new Random();
     var res= new ArrayList<Flake>();
     setBounds(0, 0, getParent().getWidth(), getParent().getHeight());

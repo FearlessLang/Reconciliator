@@ -100,12 +100,14 @@ import javax.swing.ListSelectionModel;
     super.paintComponent(graphics);
     if (!items.isEmpty() || text.isEmpty()){ return; }
     var g= Look.smooth(graphics);
-    var y= Math.max(16, getHeight()/2.0 - 90);
-    Pic.of(picture).paint(g, this, getWidth()/2.0 - 48, y, 96);
+    var size= getHeight() < 220 ? 0 : 96;
+    var y= Math.max(16, getHeight()/2.0 - 42 - size/2.0);
+    if (size > 0){ Pic.of(picture).paint(g, this, getWidth()/2.0 - 48, y, size); }
     var lines= text.split("\n");
-    for (int i= 0; i < lines.length; i += 1){ Look.centered(g, lines[i], Look.font(i == 0 ? 16 : 13, i == 0), i == 0 ? Look.t.ink() : Look.t.soft(), 12, y + 126 + i*21, getWidth() - 24); }
+    for (int i= 0; i < lines.length; i += 1){ Look.centered(g, lines[i], Look.font(i == 0 ? 16 : 13, i == 0), i == 0 ? Look.t.ink() : Look.t.soft(), 12, y + size + 30 + i*21, getWidth() - 24); }
     g.dispose();
   }
+  void top(){ scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1)); }
   void lit(T item){ hot(item == null ? -1 : items.indexOf(item)); }
   void show(List<T> now){
     var chosen= getSelectedValuesList().stream().map(key).collect(java.util.stream.Collectors.toSet());

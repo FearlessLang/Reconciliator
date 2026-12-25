@@ -106,6 +106,14 @@ final class Model{
     var lost= all.stream().filter(a -> isMine(a) && a.program().filter(p -> Opening.isOpener(p.javaPath()) && !Files.exists(p.javaPath())).isPresent()).map(a -> a.extension().name()).flatMap(e -> Opening.remembered(e).map(o -> new Change(e, Optional.of(o), Optional.empty(), Dress.plain)).stream()).toList();
     if (!lost.isEmpty()){ set("setExtensions(familyId(\""+Library.mine+"\"), "+lost.stream().map(c -> "."+c.extension()).toList()+")", Library.mine, lost, List.of(), _ -> {}); }
   }
+  void look(){
+    if (busy > 0){ return; }
+    Pic.painters.execute(() -> {
+      var now= read();
+      EventQueue.invokeLater(() -> { if (busy == 0 && !now.equals(all)){ run("associations()", _ -> {}, _ -> {}); } });
+    });
+  }
+  void forgotten(){ Before.extensions().stream().filter(e -> byExtension.getOrDefault(e, List.of()).stream().noneMatch(Model::isMine)).forEach(Before::forget); }
   void refresh(){
     run("associations()", _ -> {}, _ -> {
       repaired();
@@ -178,7 +186,10 @@ final class Model{
   void end(){
     ask = _ -> false;
     worker.shutdown();
-    try{ assert worker.awaitTermination(1, TimeUnit.MINUTES); }
+    try{
+      var ended= worker.awaitTermination(1, TimeUnit.MINUTES);
+      assert ended;
+    }
     catch (InterruptedException e){ throw new AssertionError(e); }
   }
 }

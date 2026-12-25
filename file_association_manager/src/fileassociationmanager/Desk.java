@@ -24,8 +24,8 @@ interface Desk{
   Path pickable(Path program);
   Optional<String> trouble(Path program);
   boolean isProgram(Path file);
-  Optional<Path> chosenProgram(JFrame frame);
-  Optional<Path> chosenPicture(JFrame frame);
+  Optional<Path> chosenProgram();
+  Optional<Path> chosenPicture();
   void open(Path file);
   void shown(Path file);
   void openSettings();

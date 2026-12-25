@@ -13,9 +13,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
+import fileassociations.FileAssociations;
+
 final class Types{
   record Kind(String name, String picture, List<String> words, List<String> programs){}
   record Type(String extension, String name, Kind kind, List<String> words, List<String> programs){}
+  static boolean isReserved(String extension){ return FileAssociations.reservedExtensions.stream().anyMatch(e -> e.name().equals(extension)); }
   static final Kind other= new Kind("Everything else", "symbol/question", List.of("star rocket heart diamond key crown gift fire cat dog dragon robot rainbow sun moon flower tree apple pizza cake trophy anchor bell lamp clock compass map ghost alien unicorn castle ship car dice guitar camera book").stream().flatMap(l -> Stream.of(l.split(" "))).toList(), List.of());
   static final List<Kind> kinds= new ArrayList<>();
   static final Map<String,Type> types= new LinkedHashMap<>();

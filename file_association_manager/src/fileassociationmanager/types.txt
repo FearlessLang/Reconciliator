@@ -3,8 +3,8 @@ png PNG picture
 jpg JPEG photo|camera
 jpeg JPEG photo|camera
 jfif JPEG photo|camera
-gif Moving GIF picture|video
-bmp Windows bitmap picture
+gif GIF animation|video
+bmp Bitmap picture
 webp Web picture|globe
 tif Scanned picture|scanner
 tiff Scanned picture|scanner

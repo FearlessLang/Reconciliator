@@ -34,6 +34,7 @@ public final class Main{
     frame.setIconImages(IntStream.of(16, 20, 24, 32, 40, 48, 64, 128, 256).mapToObj(s -> Pic.of("fearless").at(s)).toList());
     frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
     frame.addWindowListener(new java.awt.event.WindowAdapter(){ @Override public void windowClosing(java.awt.event.WindowEvent e){ closing(); } });
+    frame.addWindowFocusListener(new java.awt.event.WindowAdapter(){ @Override public void windowGainedFocus(java.awt.event.WindowEvent e){ if (!stage.isVisible()){ model.look(); } } });
     var room= java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
     frame.setMinimumSize(new Dimension(Math.min(900, room.width), Math.min(560, room.height)));
     model.watchers.add(() -> {
@@ -54,10 +55,11 @@ public final class Main{
     });
   }
   private void closing(){
+    stage.end();
     if (!easy.isUnfinished()){ end(); return; }
-    if (stage.isVisible()){ return; }
+    var text= model.busy > 0 ? "This program still works on a change. It finishes that change and then closes, but it forgets what is not real yet." : "You dressed some files, but you did not press \"Make it real\". These changes get lost when this window closes.";
     var go= new Ui.Btn("Close and forget them", null, Ui.Kind.soft, this::end);
-    stage.open(Dialogs.told("symbol/warning", "Some changes are not real yet", "You dressed some files, but you did not press \"Make it real\". These changes get lost when this window closes.", go, new Ui.Btn("Stay here", null, Ui.Kind.primary, stage::close)), 500, 0, () -> {});
+    stage.open(Dialogs.told("symbol/warning", "Some changes are not real yet", text, go, new Ui.Btn("Stay here", null, Ui.Kind.primary, stage::close)), 500, 0, () -> {});
   }
   private void end(){
     frame.setVisible(false);
@@ -67,7 +69,7 @@ public final class Main{
       System.exit(0);
     }).start();
   }
-  private int shape(){ return (frame.getHeight() < 700 ? 0 : frame.getHeight() < 800 ? 1 : 2) + (frame.getWidth() < 1120 ? 0 : frame.getWidth() < 1150 ? 3 : 6); }
+  private int shape(){ return (int)IntStream.of(620, 700, 800).filter(h -> frame.getHeight() >= h).count() + 4*(int)IntStream.of(1120, 1150).filter(w -> frame.getWidth() >= w).count(); }
   private void working(Graphics2D g, JComponent c){
     if (model.busy == 0){ return; }
     var w= c.getWidth() - 40.0;

@@ -23,8 +23,8 @@ final class OtherDesk implements Desk{
   @Override public List<Program> programs(List<IconAssociation> associations){ throw hole(); }
   @Override public Path pickable(Path program){ throw hole(); }
   @Override public Optional<String> trouble(Path program){ throw hole(); }
-  @Override public Optional<Path> chosenProgram(JFrame frame){ throw hole(); }
-  @Override public Optional<Path> chosenPicture(JFrame frame){ throw hole(); }
+  @Override public Optional<Path> chosenProgram(){ throw hole(); }
+  @Override public Optional<Path> chosenPicture(){ throw hole(); }
   @Override public boolean isProgram(Path file){ throw hole(); }
   @Override public void open(Path file){ throw hole(); }
   @Override public void shown(Path file){ throw hole(); }

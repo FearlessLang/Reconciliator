@@ -27,6 +27,8 @@ import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import fileassociations.FileAssociations;
+
 import fileassociationmanager.Program.Clue;
 
 class ManagerTest{
@@ -61,7 +63,8 @@ class ManagerTest{
   @Test void everyPictureCanBeDrawn(){
     Picture.all.parallelStream().forEach(p -> {
       assertTrue(painted(new Pic(p.pic()::at).buffered(32)) > 40, p.name());
-      Library.checked(p.file());
+      var size= Picture.document(p.file()).orElseThrow().size();
+      assertEquals(size.width, size.height, p.name());
     });
   }
   @Test void searchFindsTheNamedPictureFirst(){
@@ -79,11 +82,11 @@ class ManagerTest{
     var known= program("gimp.exe", Set.of(), 0, Clue.folder);
     var other= program("other.exe", Set.of("mp3"), 90, Clue.menu, Clue.used);
     var all= List.of(other, similar, known, viewer);
-    assertEquals(List.of(viewer, known, similar), Ranking.best(all, "png"));
-    assertEquals(List.of(other), Ranking.others(all, "png"));
-    assertEquals("Made for .png files", Ranking.reason(viewer, "png"));
-    assertEquals("Good with pictures", Ranking.reason(similar, "png"));
-    assertEquals("You use it often", Ranking.reason(other, "png"));
+    assertEquals(List.of(viewer, known, similar), Ranking.best(all, List.of("png")));
+    assertEquals(List.of(other), Ranking.others(all, List.of("png")));
+    assertEquals("Made for .png files", Ranking.reason(viewer, List.of("png")));
+    assertEquals("Good with pictures", Ranking.reason(similar, List.of("png")));
+    assertEquals("You use it often", Ranking.reason(other, List.of("png")));
   }
   @Test void versionsInTheNameOfAProgramAreKnown(){
     for (var n : List.of("gimp-2.10.exe", "gimp-3.exe", "gimp.exe", "krita4.exe", "photoshop.exe")){ assertEquals(50, Ranking.fit(program(n, Set.of(), 0), "xcf"), n); }
@@ -127,13 +130,16 @@ class ManagerTest{
     ImageIO.write(new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB), "png", res.toFile());
     return res;
   }
+  private String refused(Path picture){
+    var program= Path.of(ProcessHandle.current().info().command().orElseThrow());
+    var objective= Library.objective(FileAssociations.extension("fassoctest"), program, picture);
+    return assertThrows(Failed.class, () -> Library.asking(_ -> true).setExtensions(Library.mine, List.of(objective), List.of())).getMessage();
+  }
   @Test void wrongPicturesAreExplained() throws IOException{
-    Library.checked(image("good.png", 40, 40));
-    var wide= image("wide.png", 40, 30);
-    assertEquals("This picture is not square.", assertThrows(Failed.class, () -> Library.checked(wide)).getMessage());
-    var broken= Files.write(dir.resolve("broken.png"), new byte[]{(byte)0x89, 'P', 'N', 'G', 0, 0});
-    assertEquals("This picture is damaged.", assertThrows(Failed.class, () -> Library.checked(broken)).getMessage());
-    assertEquals("This file is not a picture in the format SVG or PNG.", assertThrows(Failed.class, () -> Library.checked(dir.resolve("a.gif"))).getMessage());
+    assertEquals("This picture is not square. Nothing changed.", refused(image("wide.png", 40, 30)));
+    assertEquals("This picture is damaged. Nothing changed.", refused(Files.write(dir.resolve("broken.png"), java.util.Arrays.copyOf(Files.readAllBytes(image("good.png", 40, 40)), 50))));
+    assertEquals("This file is not a picture in the format SVG or PNG. Nothing changed.", refused(Files.writeString(dir.resolve("a.gif"), "GIF89a")));
+    assertEquals("There is no picture at this place. Nothing changed.", refused(dir.resolve("nothing.png")));
   }
   private Path photo(int turn) throws IOException{
     var image= new BufferedImage(96, 64, BufferedImage.TYPE_INT_RGB);
@@ -164,7 +170,10 @@ class ManagerTest{
   @Test void everyPictureOfThePersonBecomesSquare() throws IOException{
     var good= image("good.png", 40, 40);
     assertNotEquals(good, Library.squared(good));
-    for (var p : List.of(photo(1), image("wide.png", 90, 30), Files.copy(photo(6), dir.resolve("named.png")), Files.writeString(dir.resolve("wide.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='90' height='30'><rect width='90' height='30'/></svg>"))){ Library.checked(Library.squared(p)); }
+    for (var p : List.of(photo(1), image("wide.png", 90, 30), Files.copy(photo(6), dir.resolve("named.png")), Files.writeString(dir.resolve("wide.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='90' height='30'><rect width='90' height='30'/></svg>"))){
+      var made= ImageIO.read(Library.squared(p).toFile());
+      assertEquals(made.getWidth(), made.getHeight(), p.toString());
+    }
     assertThrows(Failed.class, () -> Library.squared(Files.writeString(dir.resolve("broken.jpg"), "broken")));
   }
   @Test void listKeepsTheSelectionWhenTheItemsChange(){

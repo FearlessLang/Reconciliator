@@ -1,5 +1,6 @@
 package fileassociationmanager;
 
+import java.awt.image.BufferedImage;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -26,14 +27,49 @@ final class Windows{
   private static final int nameMax= 16384;
   private static final Map<String,MethodHandle> handles= new ConcurrentHashMap<>();
   private static final class Native{
-    @SuppressWarnings("restricted") static final SymbolLookup lib= Stream.of("advapi32.dll", "kernel32.dll", "version.dll", "shell32.dll", "ole32.dll", "user32.dll", "shlwapi.dll", "dwmapi.dll", "comdlg32.dll").map(l -> SymbolLookup.libraryLookup(l, Arena.global())).reduce(SymbolLookup::or).orElseThrow();
+    @SuppressWarnings("restricted") static final SymbolLookup lib= Stream.of("advapi32.dll", "kernel32.dll", "version.dll", "shell32.dll", "ole32.dll", "user32.dll", "shlwapi.dll", "dwmapi.dll", "comdlg32.dll", "gdi32.dll").map(l -> SymbolLookup.libraryLookup(l, Arena.global())).reduce(SymbolLookup::or).orElseThrow();
   }
   static int call(String function, Object... args){ return (int)called(ValueLayout.JAVA_INT, function, args); }
-  @SuppressWarnings("restricted") private static Object called(MemoryLayout result, String function, Object... args){
-    var layouts= Stream.of(args).map(a -> a instanceof Integer ? ValueLayout.JAVA_INT : ValueLayout.ADDRESS).toArray(MemoryLayout[]::new);
-    var handle= handles.computeIfAbsent(function, f -> Linker.nativeLinker().downcallHandle(Native.lib.find(f).orElseThrow(), FunctionDescriptor.of(result, layouts)));
+  @SuppressWarnings("restricted") private static MethodHandle handle(MemorySegment function, MemoryLayout result, Object... args){
+    return Linker.nativeLinker().downcallHandle(function, FunctionDescriptor.of(result, Stream.of(args).map(a -> a instanceof Integer ? ValueLayout.JAVA_INT : a instanceof Long ? ValueLayout.JAVA_LONG : ValueLayout.ADDRESS).toArray(MemoryLayout[]::new)));
+  }
+  private static Object called(MemoryLayout result, String function, Object... args){
+    var handle= handles.computeIfAbsent(function, f -> handle(Native.lib.find(f).orElseThrow(), result, args));
     try{ return handle.invokeWithArguments(args); }
     catch (Throwable e){ throw new AssertionError(e); }
+  }
+  @SuppressWarnings("restricted") private static int method(int index, Object... args){
+    var table= ((MemorySegment)args[0]).reinterpret(8).get(ValueLayout.ADDRESS, 0).reinterpret(8L*index + 8);
+    try{ return (int)handle(table.getAtIndex(ValueLayout.ADDRESS, index), ValueLayout.JAVA_INT, args).invokeWithArguments(args); }
+    catch (Throwable e){ throw new AssertionError(e); }
+  }
+  static Optional<BufferedImage> icon(Path file, int size){
+    try (var arena= Arena.ofConfined()){
+      call("CoInitializeEx", MemorySegment.NULL, 2);
+      var id= arena.allocate(16);
+      call("CLSIDFromString", wide(arena, "{BCC18B79-BA16-442F-80C4-8A59C30C463B}"), id);
+      var res= arena.allocate(ValueLayout.ADDRESS);
+      if (call("SHCreateItemFromParsingName", wide(arena, file.toString()), MemorySegment.NULL, id, res) != 0){ return Optional.empty(); }
+      var item= res.get(ValueLayout.ADDRESS, 0);
+      var made= method(3, item, (long)size << 32 | size, 4, res) == 0;
+      method(2, item);
+      return made ? Optional.of(pixels(arena, res.get(ValueLayout.ADDRESS, 0))) : Optional.empty();
+    }
+  }
+  private static BufferedImage pixels(Arena arena, MemorySegment bitmap){
+    var about= arena.allocate(32, 8);
+    call("GetObjectW", bitmap, 32, about);
+    var w= about.get(ValueLayout.JAVA_INT, 4);
+    var h= about.get(ValueLayout.JAVA_INT, 8);
+    var info= arena.allocateFrom(ValueLayout.JAVA_INT, 40, w, -h, 32 << 16 | 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    var data= arena.allocate(ValueLayout.JAVA_INT, (long)w*h);
+    var screen= called(ValueLayout.ADDRESS, "GetDC", MemorySegment.NULL);
+    call("GetDIBits", screen, bitmap, 0, h, data, info, 0);
+    call("ReleaseDC", MemorySegment.NULL, screen);
+    call("DeleteObject", bitmap);
+    var res= new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+    res.getRaster().setDataElements(0, 0, w, h, data.toArray(ValueLayout.JAVA_INT));
+    return res;
   }
   @SuppressWarnings("restricted") static String lastArgument(){
     try (var arena= Arena.ofConfined()){
@@ -69,6 +105,14 @@ final class Windows{
       info.set(ValueLayout.JAVA_INT, 48, 1);
       info.set(ValueLayout.ADDRESS, 72, through == null ? MemorySegment.NULL : wide(arena, through));
       call("ShellExecuteExW", info);
+    }
+  }
+  static void shown(Path file){
+    try (var arena= Arena.ofConfined()){
+      call("CoInitializeEx", MemorySegment.NULL, 2);
+      var place= called(ValueLayout.ADDRESS, "ILCreateFromPathW", wide(arena, file.toString()));
+      call("SHOpenFolderAndSelectItems", place, 0, MemorySegment.NULL, 0);
+      called(ValueLayout.ADDRESS, "ILFree", place);
     }
   }
   static Optional<Path> chosen(String title, String filter, String start){

@@ -66,6 +66,13 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     res.setSelectionColor(Look.a(Look.t.accent(), 90));
     return res;
   }
+  private static void bare(javax.swing.AbstractButton b){
+    b.setContentAreaFilled(false);
+    b.setBorderPainted(false);
+    b.setFocusPainted(false);
+    b.setOpaque(false);
+    b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+  }
   static final class Btn extends JButton{
     private final Kind kind;
     private final Pic pic;
@@ -80,11 +87,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       this.kind = kind;
       this.pic = pic;
       setFont(Look.font(13, true));
-      setContentAreaFilled(false);
-      setBorderPainted(false);
-      setFocusPainted(false);
-      setOpaque(false);
-      setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+      bare(this);
       getModel().addChangeListener(_ -> timer.start());
       addActionListener(_ -> action.run());
     }
@@ -138,11 +141,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       super(text, on);
       at = on ? 1 : 0;
       setFont(Look.font(13, false));
-      setContentAreaFilled(false);
-      setBorderPainted(false);
-      setFocusPainted(false);
-      setOpaque(false);
-      setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+      bare(this);
       addItemListener(_ -> {
         timer.start();
         changed.accept(isSelected());
@@ -209,11 +208,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     Tap(int w, int h, Painter painter, Runnable action){
       this.painter = painter;
       setPreferredSize(new Dimension(w, h));
-      setContentAreaFilled(false);
-      setBorderPainted(false);
-      setFocusPainted(false);
-      setOpaque(false);
-      setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+      bare(this);
       addActionListener(_ -> action.run());
     }
     @Override protected void paintComponent(Graphics graphics){
@@ -250,7 +245,15 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
   }
   static JComponent space(int w, int h){ return painted(w, h, (_, _) -> {}); }
   static JScrollPane scroll(Component inside){
-    var res= new JScrollPane(inside, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+    var res= new JScrollPane(inside, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER){
+      @Override protected void paintChildren(Graphics g){
+        super.paintChildren(g);
+        var seen= getViewport().getViewRect();
+        faded(g, seen.y, 0, getViewport().getWidth(), 1);
+        faded(g, getViewport().getViewSize().height - seen.y - seen.height, getHeight(), getViewport().getWidth(), -1);
+      }
+    };
+    res.getViewport().setScrollMode(javax.swing.JViewport.SIMPLE_SCROLL_MODE);
     res.setOpaque(false);
     res.getViewport().setOpaque(false);
     res.setBorder(null);
@@ -260,6 +263,18 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     res.getVerticalScrollBar().setOpaque(false);
     res.getVerticalScrollBar().setPreferredSize(new Dimension(12, 0));
     return res;
+  }
+  private static void faded(Graphics g, int hidden, int edge, int w, int side){
+    var h= Math.max(0, Math.min(18, hidden));
+    for (int i= 0; i < h; i += 1){
+      g.setColor(Look.a(Look.t.card(), 230*(h - i)/18));
+      g.fillRect(0, side > 0 ? i : edge - 1 - i, w, 1);
+    }
+  }
+  static void replaced(JScrollPane pane, JComponent inside){
+    var at= pane.getViewport().getViewRect();
+    pane.setViewportView(inside);
+    java.awt.EventQueue.invokeLater(() -> inside.scrollRectToVisible(at));
   }
   static final class Filling extends JPanel implements javax.swing.Scrollable{
     Filling(JComponent inside){

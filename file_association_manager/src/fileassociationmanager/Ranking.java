@@ -16,22 +16,23 @@ final class Ranking{
     var similar= kind == Types.other ? 0 : (int)p.claims().stream().filter(c -> Types.kind(c) == kind).count();
     return known + own + Math.min(30, 5*similar);
   }
+  static int fit(Program p, List<String> types){ return types.stream().mapToInt(e -> fit(p, e)).sum(); }
   private static boolean isNamed(String base, String name){
     if (!base.startsWith(name) || base.length() == name.length()){ return base.equals(name); }
     var next= base.charAt(name.length());
     return !Character.isLetterOrDigit(next) || name.length() > 3 && Character.isDigit(next);
   }
   private static int general(Program p){ return p.clues().stream().mapToInt(weights::get).sum() + Math.min(20, p.uses()); }
-  static List<Program> best(List<Program> all, String extension){
-    return all.stream().filter(p -> fit(p, extension) > 0).sorted(Comparator.comparingInt((Program p) -> -fit(p, extension) - general(p)).thenComparing(Program::name)).toList();
+  static List<Program> best(List<Program> all, List<String> types){
+    return all.stream().filter(p -> fit(p, types) > 0).sorted(Comparator.comparingInt((Program p) -> -fit(p, types) - general(p)).thenComparing(Program::name)).toList();
   }
-  static List<Program> others(List<Program> all, String extension){
-    return all.stream().filter(p -> fit(p, extension) == 0).sorted(Comparator.comparingInt((Program p) -> -general(p)).thenComparing(Program::name)).toList();
+  static List<Program> others(List<Program> all, List<String> types){
+    return all.stream().filter(p -> fit(p, types) == 0).sorted(Comparator.comparingInt((Program p) -> -general(p)).thenComparing(Program::name)).toList();
   }
-  static String reason(Program p, String extension){
-    if (p.claims().contains(extension)){ return "Made for ."+extension+" files"; }
-    var kind= Types.kind(extension);
-    if (fit(p, extension) > 0){ return "Good with "+kind.name().toLowerCase(Locale.ROOT); }
+  static String reason(Program p, List<String> types){
+    var made= types.stream().filter(p.claims()::contains).toList();
+    if (!made.isEmpty()){ return types.size() == 1 ? "Made for ."+made.getFirst()+" files" : made.size() == types.size() ? "Made for all of them" : "Made for "+made.size()+" of the "+types.size()+" types"; }
+    if (fit(p, types) > 0){ return "Good with "+Types.kind(types.getFirst()).name().toLowerCase(Locale.ROOT); }
     if (p.uses() > 4){ return "You use it often"; }
     if (p.clues().contains(Clue.menu)){ return "From the start menu"; }
     if (p.clues().contains(Clue.running)){ return "Running now"; }
