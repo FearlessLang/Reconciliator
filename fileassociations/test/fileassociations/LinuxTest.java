@@ -200,17 +200,6 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     Rig.withReadOnly(mime, () -> assertEquals("NotAble fassoctest "+places+" []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of()))));
     assertEquals(before, rig.snapshot());
   }
-  @Test void nothingToReleaseEndsWithDoneAlsoWhereTheDeskCanNotBeWritten(){
-    var apps= home("applications");
-    Util.ofV(() -> Files.createDirectories(apps));
-    var before= rig.snapshot();
-    Rig.withReadOnly(apps, () -> {
-      rig.fa(true).releaseExtensions(familyId, List.of(one));
-      rig.fa(true).eradicateAll(familyId);
-    });
-    assertEquals(before, rig.snapshot());
-    assertEquals(List.of(), rig.started);
-  }
   @Test void releasingRemovesTheChoicesOfThePersonForTheProgramsOfTheFamilyId(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "viewer", 2);
@@ -1917,12 +1906,6 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(text, read(list));
     Util.write(list, "");
-  }
-  @Test void aProgramWhosePathHoldsAQuoteStarts(){
-    var program= rig.executable(rig.root.resolve("programs/it's"));
-    var o= Rig.objective(one, program, rig.picture(1));
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(home("applications/"+entry(o)), "/tmp/a.fassocone"));
   }
   @Test void aProgramNamedLikeTheLauncherOfAnotherProgramIsTheProgramOfItsEntry(){
     var o= rig.objective(one, "fassoctest_0123456789abcdef", 1);

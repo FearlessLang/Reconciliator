@@ -401,8 +401,10 @@ final class StoriesTest{
   }
   @Test void setThenEradicateAllGivesBackTheDesk(){
     var before= rig.snapshot();
-    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
-    assertEquals(2, rig.stored(familyId).size());
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    assertEquals(Rig.kept(o1, o2), rig.stored(familyId));
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
     assertEquals(List.of(), rig.stored(familyId));
@@ -1056,15 +1058,6 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(Rig.kept(o2), Rig.inEffect(familyId));
     assertEquals(expected, rig.snapshot());
-  }
-  @Test void twoProgramsOfOneFamilyIdLeaveWithEradicateAll(){
-    var before= rig.snapshot();
-    var o1= rig.objective(one, "editor", 1);
-    var o2= rig.objective(two, "viewer", 2);
-    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    assertEquals(Rig.kept(o1, o2), rig.stored(familyId));
-    rig.fa(true).eradicateAll(familyId);
-    assertEquals(before, rig.snapshot());
   }
   @Test void aReplacedPictureMakesSetExtensionsAskAgainAndStoreTheNewIcon(){
     var o= rig.objective(one, "editor", 1);
