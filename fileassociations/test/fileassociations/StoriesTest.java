@@ -29,9 +29,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
@@ -1885,6 +1887,21 @@ final class StoriesTest{
     pool.setParallelism(size);
     assertTrue(ended);
     assertTrue(rig.associated(familyId, o));
+  }
+  @Test void aCallNeverRunsInsideAnotherCallOfTheSameThread(){
+    var o= rig.objective(one, "editor", 1);
+    var free= new AtomicBoolean();
+    for (var i= 1; i < ForkJoinPool.getCommonPoolParallelism(); i += 1){ CompletableFuture.runAsync(() -> LockTest.until(free::get)); }
+    var other= CompletableFuture.supplyAsync(() -> {
+      var thread= Thread.currentThread();
+      var during= new AtomicBoolean(true);
+      var res= CompletableFuture.supplyAsync(() -> { rig.fa(true).associations(); return during.get() && Thread.currentThread() == thread; });
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      during.set(false);
+      return res;
+    }).join();
+    free.set(true);
+    assertFalse(other.join());
   }
   @Test void settingWhatHoldsEndsWithDoneAlsoWhereTheDeskCanNotBeWritten(){
     var o= rig.objective(one, "editor", 1);

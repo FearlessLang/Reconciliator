@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -121,7 +122,11 @@ final class Util{
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
   static void write(Path file, byte[] content){ write(file, content, "rw-rw-rw-"); }
-  static void write(Path file, byte[] content, String made){ CompletableFuture.runAsync(() -> ofV(() -> written(file, content, made)), Thread.ofPlatform()::start).join(); }
+  static void write(Path file, byte[] content, String made){
+    var writing= CompletableFuture.runAsync(() -> ofV(() -> written(file, content, made)), Thread.ofPlatform()::start);
+    until(writing::isDone);
+    writing.join();
+  }
   private static void written(Path file, byte[] content, String made) throws IOException{
     var target= Files.exists(file) ? file.toRealPath() : file;
     Files.createDirectories(target.getParent());
@@ -168,7 +173,8 @@ final class Util{
     return out;
   }
   static int ended(Process p){
-    while (p.isAlive()){ LockSupport.parkNanos(1_000_000L); }
+    until(() -> !p.isAlive());
     return p.exitValue();
   }
+  private static void until(BooleanSupplier done){ while (!done.getAsBoolean()){ LockSupport.parkNanos(100_000L); } }
 }
