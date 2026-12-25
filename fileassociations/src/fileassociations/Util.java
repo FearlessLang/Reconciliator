@@ -13,6 +13,7 @@ import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -116,14 +117,18 @@ final class Util{
     var target= Files.exists(file) ? file.toRealPath() : file;
     Files.createDirectories(target.getParent());
     if (isWindows()){
-      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
+      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= locked(ch)){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
       return;
     }
     var next= Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made)));
     Files.write(next, content);
     if (!Files.exists(target)){ Files.move(next, target, StandardCopyOption.ATOMIC_MOVE); return; }
     Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target));
-    try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+    try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= locked(ch)){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+  }
+  private static FileLock locked(FileChannel ch){
+    try{ return ch.lock(); }
+    catch (IOException _){ return null; }
   }
   static boolean changeable(Path p){
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }
