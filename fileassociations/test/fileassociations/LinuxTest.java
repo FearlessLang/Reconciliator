@@ -1184,6 +1184,19 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(before, rig.snapshot());
   }
+  @Test void blanksAroundTheEqualSignOfAnEntryDoNotChangeWhichProgramOpensAnExtension(){
+    if (Util.isLinux()){ throw new Error(".."); }
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/x-child:*.fassoctwo\n");
+    Util.write(rig.root.resolve("sys/mime/subclasses"), "text/x-child text/x-fassocone\n");
+    var viewer= rig.program("viewer");
+    Util.write(rig.root.resolve("sys/applications/viewer.desktop"), "[Desktop Entry]\nType=Application\nName=v\nExec=\""+viewer+"\" %f\nMimeType=text/x-fassocone;\n");
+    for (var missing : List.of("TryExec=/missing\nExec=\""+viewer+"\"", "TryExec = /missing\nExec=\""+viewer+"\"", "Exec=/missing", "Exec = /missing")){
+      Util.write(rig.root.resolve("sys/applications/other.desktop"), "[Desktop Entry]\nType=Application\nName=o\n"+missing+" %f\nMimeType=text/x-child;\n");
+      rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+      Err.strCmp("[###]\ntext/x-child=viewer.desktop\n[###]", read(rig.root.resolve("config/mimeapps.list")));
+      rig.fa(true).eradicateAll(familyId);
+    }
+  }
   @Test void anExtensionWithNoProgramWhoseTypeInheritsFromTheTypeOfTheExtensionMakesTheSetNotAble(){
     children("text/x-grandchild");
     var before= rig.snapshot();

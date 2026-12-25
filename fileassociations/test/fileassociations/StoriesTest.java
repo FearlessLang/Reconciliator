@@ -1308,6 +1308,25 @@ final class StoriesTest{
     assertEquals(List.of(Kept.of(o1), kept.getFirst()), Rig.sorted(rig.given(f)));
     assertEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
   }
+  @Test void aFamilyIdOfOddCharactersThatAssociationsGivesWorksLikeAnyFamilyId(){
+    if (Util.isLinux()){ throw new Error(".."); }
+    for (var name : List.of("it's r&d", "\u00e9diteur", "a%b=c")){
+      var f= rig.installed(name, one);
+      var kept= rig.given(f);
+      var o= rig.objective(two, "editor", 1);
+      rig.fa(true).setExtensions(f, List.of(o), List.of());
+      assertTrue(Rig.inEffect(f).contains(Kept.of(o)), name);
+      assertEquals(Optional.of(o.program().javaPath()), rig.opener(two), name);
+      rig.fa(true).releaseExtensions(f, List.of(two));
+      assertEquals(kept, rig.given(f), name);
+      rig.fa(true).eradicateAll(f);
+      assertEquals(List.of(), rig.given(f), name);
+    }
+  }
+  @Test void aFamilyIdThatAssociationsGivesShowsAsTheTextOfTheDesk(){
+    if (Util.isLinux()){ throw new Error(".."); }
+    assertEquals(Util.isWindows() ? "\u00e9diteur" : Rig.isMac() ? "com.example.\u00e9diteur" : "\u00e9diteur.desktop", rig.installed("\u00e9diteur", one).name());
+  }
   @Test void anExtensionThatAssociationsGivesWorksLikeAnyExtension(){
     var names= Util.isWindows() ? Rig.windowsNames : List.of("c++", "ht~", "key-tef", "json_crash", "a.b", "\u00e9 x", "a&<;\"'b");
     for (var name : names){

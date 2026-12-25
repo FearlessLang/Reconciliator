@@ -361,9 +361,9 @@ final class Rig implements AutoCloseable{
     var exts= Stream.concat(Stream.ofNullable(apps.get(f)).flatMap(b -> MacAssociations.declaredIn(b)), Stream.of(e.name())).distinct().toList();
     var types= Util.join(exts.stream().map(x -> "<dict><key>UTTypeIdentifier</key>"+MacAssociations.string("com.example."+x)+"<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array>"+MacAssociations.string(x)+"</array></dict></dict>"), "", "");
     var claims= Util.join(exts.stream().map(x -> MacAssociations.string("com.example."+x)), "", "");
-    Util.write(bundle.resolve("Contents/Info.plist"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>"+f.name()+"</string><key>CFBundleExecutable</key><string>"+program+"</string><key>CFBundlePackageType</key><string>APPL</string>"
+    Util.write(bundle.resolve("Contents/Info.plist"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key>"+MacAssociations.string(f.name())+"<key>CFBundleExecutable</key>"+MacAssociations.string(program)+"<key>CFBundlePackageType</key><string>APPL</string>"
       +"<key>UTExportedTypeDeclarations</key><array>"+types+"</array><key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Owner</string><key>LSItemContentTypes</key><array>"+claims+"</array></dict></array></dict></plist>\n");
-    executable(bundle.resolve("Contents/MacOS").resolve(program));
+    executable(bundle.resolve("Contents/MacOS").resolve(java.text.Normalizer.normalize(program, java.text.Normalizer.Form.NFD)));
     Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
     apps.put(f, bundle);
     return bundle;
