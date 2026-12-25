@@ -70,7 +70,7 @@ final class Confirm{
     buttons.add(new Ui.Btn("Open the window of Windows", null, Ui.Kind.primary, () -> Pic.painters.execute(() -> Desk.here.openAsked(model.files.containsKey(extension) ? model.files.get(extension).example() : Desk.here.example(extension)))));
     var icon= made ? new Pic(s -> Desk.here.iconOf(a, s)) : Pic.program(program);
     var name= made ? program.getFileName()+"" : model.programName(program);
-    var text= Ui.words((made ? "Windows guards this type of file: only you can change it, in a window of Windows." : "Windows forgot which program opens these files. Only you can tell it again, in a window of Windows.")+" That window opens one of your files. Do there what you see here:", 14, Look.t.soft());
+    var text= Ui.words((made ? "Windows guards this type of file: only you can change it, in a window of Windows." : "Windows forgot which program opens these files. Only you can tell it again, in a window of Windows.")+" Do there what you see here:", 14, Look.t.soft());
     return Flex.padded(Flex.col(14, Ui.label("Windows wants your OK for ."+extension+count, 20, true, Look.t.ink()), text, Flex.grow(Ui.painted(10, 10, (g, c) -> shown(g, c, extension, icon, name))), buttons), 22, 24, 20, 24);
   }
   private void shown(Graphics2D g, JComponent c, String extension, Pic icon, String name){

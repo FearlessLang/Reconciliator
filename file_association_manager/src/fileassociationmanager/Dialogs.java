@@ -27,7 +27,7 @@ final class Dialogs{
     Pic.of("symbol/forward").paint(g, c, 56, 18, 20);
     Pic.file(o.picture().javaPath()).paint(g, c, 86, 8, 40);
     Look.text(g, "."+extension, Look.font(14, true), Look.t.ink(), 140, 26, c.getWidth() - 146);
-    Look.text(g, same ? "still opens with "+model.programName(program) : "will open with "+model.programName(program)+" (now: "+before.map(model::programName).orElse("no program")+")", Look.font(12.5, !same), same ? Look.t.soft() : Look.t.warmText(), 140, 44, c.getWidth() - 146);
+    Look.text(g, same ? "still opens with "+model.programName(program) : "opens with "+model.programName(program)+" (now: "+before.map(model::programName).orElse("no program")+")", Look.font(12.5, !same), same ? Look.t.soft() : Look.t.warmText(), 140, 44, c.getWidth() - 146);
   }
   static boolean asked(Stage stage, Model model, List<Objective> objectives){
     var answer= new CompletableFuture<Boolean>();
@@ -39,7 +39,7 @@ final class Dialogs{
         stage.close();
       }));
       var body= Flex.col(14, Ui.label("Change how these files look and open?", 19, true, Look.t.ink()), Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(list)), 10, 10)), buttons);
-      stage.open(Flex.padded(body, 24, 24, 20, 24), 520, Math.min(560, 106 + 64*objectives.size() + 34), () -> answer.complete(false));
+      stage.open(Flex.padded(body, 24, 24, 20, 24), 580, Math.min(560, 106 + 64*objectives.size() + 34), () -> answer.complete(false));
     });
     return answer.join();
   }

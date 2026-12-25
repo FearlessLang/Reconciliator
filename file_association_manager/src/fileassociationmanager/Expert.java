@@ -1,6 +1,5 @@
 package fileassociationmanager;
 
-import java.awt.Component;
 import java.awt.EventQueue;
 import java.awt.Graphics2D;
 import java.nio.file.Path;

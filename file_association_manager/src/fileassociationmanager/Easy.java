@@ -201,6 +201,8 @@ final class Easy{
     var open= list.stream().filter(e -> !Types.isReserved(e)).toList();
     headButtons.removeAll();
     var undone= mine ? model.changes() : List.<String>of();
+    var late= undone.stream().filter(waiting::contains).toList();
+    if (!late.isEmpty()){ headButtons.add(new Ui.Btn("Finish "+late.size(), Pic.of("symbol/sparkles"), Ui.Kind.primary, () -> confirm(late)).tip("Windows still wants your OK for these types")); }
     if (!undone.isEmpty()){ headButtons.add(back("Put everything back", () -> all(undone))); }
     if (!mine && !open.isEmpty()){
       headButtons.add(new Ui.Btn("Select all", null, Ui.Kind.soft, () -> wall.setSelectionInterval(0, list.size() - 1)));
@@ -417,7 +419,7 @@ final class Easy{
       Look.text(g, "Change", Look.font(12.5, true), Look.t.accent(), t.getWidth() - 62, 32, 60);
     }, () -> program(types)));
     var sample= first.picture().orElseGet(() -> sample(one));
-    if (waiting.contains(one) && !state.pending.containsKey(one)){ bench.add(new Ui.Btn("Your last change is not finished", Pic.of("symbol/warning"), Ui.Kind.soft, () -> confirm(waiting.stream().filter(types::contains).map(e -> new Change(e, Optional.empty(), Optional.empty(), Dress.plain)).toList()))); }
+    if (waiting.contains(one) && !state.pending.containsKey(one)){ bench.add(new Ui.Btn("Your last change is not finished", Pic.of("symbol/warning"), Ui.Kind.soft, () -> confirm(types))); }
     var dresses= Flex.row(5);
     Stream.of(Dress.values()).forEach(d -> dresses.add(Flex.grow(new Ui.Tap(66, 68, (g, t, hot) -> {
       var on= first.dress() == d && first.picture().isPresent();
@@ -627,15 +629,17 @@ final class Easy{
   private void settle(List<Change> list){
     waiting = model.waiting(Library.mine).stream().map(a -> a.extension().name()).toList();
     done(list.stream().filter(c -> !waiting.contains(c.extension())).toList());
-    confirm(list.stream().filter(c -> waiting.contains(c.extension())).toList());
+    confirm(list.stream().map(Change::extension).toList());
   }
   private void done(List<Change> list){
     state.done = list;
     model.changed();
     if (!list.isEmpty()){ effects.party(list.stream().map(Change::pic).toList(), list.stream().map(c -> wall.items().indexOf(c.extension())).filter(i -> i >= 0).map(i -> wall.getCellBounds(i, i)).filter(wall.getVisibleRect()::intersects).map(r -> SwingUtilities.convertPoint(wall, r.x + r.width/2, r.y + 52, effects.getParent())).toList()); }
   }
-  private void confirm(List<Change> list){
-    Confirm.open(stage, model, model.waiting(Library.mine).stream().filter(a -> list.stream().anyMatch(c -> c.extension().equals(a.extension().name()))).toList(), true, l -> done(Stream.concat(state.done.stream(), list.stream().filter(c -> l.contains(c.extension()))).toList()));
+  private void confirm(List<String> types){
+    var late= model.waiting(Library.mine);
+    var all= types.stream().flatMap(e -> late.stream().filter(a -> a.extension().name().equals(e))).toList();
+    Confirm.open(stage, model, all, true, l -> done(Stream.concat(state.done.stream(), l.stream().map(e -> new Change(e, Optional.empty(), Optional.empty(), Dress.plain))).toList()));
   }
   private void putBack(List<String> types){
     model.putBack(types, (failure, asking) -> {
