@@ -1029,7 +1029,77 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   @Test void aDeclaredTypeThatIsAlsoAnAliasSharesItsProgramsWithTheOtherName(){
     children("text/x-parent", "text/x-shared");
     Util.write(rig.root.resolve("sys/mime/aliases"), "text/x-child text/x-shared\n");
+    assertEquals("[fassocone x-parent, fassoctwo x-shared, tar.fassocone x-parent]", openers());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
     assertEquals("[fassocone x-parent, fassocthree x-shared, fassoctwo x-shared, tar.fassocone x-parent]", openers());
+  }
+  private void twoParents(){
+    children("text/x-first", "text/x-second", "text/x-other");
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-first:*.fassocone\n50:text/x-second:*.fassoctwo\n50:text/x-both:*.fassocthree\n");
+    Util.write(rig.root.resolve("sys/mime/subclasses"), "text/x-both text/x-first\ntext/x-both text/x-second\n");
+  }
+  @Test void onKdeAChosenProgramOfAnyParentTypeOpensAnInheritingExtension(){
+    twoParents();
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-second=x-other.desktop\n");
+    assertEquals("[fassocone x-first, fassocthree x-first, fassoctwo x-other]", openers());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertEquals("[fassocone x-first, fassocthree x-other, fassoctwo x-other]", openers());
+  }
+  @Test void aSetOnTheSecondParentTypeKeepsTheProgramOfAnInheritingExtension(){
+    twoParents();
+    for (var v : List.of("5", "6", "")){
+      rig.variables.put("KDE_SESSION_VERSION", v);
+      if (v.isEmpty()){ rig.variables.remove("KDE_SESSION_VERSION"); }
+      var before= rig.snapshot();
+      rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
+      assertEquals("[fassocone x-first, fassocthree x-first, fassoctwo editor]", openers());
+      rig.fa(true).releaseExtensions(familyId, List.of(two));
+      assertEquals("[fassocone x-first, fassocthree x-first, fassoctwo x-second]", openers());
+      assertEquals(before, rig.snapshot());
+    }
+  }
+  @Test void aProgramRemovedFromATypeDoesNotOpenItThroughAParentType(){
+    twoParents();
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Removed Associations]\ntext/x-both=x-first.desktop;\n");
+    assertEquals("[fassocone x-first, fassocthree x-second, fassoctwo x-second]", openers());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertEquals("[fassocone x-first, fassocthree x-second, fassoctwo x-second]", openers());
+  }
+  @Test void theChoicesOfOneDeskAreOnlyDefaults(){
+    twoParents();
+    for (var desk : List.of("GNOME", "KDE")){
+      rig.variables.put("XDG_CURRENT_DESKTOP", desk);
+      if (desk.equals("KDE")){ rig.variables.put("KDE_SESSION_VERSION", "6"); }
+      var list= rig.root.resolve("config/"+desk.toLowerCase(java.util.Locale.ROOT)+"-mimeapps.list");
+      Util.write(list, "[Added Associations]\ntext/x-first=x-other.desktop;\n[Removed Associations]\ntext/x-second=x-second.desktop;\n");
+      assertEquals("[fassocone x-first, fassocthree x-first, fassoctwo x-second]", openers());
+      Util.write(list, "[Default Applications]\ntext/x-first=x-other.desktop;\n");
+      assertEquals("[fassocone x-other, fassocthree x-other, fassoctwo x-second]", openers());
+    }
+  }
+  @Test void whenTheEntryOfThePersonCanNotStartTheNextEntryOpensTheExtensionOnlyOffKde(){
+    twoParents();
+    Util.write(home("applications/x-first.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.root.resolve("missing")+"\" %f\nMimeType=text/x-first;\n");
+    assertTrue(openers().startsWith("[fassocone x-first, fassocthree x-first"), openers());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertTrue(openers().startsWith("[fassocone missing, fassocthree missing"), openers());
+  }
+  @Test void onlyOnKdeAProgramForAnyFileOpensAnExtensionWithNoProgram(){
+    twoParents();
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:application/x-alone:*.fassocone\n");
+    Util.write(rig.root.resolve("sys/applications/any.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program("any")+"\" %f\nMimeType=application/octet-stream;\n");
+    assertEquals("[]", openers());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertEquals("[fassocone any]", openers());
+  }
+  @Test void onlyOnKdeAnEntryForOtherDesksDoesNotOpenAnExtension(){
+    twoParents();
+    var entry= rig.root.resolve("sys/applications/x-first.desktop");
+    Util.write(entry, read(entry)+"OnlyShowIn=XFCE;\n");
+    rig.variables.put("XDG_CURRENT_DESKTOP", "KDE");
+    assertEquals("[fassocone x-first, fassocthree x-first, fassoctwo x-second]", openers());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertEquals("[fassocthree x-second, fassoctwo x-second]", openers());
   }
   @Test void twoTypesThatShareTheirProgramsAreOneGroup(){
     children("text/x-child", "text/x-parent");
@@ -1052,7 +1122,17 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     Util.write(home("applications/x-other.desktop"), "[Desktop Entry]\nHidden=true\n");
     assertEquals("[fassocone x-other, fassocthree x-other, fassoctwo x-other, tar.fassocone x-other]", openers());
     rig.variables.put("KDE_SESSION_VERSION", "6");
-    assertEquals("[fassocone x-parent, fassocthree x-parent, fassoctwo x-parent, tar.fassocone x-parent]", openers());
+    assertEquals("[fassocone x-other, fassocthree x-other, fassoctwo x-other, tar.fassocone x-other]", openers());
+  }
+  @Test void onKdeAHiddenFileOfThePersonIsNotThereAndTheNextFileOpensTheExtension(){
+    children("text/x-parent");
+    for (var l : List.of("", "Type=Application\n", "Type=Application\nName=o\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/x-parent;\n")){
+      Util.write(home("applications/x-parent.desktop"), "[Desktop Entry]\n"+l+"Hidden=true\n");
+      rig.variables.remove("KDE_SESSION_VERSION");
+      assertEquals("[]", openers());
+      rig.variables.put("KDE_SESSION_VERSION", "6");
+      assertEquals("[fassocone x-parent, fassocthree x-parent, fassoctwo x-parent, tar.fassocone x-parent]", openers());
+    }
   }
   @Test void aChoiceWrittenForAnInheritingTypeLeavesAlsoWhenThatTypeListsAProgramThatIsMissing(){
     children("text/x-parent");
