@@ -98,6 +98,9 @@ final class LinuxData{
   final Map<Path,Path> links= new LinkedHashMap<>();
   final Map<Path,byte[]> launchers= new LinkedHashMap<>();
   private final Set<String> blocked= new LinkedHashSet<>();
+  private final List<Path> appDirs= appDirs();
+  private final List<Path> choiceFiles= choiceFiles();
+  private final Map<String,Boolean> starts= new LinkedHashMap<>();
   private Map<String,Path> ids= null;
   private Map<String,Path> masks= null;
   private Map<String,Path> offered= null;
@@ -107,6 +110,7 @@ final class LinuxData{
   private Map<String,List<String>> parents= null;
   private List<Choice> choices= null;
   private List<Choice> heeded= null;
+  private Map<List<Object>,List<Choice>> heard= null;
   private List<Rule> rules= null;
   private Map<String,String> aliases= null;
   private Set<String> declared= null;
@@ -129,16 +133,26 @@ final class LinuxData{
     if (Files.exists(p, LinkOption.NOFOLLOW_LINKS)){ delete.add(p); }
     changed();
   }
-  private void changed(){ ids= null; offered= null; listed= null; offers.clear(); choices= null; heeded= null; rules= null; }
+  private void changed(){ ids= null; offered= null; listed= null; offers.clear(); starts.clear(); choices= null; heeded= null; heard= null; rules= null; }
 
-  Change change(Runnable commit){
-    if (write.isEmpty() && delete.isEmpty() && links.isEmpty() && launchers.isEmpty()){ return new Change(List.of(), List.copyOf(blocked), commit); }
+  Change change(FamilyId f, Runnable commit){
+    var unread= Stream.of(places(f), Stream.of(data("applications/mimeinfo.cache")), write.keySet().stream()).flatMap(x -> x).filter(LinuxData::closed);
+    if (write.isEmpty() && delete.isEmpty() && links.isEmpty() && launchers.isEmpty()){ return new Change(unread.toList(), List.copyOf(blocked), commit); }
     var fixed= Stream.concat(mimes().stream().flatMap(m -> Stream.of(m, m.resolve("application"))), Stream.of(data("applications/mimeinfo.cache")));
     var paths= Stream.of(write.keySet(), delete, links.keySet()).flatMap(Set::stream).flatMap(p -> Stream.of(p, p.getParent()));
     var starts= launchers.keySet().stream().filter(l -> Files.exists(l) ? !Arrays.equals(Util.content(l), launchers.get(l)) || !Files.isExecutable(l) : !Util.changeable(l));
-    var unread= Stream.concat(Stream.of(data("applications/mimeinfo.cache")), write.keySet().stream()).filter(p -> Files.exists(p) && !Files.isReadable(p));
     var tooLong= Stream.concat(write.keySet().stream(), links.keySet().stream()).filter(p -> fileName(p).length() > 255);
     return new Change(Stream.of(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)), starts, unread, tooLong).flatMap(x -> x).distinct().toList(), List.copyOf(blocked), commit);
+  }
+  private Stream<Path> places(FamilyId f){
+    var folders= Stream.of("mime/packages", "applications").map(LinuxData::data);
+    var icons= Stream.concat(sizes.stream().map(s -> iconFile(s, "x")), themed("x").keySet().stream()).map(Path::getParent);
+    var files= Stream.concat(Stream.of(packageFile(f)), Stream.concat(entriesOf(f).stream(), choiceFiles.stream()).filter(p -> p.startsWith(dataHome()) || p.startsWith(configHome())));
+    return Stream.of(folders, icons, files).flatMap(x -> x);
+  }
+  private static boolean closed(Path p){
+    var there= Stream.iterate(p, Path::getParent).filter(Files::exists).findFirst().orElseThrow();
+    return there.equals(p) ? !Files.isReadable(p) : Files.isDirectory(there) && !Files.isExecutable(there);
   }
   boolean unchanged(){ return write.isEmpty() && delete.isEmpty() && links.isEmpty() && launchers.keySet().stream().allMatch(Files::exists); }
   List<Path> mimes(){ return mimeDirs().stream().filter(m -> m.equals(data("mime")) || Stream.concat(write.keySet().stream(), delete.stream()).anyMatch(p -> p.getParent().equals(m.resolve("packages")))).toList(); }
@@ -180,7 +194,7 @@ final class LinuxData{
       var type= shared(c.key());
       if (c.values().size() != 1 || c.line().strip().endsWith(";") || !c.section().equals(defaults) || !c.file().startsWith(configHome()) || chain(type).stream().skip(1).noneMatch(t -> types.stream().map(this::shared).anyMatch(t::equals))){ continue; }
       var id= c.values().getFirst();
-      if (ranked(type).stream().filter(n -> !n.equals(id)).anyMatch(this::starts) || appDirs().stream().flatMap(d -> offering(d, type)).anyMatch(id::equals)){ continue; }
+      if (ranked(type).stream().filter(n -> !n.equals(id)).anyMatch(this::starts) || appDirs.stream().flatMap(d -> offering(d, type)).anyMatch(id::equals)){ continue; }
       var text= text(c.file());
       rewrite(x -> x.equals(c) ? Optional.empty() : Optional.of(x.line()));
       if (moved(before, opened(planned()), freed).findAny().isEmpty()){ unpinned(types, freed); return; }
@@ -202,11 +216,12 @@ final class LinuxData{
     return extensions(type).stream().allMatch(e -> pictures.keySet().stream().filter(x -> x.extension().name().equals(e)).anyMatch(same));
   }
   private String apart(String type, String e){
-    var pack= rules().stream().filter(r -> r.glob().type().equals(type) && r.removable(e)).findFirst().orElseThrow().pack().get();
-    var res= typeOf(new FamilyId(packName(pack)), e);
+    var packs= rules().stream().filter(r -> r.glob().type().equals(type) && r.removable(e)).map(r -> r.pack().get()).distinct().toList();
+    var pack= packs.getFirst();
+    var res= typeOf(family(packName(pack)), e);
     var opening= ranked(type);
     var icon= iconOf(pack, type).orElseGet(() -> iconName(type));
-    withoutGlob(pack, type, e);
+    packs.forEach(p -> withoutGlob(p, type, e));
     add(pack, element(res, glob(e)+"<sub-class-of type=\""+type+"\"/>", icon));
     if (!opening.isEmpty()){ choose(res, opening); }
     return res;
@@ -214,13 +229,13 @@ final class LinuxData{
   private void associate(FamilyId f, Objective o, List<byte[]> pngs, String type){
     var e= Stream.concat(extensions(type).stream(), Stream.of(o.extension().name())).min(Comparator.naturalOrder()).get();
     var picture= Util.hash(pngs.getLast());
-    var icon= f.name()+"_"+inName(e)+"_"+picture;
+    var icon= inName(f.stored)+"_"+inName(e)+"_"+picture;
     var pack= packageFile(f);
     var earlier= iconOf(pack, type).filter(n -> extensionOf(f, n+".png").equals(Optional.of(e)));
     if (iconsIn(pack).containsKey(type)){ edit(pack, type, x -> withIcon(x, icon)); }
     else{ add(pack, element(type, "", icon)); }
-    var entry= child(data("applications"), f.name()+"_"+Util.hash(Util.joined(List.of(o.program().bytes(), latin(picture))))+".desktop");
-    entriesOf(f).filter(x -> !x.equals(entry) && ownEntry.matcher(fileName(x)).matches()).forEach(x -> untyped(x, type::equals));
+    var entry= child(data("applications"), inName(f.stored)+"_"+Util.hash(Util.joined(List.of(o.program().bytes(), latin(picture))))+".desktop");
+    entriesOf(f).stream().filter(x -> !x.equals(entry) && ownEntry.matcher(fileName(x)).matches()).forEach(x -> untyped(x, type::equals));
     var types= Stream.concat(raw(entry).filter(t -> !named(t).equals(type)), Stream.of(type)).distinct().sorted().toList();
     put(entry, entryText(o.program(), entry, types, iconOf(pack, named(types.getFirst())).orElse(icon)));
     if (!execable(o.program().bytes())){ launchers.put(launcher(entry), Util.launcher(o.program(), "\"$@\"")); }
@@ -239,17 +254,19 @@ final class LinuxData{
   private static boolean linked(Path link, Path target){ return Files.isSymbolicLink(link) && Util.of(() -> Files.readSymbolicLink(link)).equals(target); }
 
   LinuxData release(FamilyId f, Predicate<String> gone, boolean everything){
-    var packs= mimeDirs().stream().map(m -> child(m.resolve("packages"), f.name()+".xml")).filter(this::exists).toList();
-    var entries= entriesOf(f).toList();
+    var packs= mimeDirs().stream().map(m -> child(m.resolve("packages"), f.stored+".xml")).filter(this::exists).toList();
+    var entries= entriesOf(f);
     var mine= idsOf(f);
     var chosen= choices().stream().filter(c -> c.values().stream().anyMatch(mine::contains)).map(Choice::key);
-    var ours= holds(f);
+    Predicate<String> ours= t -> t.startsWith(typesOf(f));
     var own= Stream.concat(packs.stream().flatMap(p -> elements(p).map(LinuxData::typeIn)), choices().stream().map(Choice::key).filter(ours));
     var before= opened(planned());
     var types= Stream.of(own, entries.stream().flatMap(this::types), chosen).flatMap(t -> t).map(this::named).distinct().toList();
     for (var t : types){
-      var exts= Stream.concat(extensions(t).stream(), Stream.of(t).filter(ours).map(x -> fromName(x.substring(typesOf(f).length())))).distinct().toList();
-      if (everything || !exts.isEmpty() && exts.stream().allMatch(gone)){ dropped(f, t, packs, entries, mine, ours); continue; }
+      var known= Stream.concat(extensions(t).stream(), Stream.of(t).filter(ours).map(x -> fromName(x.substring(typesOf(f).length())))).distinct().toList();
+      var exts= known.isEmpty() ? packs.stream().flatMap(p -> iconOf(p, t).stream()).flatMap(n -> extensionOf(f, n+".png").stream()).distinct().toList() : known;
+      var made= ours.test(t) || known.isEmpty() && exts.stream().anyMatch(e -> t.matches("application/x-[^.]+[.]"+inName(e)));
+      if (everything || !exts.isEmpty() && exts.stream().allMatch(gone)){ dropped(f, t, packs, entries, mine, made); continue; }
       var some= exts.stream().filter(gone).toList();
       var used= entries.stream().anyMatch(p -> types(p).anyMatch(t::equals)) || choices().stream().anyMatch(c -> c.names() && c.key().equals(t) && c.values().stream().anyMatch(mine::contains));
       if (used){ blocked.addAll(some); continue; }
@@ -260,45 +277,55 @@ final class LinuxData{
     var freed= before.entrySet().stream().filter(x -> everything ? mine.contains(x.getValue().getFirst()) : gone.test(x.getKey())).map(Map.Entry::getKey).collect(Collectors.toSet());
     unstable(before, freed::contains, new HashSet<>());
     unpinned(new HashSet<>(types), freed::contains);
+    opened(planned()).forEach((e, opener) -> { if (gone.test(e) && nameOf(opener.getFirst()).equals(f.stored)){ passed(f, e, opener, gone); } });
+    unstable(before, freed::contains, new HashSet<>());
     return this;
+  }
+  private void passed(FamilyId f, String e, List<String> opener, Predicate<String> gone){
+    var type= opener.getLast();
+    var next= offers(shared(type)).stream().map(Offer::id).filter(id -> starts(id) && !nameOf(id).equals(f.stored)).findFirst();
+    if (next.isEmpty() || !Util.changeable(ids().get(opener.getFirst())) || !extensions(type).stream().allMatch(gone)){ blocked.add(e); return; }
+    choose(type, List.of(next.get()));
   }
   private void erased(FamilyId f, List<Path> packs, Set<String> mine, Predicate<String> ours){
     packs.forEach(this::gone);
-    entriesOf(f).toList().forEach(this::gone);
-    Util.entries(data("applications")).stream().filter(p -> behind(p).isPresent() && packName(p).equals(f.name())).forEach(this::gone);
+    entriesOf(f).forEach(this::gone);
+    Util.entries(data("applications")).stream().filter(p -> behind(p).isPresent() && nameOf(fileName(p)+".desktop").equals(f.stored)).forEach(this::gone);
     rewrite(c -> ours.test(c.key()) ? Optional.empty() : c.without(mine::contains));
   }
-  private void dropped(FamilyId f, String type, List<Path> packs, List<Path> entries, Set<String> mine, Predicate<String> ours){
+  private void dropped(FamilyId f, String type, List<Path> packs, List<Path> entries, Set<String> mine, boolean made){
     entries.forEach(x -> untyped(x, type::equals));
     rewrite(c -> c.key().equals(type) ? c.without(mine::contains) : Optional.of(c.line()));
     var declared= packs.stream().flatMap(p -> globsIn(p, type)).flatMap(g -> g.extension().stream()).distinct().toList();
     declared.forEach(e -> heir(f, type, e));
     packs.forEach(p -> edit(p, type, _ -> ""));
-    if (ours.test(type)){ forgotten(type); }
+    if (made){ forgotten(type); }
     active(type);
   }
   private void heir(FamilyId f, String type, String e){
     var opening= ranked(type);
-    var next= opening.stream().map(LinuxData::nameOf).filter(n -> !n.equals(f.name())).findFirst().map(FamilyId::new);
-    if (next.isEmpty() || rules().stream().anyMatch(r -> r.glob().type().equals(type) && r.glob().matches(e) && r.pack().map(LinuxData::packName).filter(f.name()::equals).isEmpty())){ return; }
+    var next= opening.stream().map(LinuxData::nameOf).filter(n -> !n.equals(f.stored)).findFirst().map(LinuxData::family);
+    if (next.isEmpty() || rules().stream().anyMatch(r -> r.glob().type().equals(type) && r.glob().matches(e) && r.pack().map(LinuxData::packName).filter(f.stored::equals).isEmpty())){ return; }
     var pack= packageFile(next.get());
     var moved= typeOf(next.get(), e);
     var icon= iconOf(pack, type).orElseGet(() -> copied(next.get(), e, iconName(type)));
     edit(pack, type, _ -> "");
     edit(pack, moved, _ -> "");
     add(pack, element(moved, glob(e), icon));
+    packs(data("mime")).stream().filter(p -> Util.changeable(p) && !p.equals(pack) && !p.equals(packageFile(f))).forEach(p -> iconOf(p, type).ifPresent(n -> { edit(p, moved, _ -> ""); add(p, hidden(element(moved, "", n))); }));
     ids().values().stream().filter(x -> Util.changeable(x) && types(x).anyMatch(type::equals)).toList().forEach(x -> typed(x, Util.push(raw(x).toList(), List.of(moved))));
     choose(moved, opening);
   }
   private String copied(FamilyId f, String e, String icon){
     if (iconContent(sizes.getLast(), icon).length == 0){ return icon; }
-    var res= f.name()+"_"+inName(e)+"_"+Util.hash(iconContent(sizes.getLast(), icon));
+    var res= inName(f.stored)+"_"+inName(e)+"_"+Util.hash(iconContent(sizes.getLast(), icon));
     pictured(res, sizes.stream().map(s -> iconContent(s, icon)).toList());
     return res;
   }
   private void forgotten(String type){
     ids().values().stream().filter(x -> Util.changeable(x) && types(x).anyMatch(type::equals)).toList().forEach(x -> untyped(x, type::equals));
     rewrite(c -> c.key().equals(type) ? Optional.empty() : Optional.of(c.line()));
+    packs(data("mime")).stream().filter(Util::changeable).forEach(p -> edit(p, type, x -> globsIn(x).findAny().isPresent() ? x : ""));
   }
   private void active(String type){
     var packs= packs(data("mime")).stream().filter(p -> Util.changeable(p) && elements(p).anyMatch(x -> typeIn(x).equals(type))).toList();
@@ -395,14 +422,14 @@ final class LinuxData{
   private static String changed(MatchResult r, String element){ return element.isEmpty() ? "" : r.group().replace(r.group(1), element); }
   private void withoutGlob(Path pack, String type, String e){
     Predicate<String> named= g -> globIn(type, g).flatMap(Glob::extension).equals(Optional.of(e));
-    var own= type.equals(typeOf(new FamilyId(packName(pack)), e));
+    var own= type.equals(typeOf(family(packName(pack)), e));
     edit(pack, type, x -> own ? "" : globElement.matcher(x).replaceAll(r -> Matcher.quoteReplacement(named.test(r.group()) ? "" : r.group())));
     if (own){ forgotten(type); }
   }
 
   private Map<String,Path> ids(){
     if (ids != null){ return ids; }
-    var all= appDirs().stream().flatMap(d -> entries(d).sorted().map(p -> Map.entry(idOf(d, p), p))).filter(x -> !onKde() || !says(x.getValue(), "Hidden", "true") && starts(x.getValue())).toList();
+    var all= appDirs.stream().flatMap(d -> entries(d).sorted().map(p -> Map.entry(idOf(d, p), p))).filter(x -> !onKde() || !says(x.getValue(), "Hidden", "true") && starts(x.getValue())).toList();
     masks= new LinkedHashMap<>();
     all.forEach(x -> masks.putIfAbsent(x.getKey(), x.getValue()));
     var res= new LinkedHashMap<String,Path>();
@@ -413,7 +440,7 @@ final class LinuxData{
     return res;
   }
   private Stream<Path> entries(Path dir){ return Stream.concat(desktopFiles(dir).filter(p -> !delete.contains(p)), write.keySet().stream().filter(p -> p.startsWith(dir) && fileName(p).endsWith(".desktop"))).distinct(); }
-  private Stream<Path> entriesOf(FamilyId f){ return appDirs().stream().flatMap(d -> entries(d).filter(p -> nameOf(idOf(d, p)).equals(f.name()))); }
+  private List<Path> entriesOf(FamilyId f){ return appDirs.stream().flatMap(d -> entries(d).filter(p -> nameOf(idOf(d, p)).equals(f.stored))).toList(); }
   private Map<String,List<String>> index(Path dir){
     Predicate<Path> ours= p -> write.containsKey(p) || p.startsWith(data("applications")) && ownEntry.matcher(fileName(p)).matches();
     var next= entries(dir).filter(ours).sorted().toList();
@@ -426,18 +453,26 @@ final class LinuxData{
   }
   Map<Path,String> indexes(){
     var changed= Stream.concat(write.keySet().stream(), delete.stream()).filter(p -> fileName(p).endsWith(".desktop")).toList();
-    var dirs= appDirs().stream().filter(d -> changed.stream().anyMatch(p -> p.startsWith(d)) && Files.exists(d.resolve("mimeinfo.cache")));
+    var dirs= appDirs.stream().filter(d -> changed.stream().anyMatch(p -> p.startsWith(d)) && Files.exists(d.resolve("mimeinfo.cache")));
     return Stream.concat(dirs, Stream.of(data("applications"))).distinct().collect(Collectors.toMap(d -> d.resolve("mimeinfo.cache"), d -> indexText(index(d))));
   }
   static String indexText(Map<String,List<String>> index){ return index.isEmpty() ? "" : index.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", "")); }
   private Set<String> idsOf(FamilyId f){
-    var named= choices().stream().flatMap(c -> c.values().stream()).filter(n -> nameOf(n).equals(f.name()));
-    return Stream.concat(ids().keySet().stream().filter(n -> nameOf(n).equals(f.name())), named).collect(Collectors.toUnmodifiableSet());
+    var named= choices().stream().flatMap(c -> c.values().stream()).filter(n -> nameOf(n).equals(f.stored));
+    return Stream.concat(ids().keySet().stream().filter(n -> nameOf(n).equals(f.stored)), named).collect(Collectors.toUnmodifiableSet());
   }
   private Stream<String> types(Path entry){ return raw(entry).map(this::named); }
-  private Stream<String> raw(Path entry){ return lines(entry).stream().filter(LinuxData::typesLine).findFirst().stream().flatMap(LinuxData::typesIn); }
-  private static boolean typesLine(String l){ return l.indexOf('=') > 0 && l.substring(0, l.indexOf('=')).strip().equals("MimeType"); }
-  private static Stream<String> typesIn(String line){ return split(line.substring(line.indexOf('=') + 1).strip()); }
+  private Stream<String> raw(Path entry){ return value(lines(entry), "MimeType").stream().flatMap(LinuxData::split); }
+  private static boolean sets(String line, String key){ return line.indexOf('=') > 0 && line.substring(0, line.indexOf('=')).strip().equals(key); }
+  private static Optional<String> value(List<String> entry, String key){
+    var res= Optional.<String>empty();
+    var sections= new ArrayList<>(List.of(""));
+    for (var l : entry){
+      if (l.strip().startsWith("[")){ sections.add(l.strip()); }
+      if (sections.getLast().equals("[Desktop Entry]") && sets(l, key)){ res= Optional.of(l.substring(l.indexOf('=') + 1).strip()); }
+    }
+    return res.filter(_ -> onKde() || sections.get(1).equals("[Desktop Entry]"));
+  }
   private void untyped(Path entry, Predicate<String> dropped){
     if (types(entry).noneMatch(dropped)){ return; }
     var left= raw(entry).filter(t -> !dropped.test(named(t))).toList();
@@ -449,8 +484,8 @@ final class LinuxData{
   private void typed(Path entry, List<String> types){
     var own= ownEntry.matcher(fileName(entry)).matches();
     var next= own ? types.stream().sorted().toList() : types;
-    var icon= own ? next.stream().flatMap(t -> iconOf(packageFile(new FamilyId(nameOf(fileName(entry)))), named(t)).stream()).findFirst() : Optional.<String>empty();
-    var res= lines(entry).stream().map(l -> typesLine(l) ? "MimeType="+Util.join(next.stream().map(t -> t+";"), "", "") : l.startsWith("Icon=") ? icon.map(n -> "Icon="+n).orElse(l) : l).toList();
+    var icon= own ? next.stream().flatMap(t -> iconOf(packageFile(family(nameOf(fileName(entry)))), named(t)).stream()).findFirst() : Optional.<String>empty();
+    var res= lines(entry).stream().map(l -> sets(l, "MimeType") ? "MimeType="+Util.join(next.stream().map(t -> t+";"), "", "") : l.startsWith("Icon=") ? icon.map(n -> "Icon="+n).orElse(l) : l).toList();
     put(entry, Util.join(res, "\n", "\n"));
   }
   private static String entryText(FilePath program, Path entry, List<String> types, String icon){
@@ -472,7 +507,7 @@ MimeType=%s
   List<Choice> choices(){
     if (choices != null){ return choices; }
     var res= new ArrayList<Choice>();
-    for (var file : choiceFiles()){
+    for (var file : choiceFiles){
       var section= "";
       for (var l : lines(file)){
         if (l.strip().startsWith("[")){ section = l.strip(); }
@@ -488,7 +523,7 @@ MimeType=%s
   }
   private void rewrite(Function<Choice,Optional<String>> rewrite){
     var all= choices();
-    for (var file : choiceFiles()){
+    for (var file : choiceFiles){
       var before= all.stream().filter(c -> c.file().equals(file)).toList();
       var after= before.stream().map(rewrite).flatMap(Optional::stream).toList();
       if (after.equals(before.stream().map(Choice::line).toList())){ continue; }
@@ -515,7 +550,7 @@ MimeType=%s
     offered.entrySet().removeIf(x -> says(x.getValue(), "Hidden", "true") || onKde() && !shownOnKde(x.getValue()));
     listed= new LinkedHashMap<>();
     typesOf= new LinkedHashMap<>();
-    for (var d : appDirs()){
+    for (var d : appDirs){
       var here= offered.entrySet().stream().filter(x -> x.getValue().startsWith(d)).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, _) -> a, LinkedHashMap::new));
       if (onKde()){ here.forEach((id, p) -> highest(types(p).map(this::shared).distinct().toList()).forEach(t -> lists(d, t, id))); continue; }
       index(d).forEach((t, ids) -> ids.stream().filter(here::containsKey).forEach(id -> lists(d, t, id)));
@@ -525,7 +560,7 @@ MimeType=%s
   private Stream<String> highest(List<String> types){ return types.stream().filter(t -> chain(t).stream().skip(1).noneMatch(types::contains)); }
   private boolean shownOnKde(Path entry){
     var desks= List.of(LinuxAssociations.variables.getOrDefault("XDG_CURRENT_DESKTOP", "").split(":"));
-    Function<String,List<String>> named= k -> lines(entry).stream().filter(l -> l.startsWith(k+"=")).findFirst().stream().flatMap(l -> split(l.substring(k.length() + 1).strip())).toList();
+    Function<String,List<String>> named= k -> value(lines(entry), k).stream().flatMap(LinuxData::split).toList();
     var only= named.apply("OnlyShowIn");
     return (only.isEmpty() || only.stream().anyMatch(desks::contains)) && named.apply("NotShowIn").stream().noneMatch(desks::contains);
   }
@@ -539,7 +574,7 @@ MimeType=%s
     offered();
     return listed.getOrDefault(List.of(dir, type), List.of()).stream();
   }
-  private boolean says(Path entry, String key, String value){ return lines(entry).stream().anyMatch(l -> l.startsWith(key) && l.matches(key+"[ \\t]*=[ \\t]*"+value+"[ \\t]*")); }
+  private boolean says(Path entry, String key, String value){ return value(lines(entry), key).equals(Optional.of(value)); }
   private List<String> ranked(String type){ return offers(shared(type)).stream().filter(o -> o.level() == 0).map(Offer::id).toList(); }
   private List<Offer> offers(String type){
     if (!offers.containsKey(type)){
@@ -551,9 +586,9 @@ MimeType=%s
   private List<Offer> offersOnKde(String type){
     var res= new LinkedHashMap<String,Offer>();
     var removed= new HashSet<String>();
-    appDirs().stream().flatMap(d -> offering(d, type)).forEach(id -> res.put(id, new Offer(id, 0, onKde5() ? preference(ids().get(id)) : 1)));
+    appDirs.stream().flatMap(d -> offering(d, type)).forEach(id -> res.put(id, new Offer(id, 0, onKde5() ? preference(ids().get(id)) : 1)));
     var weight= 1000;
-    for (var f : choiceFiles().reversed()){
+    for (var f : choiceFiles.reversed()){
       var w= weight;
       heard(f, type, "[Added Associations]").forEach(c -> weighed(res, c, w));
       heard(f, type, "[Removed Associations]").filter(c -> c.written().equals(type)).flatMap(c -> c.values().stream()).forEach(id -> { removed.add(id); res.remove(id); });
@@ -563,10 +598,7 @@ MimeType=%s
     parents(type).stream().flatMap(p -> offers(p).stream()).filter(o -> !removed.contains(o.id())).forEach(o -> res.merge(o.id(), o.above(), Offer::with));
     return res.values().stream().sorted(Comparator.comparingInt(Offer::level).thenComparing(Comparator.comparingInt(Offer::weight).reversed())).toList();
   }
-  private int preference(Path entry){
-    var number= Pattern.compile("InitialPreference[ \\t]*=[ \\t]*([0-9]{1,3})[ \\t]*");
-    return lines(entry).stream().map(number::matcher).filter(Matcher::matches).findFirst().map(m -> Integer.parseInt(m.group(1))).orElse(1);
-  }
+  private int preference(Path entry){ return value(lines(entry), "InitialPreference").filter(v -> v.matches("[0-9]{1,3}")).map(Integer::parseInt).orElse(1); }
   private void weighed(Map<String,Offer> res, Choice chosen, int weight){
     var known= chosen.values().stream().filter(ids()::containsKey).toList();
     known.forEach(id -> res.merge(id, new Offer(id, 0, weight - known.indexOf(id)), Offer::with));
@@ -577,9 +609,9 @@ MimeType=%s
     return types.stream().filter(t -> shared(t).equals(t)).flatMap(t -> offeredOnGio(t, banned).stream().map(id -> new Offer(id, types.indexOf(t), 0))).toList();
   }
   private List<String> offeredOnGio(String type, Set<String> banned){
-    var res= new LinkedHashSet<>(choiceFiles().stream().flatMap(f -> values(f, type, defaults)).toList());
-    for (var d : choiceFiles().stream().map(Path::getParent).distinct().toList()){
-      Predicate<String> masked= id -> Optional.ofNullable(masks.get(id)).filter(p -> appDirs().stream().takeWhile(a -> !a.equals(d)).anyMatch(p::startsWith) && appDirs().contains(d)).isPresent();
+    var res= new LinkedHashSet<>(choiceFiles.stream().flatMap(f -> values(f, type, defaults)).toList());
+    for (var d : choiceFiles.stream().map(Path::getParent).distinct().toList()){
+      Predicate<String> masked= id -> Optional.ofNullable(masks.get(id)).filter(p -> appDirs.stream().takeWhile(a -> !a.equals(d)).anyMatch(p::startsWith) && appDirs.contains(d)).isPresent();
       var added= values(d.resolve("mimeapps.list"), type, "[Added Associations]").toList();
       var removed= values(d.resolve("mimeapps.list"), type, "[Removed Associations]").filter(id -> !added.contains(id)).toList();
       Stream.concat(added.stream(), offering(d, type).filter(id -> added.isEmpty() || !removed.contains(id))).filter(id -> !masked.test(id) && !banned.contains(id)).forEach(res::add);
@@ -588,22 +620,20 @@ MimeType=%s
     return res.stream().filter(ids()::containsKey).toList();
   }
   private Stream<Choice> heard(Path file, String type, String section){
-    var asked= section.equals(defaults) || fileName(file).equals("mimeapps.list");
-    return heeded().stream().filter(c -> asked && c.file().equals(file) && shared(c.key()).equals(type) && c.section().equals(section));
+    if (heard == null){ heard= heeded().stream().filter(c -> c.section().equals(defaults) || fileName(c.file()).equals("mimeapps.list")).collect(Collectors.groupingBy(c -> List.of(c.file(), shared(c.key()), c.section()))); }
+    return heard.getOrDefault(List.of(file, type, section), List.of()).stream();
   }
   private Stream<String> values(Path file, String type, String section){ return heard(file, type, section).flatMap(c -> c.values().stream()); }
 
-  Map<FamilyId,List<Item>> items(){
-    var globs= allGlobs();
+  private Map<FamilyId,List<Item>> items(List<Glob> globs, Map<String,List<String>> open){
     var byType= globs.stream().filter(g -> g.extension().isPresent()).collect(Collectors.groupingBy(g -> shared(g.type()), LinkedHashMap::new, Collectors.mapping(g -> Map.entry(g.extension().get(), g.type()), Collectors.toCollection(LinkedHashSet::new))));
-    var open= opened(globs);
     var res= new LinkedHashMap<FamilyId,List<Item>>();
     var chosen= choices().stream().filter(Choice::names).flatMap(c -> c.values().stream().map(v -> Map.entry(v, shared(c.key())))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
     offered();
     for (var x : ids().entrySet()){
       var program= programOf(lines(x.getValue()));
       if (program.isEmpty()){ continue; }
-      var f= new FamilyId(nameOf(x.getKey()));
+      var f= family(nameOf(x.getKey()));
       var mine= Stream.concat(typesOf.getOrDefault(x.getKey(), List.of()).stream(), chosen.getOrDefault(x.getKey(), List.of()).stream()).distinct().filter(t -> ranked(t).contains(x.getKey()));
       var direct= mine.flatMap(t -> byType.getOrDefault(t, new LinkedHashSet<>()).stream().filter(e -> open.containsKey(e.getKey())));
       var inherited= open.entrySet().stream().filter(o -> o.getValue().equals(List.of(x.getKey(), "inherited", o.getValue().getLast()))).map(o -> Map.entry(o.getKey(), o.getValue().getLast()));
@@ -647,21 +677,21 @@ MimeType=%s
     var found= offers(shared(type)).stream().filter(o -> starts(o.id())).findFirst();
     return List.of(found.map(Offer::id).orElse(""), found.map(o -> o.level() == 0 ? "direct" : "inherited").orElse("none"), type);
   }
-  private boolean starts(String id){ return starts(ids().get(id)); }
+  private boolean starts(String id){ return starts.computeIfAbsent(id, x -> starts(ids().get(x))); }
   private boolean starts(Path entry){
     var text= lines(entry);
-    var tried= text.stream().filter(l -> l.startsWith("TryExec=")).findFirst().map(l -> LinuxAssociations.onPath(l.substring(8).strip()));
-    var executed= Optional.of(programOf(text)).filter(_ -> !onKde() && text.stream().anyMatch(l -> l.startsWith("Exec=")));
+    var tried= value(text, "TryExec").map(LinuxAssociations::onPath);
+    var executed= Optional.of(programOf(text)).filter(_ -> !onKde() && value(text, "Exec").isPresent());
     return Stream.of(tried, executed).flatMap(Optional::stream).allMatch(p -> p.filter(x -> Files.isExecutable(x.javaPath())).isPresent());
   }
   List<IconAssociation> associations(){
-    var held= items();
     var globs= allGlobs();
     var open= opened(globs);
+    var held= items(globs, open);
     var owners= owners();
     var named= held.entrySet().stream().flatMap(h -> h.getValue().stream().map(i -> Map.entry(i.type(), new IconAssociation(h.getKey(), i.extension(), Optional.of(i.program()), new AbstractIcon(i.icon()), owner(owners, h.getKey(), i)))));
-    var none= owners.entrySet().stream().filter(o -> open.containsKey(o.getKey().getValue()) && held.getOrDefault(new FamilyId(o.getValue()), List.of()).stream().noneMatch(i -> i.type().equals(o.getKey().getKey())))
-      .map(o -> Map.entry(o.getKey().getKey(), new IconAssociation(new FamilyId(o.getValue()), o.getKey().getValue(), Optional.empty(), new AbstractIcon(iconName(o.getKey().getKey())), new FamilyId(o.getValue()))));
+    var none= owners.entrySet().stream().filter(o -> open.containsKey(o.getKey().getValue()) && held.getOrDefault(family(o.getValue()), List.of()).stream().noneMatch(i -> i.type().equals(o.getKey().getKey())))
+      .map(o -> Map.entry(o.getKey().getKey(), new IconAssociation(family(o.getValue()), o.getKey().getValue(), Optional.empty(), new AbstractIcon(iconName(o.getKey().getKey())), family(o.getValue()))));
     var byExtension= Stream.concat(named, none).collect(Collectors.groupingBy(a -> a.getValue().extension(), LinkedHashMap::new, Collectors.toList()));
     var res= new LinkedHashMap<List<Object>,IconAssociation>();
     byExtension.values().stream().flatMap(same -> ordered(same, globs)).forEach(a -> res.putIfAbsent(List.of(a.familyId(), a.extension(), a.program(), a.icon().toString(), a.owner()), a));
@@ -671,23 +701,23 @@ MimeType=%s
     if (same.size() == 1){ return Stream.of(same.getFirst().getValue()); }
     var e= same.getFirst().getValue().extension().name();
     var types= globs.stream().filter(g -> g.matches(e)).sorted(Comparator.comparingInt(Glob::weight).reversed()).map(Glob::type).distinct().toList();
-    var programs= types.stream().collect(Collectors.toMap(t -> t, t -> ranked(t).stream().flatMap(id -> programOf(lines(ids().get(id))).stream()).toList()));
+    var programs= types.stream().collect(Collectors.toMap(t -> t, t -> offers(shared(t)).stream().map(o -> List.of(family(nameOf(o.id())), programOf(lines(ids().get(o.id()))))).toList()));
     Comparator<Map.Entry<String,IconAssociation>> byType= Comparator.comparingInt(a -> rank(types, a.getKey()));
-    var byProgram= byType.thenComparingInt(a -> a.getValue().program().map(p -> rank(programs.getOrDefault(a.getKey(), List.of()), p)).orElse(Integer.MAX_VALUE));
-    return same.stream().sorted(byProgram).map(Map.Entry::getValue);
+    return same.stream().sorted(byType.thenComparingInt(a -> rank(programs.getOrDefault(a.getKey(), List.of()), List.of(a.getValue().familyId(), a.getValue().program())))).map(Map.Entry::getValue);
   }
   private static <T> int rank(List<T> order, T x){ return order.contains(x) ? order.indexOf(x) : order.size(); }
-  private static FamilyId owner(Map<Map.Entry<String,String>,String> owners, FamilyId f, Item i){ return new FamilyId(owners.getOrDefault(Map.entry(i.type(), i.extension()), f.name())); }
+  private static FamilyId owner(Map<Map.Entry<String,String>,String> owners, FamilyId f, Item i){ return family(owners.getOrDefault(Map.entry(i.type(), i.extension()), f.stored)); }
   private Map<Map.Entry<String,String>,String> owners(){
     var res= new LinkedHashMap<Map.Entry<String,String>,String>();
     mimeDirs().stream().flatMap(m -> packs(m).stream()).forEach(p -> elements(p).flatMap(LinuxData::globsIn).forEach(g -> g.extension().ifPresent(e -> res.putIfAbsent(Map.entry(g.type(), e), packName(p)))));
     return res;
   }
   List<Shown> inEffect(FamilyId f){
-    var open= opened(allGlobs());
+    var globs= allGlobs();
+    var open= opened(globs);
     Predicate<Item> opens= i -> Optional.ofNullable(ids().get(open.get(i.extension()).getFirst())).flatMap(p -> programOf(lines(p))).equals(Optional.of(i.program()));
     Predicate<Item> shows= i -> open.get(i.extension()).getLast().equals(i.type()) && iconBytes(i.icon()).equals(iconBytes(iconName(i.type())));
-    return items().getOrDefault(f, List.of()).stream().filter(opens.and(shows).and(i -> written(f, i))).map(i -> new Shown(i.extension(), i.program(), iconBytes(i.icon()))).distinct().toList();
+    return items(globs, open).getOrDefault(f, List.of()).stream().filter(opens.and(shows).and(i -> written(f, i))).map(i -> new Shown(i.extension(), i.program(), iconBytes(i.icon()))).distinct().toList();
   }
   private boolean written(FamilyId f, Item i){
     if (!ownEntry.matcher(fileName(i.entry())).matches()){ return true; }
@@ -698,7 +728,7 @@ MimeType=%s
     return start && drawn && text(i.entry()).equals(entryText(i.program(), i.entry(), types, icon)) && themed(i.icon()).entrySet().stream().allMatch(l -> linked(l.getKey(), l.getValue()));
   }
 
-  private static Optional<String> extensionOf(FamilyId f, String icon){ return Optional.of(icon).filter(n -> n.matches(Pattern.quote(f.name())+"_[^_]+_[0-9a-f]{16}[.]png")).map(n -> fromName(Util.lower(n.substring(f.name().length() + 1, n.lastIndexOf('_'))))); }
+  private static Optional<String> extensionOf(FamilyId f, String icon){ return Optional.of(icon).filter(n -> n.matches(inName(f.stored)+"_[^_]+_[0-9a-f]{16}[.]png")).map(n -> fromName(n.substring(inName(f.stored).length() + 1, n.lastIndexOf('_')))); }
   private Stream<Path> iconFiles(FamilyId f){
     var system= dataDirs().stream().filter(d -> !d.equals(dataHome())).flatMap(d -> sizes.stream().flatMap(s -> listed(d.resolve("icons/hicolor/"+s+"x"+s+"/mimetypes"), ".png").stream()));
     var home= Util.entries(data("icons")).stream().filter(t -> !fileName(t).equals("hicolor")).flatMap(t -> Util.entries(t).stream()).flatMap(p -> Util.tree(p).stream());
@@ -737,18 +767,14 @@ MimeType=%s
     return named.findFirst().orElse(type.replace('/', '-'));
   }
 
-  private static Predicate<String> holds(FamilyId f){
-    var names= Stream.concat(listed(data("mime/packages"), ".xml").stream().map(LinuxData::packName), appDirs().stream().flatMap(d -> desktopFiles(d).map(p -> nameOf(idOf(d, p)))));
-    var longer= names.map(n -> typesOf(new FamilyId(n))).filter(t -> t.length() > typesOf(f).length() && t.startsWith(typesOf(f))).distinct().toList();
-    return t -> t.startsWith(typesOf(f)) && longer.stream().noneMatch(t::startsWith);
-  }
-  static String typesOf(FamilyId f){ return "application/x-"+Util.lower(f.name())+"."; }
+  private static FamilyId family(String stored){ return new FamilyId(decoded(stored), stored); }
+  static String typesOf(FamilyId f){ return "application/x-"+inName(f.stored)+"."; }
   static String typeOf(FamilyId f, String e){ return typesOf(f)+inName(e); }
   private static String inName(String e){ return Pattern.compile("[^a-z0-9]").matcher(e).replaceAll(r -> Util.join(r.group().chars().mapToObj("-%04x"::formatted), "", "")); }
   private static String fromName(String name){ return Pattern.compile("-([0-9a-f]{4})").matcher(name).replaceAll(r -> Matcher.quoteReplacement(String.valueOf((char)Integer.parseInt(r.group(1), 16)))); }
   static Optional<FilePath> programOf(List<String> text){
-    var exec= Pattern.compile("Exec[ \\t]*=[ \\t]*(?:\"((?:[^\"`$\\\\]|\\\\[\"`$\\\\])*)\"|([^ \\t\"]+))(?:[ \\t].*)?");
-    var found= text.stream().map(l -> exec.matcher(l.replace("\\\\", "\\").replace("%%", "%"))).filter(Matcher::matches).findFirst();
+    var exec= Pattern.compile("(?:\"((?:[^\"`$\\\\]|\\\\[\"`$\\\\])*)\"|([^ \\t\"]+))(?:[ \\t].*)?");
+    var found= value(text, "Exec").map(v -> exec.matcher(v.replace("\\\\", "\\").replace("%%", "%"))).filter(Matcher::matches);
     var target= found.flatMap(m -> LinuxAssociations.onPath(m.group(1) == null ? m.group(2) : m.group(1).replaceAll("\\\\(.)", "$1")));
     return target.map(t -> behind(t.javaPath()).orElse(t));
   }
@@ -766,17 +792,17 @@ MimeType=%s
   static String latin(Path p){ return new String(Util.bytes(p), StandardCharsets.ISO_8859_1); }
   static String fileName(Path p){ return latin(p).substring(latin(p).lastIndexOf('/') + 1); }
   static Path child(Path dir, String name){ return Util.path(latin(latin(dir)+"/"+name)).orElseThrow(); }
-  private static String packName(Path p){ return fileName(p).replaceFirst("[.]xml$|_[0-9a-f]{16}$", ""); }
+  private static String packName(Path p){ return fileName(p).replaceFirst("[.]xml$", ""); }
   private static String nameOf(String id){
     var m= ownEntry.matcher(id);
-    return m.matches() ? m.group(1) : id;
+    return m.matches() ? fromName(m.group(1)) : id;
   }
   static String idOf(Path dir, Path entry){ return latin(entry).substring(latin(dir).length() + 1).replace('/', '-'); }
   static Stream<Path> desktopFiles(Path dir){ return Util.entries(dir).stream().flatMap(p -> Files.isDirectory(p) ? desktopFiles(p) : Stream.of(p).filter(q -> fileName(q).endsWith(".desktop"))); }
   private static List<Path> listed(Path dir, String suffix){ return Util.entries(dir).stream().filter(p -> fileName(p).endsWith(suffix)).toList(); }
   private static Stream<String> split(String types){ return Stream.of(types.split(";")).filter(s -> !s.isEmpty()); }
   static Path data(String folder){ return dataHome().resolve(folder); }
-  private static Path packageFile(FamilyId f){ return child(data("mime/packages"), f.name()+".xml"); }
+  private static Path packageFile(FamilyId f){ return child(data("mime/packages"), f.stored+".xml"); }
   private static Path iconFile(int size, String icon){ return child(data("icons/hicolor/"+size+"x"+size+"/mimetypes"), icon+".png"); }
   private static Path dataHome(){ return dir("XDG_DATA_HOME", LinuxAssociations.userHome().resolve(".local").resolve("share")); }
   private static Path configHome(){ return dir("XDG_CONFIG_HOME", LinuxAssociations.userHome().resolve(".config")); }

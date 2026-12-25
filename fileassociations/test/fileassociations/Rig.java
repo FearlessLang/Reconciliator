@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
@@ -42,8 +43,10 @@ import fileassociations.MacAssociations.SystemType;
 final class Rig implements AutoCloseable{
   static void reindexed(Path dir){
     var res= new java.util.TreeMap<String,List<String>>();
-    var shown= LinuxData.desktopFiles(dir).sorted().filter(p -> Util.lines(p).stream().noneMatch(l -> l.matches("Hidden[ \\t]*=[ \\t]*true[ \\t]*")));
-    shown.forEach(p -> Util.lines(p).stream().filter(l -> l.matches("MimeType[ \\t]*=.*")).findFirst().stream().flatMap(l -> Stream.of(l.substring(l.indexOf('=') + 1).strip().split(";"))).filter(t -> !t.isEmpty()).distinct().forEach(t -> res.computeIfAbsent(t, _ -> new java.util.ArrayList<>()).add(LinuxData.idOf(dir, p))));
+    var group= Pattern.compile("(?s).*?^\\s*\\[Desktop Entry\\]\\s*?\n(.*?)(?=^\\s*\\[|\\z).*", Pattern.MULTILINE);
+    BiFunction<Path,String,Optional<String>> last= (p, key) -> Util.join(Util.lines(p), "\n", "\n").transform(group::matcher).results().flatMap(g -> g.group(1).lines()).map(String::strip).filter(l -> l.matches(key+"\\s*=.*")).reduce((_, l) -> l).map(l -> l.substring(l.indexOf('=') + 1).strip());
+    var shown= LinuxData.desktopFiles(dir).sorted().filter(p -> !last.apply(p, "Hidden").equals(Optional.of("true")));
+    shown.forEach(p -> last.apply(p, "MimeType").stream().flatMap(v -> Stream.of(v.split(";"))).filter(t -> !t.isEmpty()).distinct().forEach(t -> res.computeIfAbsent(t, _ -> new java.util.ArrayList<>()).add(LinuxData.idOf(dir, p))));
     var index= dir.resolve("mimeinfo.cache");
     if (Files.exists(index) && !Files.isWritable(index)){ return; }
     if (res.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(index)); return; }

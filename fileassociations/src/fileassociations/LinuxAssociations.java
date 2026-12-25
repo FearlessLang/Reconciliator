@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
@@ -179,13 +180,10 @@ flock 9; latest && rm "$queue"; flock -u 9
 """;
   public Optional<Map<String,String>> opener(){ return awaited(() -> Util.mine(LinuxAssociations::opens).flatMap(p -> environ(p.pid()).stream()).findFirst(), LinuxAssociations::refreshing); }
   static <T> Optional<T> awaited(Supplier<Optional<T>> found, BooleanSupplier refreshing){
-    for (var i= 0; i < 100; i += 1){
+    for (var end= System.nanoTime() + 10_000_000_000L; ; LockSupport.parkNanos(100_000_000L)){
       var res= found.get();
-      if (res.isPresent() || !refreshing.getAsBoolean()){ return res; }
-      try{ Thread.sleep(100); }
-      catch (InterruptedException e){ throw new AssertionError(e); }
+      if (res.isPresent() || !refreshing.getAsBoolean() || System.nanoTime() > end){ return res; }
     }
-    return found.get();
   }
   static boolean refreshing(){ return Util.mine(_ -> true).anyMatch(p -> new String(proc(p.pid(), "cmdline"), StandardCharsets.ISO_8859_1).contains("\nqueue=$XDG_RUNTIME_DIR/fileassociations.refresh;")); }
   private static byte[] proc(long pid, String file){
@@ -233,11 +231,11 @@ flock 9; latest && rm "$queue"; flock -u 9
   public List<byte[]> madeIcon(IntFunction<byte[]> drawn){ return LinuxData.sizes.stream().map(drawn::apply).toList(); }
   public Change toSet(FamilyId f, Map<Objective,List<byte[]>> icons){
     var next= new LinuxData().set(f, icons);
-    return next.change(() -> applied(next));
+    return next.change(f, () -> applied(next));
   }
   public Change toRelease(FamilyId f, Predicate<String> gone, boolean everything){
     var next= new LinuxData().release(f, gone, everything);
-    return next.change(() -> { if (!next.unchanged()){ applied(next); } });
+    return next.change(f, () -> { if (!next.unchanged()){ applied(next); } });
   }
   private static void applied(LinuxData next){
     Predicate<Path> late= p -> LinuxData.appDirs().stream().anyMatch(p::startsWith) || LinuxData.fileName(p).endsWith("mimeapps.list");
