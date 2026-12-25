@@ -356,6 +356,21 @@ final class Rig implements AutoCloseable{
     assertEquals(1, named.size());
     return named.getFirst();
   }
+  FamilyId declared(String program, Extension e){
+    if (Util.isWindows()){ importReg(regKey(hkcu+"Classes\\."+e.name(), "", program+"."+e.name())+regKey(hkcu+"Classes\\"+program+"."+e.name()+"\\DefaultIcon", "", "x.ico,0")); }
+    if (Util.isLinux()){
+      Util.write(root.resolve("home/mime/packages").resolve(program+".xml"), "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"><mime-type type=\"text/x-other\"><glob pattern=\"*."+e.name()+"\"/></mime-type></mime-info>\n");
+      Util.req(List.of("update-mime-database", root.resolve("home/mime").toString()));
+    }
+    if (Rig.isMac()){
+      var bundle= app(program, e);
+      var info= bundle.resolve("Contents/Info.plist");
+      Util.write(info, Util.of(() -> Files.readString(info)).replaceFirst("<key>CFBundleDocumentTypes</key>.*</array>", ""));
+      Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+      systemTypes.put(e.name(), new SystemType("com.example."+e.name(), bundle));
+    }
+    return fa(true).associations().stream().filter(a -> a.extension().equals(e)).map(IconAssociation::familyId).findFirst().orElseThrow();
+  }
   private Path app(String program, Extension e){
     var f= new FamilyId("com.example."+program);
     var bundle= root.resolve("apps").resolve(program+".app");
@@ -376,7 +391,7 @@ final class Rig implements AutoCloseable{
   private Stream<SystemType> exported(String e, String end){ return exported().filter(t -> t.getKey().equals(e) && t.getValue().type().matches("[^-]*"+end)).map(Map.Entry::getValue); }
   private static String app(Path bundle){ return bundle.getFileName().toString().replaceFirst("[.]app$", ""); }
   private List<IconAssociation> appAssociations(){
-    return apps.entrySet().stream().flatMap(e -> MacAssociations.declaredIn(e.getValue()).distinct().map(x -> new IconAssociation(e.getKey(), x, Optional.of(FileAssociations.path(program(app(e.getValue())))), new AbstractIcon("com.example."+x), e.getKey()))).toList();
+    return apps.entrySet().stream().flatMap(e -> MacAssociations.declaredIn(e.getValue()).distinct().map(x -> new IconAssociation(e.getKey(), x, Optional.of(FileAssociations.path(program(app(e.getValue())))).filter(_ -> new String(Util.content(e.getValue().resolve("Contents/Info.plist")), StandardCharsets.UTF_8).contains("LSItemContentTypes")), new AbstractIcon("com.example."+x), e.getKey()))).toList();
   }
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name().replaceAll("[^a-z0-9+~_.-]", "0"); }
   String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(MacAssociations.own(familyId, e.name())); }

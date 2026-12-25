@@ -1422,6 +1422,39 @@ final class StoriesTest{
     assertEquals(List.of(), rig.given(f));
     assertFalse(Files.exists(MacAssociations.own(f)));
   }
+  private List<String> ofTwo(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(two)).map(a -> a.familyId()+" "+a.program().map(p -> p.javaPath().getFileName().toString().replace(".exe", "")).orElse("none")+" "+a.owner()).toList(); }
+  @Test void aNameThatDeclaresAnExtensionAndStartsNoProgramDeclaresThatExtensionAgainAfterASetAndARelease(){
+    var f= rig.declared("otherProgram", two);
+    var none= f+" none "+f;
+    assertEquals(List.of(none), ofTwo());
+    assertEquals(Optional.empty(), rig.opener(two));
+    var before= rig.snapshot();
+    var o= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertTrue(rig.associated(familyId, o));
+    if (!Util.isWindows()){ assertEquals(List.of("fassoctest editor "+f, none), ofTwo()); }
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    assertEquals(Optional.empty(), rig.opener(two));
+    if (Util.isWindows()){ return; }
+    assertEquals(List.of(none), ofTwo());
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void aNameThatDeclaresAnExtensionAndStartsNoProgramWorksLikeAnyFamilyId(){
+    var f= rig.declared("otherProgram", two);
+    var none= ofTwo();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(f, List.of(o), List.of());
+    assertTrue(rig.associated(f, o));
+    assertEquals(none, ofTwo());
+    rig.fa(true).releaseExtensions(f, List.of(two));
+    assertEquals(List.of(), ofTwo());
+    assertTrue(rig.associated(f, o));
+    rig.fa(true).releaseExtensions(f, List.of(one));
+    assertEquals(f, rig.declared("otherProgram", two));
+    rig.fa(true).setExtensions(f, List.of(o), List.of());
+    rig.fa(true).eradicateAll(f);
+    assertEquals(List.of(), rig.fa(true).associations().stream().filter(a -> List.of(a.familyId(), a.owner()).contains(f)).toList());
+  }
   @Test void onMacOsAnExtensionThatABundleDeclaresInUppercaseLeavesWithTheFamilyIdOfThatBundle(){
     if (!Rig.isMac()){ return; }
     for (var eradicate : List.of(true, false)){

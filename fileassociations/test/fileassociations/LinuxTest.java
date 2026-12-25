@@ -2186,18 +2186,6 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   }
   private List<String> owned(Predicate<IconAssociation> which){ return rig.fa(true).associations().stream().filter(which).map(a -> a.familyId()+" "+a.extension()+" "+a.owner()+" "+a.program().map(FilePath::toString).orElse("none")).toList(); }
   private FamilyId given(String name){ return rig.fa(true).associations().stream().map(IconAssociation::familyId).filter(f -> f.name().equals(name)).findFirst().orElseThrow(); }
-  @Test void aNameThatOwnsAnExtensionAndStartsNoProgramOwnsItAgainAfterASetAndARelease(){
-    declared(home("mime/packages/person.xml"), "text/x-person", two);
-    var before= rig.snapshot();
-    assertEquals(List.of("person fassoctwo person none"), owned(a -> a.extension().equals(two)));
-    var o= rig.objective(two, "editor", 1);
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of("fassoctest fassoctwo person "+o.program(), "person fassoctwo person none"), owned(a -> a.extension().equals(two)));
-    assertEquals(Optional.of(o.program().javaPath()), rig.opener(two));
-    rig.fa(true).releaseExtensions(familyId, List.of(two));
-    assertEquals(List.of("person fassoctwo person none"), owned(a -> a.extension().equals(two)));
-    assertEquals(before, rig.snapshot());
-  }
   @Test void aNameThatOnlyStoresAPatternWorksLikeAnyFamilyId(){
     declared(home("mime/packages/person.xml"), "text/x-person", two);
     var person= given("person");
