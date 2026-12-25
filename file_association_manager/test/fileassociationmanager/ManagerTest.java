@@ -107,10 +107,10 @@ class ManagerTest{
     Types.types.values().forEach(t -> t.words().forEach(w -> assertFalse(Picture.searched(w).isEmpty(), t.extension()+" "+w)));
   }
   @Test void everyPictureNamedInTheCodeExists() throws IOException{
-    var name= java.util.regex.Pattern.compile("\"((?:"+String.join("|", IconPicker.groups)+")/[a-z0-9_]+)\"");
+    var name= java.util.regex.Pattern.compile("[\" |]((?:"+String.join("|", IconPicker.groups)+")/[a-z0-9_]+)(?=[\" ])");
     try (var files= Files.list(Path.of("file_association_manager", "src", "fileassociationmanager"))){
       var all= files.filter(f -> Types.extension(f).equals("java")).flatMap(f -> name.matcher(text(f)).results()).map(m -> m.group(1)).distinct().toList();
-      assertTrue(all.size() > 30);
+      assertTrue(all.size() > 80);
       all.forEach(n -> assertNotNull(Picture.named(n), n));
     }
   }
@@ -203,13 +203,16 @@ class ManagerTest{
     assertEquals(List.of("2 16 30 10", "37 11 120 20", "162 1 10 40"), Stream.of(a, b, c).map(ManagerTest::place).toList());
   }
   private static String place(Component c){ return c.getX()+" "+c.getY()+" "+c.getWidth()+" "+c.getHeight(); }
+  @Test void eachFolderOfPicturesHasItsGroup(){ assertEquals(Picture.all.stream().map(Picture::group).distinct().filter(g -> !g.equals("fearless")).toList(), IconPicker.groups.subList(2, IconPicker.groups.size())); }
   @Test void memoryOfHowItWas(){
     var name= "fassoc \u00e9 + 'x'";
     Before.forget(name);
     assertFalse(Before.isKnown(name));
-    Before.remember(name);
+    var opening= new Opening(runtime, Optional.of("fassocother"));
+    Before.remember(name, List.of(opening));
     assertTrue(Before.isKnown(name));
-    assertEquals(Desk.here.lists(name), Before.of(name));
+    assertTrue(Before.of(name).containsAll(Desk.here.lists(name)));
+    assertEquals(List.of(opening), Before.openings(name));
     assertTrue(Before.extensions().contains(name));
     Before.forget(name);
     assertFalse(Before.isKnown(name));
@@ -259,5 +262,19 @@ class ManagerTest{
   }
   @Test void aTypePutBackIsAsBefore(){ isPutBack(_ -> {}, (m, after) -> m.putBack(List.of(type), after)); }
   @Test void aTypeChangedTwiceIsPutBackAsBeforeTheFirstChange(){ isPutBack(m -> dressed(m, "owl"), (m, after) -> m.putBack(List.of(type), after)); }
+  @Test void anInterruptedPutBackEndsAtTheNextStart(){
+    isPutBack(m -> {
+      var broken= ended(after -> m.restoring("", l -> {
+        l.releaseExtensions(Library.mine, List.of(FileAssociations.extension(type)));
+        throw new IllegalStateException();
+      }, (failure, _) -> after.accept(failure)));
+      assertTrue(broken.isPresent() && Before.isReturning());
+    }, (_, after) -> {
+      var next= new Model();
+      next.resumed = asking -> after.accept(Optional.empty(), asking);
+      next.refresh();
+    });
+    assertFalse(Before.isReturning());
+  }
   @Test void aTypeReleasedByACallIsPutBackToo(){ isPutBack(_ -> {}, (m, after) -> m.restoring("", l -> l.releaseExtensions(Library.mine, List.of(FileAssociations.extension(type))), after)); }
 }

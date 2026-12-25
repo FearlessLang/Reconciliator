@@ -73,10 +73,15 @@ enum Dress{
     g.draw(fold);
     put(g, picture, size, x, y, side);
   }
+  private static double light(int part){ return Math.pow(part/255.0, 2.2); }
+  private static Color deep(Color c){
+    var light= 0.2126*light(c.getRed()) + 0.7152*light(c.getGreen()) + 0.0722*light(c.getBlue());
+    return light < 0.27 ? c : deep(Look.mix(c, Color.black, 0.06));
+  }
   private static void onLabel(Graphics2D g, Pic picture, String extension, int size){
     if (size < 28){ onPaper(g, picture, size, 21, 28, 58); return; }
     onPaper(g, picture, size, 28, 21, 44);
-    var c= color(extension);
+    var c= deep(color(extension));
     g.setPaint(new GradientPaint(0, 66, Look.mix(c, Color.white, 0.12), 0, 88, Look.mix(c, Color.black, 0.12)));
     g.fill(Look.round(5, 66, 90, 23, 5));
     written(g, extension, 8, 67, 84, 21);
@@ -93,7 +98,7 @@ enum Dress{
   private static void onBadge(Graphics2D g, Pic picture, String extension, int size){
     put(g, picture, size, 4, 0, 92);
     if (size < 28){ return; }
-    var c= color(extension);
+    var c= deep(color(extension));
     g.setColor(new Color(255, 255, 255, 235));
     g.fill(Look.round(10, 69, 80, 28, 14));
     g.setPaint(new GradientPaint(0, 72, Look.mix(c, Color.white, 0.12), 0, 94, Look.mix(c, Color.black, 0.12)));

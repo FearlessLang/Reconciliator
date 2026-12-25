@@ -41,6 +41,8 @@ final class Model{
   final List<Runnable> watchers= new ArrayList<>();
   int busy;
   Predicate<List<Objective>> ask= _ -> true;
+  Consumer<RuntimeException> unread= _ -> {};
+  Consumer<List<IconAssociation>> resumed= _ -> {};
   private final Map<Object,String> names= new ConcurrentHashMap<>();
   private final ExecutorService worker= Executors.newSingleThreadExecutor(r -> new Thread(r, "library"));
   void changed(){ List.copyOf(watchers).forEach(Runnable::run); }
@@ -58,7 +60,7 @@ final class Model{
     var through= Files.exists(program) && Desk.here.trouble(picked).isPresent();
     return Optional.of(new Opening(picked, through ? Desk.here.through(a) : Optional.empty()));
   }
-  static Optional<String> trouble(Opening o){ return o.through().isPresent() && Opening.opener().isPresent() ? Optional.empty() : Desk.here.trouble(o.program()); }
+  static Optional<String> trouble(Opening o){ return o.through().isPresent() && Opening.opener().isPresent() && Files.exists(o.program(), LinkOption.NOFOLLOW_LINKS) ? Optional.empty() : Desk.here.trouble(o.program()); }
   private static Map<String,List<IconAssociation>> by(List<IconAssociation> all){ return all.stream().collect(Collectors.groupingBy(a -> a.extension().name(), LinkedHashMap::new, Collectors.toList())); }
   private static Map<String,Opening> openings(Map<String,List<IconAssociation>> by){
     var res= new LinkedHashMap<String,Opening>();
@@ -76,7 +78,7 @@ final class Model{
       if (f.equals(Library.mine)){
         var by= by(l.associations());
         both.stream().map(Change::extension).filter(e -> !isKept(e, by)).forEach(e -> {
-          Before.remember(e);
+          Before.remember(e, by.getOrDefault(e, List.of()).stream().flatMap(a -> opening(a).stream()).filter(o -> o.through().isPresent()).toList());
           remembered.add(e);
         });
       }
@@ -89,10 +91,15 @@ final class Model{
     });
   }
   void restoring(String code, Consumer<FileAssociations> action, BiConsumer<Optional<RuntimeException>,List<IconAssociation>> after){
-    var known= changes();
+    var known= Before.isReturning() ? Before.extensions() : changes();
     var asking= new ArrayList<IconAssociation>();
     run(code, l -> {
-      action.accept(l);
+      Before.returning(known);
+      try{ action.accept(l); }
+      catch (Failed e){
+        Before.returned();
+        throw e;
+      }
       var by= by(l.associations());
       var lost= new HashMap<String,String>();
       for (var e : known){
@@ -100,6 +107,7 @@ final class Model{
         Desk.here.relist(e, Before.of(e)).ifPresent(f -> lost.put(e, f));
         Before.forget(e);
       }
+      Before.returned();
       by(l.associations()).forEach((e, all) -> all.stream().filter(a -> a.program().isPresent() && a.familyId().name().equals(lost.get(e))).findFirst().ifPresent(asking::add));
     }, failure -> after.accept(failure, asking));
   }
@@ -115,12 +123,15 @@ final class Model{
   void look(){
     if (busy > 0){ return; }
     Pic.painters.execute(() -> {
-      var now= read();
+      var now= new ArrayList<IconAssociation>();
+      read(now);
       EventQueue.invokeLater(() -> { if (busy == 0 && !now.toString().equals(all.toString())){ run("associations()", _ -> {}, _ -> {}); } });
     });
   }
   void refresh(){
-    run("associations()", _ -> {}, _ -> {
+    run("associations()", _ -> {}, failure -> {
+      failure.ifPresent(unread);
+      if (Before.isReturning()){ restoring("associations()", _ -> {}, (_, asking) -> resumed.accept(asking)); }
       repaired();
       later(Found::files, f -> files = f);
       var now= all;
@@ -156,9 +167,11 @@ final class Model{
   }
   private Runnable done(String code, Consumer<FileAssociations> action, Consumer<Optional<RuntimeException>> after){
     var start= System.nanoTime();
-    var failure= failure(action);
+    var worked= failure(action);
     var millis= (System.nanoTime() - start)/1000000;
-    var now= read();
+    var now= new ArrayList<IconAssociation>();
+    var failure= worked.or(() -> read(now));
+    if (worked.isPresent()){ read(now); }
     var by= by(now);
     var opened= openings(by);
     var fine= opened.entrySet().stream().filter(e -> trouble(e.getValue()).isEmpty()).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
@@ -185,9 +198,10 @@ final class Model{
     }
     catch (RuntimeException e){ return Optional.of(e); }
   }
-  private List<IconAssociation> read(){
-    try{ return Library.asking(_ -> true).associations(); }
-    catch (Failed _){ return all; }
+  private Optional<RuntimeException> read(List<IconAssociation> into){
+    var res= failure(l -> into.addAll(l.associations()));
+    if (res.isPresent()){ into.addAll(all); }
+    return res;
   }
   Extension extension(String name){ return byExtension.containsKey(name) ? byExtension.get(name).getFirst().extension() : FileAssociations.extension(name); }
   void end(){

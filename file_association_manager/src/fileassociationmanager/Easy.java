@@ -85,11 +85,12 @@ final class Easy{
   private final JPanel bar= Flex.row(12);
   private final JPanel headButtons= Flex.row(6);
   private Shelf shelf;
-  private Picture peeked;
+  private Map<String,Picture> peeked= Map.of();
   private final Map<String,Long> popped= new HashMap<>();
   private final javax.swing.Timer popping= new javax.swing.Timer(15, _ -> pop());
   private Map<Shelf,Integer> counts= Map.of();
   private List<String> waiting= List.of();
+  private List<String> kept= List.of();
   private int high;
   private final javax.swing.Timer rising= new javax.swing.Timer(12, _ -> rise());
   private State state(){ return state; }
@@ -166,6 +167,7 @@ final class Easy{
   void refresh(){
     state.pending.replaceAll((e, c) -> c.opening().isPresent() ? c : new Change(e, opening(e), c.picture(), c.dress()));
     waiting = model.waiting(Library.mine).stream().map(a -> a.extension().name()).toList();
+    kept = model.changes();
     counts = shelves.stream().collect(Collectors.toMap(s -> s, s -> s.types().get().size()));
     walls();
     shop();
@@ -187,6 +189,8 @@ final class Easy{
   private Stream<String> everything(){ return Stream.of(Types.types.keySet().stream(), model.byExtension.keySet().stream().sorted(), model.files.keySet().stream().filter(e -> !e.isEmpty()).sorted(), state.dropped.stream()).flatMap(s -> s).distinct(); }
   private void walls(){
     var text= find.getText().strip().toLowerCase(Locale.ROOT).replaceFirst("^[.]", "");
+    if (!text.isEmpty()){ menu.clearSelection(); }
+    else if (menu.isSelectionEmpty()){ menu.setSelectedIndex(state.shelf); }
     var list= new ArrayList<>(text.isEmpty() ? shelf.types().get() : everything().filter(e -> found(e, text)).sorted(Comparator.comparing((String e) -> !e.startsWith(text)).thenComparing(e -> !isShown(e))).limit(120).toList());
     var nothing= list.isEmpty() && !text.isEmpty();
     if (nothing && text.matches("[a-z0-9]+")){ list.add(text); }
@@ -202,10 +206,10 @@ final class Easy{
     headButtons.removeAll();
     var undone= mine ? model.changes() : List.<String>of();
     var late= undone.stream().filter(waiting::contains).toList();
-    if (!late.isEmpty()){ headButtons.add(new Ui.Btn("Finish "+late.size(), Pic.of("symbol/sparkles"), Ui.Kind.primary, () -> confirm(late)).tip("Windows still wants your OK for these types")); }
+    if (!late.isEmpty()){ headButtons.add(new Ui.Btn("Finish "+late.size(), Pic.of("symbol/sparkles"), Ui.Kind.primary, () -> confirm(late)).tip("Windows still uses something else for these types")); }
     if (!undone.isEmpty()){ headButtons.add(back("Put everything back", () -> all(undone))); }
     if (!mine && !open.isEmpty()){
-      headButtons.add(new Ui.Btn("Select all", null, Ui.Kind.soft, () -> wall.setSelectionInterval(0, list.size() - 1)));
+      if (frame.getWidth() >= 900){ headButtons.add(new Ui.Btn("Select all", null, Ui.Kind.soft, () -> wall.setSelectionInterval(0, list.size() - 1))); }
       headButtons.add(new Ui.Btn("Dress all", Pic.of("object/theater_masks"), Ui.Kind.soft, () -> themes(open)));
     }
     headButtons.revalidate();
@@ -256,16 +260,16 @@ final class Easy{
     if (popped.isEmpty()){ popping.stop(); }
     wall.repaint();
   }
-  private void peek(Picture p){
-    peeked = p;
+  private void peek(Picture p){ peek(p == null ? Map.of() : chosen().stream().collect(Collectors.toMap(e -> e, _ -> p))); }
+  private void peek(Map<String,Picture> pictures){
+    peeked = pictures;
     wall.repaint();
     shop.repaint();
   }
-  private boolean isPeeked(String extension){ return peeked != null && wall.isSelectedIndex(wall.items().indexOf(extension)); }
   private Path sample(String extension){ return Optional.ofNullable(state.worn.get(extension)).filter(Files::exists).orElseGet(() -> Picture.suggested(extension, 1).getFirst().file()); }
   private List<String> loose(List<String> types){ return types.stream().filter(e -> !state.pending.containsKey(e) || state.pending.get(e).picture().isEmpty() || state.themed.contains(e)).toList(); }
   private Pic now(String extension){
-    if (isPeeked(extension)){ return Pic.dressed(peeked.file(), state.pending.containsKey(extension) ? state.pending.get(extension).dress() : Dress.plain, extension); }
+    if (peeked.containsKey(extension)){ return Pic.dressed(peeked.get(extension).file(), state.pending.containsKey(extension) ? state.pending.get(extension).dress() : Dress.plain, extension); }
     return state.pending.containsKey(extension) ? state.pending.get(extension).pic() : Pic.type(extension);
   }
   private Optional<Opening> openingNow(String extension){ return state.pending.containsKey(extension) ? state.pending.get(extension).opening() : Optional.ofNullable(model.openings.get(extension)); }
@@ -295,7 +299,7 @@ final class Easy{
       var badge= change ? 39 : 82;
       g.setColor(Look.t.warm());
       g.fill(Look.round(c.w() - 14 - badge, 14 - lift, badge, 19, 9.5));
-      Look.centered(g, change ? "new" : "not finished", Look.font(12, true), Look.onWarm, c.w() - 14 - badge, 28 - lift, badge);
+      Look.centered(g, change ? "new" : "not in use", Look.font(12, true), Look.onWarm, c.w() - 14 - badge, 28 - lift, badge);
     }
     var opening= openingNow(extension);
     if (opening.isEmpty() && model.all.isEmpty()){
@@ -329,6 +333,7 @@ final class Easy{
     var used= java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
     var inside= used != null && SwingUtilities.isDescendingFrom(used, shop);
     shop.removeAll();
+    if (!peeked.isEmpty()){ peek(Map.of()); }
     var all= wall.getSelectedValuesList();
     if (all.isEmpty()){ welcome(); }
     else if (chosen().isEmpty()){ locked(all.getFirst()); }
@@ -352,9 +357,20 @@ final class Easy{
       shop.add(Ui.label(types.size() == 1 ? "One click dresses ."+types.getFirst() : "One click dresses these "+types.size()+" types", 14, true, Look.t.ink()));
       for (var three : List.of(List.of("animal", "food", "fantasy"), List.of("vehicle", "suggested", "all"))){
         var row= Flex.row(8);
-        three.forEach(n -> row.add(Flex.grow(new Ui.Tap(80, 82, (g, t, hot) -> theme(g, n, types, new Listed.Cell(t.getWidth(), 82, false, hot, t)), () -> themed(types, n)))));
+        three.forEach(n -> row.add(Flex.grow(theme(n, types))));
         shop.add(row);
       }
+    }
+    if (shelf == shelves.get(1) && !kept.isEmpty()){
+      var pairs= new Listed<String>(0, 58, false, false, this::pair);
+      pairs.show(kept);
+      pairs.onOpen(t -> {
+        choose(List.of(t));
+        wall.ensureIndexIsVisible(wall.getSelectedIndex());
+      }, 1);
+      shop.add(Ui.label("Before and now", 15, true, Look.t.ink()));
+      shop.add(Flex.grow(Flex.sized(Ui.scroll(pairs), 10, 10)));
+      return;
     }
     var steps= List.of("symbol/cursor", "Click a card", "It is a type of file. Ctrl chooses more.", "symbol/photo_editor", "Choose a picture and a program", "Or drag a picture on a card.", "symbol/sparkles", "Make it real", "Only the icon and the program change.", "symbol/undo", "Not happy? Put it back", "It remembers how it was.");
     var room= Flex.col(0);
@@ -367,6 +383,22 @@ final class Easy{
       }));
     }
     shop.add(room);
+  }
+  private Ui.Tap theme(String name, List<String> types){
+    var res= new Ui.Tap(80, 82, (g, t, hot) -> theme(g, name, types, new Listed.Cell(t.getWidth(), 82, false, hot, t)), () -> wear(peeked.isEmpty() ? themed(types, name) : peeked));
+    res.getModel().addChangeListener(_ -> {
+      var on= res.isShowing() && res.getModel().isRollover();
+      if (on == peeked.isEmpty()){ peek(on ? themed(types, name) : Map.of()); }
+    });
+    return res;
+  }
+  private void pair(Graphics2D g, String extension, Listed.Cell c){
+    Expert.marked(g, c);
+    Pic.file(Before.face(extension)).paint(g, c.where(), 10, 8, 42);
+    Pic.of("symbol/forward").paint(g, c.where(), 60, 19, 20);
+    Pic.type(extension).paint(g, c.where(), 88, 8, 42);
+    Look.text(g, "."+extension, Look.font(14, true), Look.t.ink(), 142, 26, c.w() - 150);
+    Look.text(g, waiting.contains(extension) ? "not in use" : Types.name(extension), Look.font(12, false), waiting.contains(extension) ? Look.t.warmText() : Look.t.soft(), 142, 43, c.w() - 150);
   }
   private static void theme(Graphics2D g, String name, List<String> types, Listed.Cell c){
     var big= c.w() > 180;
@@ -417,9 +449,9 @@ final class Easy{
       Look.text(g, !same ? "Different programs" : known.map(model::programName).orElse("Choose a program"), Look.font(14, true), Look.t.ink(), 56, 24, t.getWidth() - 126);
       Look.text(g, trouble.isPresent() ? "can not open them, choose another" : other && same ? "now: "+before.map(model::programName).orElse("no program") : !same ? "Each type keeps its own program" : known.isEmpty() ? "for a double click on "+(types.size() == 1 ? "these files" : "them") : "opens "+(types.size() == 1 ? "these files" : "them"), Look.font(12, false), trouble.isPresent() ? Look.t.bad() : other && same ? Look.t.warmText() : Look.t.soft(), 56, 41, t.getWidth() - 126);
       Look.text(g, "Change", Look.font(12.5, true), Look.t.accent(), t.getWidth() - 62, 32, 60);
-    }, () -> program(types)));
+    }, () -> programs(List.of(types), 0)));
     var sample= first.picture().orElseGet(() -> sample(one));
-    if (waiting.contains(one) && !state.pending.containsKey(one)){ bench.add(new Ui.Btn("Your last change is not finished", Pic.of("symbol/warning"), Ui.Kind.soft, () -> confirm(types))); }
+    if (waiting.contains(one) && !state.pending.containsKey(one)){ bench.add(new Ui.Btn("Your change is not in use", Pic.of("symbol/warning"), Ui.Kind.soft, () -> confirm(types))); }
     var dresses= Flex.row(5);
     Stream.of(Dress.values()).forEach(d -> dresses.add(Flex.grow(new Ui.Tap(66, 68, (g, t, hot) -> {
       var on= first.dress() == d && first.picture().isPresent();
@@ -461,12 +493,13 @@ final class Easy{
       Look.centered(g, types.size()+" types of files", Look.font(16, true), Color.white, 10, small + 38, w - 20);
       return;
     }
-    var change= state.pending.containsKey(one) || isPeeked(one);
+    var change= state.pending.containsKey(one) || peeked.containsKey(one);
     var listed= !isNarrow();
     var room= listed ? w - 104 : w;
-    var x= change ? room - 90 : room/2;
-    if (change){
-      Pic.type(one).paint(g, c, 16, 32, 52, 0.85f);
+    var isWorn= !change && kept.contains(one) && !waiting.contains(one);
+    var x= change || isWorn ? room - 90 : room/2;
+    if (change || isWorn){
+      (isWorn ? Pic.file(Before.face(one)) : Pic.type(one)).paint(g, c, 16, 32, 52, 0.85f);
       Pic.of("symbol/forward").paint(g, c, 78, 46, 26);
     }
     now(one).paint(g, c, x - small/2.0, 14, small);
@@ -495,49 +528,46 @@ final class Easy{
     });
   }
   private void told(String title, String text){ stage.open(Dialogs.told("symbol/face_sad", title, text, new Ui.Btn("Close", null, Ui.Kind.primary, stage::close)), 500, 0, () -> {}); }
-  private void program(List<String> types){
+  private void programs(List<List<String>> all, int at){
+    if (at == all.size()){ return; }
+    var types= all.get(at);
     var picker= new ProgramPicker(model, types, o -> {
       stage.close();
       change(types, c -> c.opened(o));
+      programs(all, at + 1);
     });
-    stage.open(picker.view("", new Ui.Btn("Cancel", null, Ui.Kind.ghost, stage::close)), 760, 620, () -> model.watchers.remove(picker.watcher));
-  }
-  private void programs(List<String> types, int at){
-    if (at == types.size()){ return; }
-    var one= types.get(at);
-    var picker= new ProgramPicker(model, List.of(one), o -> {
+    var skip= new Ui.Btn("Skip ."+types.getFirst(), null, Ui.Kind.ghost, () -> {
       stage.close();
-      change(List.of(one), c -> c.opened(o));
-      programs(types, at + 1);
-    });
-    var skip= new Ui.Btn("Skip ."+one, null, Ui.Kind.ghost, () -> {
-      stage.close();
-      programs(types, at + 1);
+      programs(all, at + 1);
     });
     var close= new Ui.Btn("Cancel", null, Ui.Kind.ghost, stage::close);
-    stage.open(types.size() == 1 ? picker.view("", close) : picker.view("  ("+(at + 1)+" of "+types.size()+")", skip, close), 760, 620, () -> model.watchers.remove(picker.watcher));
+    stage.open(all.size() == 1 ? picker.view("", close) : picker.view("  ("+(at + 1)+" of "+all.size()+")", skip, close), 760, 620, () -> model.watchers.remove(picker.watcher));
   }
   private void surprise(List<String> types){
-    if (types.size() > 1 && state.group.equals("suggested") && pictures.getText().isEmpty()){ themed(types, "suggested"); return; }
-    spread(types, palette.items().size() < 2 ? Picture.all : palette.items());
+    if (types.size() > 1 && state.group.equals("suggested") && pictures.getText().isEmpty()){ wear(themed(types, "suggested")); return; }
+    wear(spread(types, palette.items().size() < 2 ? Picture.all : palette.items()));
   }
-  private void spread(List<String> types, List<Picture> pictures){
+  private static Map<String,Picture> spread(List<String> types, List<Picture> pictures){
     var from= new ArrayList<>(pictures);
     Collections.shuffle(from);
-    state.done = List.of();
-    for (int i= 0; i < types.size(); i += 1){ dressed(types.get(i), from.get(i%from.size())); }
-    model.changed();
+    var res= new LinkedHashMap<String,Picture>();
+    types.forEach(t -> res.put(t, from.get(res.size()%from.size())));
+    return res;
   }
-  private void themed(List<String> types, String theme){
-    if (!theme.equals("suggested")){ spread(types, IconPicker.of(theme, "")); return; }
-    var used= new HashSet<Picture>();
-    state.done = List.of();
+  private static Map<String,Picture> themed(List<String> types, String theme){
+    if (!theme.equals("suggested")){ return spread(types, IconPicker.of(theme, "")); }
+    var res= new LinkedHashMap<String,Picture>();
     for (var t : types){
       var all= new ArrayList<>(Picture.suggested(t, 8));
       Collections.shuffle(all);
-      var picture= all.stream().filter(used::add).findFirst().orElse(all.getFirst());
-      dressed(t, picture);
+      res.put(t, all.stream().filter(p -> !res.containsValue(p)).findFirst().orElse(all.getFirst()));
     }
+    return res;
+  }
+  private void wear(Map<String,Picture> pictures){
+    peeked = Map.of();
+    state.done = List.of();
+    pictures.forEach(this::dressed);
     model.changed();
   }
   private void dressed(String extension, Picture picture){
@@ -551,7 +581,7 @@ final class Easy{
     themes.show(IconPicker.groups);
     themes.onOpen(t -> {
       stage.close();
-      themed(types, t);
+      wear(themed(types, t));
     }, 1);
     var head= Flex.row(12, Flex.grow(Flex.col(2, Ui.label("Dress all", 20, true, Look.t.ink()), Ui.label(types.size()+" types of files get new pictures. Nothing is real until you say so.", 13, false, Look.t.soft()))), new Ui.Btn("Cancel", null, Ui.Kind.ghost, stage::close));
     stage.open(Flex.padded(Flex.col(12, head, Flex.grow(Flex.sized(Ui.scroll(themes), 10, 10))), 22, 24, 20, 24), 760, 620, () -> {});
@@ -590,9 +620,9 @@ final class Easy{
     go.setEnabled(!list.isEmpty() && model.busy == 0);
     var small= isNarrow() || !open.isEmpty();
     var inside= Flex.row(small ? 6 : 12);
-    if (open.isEmpty()){ inside.add(faces); }
+    if (open.isEmpty() && frame.getWidth() >= 900){ inside.add(faces); }
     inside.add(Flex.grow(Ui.label(text, 15, true, Look.t.ink())));
-    if (!open.isEmpty()){ inside.add(new Ui.Btn("Choose one", null, Ui.Kind.soft, () -> programs(open.stream().map(Change::extension).toList(), 0))); }
+    if (!open.isEmpty()){ inside.add(new Ui.Btn("Choose one", null, Ui.Kind.soft, () -> programs(open.stream().map(c -> List.of(c.extension())).toList(), 0))); }
     var cancel= new Ui.Btn(small ? "" : "Forget "+(state.pending.size() == 1 ? "it" : "them"), small ? Pic.of("symbol/remove") : null, Ui.Kind.soft, () -> forget(List.copyOf(state.pending.keySet())));
     cancel.setEnabled(model.busy == 0);
     inside.add(cancel.tip("Forget the changes that are not real yet"));
@@ -601,7 +631,7 @@ final class Easy{
   }
   private void happy(){
     var types= state.done.stream().map(Change::extension).toList();
-    var text= types.size() == 1 ? "Done with ."+types.getFirst()+"!" : "Done with "+types.size()+" types!";
+    var text= types.size() == 1 ? isNarrow() ? "Done!" : "Done with ."+types.getFirst()+"!" : "Done with "+types.size()+" types!";
     var inside= Flex.row(isNarrow() ? 6 : 12, Flex.sized(Ui.painted(40, 40, (g, c) -> Pic.of("symbol/ok").paint(g, c, 0, 0, 40)), 44, 44), Flex.grow(Ui.label(text, 15, true, Look.t.good())));
     var one= types.stream().filter(model.files::containsKey).findFirst().orElse(types.getFirst());
     inside.add(new Ui.Btn("Show me", Pic.of("document/folder_open"), Ui.Kind.soft, () -> Pic.painters.execute(() -> Desk.here.shown(example(one)))));

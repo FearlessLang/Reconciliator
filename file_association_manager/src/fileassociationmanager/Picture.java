@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -80,13 +81,15 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
     for (int i= 0; i < rounds; i += 1){ found.forEach(l -> l.stream().filter(p -> !res.contains(p)).findFirst().ifPresent(res::add)); }
   }
   static Image shown(Path file, int size){
-    try{
-      var res= svg(file).map(s -> s.png().apply(size));
-      var image= res.isPresent() ? ImageIO.read(new java.io.ByteArrayInputStream(res.get())) : ImageIO.read(file.toFile());
-      if (image != null){ return scaled(image, size); }
-    }
-    catch (IOException _){}
-    return named("symbol/question").pic().at(size);
+    return drawing(file).map(d -> d.apply(size)).or(() -> read(file).map(i -> scaled(i, size))).<Image>map(i -> i).orElseGet(() -> named("symbol/question").pic().at(size));
+  }
+  private static Optional<BufferedImage> read(Path file){
+    try{ return Optional.ofNullable(ImageIO.read(file.toFile())); }
+    catch (IOException _){ return Optional.empty(); }
+  }
+  private static Optional<IntFunction<BufferedImage>> drawing(Path file){
+    if (Types.extension(file).equals("dress")){ return Change.read(file).map(c -> c.pic()::buffered); }
+    return Types.extension(file).equals("svg") ? document(file).map(d -> s -> drawn(d, s)) : Optional.empty();
   }
   static BufferedImage scaled(Image image, int size){
     var res= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
@@ -109,9 +112,9 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
     return res;
   }
   static Optional<FileAssociations.Svg> svg(Path file){
-    if (Types.extension(file).equals("dress")){ return Change.read(file).map(c -> new FileAssociations.Svg(1, 1, s -> png(c.pic().buffered(s)))); }
-    if (!Types.extension(file).equals("svg")){ return Optional.empty(); }
-    return document(file).map(d -> new FileAssociations.Svg(d.size().width, d.size().height, s -> png(drawn(d, s)))); }
+    if (Types.extension(file).equals("svg")){ return document(file).map(d -> new FileAssociations.Svg(d.size().width, d.size().height, s -> png(drawn(d, s)))); }
+    return drawing(file).map(d -> new FileAssociations.Svg(1, 1, s -> png(d.apply(s))));
+  }
   static byte[] png(BufferedImage image){
     var out= new ByteArrayOutputStream();
     try{ ImageIO.write(image, "png", out); }

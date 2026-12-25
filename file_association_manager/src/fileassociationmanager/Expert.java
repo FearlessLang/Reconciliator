@@ -99,6 +99,7 @@ final class Expert{
     table.onOpen(this::taken, 2);
     calls.onOpen(this::shown, 1);
   }
+  private boolean isSlim(){ return frame.getWidth() < 1150; }
   JPanel view(){
     var left= Flex.padded(Flex.col(8, Ui.label("FamilyIds", 15, true, Look.t.ink()), Flex.grow(Flex.sized(Ui.scroll(families), 10, 10))), 16, 14, 12, 8);
     var head= Flex.row(10, Flex.grow(search), new Ui.Btn("Read again", Pic.of("symbol/refresh"), Ui.Kind.soft, model::refresh));
@@ -108,9 +109,8 @@ final class Expert{
     inspect(List.of());
     var right= Flex.padded(command, 16, 16, 14, 16);
     var centre= Flex.tall(Flex.grow(Flex.col(4, Flex.grow(Ui.card(16, 6, middle)), Flex.sized(bottom, 10, frame.getHeight() < 620 ? 132 : 190))));
-    var slim= frame.getWidth() < 1150;
     rebuild();
-    return Flex.padded(Flex.row(4, Flex.tall(Flex.sized(Ui.card(16, 6, left), slim ? 200 : 240, 10)), centre, Flex.tall(Flex.sized(Ui.card(16, 6, right), slim ? 340 : 392, 10))), 0, 12, 12, 12);
+    return Flex.padded(Flex.row(4, Flex.tall(Flex.sized(Ui.card(16, 6, left), isSlim() ? 200 : 240, 10)), centre, Flex.tall(Flex.sized(Ui.card(16, 6, right), isSlim() ? 340 : 392, 10))), 0, 12, 12, 12);
   }
   void refresh(){
     if (model.busy > 0){ preview(); return; }
@@ -144,7 +144,7 @@ final class Expert{
       var a= chosen.getFirst();
       var name= a.extension().name();
       var icon= Ui.painted(52, 48, (g, c) -> Pic.type(name).paint(g, c, 0, 0, 48));
-      var use= new Ui.Btn("Use in Set", null, Ui.Kind.soft, () -> taken(a));
+      var use= new Ui.Btn(isSlim() ? "Use" : "Use in Set", null, Ui.Kind.soft, () -> taken(a));
       inspector.add(Flex.row(10, icon, Flex.grow(Flex.col(2, Ui.label("."+name, 16, true, Look.t.ink()), Ui.label(Types.name(name), 12.5, false, Look.t.soft()))), use));
       detail("program", a.program().map(p -> ""+p.javaPath()).orElse("none"));
       detail("FamilyId", a.familyId().name());
@@ -157,6 +157,7 @@ final class Expert{
   private void detail(String name, String text){
     var value= Ui.code(text);
     value.setWrapStyleWord(false);
+    if (isSlim()){ inspector.add(Flex.col(0, Ui.label(name, 12, false, Look.t.faint()), value)); return; }
     inspector.add(Flex.row(8, Flex.tall(Flex.col(0, Flex.sized(Ui.label(name, 12, false, Look.t.faint()), 58, 16))), Flex.grow(value)));
   }
   private void chips(int count){
@@ -249,8 +250,10 @@ final class Expert{
       run = new Ui.Btn(state.verb == Verb.set ? "Set these extensions" : state.verb == Verb.release ? "Release these extensions" : "Eradicate this FamilyId", null, state.verb == Verb.set ? Ui.Kind.primary : Ui.Kind.danger, this::run);
       Ui.replaced(room, new Ui.Filling(state.verb == Verb.set ? drafts() : leaving()));
       command.add(Flex.grow(Flex.sized(room, 10, 10)));
-      command.add(Ui.label("The call", 12.5, true, Look.t.soft()));
-      command.add(Flex.sized(Ui.scroll(new Ui.Filling(code)), 10, frame.getHeight() < 700 ? 54 : 96));
+      if (frame.getHeight() >= 540){
+        command.add(Ui.label("The call", 12.5, true, Look.t.soft()));
+        command.add(Flex.sized(Ui.scroll(new Ui.Filling(code)), 10, frame.getHeight() < 700 ? 54 : 96));
+      }
       command.add(trouble);
       command.add(run);
     }

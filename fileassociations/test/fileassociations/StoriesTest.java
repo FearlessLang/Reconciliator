@@ -13,9 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
@@ -34,6 +38,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
+
+import com.sun.nio.file.ExtendedOpenOption;
 
 import fileassociations.MacAssociations.SystemType;
 
@@ -1440,6 +1446,18 @@ final class StoriesTest{
     Err.strCmp(isHidden, Rig.reg("query", shared));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("", Rig.reg("query", shared));
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onWindowsAnIconFileThatCanNotBeWrittenChangesNothing() throws IOException{
+    if (!Util.isWindows()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    var icon= Util.entries(Rig.windowsIcons(familyId)).stream().filter(p -> p.toString().endsWith(".ico")).findFirst().orElseThrow();
+    Files.write(icon, new byte[]{1});
+    rig.importReg(Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "ProgId", "otherProgram.doc")+Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "Hash", "x"));
+    var before= rig.snapshot();
+    try (var _= FileChannel.open(icon, StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_WRITE)){
+      assertThrows(UncheckedIOException.class, () -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of()));
+    }
     assertEquals(before, rig.snapshot());
   }
   @Test void onWindowsAReleaseKeepsAProgIdHiddenForTheFamilyIdThatTookTheExtension(){

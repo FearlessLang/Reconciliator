@@ -33,7 +33,7 @@ final class ProgramPicker{
     extension = types.isEmpty() ? "" : types.getFirst();
     this.done = done;
     var seen= new HashSet<Path>();
-    through = model.byExtension.getOrDefault(extension, List.of()).stream().flatMap(a -> Model.opening(a).stream()).filter(o -> o.through().isPresent() && Model.trouble(o).isEmpty() && seen.add(o.program())).toList();
+    through = Stream.concat(model.byExtension.getOrDefault(extension, List.of()).stream().flatMap(a -> Model.opening(a).stream()), Before.openings(extension).stream()).filter(o -> o.through().isPresent() && Model.trouble(o).isEmpty() && seen.add(o.program())).toList();
     goodTitle.setText(types.size() == 1 ? "Good for ."+extension : "Good for these files");
     good.onOpen(p -> done.accept(opening(p)), 1);
     list.onOpen(p -> done.accept(opening(p)), 1);

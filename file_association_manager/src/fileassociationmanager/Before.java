@@ -7,6 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.stream.Stream;
+
+import javax.imageio.ImageIO;
 
 final class Before{
   private static Path folder(){ return Desk.here.ownFolder().resolve("before"); }
@@ -16,15 +19,33 @@ final class Before{
     try{ return Files.readAllLines(place(extension)); }
     catch (IOException _){ return List.of(); }
   }
-  static void remember(String extension){
-    try{
-      Files.createDirectories(folder());
-      Files.write(place(extension), Desk.here.lists(extension));
-    }
+  static List<Opening> openings(String extension){ return of(extension).stream().filter(l -> l.startsWith(">")).flatMap(l -> Opening.of(List.of(l.substring(1).split("\t"))).stream()).toList(); }
+  static Path face(String extension){ return folder().resolve(Types.fileName(extension)+".png"); }
+  static void remember(String extension, List<Opening> openings){
+    write(place(extension), Stream.concat(Desk.here.lists(extension).stream(), openings.stream().map(o -> ">"+String.join("\t", o.lines()))).toList());
+    try{ ImageIO.write(Pic.type(extension).buffered(96), "png", face(extension).toFile()); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static void forget(String extension){
-    try{ Files.deleteIfExists(place(extension)); }
+    delete(place(extension));
+    delete(face(extension));
+  }
+  private static Path returning(){ return folder().resolve("returning"); }
+  static boolean isReturning(){ return Files.exists(returning()); }
+  static void returning(List<String> extensions){
+    extensions().stream().filter(e -> !extensions.contains(e)).forEach(Before::forget);
+    write(returning(), extensions);
+  }
+  static void returned(){ delete(returning()); }
+  private static void write(Path file, List<String> lines){
+    try{
+      Files.createDirectories(folder());
+      Files.write(file, lines);
+    }
+    catch (IOException e){ throw new UncheckedIOException(e); }
+  }
+  private static void delete(Path file){
+    try{ Files.deleteIfExists(file); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static List<String> extensions(){

@@ -225,14 +225,16 @@ final class WindowsAssociations implements Desk{
     var res= obstacles(f, icons, taken);
     if (!res.none()){ return res; }
     if (!delegatorKept(f) && icons.keySet().stream().anyMatch(o -> delegates(o.program()))){ Util.write(own(f).resolve(delegator), delegatorContent()); }
+    for (var i : icons.values()){
+      var file= icoFile(f, i.getFirst());
+      if (!Arrays.equals(Util.content(file), i.getFirst())){ Util.write(file, i.getFirst()); }
+    }
     remove(taken);
     for (var o : icons.keySet()){
       var e= "."+o.extension().name();
       var progId= f.name()+e;
       userChoices(e).filter(k -> value(k, "Hash").isEmpty() || !progIdIn(k).equals(Optional.of(progId))).forEach(WindowsAssociations::deleteKey);
-      var ico= icons.get(o).getFirst();
-      var file= icoFile(f, ico);
-      Util.write(file, ico);
+      var file= icoFile(f, icons.get(o).getFirst());
       Stream.of(classes, machineClasses).forEach(r -> deleteKey(r+progId));
       shortcuts(e).forEach(k -> deleteValue(k, "IsShortcut"));
       set(classes+progId+"\\DefaultIcon", "", file+",0");

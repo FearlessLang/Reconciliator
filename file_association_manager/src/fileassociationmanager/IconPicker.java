@@ -9,27 +9,27 @@ import java.util.stream.Stream;
 import javax.swing.JPanel;
 
 final class IconPicker{
-  static final List<String> groups= Stream.concat(Stream.of("suggested", "all"), Picture.all.stream().map(Picture::group).distinct().filter(g -> !g.equals("fearless"))).toList();
-  private static final List<List<String>> faces= List.of(
-    List.of("symbol/sparkles"),
-    List.of("symbol/star", "animal/penguin_little_blue", "vehicle/rocket", "food/cupcake"),
-    List.of("animal/cat", "animal/dog", "animal/rabbit", "animal/owl"),
-    List.of("device/laptop", "device/camera", "device/robot", "device/headphones"),
-    List.of("document/book", "document/notepad", "document/folder", "document/newspaper"),
-    List.of("fantasy/dragon", "fantasy/unicorn", "fantasy/ghost", "fantasy/mermaid"),
-    List.of("food/pizza", "food/cupcake", "food/apple", "food/burger"),
-    List.of("game/gamepad", "game/dice", "game/chess_knight", "game/puzzle_piece"),
-    List.of("nature/rainbow", "nature/sun", "nature/flower", "nature/snowflake"),
-    List.of("object/teddy_bear", "object/guitar", "object/gift", "object/crown"),
-    List.of("person/princess", "person/astronaut", "person/knight", "person/viking"),
-    List.of("place/castle", "place/treehouse", "place/lighthouse", "place/igloo"),
-    List.of("sign/stop_usa", "sign/kangaroo_australia", "sign/panda_china", "sign/train_germany"),
-    List.of("sport/basketball", "sport/baseball", "sport/bowling", "sport/ice_skate"),
-    List.of("street/traffic_light", "street/traffic_cone", "street/mailbox", "street/bus_stop"),
-    List.of("symbol/heart", "symbol/lightning", "symbol/globe", "symbol/lock"),
-    List.of("vehicle/rocket", "vehicle/car", "vehicle/train", "vehicle/airplane"));
-  static List<String> faces(String group){ return faces.get(groups.indexOf(group)); }
-  static String named(String group){ return List.of("Best fit", "A wild mix", "Animals", "Devices", "Documents", "Fantasy", "Food", "Games", "Nature", "Things", "People", "Places", "Signs", "Sports", "Streets", "Symbols", "Vehicles").get(groups.indexOf(group)); }
+  private static final List<List<String>> table= Stream.of(
+    "suggested|Best fit|symbol/sparkles",
+    "all|A wild mix|symbol/star animal/penguin_little_blue vehicle/rocket food/cupcake",
+    "animal|Animals|animal/cat animal/dog animal/rabbit animal/owl",
+    "device|Devices|device/laptop device/camera device/robot device/headphones",
+    "document|Documents|document/book document/notepad document/folder document/newspaper",
+    "fantasy|Fantasy|fantasy/dragon fantasy/unicorn fantasy/ghost fantasy/mermaid",
+    "food|Food|food/pizza food/cupcake food/apple food/burger",
+    "game|Games|game/gamepad game/dice game/chess_knight game/puzzle_piece",
+    "nature|Nature|nature/rainbow nature/sun nature/flower nature/snowflake",
+    "object|Things|object/teddy_bear object/guitar object/gift object/crown",
+    "person|People|person/princess person/astronaut person/knight person/viking",
+    "place|Places|place/castle place/treehouse place/lighthouse place/igloo",
+    "sign|Signs|sign/stop_usa sign/kangaroo_australia sign/panda_china sign/train_germany",
+    "sport|Sports|sport/basketball sport/baseball sport/bowling sport/ice_skate",
+    "street|Streets|street/traffic_light street/traffic_cone street/mailbox street/bus_stop",
+    "symbol|Symbols|symbol/heart symbol/lightning symbol/globe symbol/lock",
+    "vehicle|Vehicles|vehicle/rocket vehicle/car vehicle/train vehicle/airplane").map(l -> List.of(l.split("[|]"))).toList();
+  static final List<String> groups= table.stream().map(List::getFirst).toList();
+  static List<String> faces(String group){ return List.of(table.get(groups.indexOf(group)).get(2).split(" ")); }
+  static String named(String group){ return table.get(groups.indexOf(group)).get(1); }
   static List<Picture> of(String group, String extension){
     return group.equals("all") ? Picture.all : group.equals("suggested") ? Picture.suggested(extension, 60) : Picture.all.stream().filter(p -> p.group().equals(group)).toList();
   }
