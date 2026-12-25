@@ -14,7 +14,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.Arrays;
@@ -277,11 +276,12 @@ final class MacAssociations implements Desk{
   private static String identifier(FamilyId f, Path slot){ return id(f)+"."+slot.getFileName(); }
   private static Path made(FamilyId f, Path slot, List<Objective> objectives, byte[] icon, Map<Objective,List<String>> types, Predicate<String> set){
     var program= objectives.getFirst().program();
-    var bundle= bundlesIn(slot).findFirst().orElseGet(() -> named(slot, program.bytes()));
+    var info= without(bundlesIn(slot).findFirst().orElse(slot), set);
+    Util.rmTree(slot);
+    var bundle= named(slot, program.bytes());
     var name= Util.hash(icon)+".icns";
     Util.write(bundle.resolve("Contents/Resources").resolve(name), icon);
     launching(bundle, program);
-    var info= without(bundle, set);
     var claimed= objectives.stream().flatMap(o -> types.get(o).stream().map(t -> document(t, name, t.startsWith(own(f, o.extension().name())) ? "Owner" : "Alternate")));
     var owned= objectives.stream().flatMap(o -> types.get(o).stream().filter(t -> t.startsWith(own(f, o.extension().name()))).map(t -> declaration(t, name, o.extension().name())));
     Map.of("CFBundleExecutable", "droplet", "CFBundleIdentifier", identifier(f, slot), "CFBundleIconFile", name, "CFBundlePackageType", "APPL", "CFBundleVersion", "1",
@@ -305,12 +305,11 @@ final class MacAssociations implements Desk{
     Util.write(start, Util.launcher(program, launched));
     Util.ofV(() -> Files.setPosixFilePermissions(start, PosixFilePermissions.fromString("rwx------")));
     var made= bundle.resolve("Contents/droplet.app");
-    Util.rmTree(made);
     Util.req(Stream.concat(Stream.of("/usr/bin/osacompile", "-o", made.toString()), droplet.stream().flatMap(l -> Stream.of("-e", l))).toList());
     Stream.of("MacOS/droplet", "Resources/Scripts/main.scpt", "Resources/droplet.rsrc").forEach(p -> moved(made.resolve("Contents").resolve(p), bundle.resolve("Contents").resolve(p)));
     Util.rmTree(made);
   }
-  private static void moved(Path from, Path to){ Util.ofV(() -> Files.move(from, Files.createDirectories(to.getParent()).resolve(to.getFileName()), StandardCopyOption.REPLACE_EXISTING)); }
+  private static void moved(Path from, Path to){ Util.ofV(() -> Files.move(from, Files.createDirectories(to.getParent()).resolve(to.getFileName()))); }
   private static void edited(Bundle b, Predicate<String> gone){
     if (b.leaves(gone)){ Util.rmTree(b.path().getParent()); return; }
     signed(b.path(), without(b.path(), gone));

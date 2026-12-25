@@ -2704,6 +2704,26 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), Rig.inEffect(familyId));
   }
+  @EnabledOnOs(MAC) @Test void onMacOsABundleOfTheFamilyIdInAnyShapeIsMadeAgainByASet(){
+    var before= rig.snapshot();
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 1);
+    var contents= macBundle(o1).resolve("Contents");
+    java.util.function.Consumer<Path> file= p -> { Util.rmTree(p); Util.write(p, "x"); };
+    java.util.function.Consumer<Path> folder= p -> { Util.rmTree(p); Util.ofV(() -> Files.createDirectories(p.resolve("inner"))); };
+    var files= Stream.of("MacOS", "Resources").map(contents::resolve).map(p -> (Runnable)() -> file.accept(p));
+    var folders= Stream.of("Resources/start", "MacOS/droplet").map(contents::resolve).map(p -> (Runnable)() -> folder.accept(p));
+    var added= Stream.<Runnable>of(() -> Util.write(contents.resolve("MacOS/helper.sh"), "x"), () -> Util.write(contents.resolveSibling("readme.txt"), "x"));
+    for (var shape : Stream.of(files, folders, added).flatMap(s -> s).toList()){
+      rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+      shape.run();
+      rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
+      assertEquals(Rig.sorted(Rig.kept(o1, o2)), Rig.inEffect(familyId));
+      Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", macBundle(o1).toString()));
+      rig.fa(true).eradicateAll(familyId);
+      assertEquals(before, rig.snapshot());
+    }
+  }
   @EnabledOnOs(MAC) @Test void onMacOsABundleThatMacOsCanNotSignAgainIsNotAble(){
     var icon= "0000000000000000040000000000000000000000000000000000000000000000";
     for (var dirt : List.<java.util.function.Consumer<Path>>of(b -> Util.write(b.resolve("Contents/MacOS/helper.sh"), "x"), b -> Util.write(b.resolve("readme.txt"), "x"), b -> Util.req(List.of("/usr/bin/xattr", "-wx", "com.apple.FinderInfo", icon, b.toString())))){
