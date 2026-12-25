@@ -3,11 +3,13 @@ package fileassociations;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.lang.foreign.MemorySegment;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
@@ -41,5 +43,12 @@ class MacGetterTest{
       return !opener.equals(MemorySegment.NULL) && MacAssociations.program(MacAssociations.path(opener)).or(() -> MacAssociations.executable.apply(MacAssociations.path(opener))).filter(programs.get(e).getFirst()::equals).isEmpty();
     }).toList();
     assertEquals(List.of(), wrong);
+  }
+  @Test void onMacOsAnExtensionThatOnlyAChoiceOfThePersonNamesIsInTheResultOfAssociations(){
+    if (!Rig.isMac()){ return; }
+    var stored= new String(Util.req(List.of("/usr/bin/defaults", "export", MacAssociations.launchServices, "-")), StandardCharsets.UTF_8);
+    var chosen= Pattern.compile("<key>LSHandlerContentTag</key>\\s*<string>([^<]*)</string>\\s*<key>LSHandlerContentTagClass</key>\\s*<string>public.filename-extension</string>").matcher(stored).results().map(m -> Util.lower(m.group(1))).toList();
+    var given= new MacAssociations().associations().stream().map(a -> a.extension().name()).toList();
+    assertEquals(List.of(), chosen.stream().filter(e -> !MacAssociations.holder.apply(e).isEmpty() && !given.contains(e)).toList());
   }
 }
