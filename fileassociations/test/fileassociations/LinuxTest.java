@@ -286,6 +286,12 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertEquals(Optional.empty(), LinuxAssociations.awaited(third, () -> false));
     assertEquals(1, asked[0]);
   }
+  @Test void anInterruptedThreadWaitsForTheFileManagerThatTheRefreshRestarts(){
+    var asked= new int[1];
+    Thread.currentThread().interrupt();
+    try{ assertEquals(Optional.of("opener"), LinuxAssociations.awaited(() -> { asked[0] += 1; return Optional.of("opener").filter(_ -> asked[0] == 3); }, () -> true)); }
+    finally{ assertTrue(Thread.interrupted()); }
+  }
   @Test void aRefreshIsFoundWhileItRuns() throws Exception{
     assertFalse(LinuxAssociations.refreshing());
     var p= new ProcessBuilder("sh", "-c", "read x; exit\n"+LinuxAssociations.refreshScript).start();
