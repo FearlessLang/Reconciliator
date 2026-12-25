@@ -1017,6 +1017,18 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     Util.write(rig.root.resolve("sys/mime/subclasses"), "text/x-child text/x-parent\ntext/x-grandchild text/x-child\ntext/x-tar text/x-parent\n");
     for (var t : mimeTypes){ Util.write(rig.root.resolve("sys/applications/"+t.substring(5)+".desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program(t.substring(5))+"\" %f\nMimeType="+t+";\n"); }
   }
+  @Test void aProgramOfAFolderWithNoIndexOpensAnExtensionOnlyOnKde(){
+    children("text/x-parent");
+    rig.indexed = false;
+    assertEquals("[]", openers());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertEquals("[fassocone x-parent, fassocthree x-parent, fassoctwo x-parent, tar.fassocone x-parent]", openers());
+  }
+  @Test void aDeclaredTypeThatIsAlsoAnAliasSharesItsProgramsWithTheOtherName(){
+    children("text/x-parent", "text/x-shared");
+    Util.write(rig.root.resolve("sys/mime/aliases"), "text/x-child text/x-shared\n");
+    assertEquals("[fassocone x-parent, fassocthree x-shared, fassoctwo x-shared, tar.fassocone x-parent]", openers());
+  }
   private String openers(){ return rig.fa(true).associations().stream().filter(a -> a.program().isPresent()).collect(java.util.stream.Collectors.toMap(a -> a.extension().name(), a -> a.extension()+" "+a.program().get().javaPath().getFileName(), (a, _) -> a, java.util.TreeMap::new)).values().toString(); }
   @Test void anExtensionWhoseTypeInheritsFromTheTypeOfTheSetExtensionKeepsItsProgram(){
     children("text/x-parent");

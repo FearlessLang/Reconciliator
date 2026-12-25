@@ -57,6 +57,7 @@ final class Rig implements AutoCloseable{
   final Map<String,List<String>> tags= new HashMap<>();
   final Map<String,Path> holders= new HashMap<>();
   final Map<String,String> variables= new HashMap<>();
+  boolean indexed= true;
   final List<String> ran= new ArrayList<>();
   private final Supplier<Optional<Map<String,String>>> opener= FileAssociations.opener;
   private final Consumer<List<String>> start= LinuxAssociations.start;
@@ -106,7 +107,10 @@ final class Rig implements AutoCloseable{
       return;
     }
     variables.putAll(Map.of("XDG_DATA_HOME", path("home"), "XDG_DATA_DIRS", path("sys"), "XDG_CONFIG_HOME", path("config"), "XDG_CONFIG_DIRS", path("etc"), "XDG_CURRENT_DESKTOP", "", "HOME", path("user")));
-    FileAssociations.opener = () -> Optional.of(new HashMap<>(variables));
+    FileAssociations.opener = () -> {
+      if (indexed && Files.isReadable(root.resolve("sys/applications")) && Files.isWritable(root.resolve("sys/applications"))){ LinuxAssociations.reindexed(root.resolve("sys/applications")); }
+      return Optional.of(new HashMap<>(variables));
+    };
     LinuxAssociations.start = this::started;
     LinuxAssociations.run = this::ran;
     Util.ofV(() -> Files.createDirectories(this.root.resolve("home")));
@@ -292,7 +296,7 @@ final class Rig implements AutoCloseable{
   String snapshot(){
     if (Util.isWindows()){ return windowsSnapshot(); }
     var places= Rig.isMac() ? List.of(root.resolve("home"), root.resolve("apps")) : List.of(root.resolve("home"), root.resolve("config"), root.resolve("etc"), root.resolve("sys"));
-    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !((p.startsWith(root.resolve("home")) || p.startsWith(root.resolve("config"))) && Files.isDirectory(p))).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "")+"\nstale "+known.stream().filter(b -> !Files.exists(b)).sorted().toList() : "");
+    return Util.join(places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> !p.endsWith("sys/applications/mimeinfo.cache")).filter(p -> Rig.isMac() ? !p.equals(choicesFile()) : !((p.startsWith(root.resolve("home")) || p.startsWith(root.resolve("config"))) && Files.isDirectory(p))).sorted().map(this::line), "\n", "")+(Rig.isMac() ? "\nLSHandlers "+defaults("read", domain(), "LSHandlers").replaceAll("\\s", "").replace("()", "")+"\nstale "+known.stream().filter(b -> !Files.exists(b)).sorted().toList() : "");
   }
   private boolean rebuilt(Path p){
     var home= root.resolve("home");

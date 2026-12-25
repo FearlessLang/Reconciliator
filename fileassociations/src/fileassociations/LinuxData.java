@@ -95,11 +95,13 @@ final class LinuxData{
   private Map<String,Path> ids= null;
   private Map<String,Path> offered= null;
   private Map<String,List<String>> listed= null;
+  private Map<String,List<String>> typesOf= null;
   private final Map<String,List<String>> rankings= new LinkedHashMap<>();
   private List<Choice> choices= null;
   private List<Choice> heeded= null;
   private List<Rule> rules= null;
   private Map<String,String> aliases= null;
+  private Set<String> declared= null;
   private final Map<Path,List<String>> icons= new LinkedHashMap<>();
 
   private byte[] content(Path p){ return delete.contains(p) ? new byte[0] : Optional.ofNullable(write.get(p)).orElseGet(() -> Util.content(p)); }
@@ -469,32 +471,44 @@ MimeType=%s
     offered= new LinkedHashMap<>(ids());
     offered.values().removeIf(p -> says(p, "Hidden", "true"));
     listed= new LinkedHashMap<>();
-    offered.forEach((id, p) -> types(p).distinct().forEach(t -> listed.computeIfAbsent(t, _ -> new ArrayList<>()).add(id)));
+    typesOf= new LinkedHashMap<>();
+    for (var d : appDirs()){
+      var here= offered.entrySet().stream().filter(x -> x.getValue().startsWith(d)).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, _) -> a, LinkedHashMap::new));
+      if (onKde() || d.equals(data("applications")) || Stream.concat(write.keySet().stream(), delete.stream()).anyMatch(p -> p.startsWith(d))){ here.forEach((id, p) -> types(p).forEach(t -> lists(t, id))); continue; }
+      Util.lines(d.resolve("mimeinfo.cache")).stream().filter(l -> l.indexOf('=') > 0).forEach(l -> split(l.substring(l.indexOf('=') + 1).strip()).filter(here::containsKey).forEach(id -> lists(l.substring(0, l.indexOf('=')).strip(), id)));
+    }
     return offered;
+  }
+  private void lists(String type, String id){
+    var ids= listed.computeIfAbsent(shared(type), _ -> new ArrayList<>());
+    if (ids.contains(id)){ return; }
+    ids.add(id);
+    typesOf.computeIfAbsent(id, _ -> new ArrayList<>()).add(shared(type));
   }
   private boolean says(Path entry, String key, String value){ return lines(entry).stream().anyMatch(l -> l.matches(key+"[ \\t]*=[ \\t]*"+value+"[ \\t]*")); }
   private boolean choosable(String id){ return offered().containsKey(id) || !onKde() && ids().containsKey(id) && says(ids().get(id), "Type", "Application"); }
-  private List<String> ranked(String type){ return rankings.computeIfAbsent(type, this::ranking); }
+  private List<String> ranked(String type){ return rankings.computeIfAbsent(shared(type), this::ranking); }
   private List<String> ranking(String type){
     var chosen= Stream.concat(values(type, defaults), values(type, "[Added Associations]")).filter(this::choosable).toList();
     var removed= values(type, "[Removed Associations]").toList();
     offered();
     return Stream.concat(chosen.stream(), listed.getOrDefault(type, List.of()).stream().filter(n -> !removed.contains(n))).distinct().toList();
   }
-  private Stream<String> values(String type, String section){ return heeded().stream().filter(c -> c.key().equals(type) && c.section().equals(section)).flatMap(c -> c.values().stream()); }
+  private Stream<String> values(String type, String section){ return heeded().stream().filter(c -> shared(c.key()).equals(type) && c.section().equals(section)).flatMap(c -> c.values().stream()); }
 
   Map<FamilyId,List<Item>> items(){
     var globs= allGlobs();
-    var byType= globs.stream().filter(g -> g.extension().isPresent()).collect(Collectors.groupingBy(Glob::type, LinkedHashMap::new, Collectors.mapping(g -> g.extension().get(), Collectors.toCollection(LinkedHashSet::new))));
+    var byType= globs.stream().filter(g -> g.extension().isPresent()).collect(Collectors.groupingBy(g -> shared(g.type()), LinkedHashMap::new, Collectors.mapping(g -> Map.entry(g.extension().get(), g.type()), Collectors.toCollection(LinkedHashSet::new))));
     var open= opened(globs);
     var res= new LinkedHashMap<FamilyId,List<Item>>();
-    var chosen= choices().stream().filter(Choice::names).flatMap(c -> c.values().stream().map(v -> Map.entry(v, c.key()))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+    var chosen= choices().stream().filter(Choice::names).flatMap(c -> c.values().stream().map(v -> Map.entry(v, shared(c.key())))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+    offered();
     for (var x : ids().entrySet()){
       var program= programOf(lines(x.getValue()));
       if (program.isEmpty()){ continue; }
       var f= new FamilyId(nameOf(x.getKey()));
-      var mine= Stream.concat(types(x.getValue()), chosen.getOrDefault(x.getKey(), List.of()).stream()).distinct().filter(t -> ranked(t).contains(x.getKey()));
-      var direct= mine.flatMap(t -> byType.getOrDefault(t, new LinkedHashSet<>()).stream().filter(open::containsKey).map(e -> Map.entry(e, t)));
+      var mine= Stream.concat(typesOf.getOrDefault(x.getKey(), List.of()).stream(), chosen.getOrDefault(x.getKey(), List.of()).stream()).distinct().filter(t -> ranked(t).contains(x.getKey()));
+      var direct= mine.flatMap(t -> byType.getOrDefault(t, new LinkedHashSet<>()).stream().filter(e -> open.containsKey(e.getKey())));
       var inherited= open.entrySet().stream().filter(o -> o.getValue().equals(List.of(x.getKey(), "inherited", o.getValue().getLast()))).map(o -> Map.entry(o.getKey(), o.getValue().getLast()));
       Stream.concat(direct, inherited).distinct().forEach(o -> res.computeIfAbsent(f, _ -> new ArrayList<>()).add(new Item(new Kept(o.getKey(), program.get()), o.getValue(), iconOf(packageFile(f), o.getValue()).orElseGet(() -> iconName(o.getValue())), x.getValue())));
     }
@@ -502,9 +516,13 @@ MimeType=%s
   }
   private static Stream<List<String>> pairs(String file){ return mimeDirs().stream().flatMap(d -> Util.lines(d.resolve(file)).stream()).map(l -> List.of(Util.lower(l).split(" "))).filter(p -> p.size() == 2); }
   private String named(String type){
+    if (declared == null){ declared= allGlobs().stream().map(Glob::type).collect(Collectors.toSet()); }
+    return declared.contains(Util.lower(type)) ? Util.lower(type) : shared(type);
+  }
+  private String shared(String type){
     if (aliases == null){
-      var declared= allGlobs().stream().map(Glob::type).collect(Collectors.toSet());
-      aliases= pairs("aliases").filter(p -> !declared.contains(p.getFirst())).collect(Collectors.toMap(List::getFirst, List::getLast, (a, _) -> a));
+      aliases= new LinkedHashMap<>();
+      pairs("aliases").filter(p -> !p.getFirst().equals(aliases.get(p.getLast()))).forEach(p -> aliases.putIfAbsent(p.getFirst(), p.getLast()));
     }
     return aliases.getOrDefault(Util.lower(type), Util.lower(type));
   }
