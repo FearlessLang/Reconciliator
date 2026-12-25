@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.util.Arrays;
@@ -146,6 +147,38 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     assertThrows(IllegalArgumentException.class, () -> rig.fa(true).setExtensions(familyId, List.of(o1), List.of(rig.objective(one, "viewer", 2))));
     assertThrows(IllegalArgumentException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one, one)));
+  }
+  @Test void onMacOsASetForTheFamilyIdOfABundleTakesAConnectedExtensionOutOfThatBundle(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one, two);
+    var bundle= rig.apps.get(f);
+    var info= bundle.resolve("Contents/Info.plist");
+    Util.write(info, Util.of(() -> Files.readString(info)).replaceFirst("(<array><string>fassocone</string>)", "$1<string>fassoctwo</string>"));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+    rig.systemTypes.put(one.name(), new SystemType("com.example.fassocone", bundle));
+    rig.systemTypes.put(two.name(), new SystemType("com.example.fassocone", bundle));
+    rig.tags.put("com.example.fassocone", List.of(one.name(), two.name()));
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(f, List.of(o), List.of());
+    assertEquals(List.of(two.name()), MacAssociations.declaredIn(bundle).distinct().toList());
+    assertEquals(List.of(one.name()+" editor", two.name()+" otherprogram"), rig.given(f).stream().map(k -> k.extension()+" "+k.program().javaPath().getFileName()).sorted().toList());
+    assertEquals(List.of(Optional.of(o.program().javaPath()), Optional.of(rig.program("otherprogram"))), List.of(rig.opener(one), rig.opener(two)));
+    Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", bundle.toString()));
+  }
+  @Test void onMacOsASetTakesOutOfABundleOnlyTheExtensionsThatAreConnected(){
+    if (!Rig.isMac()){ return; }
+    var other= rig.installed("otherprogram", one, two, three);
+    var bundle= rig.apps.get(other);
+    var info= bundle.resolve("Contents/Info.plist");
+    Util.write(info, Util.of(() -> Files.readString(info)).replaceFirst("(<array><string>fassocone</string>)", "$1<string>fassoctwo</string>"));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+    rig.systemTypes.put(one.name(), new SystemType("com.example.fassocone", bundle));
+    rig.systemTypes.put(three.name(), new SystemType("com.example.fassocthree", bundle));
+    rig.tags.put("com.example.fassocone", List.of(one.name(), two.name()));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(three, "editor", 1)), List.of());
+    assertEquals(List.of(two.name(), three.name()), MacAssociations.declaredIn(bundle).distinct().toList());
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(Optional.of(rig.program("otherprogram")), rig.opener(three));
   }
   @Test void oneSettingOfTheDeskForTwoExtensionsIsNotAbleOnMacOsAndLinuxAndHoldsOnWindows(){
     if (Util.isLinux()){ Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassocone\n50:text/x-pair:*.fassoctwo\n"); }
@@ -332,11 +365,7 @@ final class StoriesTest{
     rig.developer.add(sealed);
     rig.systemTypes.put(one.name(), new SystemType("com.example."+one.name(), sealed));
   }
-  private void onMacOsTheSealedProgramOpensAndTheChoiceIsGone(){
-    assertEquals(Optional.of(rig.program("sealedprogram")), rig.opener(one));
-    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("otherProgram"));
-  }
-  @Test void aChoiceOfThePersonComesBackOnLinuxAndIsGoneElsewhere(){
+  @Test void aChoiceOfThePersonComesBackOnLinuxAndMacOsAndIsGoneOnWindows(){
     sealedOnMacOs();
     rig.chosen(one, "otherProgram");
     var before= rig.snapshot();
@@ -344,19 +373,27 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), rig.stored(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
     if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals(List.of("", ""), Stream.of("UserChoice", "UserChoiceLatest").map(k -> Rig.reg("query", Rig.fileExts+".fassocone\\"+k)).toList()); return; }
-    onMacOsTheSealedProgramOpensAndTheChoiceIsGone();
+    assertEquals(before, rig.snapshot());
   }
-  @Test void aChoiceOfThePersonComesBackOnLinuxAndIsGoneElsewhereAfterEradicateAll(){
+  @Test void aChoiceOfThePersonComesBackOnLinuxAndMacOsAndIsGoneOnWindowsAfterEradicateAll(){
     sealedOnMacOs();
     rig.chosen(one, "otherProgram");
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).eradicateAll(familyId);
-    if (Util.isLinux()){ assertEquals(before, rig.snapshot()); return; }
     if (Util.isWindows()){ assertEquals(Optional.empty(), rig.opener(one)); assertEquals(List.of("", ""), Stream.of("UserChoice", "UserChoiceLatest").map(k -> Rig.reg("query", Rig.fileExts+".fassocone\\"+k)).toList()); return; }
-    onMacOsTheSealedProgramOpensAndTheChoiceIsGone();
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onMacOsAChoiceOfThePersonIsGoneWhenMacOsSavedItsSettingsBeforeTheRelease(){
+    if (!Rig.isMac()){ return; }
+    sealedOnMacOs();
+    rig.chosen(one, "otherProgram");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    Rig.unpick("otherProgram");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(Optional.of(rig.program("sealedprogram")), rig.opener(one));
+    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoc"));
   }
   @Test void anAssociationThatTheDeskMetadataGainsByOtherMeansIsInTheResultOfAssociations(){
     rig.opened(one, "otherProgram");
@@ -387,7 +424,7 @@ final class StoriesTest{
     assertEquals(List.of(List.of(other)), rig.asked);
     assertEquals(Optional.of(other.program().javaPath()), rig.opener(one));
     rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
-    if (Util.isWindows() || Rig.isMac()){ assertEquals(List.of(), rig.given(familyId)); assertEquals(Optional.empty(), rig.opener(one)); return; }
+    if (Util.isWindows()){ assertEquals(List.of(), rig.given(familyId)); assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(List.of(Kept.of(o)), rig.given(familyId));
     assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
   }
@@ -399,7 +436,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(Kept.of(o)), rig.given(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
-    if (Util.isWindows() || Rig.isMac()){ assertEquals(List.of(), rig.given(otherFamilyId)); assertEquals(Optional.empty(), rig.opener(one)); return; }
+    if (Util.isWindows()){ assertEquals(List.of(), rig.given(otherFamilyId)); assertEquals(Optional.empty(), rig.opener(one)); return; }
     assertEquals(List.of(Kept.of(kept)), rig.given(otherFamilyId));
     assertEquals(before, rig.snapshot());
   }
@@ -423,6 +460,98 @@ final class StoriesTest{
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ Rig.unpick("otherProgram"); }
   }
+  @Test void onMacOsATypeOfTheDeskGoesBackToTheFamilyIdThatHadItWhateverTheOrderOfTheReleases(){
+    if (!Rig.isMac()){ return; }
+    rig.systemTypes.put(one.name(), new SystemType("com.example.one", Path.of("/Applications/otherProgram.app")));
+    Rig.pick("com.example.one", "otherProgram");
+    var none= rig.snapshot();
+    var first= rig.objective(one, "editor", 1);
+    var second= rig.objective(one, "viewer", 2);
+    rig.fa(true).setExtensions(otherFamilyId, List.of(first), List.of());
+    var before= rig.snapshot();
+    rig.fa(true).setExtensions(familyId, List.of(second), List.of());
+    assertEquals(List.of(Rig.kept(first), Rig.kept(second)), List.of(rig.given(otherFamilyId), rig.given(familyId)));
+    assertEquals(List.of(List.of(), Rig.kept(second)), List.of(Rig.inEffect(otherFamilyId), Rig.inEffect(familyId)));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(before, rig.snapshot());
+    assertEquals(Rig.kept(first), Rig.inEffect(otherFamilyId));
+    rig.fa(true).setExtensions(familyId, List.of(second), List.of());
+    rig.fa(true).eradicateAll(otherFamilyId);
+    assertEquals(Rig.kept(second), Rig.inEffect(familyId));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(none, rig.snapshot());
+  }
+  @Test void onMacOsTheOrderOfTheAssociationsOfAnExtensionIsTheOrderInWhichTheyOpenThatExtension(){
+    if (!Rig.isMac()){ return; }
+    var app= rig.installed("otherprogram", one);
+    rig.systemTypes.put(one.name(), new SystemType("com.example.fassocone", rig.apps.get(app)));
+    java.util.function.Supplier<List<FamilyId>> order= () -> rig.fa(true).associations().stream().filter(a -> a.extension().equals(one)).map(IconAssociation::familyId).toList();
+    assertEquals(List.of(app), order.get());
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals(List.of(otherFamilyId, app), order.get());
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "viewer", 2)), List.of());
+    assertEquals(List.of(familyId, otherFamilyId, app), order.get());
+    Rig.unpick(MacAssociations.identifier(rig.macBundle(otherFamilyId, rig.objective(one, "editor", 1))));
+    assertEquals(List.of(familyId, app, otherFamilyId), order.get());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(app, otherFamilyId), order.get());
+    assertEquals(Optional.of(rig.program("otherprogram")), rig.opener(one));
+  }
+  @Test void onMacOsAReleaseLeavesNoChoiceForATypeThatIsGone(){
+    if (!Rig.isMac()){ return; }
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
+    var o= rig.objective(one, "editor", 1);
+    var kept= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o, kept), List.of());
+    assertEquals(rig.macBundle(familyId, o), rig.macBundle(familyId, kept));
+    rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
+    assertEquals(Rig.sorted(Rig.kept(o, kept)), Rig.sorted(Rig.inEffect(familyId)));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(Rig.kept(kept), Rig.inEffect(familyId));
+    var left= Rig.defaults("read", Rig.domain(), "LSHandlers");
+    assertFalse(left.contains("666173736f636f6e65"));
+    assertEquals(1, left.split("LSHandlerContentType", -1).length - 1);
+  }
+  @Test void onMacOsACallWaitsUntilAChoiceOfThePersonIsSaved(){
+    if (!Rig.isMac()){ return; }
+    var at= java.time.Instant.now().getEpochSecond();
+    MacAssociations.chosenAt = () -> List.of(978307200L, at);
+    var saved= Thread.ofVirtual().start(() -> {
+      java.util.concurrent.locks.LockSupport.parkNanos(1_500_000_000L);
+      Rig.write("-array-add", "<dict><key>LSHandlerContentType</key><string>com.example.fassoctwo</string><key>LSHandlerRoleAll</key><string>otherProgram</string><key>LSHandlerModificationDate</key><integer>"+(at - 978307200L)+"</integer></dict>");
+    });
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertFalse(saved.isAlive());
+    var stored= Rig.defaults("read", Rig.domain(), "LSHandlers");
+    assertTrue(stored.indexOf("otherProgram") < stored.indexOf("bundlesfor") && stored.contains("otherProgram"));
+    MacAssociations.chosenAt = () -> List.of(at - 60);
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("bundlesfor"));
+  }
+  @Test void onMacOsAProgramWhoseIdentifierIsTheFamilyIdAndThatDeclaresNoExtensionStoresNothingUnderThatName(){
+    if (!Rig.isMac()){ return; }
+    var bundle= rig.root.resolve("apps/caller.app");
+    Util.write(bundle.resolve("Contents/Info.plist"), "<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>fassoctest</string></dict></plist>");
+    rig.apps.put(familyId, bundle);
+    rig.developer.add(bundle);
+    var before= rig.snapshot();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onMacOsAFileThatIsOnlyReadInABundleOfAFamilyIdThatAssociationsGivesStopsNoRelease(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one);
+    var licence= rig.apps.get(f).resolve("Contents/Resources/licence.txt");
+    Util.write(licence, "x");
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", rig.apps.get(f).toString()));
+    Util.ofV(() -> Files.setPosixFilePermissions(licence, PosixFilePermissions.fromString("r--r--r--")));
+    rig.fa(true).releaseExtensions(f, List.of(one));
+    assertEquals(List.of(), rig.given(f));
+    Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", rig.apps.get(f).toString()));
+  }
   @Test void onMacOsAReleaseIsBlockedOnlyByATypeThatTheFamilyIdKeeps(){
     if (!Rig.isMac()){ return; }
     var both= new SystemType("com.example.both", Path.of("/Applications/Other.app"));
@@ -434,7 +563,7 @@ final class StoriesTest{
     assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of())).getMessage());
     assertEquals(kept, rig.snapshot());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1)), List.of());
-    assertEquals(List.of(), rig.stored(otherFamilyId));
+    assertEquals(rig.stored(familyId), rig.stored(otherFamilyId));
     var before= rig.snapshot();
     assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
     assertEquals(before, rig.snapshot());
@@ -455,8 +584,8 @@ final class StoriesTest{
   }
   @Test void onMacOsAHandlerWithAValueThatIsNoStringOrAVeryLongStringBreaksNoCall(){
     if (!Rig.isMac()){ return; }
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentTag</key><integer>3</integer><key>LSHandlerContentTagClass</key><string>public.filename-extension</string><key>LSHandlerRoleAll</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>"+"a".repeat(5000)+"</string><key>LSHandlerRoleAll</key><string>Other</string></dict>");
+    Rig.write("-array-add", "<dict><key>LSHandlerContentTag</key><integer>3</integer><key>LSHandlerContentTagClass</key><string>public.filename-extension</string><key>LSHandlerRoleAll</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
+    Rig.write("-array-add", "<dict><key>LSHandlerContentType</key><string>"+"a".repeat(5000)+"</string><key>LSHandlerRoleAll</key><string>Other</string></dict>");
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), rig.stored(familyId));
@@ -466,7 +595,7 @@ final class StoriesTest{
   }
   @Test void onMacOsARoleViewerOfTheFamilyIdLeavesWithEradicateAll(){
     if (!Rig.isMac()){ return; }
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>bundlesfor.666173736f6374657374.666173736f636f6e65</string><key>LSHandlerRoleViewer</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
+    Rig.write("-array-add", "<dict><key>LSHandlerContentType</key><string>bundlesfor.666173736f6374657374.666173736f636f6e65</string><key>LSHandlerRoleViewer</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("bundlesfor.666173736f6374657374."));
   }
@@ -580,14 +709,14 @@ final class StoriesTest{
   }
   @Test void onMacOsAListOfHandlersThatIsNoArrayIsAFileThatCanNotBeWritten(){
     if (!Rig.isMac()){ return; }
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-string", "x");
+    Rig.write("-string", "x");
     try{ assertEquals("NotAble fassoctest ["+Rig.choicesFile()+"] []", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())); }
     finally{ Rig.defaults("delete", Rig.domain(), "LSHandlers"); }
   }
   @Test void onMacOsAnElementThatIsNoDictionaryIsSkipped(){
     if (!Rig.isMac()){ return; }
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "x");
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>bundlesfor.666173736f6374657374.666173736f636f6e65</string><key>LSHandlerRoleAll</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
+    Rig.write("-array-add", "x");
+    Rig.write("-array-add", "<dict><key>LSHandlerContentType</key><string>bundlesfor.666173736f6374657374.666173736f636f6e65</string><key>LSHandlerRoleAll</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
     rig.fa(true).eradicateAll(familyId);
     var left= Rig.defaults("read", Rig.domain(), "LSHandlers");
     assertFalse(left.contains("bundlesfor.666173736f6374657374."));
@@ -725,16 +854,16 @@ final class StoriesTest{
   @Test void theAssociationsOfOneExtensionAreInTheOrderOfTheDeskTheFirstInEffect(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
-    assertEquals(Util.isWindows() || Rig.isMac() ? List.of("fassocother fassocone fassocother") : List.of("fassocother fassocone fassocother", "fassoctest fassocone fassoctest"), owners());
+    assertEquals(Util.isWindows() ? List.of("fassocother fassocone fassocother") : List.of("fassocother fassocone fassocother", "fassoctest fassocone fassoctest"), owners());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 3)), List.of());
-    assertEquals(Util.isWindows() || Rig.isMac() ? List.of("fassoctest fassocone fassoctest") : List.of("fassoctest fassocone fassoctest", "fassocother fassocone fassocother"), owners());
+    assertEquals(Util.isWindows() ? List.of("fassoctest fassocone fassoctest") : List.of("fassoctest fassocone "+(Rig.isMac() ? "fassocother" : "fassoctest"), "fassocother fassocone fassocother"), owners());
   }
   private List<String> owners(){ return rig.fa(true).associations().stream().filter(a -> List.of(familyId, otherFamilyId).contains(a.familyId())).map(a -> a.familyId()+" "+a.extension()+" "+a.owner()).toList(); }
   @Test void theLastSetExtensionsOwnsTheExtension(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
     assertEquals(List.of("fassoctest fassocone fassoctest", "fassoctest fassoctwo fassoctest"), owners());
     rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(rig.objective(one, "viewer", 3)));
-    assertEquals(Util.isWindows() || Rig.isMac() ? List.of("fassocother fassocone fassocother", "fassoctest fassoctwo fassoctest") : List.of("fassocother fassocone fassocother", "fassoctest fassocone fassoctest", "fassoctest fassoctwo fassoctest"), owners());
+    assertEquals(Util.isWindows() ? List.of("fassocother fassocone fassocother", "fassoctest fassoctwo fassoctest") : List.of("fassocother fassocone fassocother", "fassoctest fassocone fassoctest", "fassoctest fassoctwo fassoctest"), owners());
   }
   @Test void afterAReleaseOrEradicateAllTheFamilyIdOwnsNoExtensionItLeft(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
@@ -816,7 +945,7 @@ final class StoriesTest{
       assertEquals(List.of(Kept.of(other)), Rig.inEffect(otherFamilyId));
       assertEquals(List.of(), Rig.inEffect(familyId));
     }
-    assertEquals(Util.isWindows() || Rig.isMac() ? List.of() : Rig.kept(o), rig.stored(familyId));
+    assertEquals(Util.isWindows() ? List.of() : Rig.kept(o), rig.stored(familyId));
     rig.fa(true).eradicateAll(otherFamilyId);
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
@@ -896,7 +1025,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
     rig.fa(true).setExtensions(otherFamilyId, List.of(), List.of(rig.objective(two, "editor", 3)));
-    assertEquals(Util.isWindows() || Rig.isMac() ? List.of(Kept.of(o1)) : List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
+    assertEquals(Util.isWindows() ? List.of(Kept.of(o1)) : List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
     assertEquals(List.of(Kept.of(o1)), Rig.inEffect(familyId));
   }
   @Test void twoCallsOfAssociationsWithNoChangeInBetweenGiveTheSameFamilyIdsExtensionsAndProgramsInTheSameOrder(){
@@ -914,7 +1043,7 @@ final class StoriesTest{
   @Test void onMacOsEradicateAllOfAFamilyIdThatAssociationsGivesKeepsItsChoiceForAUrlScheme(){
     if (!Rig.isMac()){ return; }
     var f= rig.installed("otherprogram", one);
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerURLScheme</key><string>fassocscheme</string><key>LSHandlerRoleAll</key><string>"+f+"</string></dict>");
+    Rig.write("-array-add", "<dict><key>LSHandlerURLScheme</key><string>fassocscheme</string><key>LSHandlerRoleAll</key><string>"+f+"</string></dict>");
     rig.fa(true).eradicateAll(f);
     assertEquals(List.of(), rig.given(f));
     assertTrue(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassocscheme"));
@@ -1019,20 +1148,18 @@ final class StoriesTest{
     Err.strCmp("[###]<string>com.example.file</string>[###]<string>com.example.folder</string>[###]<key>UTExportedTypeDeclarations</key>[###]", plist(rig.registered.getLast()));
     assertEquals(Rig.kept(o), Rig.inEffect(familyId));
   }
-  @Test void onMacOsAnExtensionOfFoldersTakenFromABundleNotSignedWithADeveloperIdentityOpensTheFolderAndTheFile(){
+  @Test void onMacOsAnExtensionOfFoldersOfABundleNotSignedWithADeveloperIdentityOpensTheFolderAndTheFileAndLeavesThatBundleAsItWas(){
     if (!Rig.isMac()){ return; }
     var other= rig.installed("otherprogram", one);
     rig.folderTypes.put(one.name(), new SystemType("com.example."+one.name(), rig.apps.get(other)));
-    var expected= "[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65</string>[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65-folder</string>[###]<key>UTExportedTypeDeclarations</key>[###]<string>public.data</string>[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65</string>[###]<string>com.apple.package</string>[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65-folder</string>[###]";
-    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    var bundle= rig.registered.stream().filter(b -> b.startsWith(MacAssociations.own(familyId))).toList().getLast();
-    Err.strCmp(expected, plist(bundle));
-    assertEquals(List.of(), rig.given(other));
-    rig.folderTypes.put(one.name(), new SystemType("bundlesfor.666173736f6374657374.666173736f636f6e65-folder", bundle));
-    var o= rig.objective(one, "viewer", 2);
-    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Err.strCmp(expected, plist(rig.registered.stream().filter(b -> Files.exists(b) && b.startsWith(MacAssociations.own(familyId))).toList().getLast()));
-    assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+    var before= List.of(rig.given(other), plist(rig.apps.get(other)));
+    var own= "bundlesfor.666173736f6374657374.666173736f636f6e65";
+    for (var o : List.of(rig.objective(one, "editor", 1), rig.objective(one, "viewer", 2))){
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      assertEquals(List.of(own, own+"-folder", "com.example.fassocone"), MacAssociations.claims(rig.macBundle(familyId, o)).stream().map(MacAssociations.Claim::type).toList());
+      assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+      assertEquals(before, List.of(rig.given(other), plist(rig.apps.get(other))));
+    }
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Files.exists(MacAssociations.own(familyId)));
     assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoc"));
@@ -1093,6 +1220,7 @@ final class StoriesTest{
     Util.write(resource, "x");
     Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", rig.apps.get(other).toString()));
     rig.systemTypes.put(one.name(), new SystemType("com.example."+one.name(), rig.apps.get(other)));
+    rig.tags.put("com.example."+one.name(), List.of(one.name(), two.name()));
     var before= rig.snapshot();
     Rig.withUnreadable(resource, () -> Err.strCmp("NotAble fassoctest ["+resource+"] []", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())));
     assertEquals(before, rig.snapshot());
@@ -1145,7 +1273,9 @@ final class StoriesTest{
     assertFalse(Files.exists(MacAssociations.own(f)));
     var o2= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(f, List.of(o2), List.of());
-    assertEquals(List.of(Kept.of(o2)), rig.given(f));
+    assertEquals(List.of(Kept.of(o2), kept), rig.given(f));
+    assertEquals(before.get(1), plist(rig.apps.get(f)));
+    assertEquals(Optional.of(o2.program().javaPath()), rig.opener(two));
     rig.fa(true).eradicateAll(f);
     assertEquals(List.of(), rig.given(f));
     assertFalse(Files.exists(MacAssociations.own(f)));
@@ -1615,7 +1745,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(otherFamilyId, List.of(o), List.of());
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    if (Util.isWindows() || Rig.isMac()){ assertEquals(List.of(), rig.stored(otherFamilyId)); assertEquals(Rig.kept(o), rig.stored(familyId)); return; }
+    if (Util.isWindows()){ assertEquals(List.of(), rig.stored(otherFamilyId)); assertEquals(Rig.kept(o), rig.stored(familyId)); return; }
     assertEquals(Rig.kept(o), rig.stored(otherFamilyId));
     assertEquals(Rig.kept(o), rig.stored(familyId));
     assertEquals(List.of(Kept.of(o)), rig.given(otherFamilyId));
@@ -1733,6 +1863,21 @@ final class StoriesTest{
     MacAssociations.recorded = () -> Files.exists(restarted) ? List.of(gone) : List.of();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     assertTrue(rig.registered.contains(gone));
+  }
+  @Test void onMacOsEradicateAllUnregistersABundleOfTheFamilyIdThatIsGoneAndWhoseRecordStayed(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var bundle= rig.macBundle(familyId, o);
+    rig.fa(true).eradicateAll(familyId);
+    rig.known.add(bundle);
+    rig.fa(true).eradicateAll(otherFamilyId);
+    assertTrue(rig.known.contains(bundle));
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(rig.known.contains(bundle));
+    var refreshes= refreshes();
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(refreshes, refreshes());
   }
   @Test void onMacOsACallRegistersAgainARecordedBundleChangedJustBefore(){
     if (!Rig.isMac()){ return; }

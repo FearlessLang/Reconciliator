@@ -18,6 +18,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,8 +42,8 @@ final class MacAssociations implements Desk{
   record Item(Kept kept, String type, String iconName){
     Claim claim(){ return new Claim(kept.extension(), type, iconName); }
   }
-  static Function<String,Optional<SystemType>> systemTypes= e -> systemType(preferred(e, cfString("public.data")));
-  static Function<String,Optional<SystemType>> folderTypes= e -> systemType(preferred(e, cfString("com.apple.package")));
+  static Function<String,List<SystemType>> fileTypes= e -> declared(e, "public.data");
+  static Function<String,List<SystemType>> folderTypes= e -> declared(e, "com.apple.package");
   static Function<String,List<String>> tags= MacAssociations::tagsNatively;
   static ToIntFunction<Path> register= MacAssociations::registerNatively;
   static Function<String,List<Path>> holder= MacAssociations::holderNatively;
@@ -54,6 +55,7 @@ final class MacAssociations implements Desk{
   static Function<Path,Optional<FilePath>> executable= MacAssociations::executable;
   static Predicate<Path> developer= MacAssociations::developerNatively;
   static Supplier<List<Path>> recorded= MacAssociations::recordedNatively;
+  static Supplier<List<Long>> chosenAt= MacAssociations::chosenAtNatively;
   private static final String lsregister= "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script \"/usr/bin/open -n -a \" & quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" --args \" & quoted form of POSIX path of f", "end repeat", "end open");
@@ -71,11 +73,24 @@ final class MacAssociations implements Desk{
     return elements(value(plist, "CFBundleDocumentTypes")).filter(d -> documentTags(plist, d).anyMatch(extension::equals)).flatMap(d -> strings(value(d, "CFBundleTypeIconFile"))).map(n -> Util.content(bundle.resolve("Contents/Resources").resolve(n)));
   }
   public List<IconAssociation> associations(){
-    var held= families().stream().flatMap(f -> held(f).values().stream()).filter(e -> offered.apply(e.getValue().kept().extension()).contains(identifier(e.getKey()))).collect(Collectors.partitioningBy(MacAssociations::holds));
-    var mine= Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), owner(familyOf(e.getKey()), e.getValue())));
-    return Stream.concat(mine, foreign.get().stream()).toList();
+    var mine= families().stream().flatMap(f -> held(f).values().stream()).filter(e -> offered.apply(e.getValue().kept().extension()).contains(identifier(e.getKey())))
+      .map(e -> Map.entry(identifier(e.getKey()), e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), owner(e.getKey(), e.getValue().kept().extension()))));
+    var all= Stream.concat(mine, foreign.get().stream().map(a -> Map.entry(Util.lower(a.familyId().name()), a))).collect(Collectors.groupingBy(e -> e.getValue().extension().name()));
+    var handlers= storedHandlers();
+    return all.entrySet().stream().flatMap(e -> ordered(e.getKey(), e.getValue(), handlers)).toList();
   }
-  private static FamilyId owner(FamilyId f, Item i){ return exports(f, i.type(), i.kept().extension()) ? f : theirTypes(i.kept().extension()).findFirst().flatMap(d -> family(url(d.bundle()))).orElse(f); }
+  private static Stream<IconAssociation> ordered(String e, List<Map.Entry<String,IconAssociation>> all, MemorySegment handlers){
+    if (all.size() == 1){ return Stream.of(all.getFirst().getValue()); }
+    var types= Stream.of(fileTypes, folderTypes).flatMap(t -> t.apply(e).stream().limit(1)).map(t -> Util.lower(t.type())).toList();
+    var chosen= LongStream.range(0, elements(handlers).count()).filter(i -> type(handlers, i).map(Util::lower).filter(types::contains).isPresent()).boxed().toList().reversed().stream().flatMap(i -> field(handlers, i, "LSHandlerRoleAll").stream()).map(Util::lower);
+    var opener= holder.apply(e).stream().flatMap(b -> familyIn(b).map(_ -> identifier(b)).or(() -> family(url(b)).map(f -> Util.lower(f.name()))).stream());
+    var order= Stream.of(opener, chosen, offered.apply(e).stream()).flatMap(o -> o).distinct().toList();
+    return all.stream().sorted(Comparator.comparingInt(a -> a.getValue().program().isPresent() && order.contains(a.getKey()) ? order.indexOf(a.getKey()) : order.size())).map(Map.Entry::getValue);
+  }
+  private static FamilyId owner(Path bundle, String extension){
+    var claimed= claims(bundle).stream().map(c -> Util.lower(c.type())).toList();
+    return Stream.of(fileTypes, folderTypes).flatMap(t -> t.apply(extension).stream()).filter(t -> claimed.contains(Util.lower(t.type()))).findFirst().flatMap(t -> family(url(t.bundle()))).orElse(familyOf(bundle));
+  }
   private static Obstacles foreign(FamilyId f, Predicate<String> gone){
     var held= foreign.get().stream().filter(a -> a.familyId().equals(f) && gone.test(a.extension().name())).toList();
     return new Obstacles(held.stream().flatMap(a -> a.program().stream()).map(FilePath::javaPath).distinct().toList(), held.stream().map(a -> a.extension().name()).toList());
@@ -154,23 +169,21 @@ final class MacAssociations implements Desk{
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     var objectives= List.copyOf(icons.keySet());
     var exts= objectives.stream().map(o -> o.extension().name()).toList();
-    if (apps.apply(f).stream().anyMatch(developer)){ return new Obstacles(foreign(f, _ -> true).notWritable(), exts); }
-    var fresh= objectives.stream().flatMap(o -> fresh(f, o, icons.get(o).getFirst())).toList();
-    var inEffect= Stream.concat(fresh.stream(), families().stream().flatMap(g -> held(g).values().stream().filter(MacAssociations::holds).map(Map.Entry::getValue))).toList();
+    var theirs= storing(f, _ -> true);
+    if (theirs.stream().anyMatch(developer)){ return new Obstacles(foreign(f, _ -> true).notWritable(), exts); }
+    var fresh= fresh(f, icons);
     var damaged= handlersShaped(storedHandlers()) ? Stream.<Path>empty() : Stream.of(preferences());
     Predicate<Item> rewrites= i -> Stream.concat(bundleOf(f, i), touched(f, i.kept().extension()::equals, false).stream()).anyMatch(b -> unlisted(b, exts::contains));
-    var others= others(f, exts::contains);
-    var blocked= Stream.concat(fresh.stream().filter(i -> covered(i, inEffect) || rewrites.test(i)).map(i -> i.kept().extension()), Stream.concat(split(f, exts::contains), others.stream().flatMap(g -> blocked(g, exts::contains).stream()))).distinct().toList();
+    var fixed= objectives.stream().filter(o -> connected(o, icons).anyMatch(t -> !takeable(t))).map(o -> o.extension().name());
+    var blocked= Stream.concat(fresh.stream().filter(rewrites).map(i -> i.kept().extension()), fixed).distinct().toList();
     var rewritten= Stream.concat(fresh.stream().flatMap(i -> bundleOf(f, i)), touched(f, exts::contains, false).stream()).distinct().toList();
-    var mine= Stream.of(notWritable(f, rewritten).stream(), unreadable(rewritten.stream()), opaque(f), foreignNotWritable(apps.apply(f))).flatMap(s -> s);
-    var theirs= others.stream().flatMap(g -> Stream.concat(notWritable(g, touched(g, exts::contains, false)).stream(), unreadable(touched(g, exts::contains, false).stream())));
-    var taken= unreadable(exts.stream().flatMap(e -> theirTypes(e).filter(MacAssociations::takeable)).map(SystemType::bundle));
-    return new Obstacles(Stream.of(mine, theirs, taken, damaged).flatMap(s -> s).distinct().toList(), blocked);
+    var mine= Stream.of(notWritable(f, rewritten).stream(), unreadable(rewritten.stream()), opaque(f), foreignNotWritable(theirs.stream())).flatMap(s -> s);
+    var taken= foreignNotWritable(objectives.stream().flatMap(o -> connected(o, icons)).filter(MacAssociations::takeable).map(SystemType::bundle));
+    return new Obstacles(Stream.of(mine, taken, damaged).flatMap(s -> s).distinct().toList(), blocked);
   }
-  private static List<FamilyId> others(FamilyId f, Predicate<String> gone){ return families().stream().filter(g -> !g.equals(f) && !touched(g, gone, false).isEmpty()).toList(); }
-  private static boolean covered(Item i, List<Item> held){
-    var set= held.stream().filter(x -> x.kept().program().equals(i.kept().program()) && x.iconName().equals(i.iconName())).map(x -> x.kept().extension()).toList();
-    return tags.apply(i.type()).stream().map(Util::lower).filter(t -> !t.equals(i.kept().extension())).anyMatch(t -> !set.contains(t));
+  private static boolean spills(Objective o, String type, Map<Objective,List<byte[]>> icons){
+    var same= icons.keySet().stream().filter(x -> x.program().equals(o.program()) && Arrays.equals(icons.get(x).getFirst(), icons.get(o).getFirst())).map(x -> x.extension().name()).toList();
+    return tags.apply(type).stream().map(Util::lower).anyMatch(t -> !same.contains(t));
   }
   private static List<Claim> claims(List<Path> bundles){ return bundles.stream().flatMap(b -> claims(b).stream()).toList(); }
   private static List<String> blocked(FamilyId f, Predicate<String> gone){
@@ -203,9 +216,14 @@ final class MacAssociations implements Desk{
     return Stream.concat(Stream.of(own(f)), inside).filter(p -> !Util.changeable(p) || Files.exists(p) && !Files.isReadable(p) || p.getFileName().toString().length() > 255).distinct().toList();
   }
   private static Stream<Path> opaque(FamilyId f){ return bundles(f).stream().map(b -> b.resolve("Contents/Info.plist")).filter(p -> Files.exists(p) && !Files.isReadable(p)); }
-  private static Stream<Path> foreignNotWritable(List<Path> bundles){ return Stream.concat(bundles.stream().map(b -> b.resolve("Contents")).filter(c -> !Util.changeable(c)), unreadable(bundles.stream())); }
+  private static Stream<Path> foreignNotWritable(Stream<Path> bundles){
+    return bundles.distinct().flatMap(b -> {
+      var changed= Stream.concat(Stream.of("", "Info.plist", "_CodeSignature", "_CodeSignature/CodeResources").map(b.resolve("Contents")::resolve), executable.apply(b).stream().map(FilePath::javaPath));
+      return Stream.concat(changed.filter(p -> Files.exists(p) && !Util.changeable(p)), Util.tree(b).stream().filter(p -> !Files.isReadable(p)));
+    });
+  }
+  private static List<Path> storing(FamilyId f, Predicate<String> gone){ return apps.apply(f).stream().filter(b -> named(b, gone)).toList(); }
   private static Stream<Path> unreadable(Stream<Path> bundles){ return bundles.distinct().flatMap(b -> Util.tree(b).stream()).filter(p -> !Files.isReadable(p) || Files.isRegularFile(p) && !Util.changeable(p)); }
-  private static Stream<SystemType> theirTypes(String e){ return Stream.of(systemTypes, folderTypes).flatMap(t -> t.apply(e).stream()).filter(d -> !ours(d.bundle())); }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
     var res= obstacles(f, icons);
     if (!res.none()){ return res; }
@@ -216,24 +234,27 @@ final class MacAssociations implements Desk{
   public Obstacles eradicate(FamilyId f){ return release(f, _ -> true, true); }
   private Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
     var touched= touched(f, gone, everything);
-    var theirs= apps.apply(f).stream().filter(b -> named(b, gone)).toList();
+    var theirs= storing(f, gone);
     if (theirs.stream().anyMatch(developer)){ return foreign(f, gone); }
     if (!handlersShaped(storedHandlers())){ return new Obstacles(touched.isEmpty() && theirs.isEmpty() ? List.of() : List.of(preferences()), List.of()); }
     var all= handlersCopy();
     var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i));
     var empty= everything && Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty();
     var opaque= everything ? List.<Path>of() : opaque(f).toList();
-    if (touched.isEmpty() && theirs.isEmpty() && !handled && !empty && opaque.isEmpty()){ return new Obstacles(List.of(), List.of()); }
-    var res= new Obstacles(Stream.of(notWritable(f, touched).stream(), unreadable(touched.stream().filter(b -> !named(b).allMatch(gone))), opaque.stream(), foreignNotWritable(theirs)).flatMap(s -> s).distinct().toList(), Stream.concat(blocked(f, gone).stream(), split(f, gone)).distinct().toList());
+    var lost= everything ? recorded.get().stream().filter(b -> b.startsWith(own(f)) && !Files.exists(b)).toList() : List.<Path>of();
+    if (touched.isEmpty() && theirs.isEmpty() && !handled && !empty && opaque.isEmpty() && lost.isEmpty()){ return new Obstacles(List.of(), List.of()); }
+    var res= new Obstacles(Stream.of(notWritable(f, touched).stream(), unreadable(touched.stream().filter(b -> !named(b).allMatch(gone))), opaque.stream(), foreignNotWritable(theirs.stream())).flatMap(s -> s).distinct().toList(), Stream.concat(blocked(f, gone).stream(), split(f, gone)).distinct().toList());
     if (!res.none()){ return res; }
-    stripped(f, gone);
-    released(f, touched, gone, everything);
+    theirs.forEach(b -> signedAgain(b, without(b, gone)));
+    touched.forEach(b -> edited(f, b, gone, List.of()));
+    lost.forEach(MacAssociations::registered);
+    choose(f, gone, everything, List.of());
+    if (Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty()){ Util.ofV(() -> Files.delete(own(f))); }
     reloaded();
     refresh.run();
     return res;
   }
   private static Stream<String> split(FamilyId f, Predicate<String> gone){ return apps.apply(f).stream().flatMap(b -> claimed(b).filter(t -> !declares(b, t))).flatMap(t -> split(t, gone)); }
-  private static void stripped(FamilyId f, Predicate<String> gone){ apps.apply(f).stream().filter(b -> named(b, gone)).forEach(b -> signedAgain(b, without(b, gone))); }
   private static void registered(Path bundle){ if (register.applyAsInt(bundle) != 0){ throw new Error("Broken Environment"); } }
   private static boolean named(Path bundle, Predicate<String> gone){ return Stream.concat(declaredIn(bundle), claimed(bundle).flatMap(t -> tags.apply(t).stream()).map(Util::lower)).anyMatch(gone); }
   private static Stream<String> claimed(Path bundle){ return elements(value(parsed(bundle.resolve("Contents/Info.plist")), "CFBundleDocumentTypes")).flatMap(d -> strings(value(d, "LSItemContentTypes"))); }
@@ -289,39 +310,29 @@ final class MacAssociations implements Desk{
     var tagged= field(all, i, "LSHandlerContentTagClass").equals(Optional.of("public.filename-extension")) && field(all, i, "LSHandlerContentTag").map(Util::lower).filter(gone).isPresent();
     return own || tagged || everything && roles(all, i).anyMatch(r -> starterOf(f, r)) || type.filter(t -> releasedType(f, gone, t)).isPresent();
   }
-  private static Stream<Item> fresh(FamilyId f, Objective o, byte[] icns){
-    var own= own(f, o.extension().name());
-    Predicate<SystemType> replaced= d -> ours(d.bundle()) || takeable(d);
-    var file= systemTypes.apply(o.extension().name()).filter(replaced.negate()).map(SystemType::type);
-    var folder= folderTypes.apply(o.extension().name());
-    var types= Stream.of(Optional.of(own), file, folder.map(_ -> own+"-folder"), folder.filter(replaced.negate()).map(SystemType::type));
-    return types.flatMap(Optional::stream).distinct().map(t -> new Item(Kept.of(o), t, Util.hash(icns)+".icns"));
+  private static List<Item> fresh(FamilyId f, Map<Objective,List<byte[]>> icons){ return icons.keySet().stream().flatMap(o -> typesFor(f, o.extension().name()).filter(t -> !spills(o, t, icons)).map(t -> new Item(Kept.of(o), t, Util.hash(icons.get(o).getFirst())+".icns"))).toList(); }
+  private static Stream<String> typesFor(FamilyId f, String e){
+    var own= own(f, e);
+    var folders= folderTypes.apply(e).stream().map(SystemType::type).toList();
+    return Stream.of(Stream.of(own), fileTypes.apply(e).stream().map(SystemType::type), folders.stream().limit(1).map(_ -> own+"-folder"), folders.stream()).flatMap(t -> t).distinct();
+  }
+  private static Stream<SystemType> connected(Objective o, Map<Objective,List<byte[]>> icons){
+    Predicate<SystemType> spilling= t -> spills(o, t.type(), icons);
+    return Stream.of(fileTypes, folderTypes).map(t -> t.apply(o.extension().name())).filter(ts -> ts.stream().limit(1).anyMatch(spilling)).flatMap(ts -> ts.stream().filter(spilling)).distinct();
   }
   private static boolean takeable(SystemType d){ return Util.changeable(d.bundle().resolve("Contents")) && !developer.test(d.bundle()); }
-  private static void taken(List<String> exts){ exts.stream().flatMap(e -> theirTypes(e).filter(MacAssociations::takeable)).map(SystemType::bundle).distinct().toList().forEach(b -> signedAgain(b, without(b, exts::contains))); }
   private void committed(FamilyId f, Map<Objective,List<byte[]>> icons){
-    var objectives= List.copyOf(icons.keySet());
-    var exts= objectives.stream().map(o -> o.extension().name()).toList();
-    var fresh= objectives.stream().flatMap(o -> fresh(f, o, icons.get(o).getFirst())).toList();
-    taken(exts);
-    stripped(f, exts::contains);
-    others(f, exts::contains).forEach(g -> released(g, touched(g, exts::contains, false), exts::contains, false));
+    var exts= icons.keySet().stream().map(o -> o.extension().name()).toList();
+    var fresh= fresh(f, icons);
+    var taken= icons.keySet().stream().flatMap(o -> connected(o, icons).map(t -> Map.entry(t.bundle(), o.extension().name()))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toSet())));
+    taken.forEach((b, gone) -> signedAgain(b, without(b, gone::contains)));
     var old= touched(f, exts::contains, false);
-    objectives.forEach(o -> fresh.stream().filter(i -> i.kept().equals(Kept.of(o))).forEach(i -> Util.write(iconFile(made(f, i), i), icons.get(o).getFirst())));
+    icons.forEach((o, icon) -> fresh.stream().filter(i -> i.kept().equals(Kept.of(o))).forEach(i -> Util.write(iconFile(made(f, i), i), icon.getFirst())));
     var touched= Stream.concat(fresh.stream().map(i -> made(f, i)), old.stream()).distinct().toList();
     touched.forEach(b -> edited(f, b, exts::contains, fresh.stream().filter(i -> made(f, i).equals(b)).toList()));
-    var handlers= new LinkedHashMap<String,String>();
-    fresh.forEach(i -> handlers.put(i.type(), identifier(made(f, i))));
-    choose(handlers);
+    choose(f, _ -> false, false, fresh);
+    reloaded();
     refresh.run();
-  }
-  private void released(FamilyId f, List<Path> touched, Predicate<String> gone, boolean everything){
-    var types= claims(touched).stream().filter(c -> gone.test(c.extension())).map(c -> Util.lower(c.type())).collect(Collectors.toUnmodifiableSet());
-    var roles= touched.stream().map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
-    var emptied= touched.stream().filter(b -> named(b).allMatch(gone)).map(MacAssociations::identifier).collect(Collectors.toUnmodifiableSet());
-    touched.forEach(b -> edited(f, b, gone, List.of()));
-    unchosen(f, types, roles, emptied, gone, everything);
-    if (Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty()){ Util.ofV(() -> Files.delete(own(f))); }
   }
   private static void edited(FamilyId f, Path bundle, Predicate<String> dropped, List<Item> added){
     var claims= Stream.concat(added.stream().map(Item::claim), claims(bundle).stream().filter(c -> !dropped.test(c.extension()))).distinct().toList();
@@ -359,8 +370,18 @@ final class MacAssociations implements Desk{
   private static MemorySegment parsed(byte[] bytes){
     return ptr("CFPropertyListCreateWithData", MemorySegment.NULL, ptr("CFDataCreate", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length), 1L, MemorySegment.NULL, MemorySegment.NULL);
   }
-  private static MemorySegment storedHandlers(){ return ptr("CFPreferencesCopyAppValue", cfString("LSHandlers"), cfString(launchServices)); }
+  private static MemorySegment storedHandlers(){ return value(parsed(Util.req(List.of("/usr/bin/defaults", "export", launchServices, "-"))), "LSHandlers"); }
+  private static List<Long> savedAt(MemorySegment all){ return elements(all).map(h -> value(h, "LSHandlerModificationDate")).filter(t -> !t.equals(MemorySegment.NULL) && typed(t, "CFNumberGetTypeID")).map(MacAssociations::epoch).toList(); }
+  private static long epoch(MemorySegment number){
+    var res= Arena.ofAuto().allocate(ValueLayout.JAVA_LONG);
+    call("CFNumberGetValue", ValueLayout.JAVA_BOOLEAN, number, 4L, res);
+    return res.get(ValueLayout.JAVA_LONG, 0) + 978307200L;
+  }
+  private static List<Long> chosenAtNatively(){ return Pattern.compile("mod date:.*POSIX ([0-9]+)").matcher(new String(Util.req(List.of(lsregister, "-dump", "HandlerPref")), StandardCharsets.UTF_8)).results().map(m -> Long.parseLong(m.group(1))).toList(); }
   private static MemorySegment handlersCopy(){
+    var start= Instant.now();
+    var recent= chosenAt.get().stream().filter(t -> start.minusSeconds(20).getEpochSecond() < t).toList();
+    while (!savedAt(storedHandlers()).containsAll(recent) && Instant.now().isBefore(start.plusSeconds(20))){ LockSupport.parkNanos(100_000_000L); }
     var all= storedHandlers();
     if (all.equals(MemorySegment.NULL)){ return ptr("CFArrayCreateMutable", MemorySegment.NULL, 0L, symbol("kCFTypeArrayCallBacks")); }
     return ptr("CFArrayCreateMutableCopy", MemorySegment.NULL, 0L, all);
@@ -370,14 +391,15 @@ final class MacAssociations implements Desk{
     boolean stored= call("CFPreferencesAppSynchronize", ValueLayout.JAVA_BOOLEAN, cfString(app));
     assert stored;
   }
-  private static boolean typeIn(MemorySegment array, long i, Set<String> types){ return type(array, i).map(Util::lower).filter(types::contains).isPresent(); }
-  private static void choose(Map<String,String> chosen){
+  private static void choose(FamilyId f, Predicate<String> gone, boolean everything, List<Item> fresh){
     var all= handlersCopy();
-    var types= chosen.keySet().stream().map(Util::lower).collect(Collectors.toUnmodifiableSet());
-    LongStream.range(0, count(all)).filter(i -> typeIn(all, i, types)).boxed().toList().reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
-    chosen.forEach((t, id) -> call("CFArrayAppendValue", null, all, handler(t, id)));
+    var types= fresh.stream().map(i -> Util.lower(i.type())).toList();
+    var claimed= bundles(f).stream().collect(Collectors.toMap(MacAssociations::identifier, b -> claims(b).stream().map(c -> Util.lower(c.type())).filter(t -> !types.contains(t)).toList(), Util::push));
+    var dropped= LongStream.range(0, count(all)).filter(i -> ofRelease(f, gone, everything, all, i) || type(all, i).map(Util::lower).filter(t -> roles(all, i).map(Util::lower).anyMatch(r -> starterOf(f, r) && !claimed.getOrDefault(r, List.of()).contains(t))).isPresent()).boxed().toList();
+    if (dropped.isEmpty() && fresh.isEmpty()){ return; }
+    dropped.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
+    fresh.forEach(i -> call("CFArrayAppendValue", null, all, handler(i.type(), identifier(made(f, i)))));
     store(launchServices, "LSHandlers", all);
-    reloaded();
   }
   private static void reloaded(){
     var before= recorded.get();
@@ -402,17 +424,6 @@ final class MacAssociations implements Desk{
     call("CFDictionarySetValue", null, res, cfString("LSHandlerRoleAll"), cfString(identifier));
     return res;
   }
-  private static void unchosen(FamilyId f, Set<String> types, Set<String> roles, Set<String> emptied, Predicate<String> gone, boolean everything){
-    var all= handlersCopy();
-    var named= LongStream.range(0, count(all)).boxed().filter(i -> ofRelease(f, gone, everything, all, i) || leaves(all, i, types, roles, emptied)).toList();
-    if (named.isEmpty()){ return; }
-    named.reversed().forEach(i -> call("CFArrayRemoveValueAtIndex", null, all, i));
-    store(launchServices, "LSHandlers", all);
-  }
-  private static boolean leaves(MemorySegment all, long i, Set<String> types, Set<String> roles, Set<String> emptied){
-    var named= roles(all, i).filter(roles::contains).toList();
-    return !named.isEmpty() && (named.stream().anyMatch(emptied::contains) || typeIn(all, i, types));
-  }
   private static boolean releasedType(FamilyId f, Predicate<String> gone, String type){ return ownType(f, gone, type) || tags.apply(type).stream().map(Util::lower).anyMatch(gone); }
   private static boolean ownType(FamilyId f, Predicate<String> gone, String type){
     var own= Pattern.compile(Pattern.quote(id(f))+"[.]((?:[0-9a-f]{2})+)").matcher(ofFile(type));
@@ -431,7 +442,7 @@ final class MacAssociations implements Desk{
     long length= call("CFStringGetLength", ValueLayout.JAVA_LONG, cf);
     return LongStream.range(0, length).mapToObj(i -> String.valueOf(MacAssociations.<Character>call("CFStringGetCharacterAtIndex", ValueLayout.JAVA_CHAR, cf, i))).collect(Collectors.joining());
   }
-  private static String string(String value){ return "<string>"+value.replace("&", "&amp;").replace("<", "&lt;")+"</string>"; }
+  static String string(String value){ return "<string>"+value.replace("&", "&amp;").replace("<", "&lt;")+"</string>"; }
   private static String document(String icon, String type, String rank){
     return "<dict><key>CFBundleTypeRole</key>"+string("Viewer")+"<key>CFBundleTypeIconFile</key>"+string(icon)
       +"<key>LSHandlerRank</key>"+string(rank)+"<key>LSItemContentTypes</key><array>"+string(type)+"</array></dict>\n";
@@ -482,7 +493,7 @@ final class MacAssociations implements Desk{
   private static MemorySegment global(String name){ return symbol(name).reinterpret(ValueLayout.ADDRESS.byteSize()).get(ValueLayout.ADDRESS, 0); }
   private static CompletableFuture<Boolean> iconsCleared;
   static void iconsReplied(MemorySegment block, boolean ok, MemorySegment error){ iconsCleared.complete(ok); }
-  private static MemorySegment sent(MemorySegment to, String selector){ return ptr("objc_msgSend", to, ptr("sel_registerName", Arena.global().allocateFrom(selector))); }
+  private static MemorySegment sent(MemorySegment to, String selector){ return ptr("objc_msgSend", to, ptr("sel_registerName", Arena.ofAuto().allocateFrom(selector))); }
   @SuppressWarnings("restricted")
   private static void iconsClearedNatively(){
     Util.library("/System/Library/PrivateFrameworks/IconServices.framework/IconServices");
@@ -513,8 +524,9 @@ final class MacAssociations implements Desk{
   private static List<IconAssociation> foreignNatively(){
     var claims= recorded.get().stream().filter(b -> !ours(b) && Files.isReadable(b.resolve("Contents/Info.plist"))).distinct().flatMap(b -> documented(b).distinct().map(e -> Map.entry(e, b))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
     var declared= elements(ptr("_UTCopyDeclaredTypeIdentifiers")).flatMap(t -> tags.apply(text(t)).stream()).map(Util::lower);
-    return Stream.concat(declared, claims.keySet().stream().sorted()).filter(e -> !e.isEmpty() && !e.equals("*")).distinct().flatMap(e -> foreign(e, claims.getOrDefault(e, List.of()))).toList();
+    return Stream.concat(declared, claims.keySet().stream().sorted()).filter(e -> !e.equals("*") && recognized(e)).distinct().flatMap(e -> foreign(e, claims.getOrDefault(e, List.of()))).toList();
   }
+  private static boolean recognized(String e){ return !e.isEmpty() && text(sent(cfString("x."+e), "pathExtension")).equals(e); }
   private static Stream<String> documented(Path bundle){
     var plist= parsed(bundle.resolve("Contents/Info.plist"));
     var own= Stream.of("UTExportedTypeDeclarations", "UTImportedTypeDeclarations").flatMap(k -> elements(value(plist, k)))
@@ -554,6 +566,8 @@ final class MacAssociations implements Desk{
     return out.lines().anyMatch(l -> l.startsWith("Authority="));
   }
   private static MemorySegment preferred(String ext, MemorySegment conforming){ return ptr("UTTypeCreatePreferredIdentifierForTag", cfString("public.filename-extension"), cfString(ext), conforming); }
+  private static List<SystemType> declared(String ext, String conforming){ return Stream.concat(Stream.of(preferred(ext, cfString(conforming))), allTypes(ext, cfString(conforming))).flatMap(t -> systemType(t).stream()).distinct().toList(); }
+  private static Stream<MemorySegment> allTypes(String ext, MemorySegment conforming){ return elements(ptr("UTTypeCreateAllIdentifiersForTag", cfString("public.filename-extension"), cfString(ext), conforming)); }
   private static Stream<MemorySegment> typesOf(String ext){
     var types= Stream.of("public.data", "com.apple.package").map(c -> preferred(ext, cfString(c))).filter(t -> systemType(t).isPresent()).toList();
     return types.isEmpty() ? Stream.of(preferred(ext, MemorySegment.NULL)) : types.stream();
@@ -576,7 +590,11 @@ final class MacAssociations implements Desk{
   private static List<String> tagsNatively(String type){
     return elements(ptr("UTTypeCopyAllTagsWithClass", cfString(type), cfString("public.filename-extension"))).map(MacAssociations::text).toList();
   }
-  private static List<String> offeredNatively(String ext){ return typesOf(ext).flatMap(t -> strings(ptr("LSCopyAllRoleHandlersForContentType", t, 14))).map(Util::lower).toList(); }
+  private static List<String> offeredNatively(String ext){
+    var res= handlersOf(typesOf(ext));
+    return res.isEmpty() ? res : Stream.concat(res.stream(), handlersOf(allTypes(ext, MemorySegment.NULL)).stream()).toList();
+  }
+  private static List<String> handlersOf(Stream<MemorySegment> types){ return types.flatMap(t -> strings(ptr("LSCopyAllRoleHandlersForContentType", t, 14))).map(Util::lower).toList(); }
   private static List<Path> holderNatively(String ext){
     return typesOf(ext).flatMap(t -> Stream.concat(Stream.of(ptr("LSCopyDefaultApplicationURLForContentType", t, 14, MemorySegment.NULL)).filter(u -> !u.equals(MemorySegment.NULL)).map(MacAssociations::path), strings(ptr("LSCopyAllRoleHandlersForContentType", t, 14)).flatMap(i -> apps.apply(new FamilyId(i)).stream())).filter(b -> !byOtherExtension(b, t, ext)).limit(1)).distinct().toList();
   }
