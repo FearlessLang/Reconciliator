@@ -196,10 +196,8 @@ final class WindowsAssociations implements Desk{
       deleteKey(classes+progId);
       deleteValue(classes+linked+e, "IsShortcut");
       set(classes+progId+"\\DefaultIcon", "", file+",0");
-      if (!delegates(o.program())){
-        set(classes+progId+"\\Application", "ApplicationName", o.program().javaPath().toString().replaceFirst("(?s)^.*\\\\", ""));
-        set(classes+progId+"\\Application", "ApplicationIcon", file+",0");
-      }
+      set(classes+progId+"\\Application", "ApplicationName", o.program().javaPath().toString().replaceFirst("(?s)^.*\\\\", ""));
+      set(classes+progId+"\\Application", "ApplicationIcon", file+",0");
       set(classes+progId+"\\shell", "", "open");
       set(classes+progId+"\\shell\\open\\command", "", openCommand(f, o.program()));
       set(classes+e, "", progId);

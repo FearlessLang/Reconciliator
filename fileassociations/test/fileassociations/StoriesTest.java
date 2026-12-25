@@ -1613,12 +1613,15 @@ final class StoriesTest{
   }
   @Test void onWindowsTheMenuOpenWithNamesTheFileOfTheProgramAndShowsTheIconOfThePicture(){
     if (!Util.isWindows()){ return; }
-    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     var progId= Rig.hkcu+"Classes\\fassoctest.fassocone";
-    assertEquals(Optional.of(rig.program("editor").getFileName().toString()), WindowsAssociations.value(progId+"\\Application", "ApplicationName"));
-    var icon= WindowsAssociations.value(progId+"\\DefaultIcon", "");
-    assertTrue(icon.isPresent());
-    assertEquals(icon, WindowsAssociations.value(progId+"\\Application", "ApplicationIcon"));
+    for (var name : List.of("editor.exe", "my tool.cmd", "run 50%.bat", "100%x%/editor.exe")){
+      var program= rig.root.resolve("programs").resolve(name);
+      rig.fa(true).setExtensions(familyId, List.of(Rig.objective(one, program, rig.picture(1))), List.of());
+      assertEquals(Optional.of(program.getFileName().toString()), WindowsAssociations.value(progId+"\\Application", "ApplicationName"));
+      var icon= WindowsAssociations.value(progId+"\\DefaultIcon", "");
+      assertTrue(icon.isPresent());
+      assertEquals(icon, WindowsAssociations.value(progId+"\\Application", "ApplicationIcon"));
+    }
   }
   private String shownOne(){ return Util.join(rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).map(a -> a.familyId()+" "+a.program().map(p -> p.javaPath().toString()).orElse("none")), ",", ""); }
   @Test void onWindowsAProgIdWithAnIconAndNoProgramIsKeptWithNoProgram(){
