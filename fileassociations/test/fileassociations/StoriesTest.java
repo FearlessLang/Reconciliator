@@ -1509,6 +1509,14 @@ final class StoriesTest{
     });
     assertEquals(before, rig.snapshot());
   }
+  @EnabledOnOs(MAC) @Test void onMacOsAFolderOfTheProgramOfABundleThatThePersonCanNotChangeIsNotAble(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o, rig.objective(two, "editor", 1)), List.of());
+    var before= rig.snapshot();
+    var folder= macBundle(o).resolve("Contents/MacOS");
+    Rig.withReadOnly(folder, () -> assertEquals("NotAble fassoctest ["+folder.resolve("droplet")+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage()));
+    assertEquals(before, rig.snapshot());
+  }
   @Test void aCallChangesOnlyTheDeskMetadata(){
     var o= rig.objective(one, "editor", 1);
     var svg= Rig.objective(two, rig.program("viewer"), rig.svg(2));
@@ -1808,6 +1816,10 @@ final class StoriesTest{
   }
   @EnabledOnOs(MAC) @Test void onMacOsSettingsThatThePersonCanNotChangeAreNotAble(){
     notAbleWhile(Rig::withReadOnly, List.of(Rig.choicesFile().getParent()), Util.push(releases(), List.of(setAgain())));
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsAFolderOfTheFamilyIdThatThePersonCanNotReadIsNotAbleForASet(){
+    var slot= macBundle(rig.objective(one, "editor", 1)).getParent();
+    notAbleWhile(Rig::withUnreadable, List.of(slot, slot.getParent()), List.of(setAgain()));
   }
   @EnabledOnOs(MAC) @Test void onMacOsAReleaseThatCanNotDeleteTheFolderOfTheFamilyIdIsNotAble(){
     notAbleWhile(Rig::withReadOnly, List.of(MacAssociations.own(familyId).getParent()), releases());
@@ -2971,6 +2983,24 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(f, List.of(one));
     assertEquals(List.of(new Kept(two.name(), program)), rig.given(f));
     assertEquals(before, rig.snapshot());
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsAProgramThatThePersonChoseAndThatMacOsOffersNoMoreIsNotInTheResultOfAssociations(){
+    var ignored= rig.installed("otherprogram", one);
+    var kept= rig.installed("viewer", one);
+    Rig.pick("com.example.fassocone", ignored.name());
+    assertEquals(1, rig.stored(ignored).size());
+    var handlers= MacAssociations.handlers;
+    MacAssociations.handlers = t -> handlers.apply(t).stream().filter(i -> !i.equals(ignored.name())).toList();
+    assertEquals(List.of(), rig.stored(ignored));
+    assertEquals(1, rig.stored(kept).size());
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsAProgramForATypeOfAnExtensionThatMacOsDoesNotUseIsNotInTheResultOfAssociations(){
+    var f= rig.installed("otherprogram", one);
+    rig.holders.clear();
+    assertEquals(1, rig.stored(f).size());
+    var types= MacAssociations.fileTypes;
+    MacAssociations.fileTypes = e -> Stream.concat(Stream.of(new SystemType("com.example.first", Path.of("/Applications/Other.app"))), types.apply(e).stream()).toList();
+    assertEquals(List.of(), rig.stored(f));
   }
   @EnabledOnOs(MAC) @Test void onMacOsAnExtensionThatABundleOpensThroughAMoreGeneralTypeIsNotAble(){
     var f= rig.installed("otherprogram", two);
