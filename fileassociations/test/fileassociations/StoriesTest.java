@@ -636,6 +636,7 @@ final class StoriesTest{
       });
       release.run();
       Util.ofV(() -> { try{ saved.join(); } catch (InterruptedException e){ throw new Error(e); } });
+      MacAssociations.chosenAt = List::of;
       assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains(f.toString()));
     }
   }

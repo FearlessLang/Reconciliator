@@ -7,6 +7,7 @@ import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -35,15 +36,17 @@ class MacGetterTest{
     var programs= new MacAssociations().associations().stream().filter(a -> a.program().isPresent()).collect(Collectors.groupingBy(a -> a.extension().name(), Collectors.mapping(a -> a.program().get(), Collectors.toSet())));
     var alone= programs.entrySet().stream().filter(e -> e.getValue().size() == 1 && Files.exists(e.getValue().iterator().next().javaPath())).toList();
     assertFalse(alone.isEmpty());
-    assertEquals(List.of(), alone.stream().filter(e -> MacAssociations.holder.apply(e.getKey()).stream().flatMap(h -> new Bundle(h).program().stream()).noneMatch(e.getValue()::contains)).map(e -> e.getKey()).toList());
+    var read= new HashMap<Path,Optional<FilePath>>();
+    assertEquals(List.of(), alone.stream().filter(e -> MacAssociations.holder.apply(e.getKey()).stream().flatMap(h -> read.computeIfAbsent(h, p -> new Bundle(p).program()).stream()).noneMatch(e.getValue()::contains)).map(e -> e.getKey()).toList());
   }
   @Test void onMacOsTheProgramThatOpensAFileIsInTheResultOfAssociationsForItsExtension(@TempDir Path tmp){
     var programs= new MacAssociations().associations().stream().filter(a -> a.program().isPresent()).collect(Collectors.groupingBy(a -> a.extension().name(), Collectors.mapping(a -> a.program().get(), Collectors.toList())));
+    var read= new HashMap<Path,Optional<FilePath>>();
     var wrong= programs.keySet().stream().filter(e -> FileAssociations.reservedExtensions.stream().noneMatch(r -> r.name().equals(e))).filter(e -> {
       var file= tmp.resolve("f."+e);
       Util.write(file, "x");
       var opener= MacAssociations.ptr("LSCopyDefaultApplicationURLForURL", MacAssociations.url(file), 14, MemorySegment.NULL);
-      return !opener.equals(MemorySegment.NULL) && !new Bundle(MacAssociations.path(opener)).program().equals(Optional.of(programs.get(e).getFirst()));
+      return !opener.equals(MemorySegment.NULL) && !read.computeIfAbsent(MacAssociations.path(opener), p -> new Bundle(p).program()).equals(Optional.of(programs.get(e).getFirst()));
     }).toList();
     assertEquals(List.of(), wrong);
   }
