@@ -36,9 +36,10 @@ public record FileAssociations(
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
   static Supplier<Optional<Map<String,String>>> opener= desk::opener;
+  private static final List<String> reservedNames= List.of("dyn", "public", "activatableclasses", "allfilesystemobjects", "appid", "applications", "audiocd", "clsid", "desktopbackground", "directory", "drive", "dvd", "extensions", "folder", "installer", "interface", "libraryfolder", "mime", "netserver", "netshare", "network", "packagedcom", "printers", "protocols", "record", "systemfileassociations", "typelib", "unknown", "virtualstore");
   public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
-    Util.check(name.matches("[a-z]+") && !List.of("dyn", "public").contains(name));
+    Util.check(name.matches("[a-z]+") && !reservedNames.contains(name));
     return new FamilyId(name);
   }
   public static Extension extension(String name){
