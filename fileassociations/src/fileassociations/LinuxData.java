@@ -238,7 +238,7 @@ final class LinuxData{
   }
   private static boolean linked(Path link, Path target){ return Files.isSymbolicLink(link) && Util.of(() -> Files.readSymbolicLink(link)).equals(target); }
 
-  LinuxData release(FamilyId f, Predicate<String> gone, boolean all){
+  LinuxData release(FamilyId f, Predicate<String> gone, boolean everything){
     var packs= mimeDirs().stream().map(m -> child(m.resolve("packages"), f.name()+".xml")).filter(this::exists).toList();
     var entries= entriesOf(f).toList();
     var mine= idsOf(f);
@@ -249,15 +249,15 @@ final class LinuxData{
     var types= Stream.of(own, entries.stream().flatMap(this::types), chosen).flatMap(t -> t).map(this::named).distinct().toList();
     for (var t : types){
       var exts= Stream.concat(extensions(t).stream(), Stream.of(t).filter(ours).map(x -> fromName(x.substring(typesOf(f).length())))).distinct().toList();
-      if (all || !exts.isEmpty() && exts.stream().allMatch(gone)){ dropped(f, t, packs, entries, mine, ours); continue; }
+      if (everything || !exts.isEmpty() && exts.stream().allMatch(gone)){ dropped(f, t, packs, entries, mine, ours); continue; }
       var some= exts.stream().filter(gone).toList();
       var used= entries.stream().anyMatch(p -> types(p).anyMatch(t::equals)) || choices().stream().anyMatch(c -> c.names() && c.key().equals(t) && c.values().stream().anyMatch(mine::contains));
       if (used){ blocked.addAll(some); continue; }
       some.forEach(e -> packs.stream().filter(p -> globsIn(p, t).anyMatch(g -> g.extension().equals(Optional.of(e)))).forEach(p -> { heir(f, t, e); withoutGlob(p, t, e); }));
     }
-    iconFiles(f).filter(p -> all || extensionOf(f, fileName(p)).filter(gone).isPresent()).forEach(this::gone);
-    if (all){ erased(f, packs, mine, ours); }
-    var freed= before.entrySet().stream().filter(x -> all ? mine.contains(x.getValue().getFirst()) : gone.test(x.getKey())).map(Map.Entry::getKey).collect(Collectors.toSet());
+    iconFiles(f).filter(p -> everything || extensionOf(f, fileName(p)).filter(gone).isPresent()).forEach(this::gone);
+    if (everything){ erased(f, packs, mine, ours); }
+    var freed= before.entrySet().stream().filter(x -> everything ? mine.contains(x.getValue().getFirst()) : gone.test(x.getKey())).map(Map.Entry::getKey).collect(Collectors.toSet());
     unstable(before, freed::contains, new HashSet<>());
     unpinned(new HashSet<>(types), freed::contains);
     return this;
