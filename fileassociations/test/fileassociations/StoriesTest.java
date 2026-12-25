@@ -2822,6 +2822,12 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
     rig.developer.clear();
   }
+  @Test void onMacOsTheRecordOfABundleWhoseNameHoldsANewLineIsReadWhole(){
+    if (!Rig.isMac()){ return; }
+    var line= "-".repeat(80)+"\n";
+    var dump= line+"alias id:                   /x/a\nb.app (0x1)\npath:                       /x/a\nb.app\n"+line+"Bookmark: x\n"+line+"path:                       /x/c\rd .app \n"+line;
+    assertEquals(List.of(Path.of("/x/a\nb.app"), Path.of("/x/c\rd .app ")), MacAssociations.recordedIn(Util.utf8(dump)));
+  }
   @Test void onWindowsTheFamilyIdOfAProgIdIsTheTextThatWindowsComparesInLowercase(){
     if (!Util.isWindows()){ return; }
     var progId= "FASSOC\u0130.fassocone";

@@ -54,7 +54,7 @@ final class MacAssociations implements Desk{
   static Function<FamilyId,List<Path>> apps= f -> elements(ptr("LSCopyApplicationURLsForBundleIdentifier", cf(f.name()), MemorySegment.NULL)).map(MacAssociations::path).toList();
   static Function<Bundle,FilePath> executable= Bundle::executable;
   static Predicate<Path> developer= MacAssociations::developerNatively;
-  static Supplier<List<Path>> recorded= MacAssociations::recordedNatively;
+  static Supplier<List<Path>> recorded= () -> recordedIn(Util.req(List.of(lsregister, "-dump", "Alias")));
   static Supplier<List<Long>> chosenAt= () -> seconds("mod date:.*POSIX ", Util.req(List.of(lsregister, "-dump", "HandlerPref")));
   static Runnable reload= () -> ended("lsd");
   static Runnable refresh= MacAssociations::refreshNatively;
@@ -364,8 +364,8 @@ final class MacAssociations implements Desk{
     Stream.concat(changed, gone).distinct().toList().forEach(register::applyAsInt);
   }
   private static boolean changed(Path bundle){ return Files.exists(plist(bundle)) && Util.of(() -> Files.getLastModifiedTime(plist(bundle))).toInstant().isAfter(Instant.now().minusSeconds(20)); }
-  private static List<Path> recordedNatively(){
-    var res= new String(Util.req(List.of(lsregister, "-dump", "Alias")), StandardCharsets.UTF_8).lines().filter(l -> l.startsWith("path:")).map(l -> Path.of(l.substring(5).strip())).toList();
+  static List<Path> recordedIn(byte[] dump){
+    var res= Pattern.compile("(?ms)^path: *(.*?)\\n-{80}$").matcher(new String(dump, StandardCharsets.UTF_8)).results().map(r -> Path.of(r.group(1))).toList();
     if (res.isEmpty()){ throw new Error("Broken Environment"); }
     return res;
   }
