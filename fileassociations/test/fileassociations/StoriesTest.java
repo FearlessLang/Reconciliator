@@ -3,6 +3,7 @@ package fileassociations;
 import static fileassociations.Rig.familyId;
 import static fileassociations.Rig.one;
 import static fileassociations.Rig.otherFamilyId;
+import static fileassociations.Rig.thirdFamilyId;
 import static fileassociations.Rig.three;
 import static fileassociations.Rig.two;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -581,6 +582,36 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(app, otherFamilyId), order.get());
     assertEquals(Optional.of(rig.program("otherprogram")), rig.opener(one));
+  }
+  private List<FamilyId> order(Extension e){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(e)).map(IconAssociation::familyId).toList(); }
+  private void setInOrder(Extension e, FamilyId... families){ Stream.of(families).forEach(f -> rig.fa(true).setExtensions(f, List.of(rig.objective(e, f.name(), 1)), List.of())); }
+  private void eachReleaseGivesTheExtensionToTheNext(Extension e, FamilyId... expected){
+    for (var left= List.of(expected); !left.isEmpty(); left = left.subList(1, left.size())){
+      assertEquals(left, order(e));
+      assertEquals(Optional.of(rig.program(left.getFirst().name().replace("com.example.", ""))), rig.opener(e));
+      rig.fa(true).releaseExtensions(left.getFirst(), List.of(e));
+    }
+    assertEquals(List.of(), order(e));
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsAfterEachReleaseTheNextAssociationOpensTheExtension(){
+    var app= rig.installed("otherprogram", one);
+    setInOrder(one, familyId, otherFamilyId, thirdFamilyId, otherFamilyId);
+    eachReleaseGivesTheExtensionToTheNext(one, otherFamilyId, thirdFamilyId, familyId, app);
+    setInOrder(two, familyId, otherFamilyId, thirdFamilyId);
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    setInOrder(two, familyId);
+    eachReleaseGivesTheExtensionToTheNext(two, familyId, thirdFamilyId, otherFamilyId);
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, familyId.name(), 1), rig.objective(three, familyId.name(), 1)), List.of());
+    setInOrder(two, thirdFamilyId, otherFamilyId);
+    setInOrder(three, otherFamilyId, thirdFamilyId);
+    eachReleaseGivesTheExtensionToTheNext(two, otherFamilyId, thirdFamilyId, familyId);
+    eachReleaseGivesTheExtensionToTheNext(three, thirdFamilyId, otherFamilyId, familyId);
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsAfterEachReleaseTheNextAssociationOpensTheExtensionAlsoWhenMacOsKeepsOnlyTheLastChoiceOfEachType(){
+    setInOrder(one, familyId, otherFamilyId, thirdFamilyId, otherFamilyId);
+    assertEquals(List.of(otherFamilyId, thirdFamilyId, familyId), order(one));
+    Rig.onlyTheLastChoiceOfEachType();
+    eachReleaseGivesTheExtensionToTheNext(one, otherFamilyId, familyId, thirdFamilyId);
   }
   @EnabledOnOs(MAC) @Test void onMacOsAProgramThatThePersonChoseKeepsItsPlaceInTheResultOfAssociationsAfterASetAndARelease(){
     var f= rig.installed("otherprogram", one);

@@ -152,7 +152,7 @@ final class MacAssociations implements Desk{
     var offered= Stream.concat(opening.stream(), types(e)).distinct().map(t -> Map.entry(t, handlers.apply(t))).toList();
     var icons= offered.stream().collect(Collectors.toMap(Map.Entry::getKey, o -> new AbstractIcon(o.getKey().type())));
     var holders= holder.apply(e).stream().map(read).toList();
-    var others= offered.stream().flatMap(o -> Stream.concat(chosen.apply(Util.lower(o.getKey().type())), o.getValue().stream().flatMap(i -> claiming.stream().filter(b -> b.name().equals(i)))));
+    var others= inOrder(offered.stream().map(o -> Map.entry(read.apply(o.getKey().bundle()).family(), Stream.concat(chosen.apply(Util.lower(o.getKey().type())), o.getValue().stream().flatMap(i -> claiming.stream().filter(b -> b.name().equals(i)))).toList())).toList());
     var opens= !holders.isEmpty() || offered.stream().limit(opening.size()).anyMatch(o -> !o.getValue().isEmpty());
     var kept= Stream.of(holders.stream(), others, chosen.apply("."+e)).flatMap(b -> b).filter(_ -> opens).distinct().flatMap(b -> {
       var type= offered.stream().filter(o -> o.getValue().contains(b.name())).findFirst().map(Map.Entry::getKey).orElse(opening.getFirst());
@@ -160,6 +160,13 @@ final class MacAssociations implements Desk{
     }).distinct().toList();
     var owners= Stream.concat(opening.stream().flatMap(t -> read.apply(t.bundle()).family().stream()), kept.stream().map(IconAssociation::owner)).distinct();
     return Stream.concat(kept.stream(), owners.filter(o -> kept.stream().noneMatch(k -> k.familyId().equals(o))).map(o -> new IconAssociation(o, e, Optional.empty(), icons.get(opening.getFirst()), o)));
+  }
+  private static Stream<Bundle> inOrder(List<Map.Entry<Optional<FamilyId>,List<Bundle>>> openers){
+    var all= openers.stream().flatMap(o -> o.getValue().stream()).toList();
+    if (all.isEmpty()){ return Stream.of(); }
+    var first= all.getFirst().family();
+    var next= openers.stream().filter(o -> !o.getKey().equals(first)).map(o -> Map.entry(o.getKey(), o.getValue().stream().filter(b -> !b.family().equals(first)).toList())).toList();
+    return Stream.of(all.stream().filter(b -> b.family().equals(first)), inOrder(next), all.stream()).flatMap(b -> b);
   }
   public List<Shown> inEffect(FamilyId f){
     var opened= new HashMap<Path,List<Shown>>();

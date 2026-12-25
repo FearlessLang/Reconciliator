@@ -31,6 +31,7 @@ import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -51,6 +52,7 @@ final class Rig implements AutoCloseable{
   static boolean isMac(){ return Util.lower(System.getProperty("os.name")).contains("mac"); }
   static final FamilyId familyId= FileAssociations.familyId("fassoctest");
   static final FamilyId otherFamilyId= FileAssociations.familyId("fassocother");
+  static final FamilyId thirdFamilyId= FileAssociations.familyId("fassocthird");
   static final Extension one= new Extension("fassocone");
   static final Extension two= new Extension("fassoctwo");
   static final Extension three= new Extension("fassocthree");
@@ -404,7 +406,7 @@ final class Rig implements AutoCloseable{
   String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(MacAssociations.own(familyId, e.name())); }
   Optional<Path> holder(String e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
-    var types= Stream.of(Stream.concat(Stream.of(familyId, otherFamilyId), apps.keySet().stream()).map(f -> MacAssociations.own(f, e)), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).flatMap(t -> t).toList();
+    var types= Stream.of(Stream.concat(Stream.of(familyId, otherFamilyId, thirdFamilyId), apps.keySet().stream()).map(f -> MacAssociations.own(f, e)), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).flatMap(t -> t).toList();
     return holder(e, types);
   }
   private Optional<Path> holder(String e, List<String> types){
@@ -419,7 +421,7 @@ final class Rig implements AutoCloseable{
       if (bundle.filter(registered::contains).isPresent()){ res = bundle; }
       else if (!own.matches()){ res = Optional.of(Optional.ofNullable(apps.get(new FamilyId(role.get()))).orElse(Path.of("/Applications/"+role.get()+".app"))); }
     }
-    return res;
+    return res.or(() -> sorted(known).filter(b -> b.claimed().anyMatch(e::equals)).findFirst().map(Bundle::path));
   }
   static Path choicesFile(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences", "com.apple.LaunchServices", "com.apple.launchservices.secure.plist"); }
   static Path windowsIcons(FamilyId f){ return Path.of(System.getenv("LOCALAPPDATA"), "IconsFor_"+Util.join(f.name().chars().mapToObj("%04X"::formatted), "", "")); }
@@ -437,6 +439,11 @@ final class Rig implements AutoCloseable{
   static void pick(String type, String program){ write("-array-add", "{LSHandlerContentType = \""+type+"\"; LSHandlerRoleAll = \""+program+"\";}"); }
   static void unpick(String program){
     var kept= Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).filter(h -> !h.matches("(?s).*LSHandlerRoleAll = \"?"+Pattern.quote(program)+"\"?;.*")).toList();
+    write(Util.push(List.of("-array"), kept).toArray(String[]::new));
+  }
+  static void onlyTheLastChoiceOfEachType(){
+    var all= Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).toList();
+    var kept= IntStream.range(0, all.size()).filter(i -> all.subList(i + 1, all.size()).stream().map(h -> field(h, "LSHandlerContentType")).noneMatch(field(all.get(i), "LSHandlerContentType")::equals)).mapToObj(all::get).toList();
     write(Util.push(List.of("-array"), kept).toArray(String[]::new));
   }
   static Optional<Path> windowsOpener(String extension){ return assoc(extension, 2).flatMap(Util::path); }
