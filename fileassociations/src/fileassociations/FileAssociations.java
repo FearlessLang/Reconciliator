@@ -53,7 +53,7 @@ public record FileAssociations(
   private Desk.Change set(FamilyId familyId, List<Objective> all, List<Objective> asked){
     var icons= made(familyId, all);
     var inEffect= desk.inEffect(familyId);
-    icons.keySet().removeIf(o -> inEffect.contains(new Desk.Shown(Kept.of(o), ByteBuffer.wrap(Util.joined(icons.get(o))))));
+    icons.keySet().removeIf(o -> inEffect.contains(new Desk.Shown(o.extension().name(), o.program(), ByteBuffer.wrap(Util.joined(icons.get(o))))));
     if (icons.isEmpty()){ return null; }
     var change= able(familyId, desk.toSet(familyId, icons));
     var question= asked.stream().filter(icons::containsKey).toList();

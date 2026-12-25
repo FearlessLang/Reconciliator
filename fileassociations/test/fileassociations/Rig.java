@@ -176,14 +176,14 @@ final class Rig implements AutoCloseable{
   }
   static <T> T called(Supplier<T> body){ return FileAssociations.desk.call(FileAssociations.opener.get().orElseThrow(), body); }
   List<Kept> stored(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f) && a.program().isPresent()).map(Rig::kept).distinct().toList(); }
-  static List<Kept> inEffect(FamilyId f){ return sorted(called(() -> FileAssociations.desk.inEffect(f)).stream().map(Desk.Shown::kept).toList()); }
+  static List<Kept> inEffect(FamilyId f){ return sorted(called(() -> FileAssociations.desk.inEffect(f)).stream().map(s -> new Kept(s.extension(), s.program())).toList()); }
   static List<Kept> sorted(List<Kept> kept){ return kept.stream().sorted(Comparator.comparing(Kept::extension)).toList(); }
   static List<Kept> kept(Objective... objectives){ return Stream.of(objectives).map(Kept::of).toList(); }
   List<Kept> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).map(Rig::kept).toList(); }
   static Kept kept(IconAssociation a){ return new Kept(a.extension().name(), a.program().orElseThrow()); }
   boolean shows(FamilyId f, Objective o){
     var icon= ByteBuffer.wrap(Util.joined(madeIcon(o)));
-    return called(() -> FileAssociations.desk.inEffect(f)).stream().anyMatch(s -> s.kept().equals(Kept.of(o)) && s.icon().equals(icon));
+    return called(() -> FileAssociations.desk.inEffect(f)).stream().anyMatch(new Desk.Shown(o.extension().name(), o.program(), icon)::equals);
   }
   boolean associated(FamilyId f, Objective o){ return stored(f).contains(Kept.of(o)) && opener(o.extension()).equals(Optional.of(o.program().javaPath())) && shows(f, o); }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }

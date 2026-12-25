@@ -97,7 +97,7 @@ final class MacAssociations implements Desk{
     boolean touched(Predicate<String> gone){ return hidden() || extensions().anyMatch(gone); }
     boolean leaves(Predicate<String> gone){ return inFolder() && !hidden() && extensions().allMatch(gone); }
     List<Shown> shown(){
-      return program().stream().flatMap(p -> documents().flatMap(d -> icon(d).flatMap(i -> extensions(d).map(e -> new Shown(new Kept(e, p), i))))).distinct().toList();
+      return program().stream().flatMap(p -> documents().flatMap(d -> icon(d).flatMap(i -> extensions(d).map(e -> new Shown(e, p, i))))).distinct().toList();
     }
     Stream<ByteBuffer> icon(MemorySegment document){ return strings(value(document, "CFBundleTypeIconFile")).map(n -> ByteBuffer.wrap(Util.content(path.resolve("Contents/Resources").resolve(n)))).filter(ByteBuffer::hasRemaining); }
   }
@@ -164,7 +164,7 @@ final class MacAssociations implements Desk{
   public List<Shown> inEffect(FamilyId f){
     var opened= new HashMap<Path,List<Shown>>();
     return bundles(f, Stream.of()).stream().flatMap(b -> b.shown().stream()).filter(s -> {
-      var holders= holder.apply(s.kept().extension());
+      var holders= holder.apply(s.extension());
       return !holders.isEmpty() && holders.stream().allMatch(p -> opened.computeIfAbsent(p, MacAssociations::opened).contains(s));
     }).toList();
   }
