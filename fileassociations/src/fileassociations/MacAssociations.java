@@ -332,7 +332,7 @@ final class MacAssociations implements Desk{
     if (!old.equals(MemorySegment.NULL)){ call("CFDictionarySetValue", null, dict, cf(key), cf(elements(old).filter(kept).toList())); }
   }
   private static void signed(Path bundle, MemorySegment info){
-    Util.write(plist(bundle), bytes(ptr("CFPropertyListCreateData", MemorySegment.NULL, info, 100L, 0L, MemorySegment.NULL)));
+    Util.write(plist(bundle), bytes(ptr("CFPropertyListCreateData", MemorySegment.NULL, info, 200L, 0L, MemorySegment.NULL)));
     Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", "--preserve-metadata=entitlements,requirements,flags,runtime", bundle.toString()));
   }
   private static Path settings(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
@@ -434,7 +434,7 @@ final class MacAssociations implements Desk{
     if (!typed(value, "CFArrayGetTypeID")){ return Stream.of(value).filter(v -> !v.equals(MemorySegment.NULL)); }
     return LongStream.range(0, call("CFArrayGetCount", ValueLayout.JAVA_LONG, value)).mapToObj(i -> ptr("CFArrayGetValueAtIndex", value, i));
   }
-  private static Stream<String> strings(MemorySegment value){ return elements(value).filter(v -> typed(v, "CFStringGetTypeID")).map(MacAssociations::text); }
+  private static Stream<String> strings(MemorySegment value){ return elements(value).filter(v -> typed(v, "CFStringGetTypeID")).map(MacAssociations::text).filter(t -> t.indexOf(0) < 0); }
   private static String text(MemorySegment cf){ return Util.windowsString(bytes(ptr("CFStringCreateExternalRepresentation", MemorySegment.NULL, cf, 0x14000100, 0))); }
   private static byte[] bytes(MemorySegment data){ return ptr("CFDataGetBytePtr", data).reinterpret(call("CFDataGetLength", ValueLayout.JAVA_LONG, data)).toArray(ValueLayout.JAVA_BYTE); }
   private static MemorySegment dictionary(Path bundle){

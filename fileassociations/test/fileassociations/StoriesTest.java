@@ -652,7 +652,7 @@ final class StoriesTest{
     var bundle= macBundle(o1);
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(two.name()), new Bundle(bundle).claimed().toList());
-    var plist= Util.of(() -> Files.readString(bundle.resolve("Contents/Info.plist")));
+    var plist= plist(bundle);
     assertEquals(List.of(false, true), List.of(plist.contains("fassocone"), plist.contains("fassoctwo")));
     assertTrue(Files.exists(bundle.resolve("Contents/Resources/start")));
     Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", bundle.toString()));
@@ -754,7 +754,7 @@ final class StoriesTest{
     var type= "<string>"+MacAssociations.own(familyId, extension.replace("&amp;", "&"))+"</string>";
     var document= "<dict><key>CFBundleTypeIconFile</key><string>0123456789abcdef.icns</string><key>LSItemContentTypes</key><array>"+type+"</array></dict>\n";
     var exported= "<dict><key>UTTypeIdentifier</key>"+type+"<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>"+extension+"</string></array></dict></dict>\n";
-    var text= Util.of(() -> Files.readString(file));
+    var text= plist(bundle);
     Util.write(file, text.replaceFirst("(CFBundleDocumentTypes</key>\\s*<array>)", "$1"+document).replaceFirst("(UTExportedTypeDeclarations</key>\\s*<array>)", "$1"+exported));
     assertNotEquals(text, Util.of(() -> Files.readString(file)));
   }
@@ -851,14 +851,14 @@ final class StoriesTest{
   @EnabledOnOs(MAC) @Test void onMacOsAnInfoPlistThatIsMissingDoesNotParseOrNamesAnotherExecutableIsNotInEffect(){
     var o= rig.objective(one, "editor", 1);
     var plist= macBundle(o).resolve("Contents/Info.plist");
-    for (var damage : List.<Runnable>of(() -> Util.ofV(() -> Files.delete(plist)), () -> Util.write(plist, Util.of(() -> Files.readString(plist)).replace("</plist>", "")), () -> Util.write(plist, Util.of(() -> Files.readString(plist)).replaceFirst("(CFBundleExecutable</key>\\s*<string>)droplet", "$1other")))){
+    for (var damage : List.<Runnable>of(() -> Util.ofV(() -> Files.delete(plist)), () -> Util.write(plist, plist(macBundle(o)).replace("</plist>", "")), () -> Util.write(plist, plist(macBundle(o)).replaceFirst("(CFBundleExecutable</key>\\s*<string>)droplet", "$1other")))){
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
       assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
       damage.run();
       assertEquals(List.of(), Rig.inEffect(familyId));
     }
   }
-  @EnabledOnOs(MAC) @Test void onMacOsAClaimEditedByHandKeepsTheInfoPlistXml(){
+  @EnabledOnOs(MAC) @Test void onMacOsAClaimEditedByHandStaysInAnInfoPlistThatMacOsReads(){
     var o1= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 1)), List.of());
     claimedByHand(macBundle(o1), "a&amp;\u00e9");
@@ -866,19 +866,19 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of("a&\u00e9", two.name()), new Bundle(macBundle(o1)).claimed().sorted().toList());
     var plist= macBundle(o1).resolve("Contents/Info.plist");
-    Err.strCmp("[###]<string>a&amp;\u00e9</string>[###]", Util.of(() -> Files.readString(plist)));
+    Err.strCmp("[###]<string>a&amp;\u00e9</string>[###]", plist(macBundle(o1)));
     assertEquals(0, Util.of(new ProcessBuilder("plutil", "-lint", plist.toString())::start).onExit().join().exitValue());
   }
   private void declaredOnlyByInfoPlist(String plist){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var file= macBundle(o).resolve("Contents/Info.plist");
-    if (plist.isEmpty()){ assertEquals(0, Util.of(new ProcessBuilder("plutil", "-convert", "binary1", file.toString())::start).onExit().join().exitValue()); }
+    if (plist.isEmpty()){ assertEquals(0, Util.of(new ProcessBuilder("plutil", "-convert", "xml1", file.toString())::start).onExit().join().exitValue()); }
     else{ Util.write(file, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>"+plist+"</dict></plist>\n"); }
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertFalse(Files.exists(macBundle(o)));
   }
-  @EnabledOnOs(MAC) @Test void onMacOsABinaryInfoPlistDeclaresItsExtensions(){ declaredOnlyByInfoPlist(""); }
+  @EnabledOnOs(MAC) @Test void onMacOsAnInfoPlistOfTextDeclaresItsExtensions(){ declaredOnlyByInfoPlist(""); }
   @EnabledOnOs(MAC) @Test void onMacOsAnExtensionGivenAsAStringInInfoPlistIsDeclared(){ declaredOnlyByInfoPlist("<key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><string>fassocone</string></dict></dict></array>"); }
   @EnabledOnOs(MAC) @Test void onMacOsAnImportedTypeInInfoPlistIsDeclared(){ declaredOnlyByInfoPlist("<key>UTImportedTypeDeclarations</key><array><dict><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>fassocone</string></array></dict></dict></array>"); }
   @EnabledOnOs(MAC) @Test void onMacOsTheExtensionsOfTheDocumentTypesInInfoPlistAreDeclared(){ declaredOnlyByInfoPlist("<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeExtensions</key><array><string>fassocone</string></array></dict></array>"); }
@@ -888,7 +888,7 @@ final class StoriesTest{
     var bundle= macBundle(o1);
     var file= bundle.resolve("Contents/Info.plist");
     var declared= "<dict><key>UTTypeIdentifier</key><string>bundlesfor.666173736f6374657374.666173736f6374776f</string><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>fassoctwo</string></array></dict></dict>";
-    Util.write(file, Util.of(() -> Files.readString(file)).replaceFirst("(UTExportedTypeDeclarations</key>\\s*<array>)", "$1"+declared));
+    Util.write(file, plist(bundle).replaceFirst("(UTExportedTypeDeclarations</key>\\s*<array>)", "$1"+declared));
     assertEquals(List.of(Kept.of(o1)), rig.fa(true).associations().stream().filter(a -> a.familyId().equals(familyId) && a.program().isPresent()).map(Rig::kept).toList());
     rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(three, "editor", 1)), List.of());
     assertEquals(List.of(one.name(), three.name(), two.name()), new Bundle(bundle).extensions().sorted().toList());
@@ -936,7 +936,7 @@ final class StoriesTest{
     else{
       var copy= rig.macBundle(new FamilyId("fassocother"), o);
       Util.tree(macBundle(o)).stream().filter(Files::isRegularFile).forEach(p -> Util.write(copy.resolve(macBundle(o).relativize(p)), Util.content(p)));
-      Util.write(copy.resolve("Contents/Info.plist"), Util.of(() -> Files.readString(copy.resolve("Contents/Info.plist"))).replace(MacAssociations.id(familyId), MacAssociations.id(otherFamilyId)));
+      Util.write(copy.resolve("Contents/Info.plist"), plist(copy).replace(MacAssociations.id(familyId), MacAssociations.id(otherFamilyId)));
       Util.write(copy.resolve("Contents/Resources/start"), Util.launcher(o.program(), ""));
       assertTrue(copy.resolve("Contents/Resources/start").toFile().setExecutable(true));
       assertTrue(copy.resolve("Contents/MacOS/droplet").toFile().setExecutable(true));
@@ -1026,12 +1026,13 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
-    var expected= rig.snapshot();
+    Supplier<List<String>> left= () -> Rig.isMac() ? Util.push(Util.tree(MacAssociations.own(familyId)).stream().map(Path::toString).toList(), List.of(plist(macBundle(o2)), Rig.defaults("read", Rig.domain(), "LSHandlers"))) : List.of(rig.snapshot());
+    var expected= left.get();
     rig.fa(true).eradicateAll(familyId);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(Rig.kept(o2), Rig.inEffect(familyId));
-    assertEquals(expected, rig.snapshot());
+    assertEquals(expected, left.get());
   }
   @Test void aReplacedPictureMakesSetExtensionsAskAgainAndStoreTheNewIcon(){
     var o= rig.objective(one, "editor", 1);
@@ -2667,6 +2668,41 @@ final class StoriesTest{
     rig.developer.clear();
     rig.fa(true).eradicateAll(f);
     assertEquals(List.of(), given.get());
+  }
+  private void withZero(FamilyId f, String key, String place){
+    var info= rig.apps.get(f).resolve("Contents/Info.plist");
+    Util.write(info, Util.of(() -> Files.readString(info)).replaceFirst(place, "<key>"+key+"</key><string>zero#text</string>$1"));
+    Util.req(List.of("/usr/bin/plutil", "-convert", "binary1", info.toString()));
+    var bytes= Util.content(info);
+    bytes[new String(bytes, StandardCharsets.ISO_8859_1).indexOf("zero#text") + 4] = 0;
+    Util.write(info, bytes);
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsATextWithTheCharacterZeroInABundleStopsNoCallAndStays(){
+    for (var place : List.of(List.of("CFBundleName", "(<key>CFBundleIdentifier</key>)"), List.of("CFBundleTypeIconFile", "(<key>CFBundleTypeRole</key>)"))){
+      var f= rig.installed("otherprogram", one, two);
+      var bundle= rig.apps.get(f);
+      withZero(f, place.getFirst(), place.getLast());
+      Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+      assertEquals(List.of(one.name(), two.name()), rig.given(f).stream().map(Kept::extension).toList());
+      rig.fa(true).setExtensions(f, List.of(rig.objective(three, "editor", 1)), List.of());
+      rig.fa(true).releaseExtensions(f, List.of(one));
+      assertEquals(List.of(three.name(), two.name()), rig.given(f).stream().map(Kept::extension).toList());
+      assertTrue(new String(Util.content(bundle.resolve("Contents/Info.plist")), StandardCharsets.ISO_8859_1).contains("zero\0text"));
+      rig.fa(true).eradicateAll(f);
+      assertEquals(List.of(), rig.given(f));
+      Util.rmTree(bundle);
+      rig.apps.clear();
+      rig.holders.clear();
+    }
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsAProgramWhoseNameHoldsTheCharacterZeroStopsNoCall(){
+    var f= rig.installed("otherprogram", one);
+    withZero(f, "CFBundleExecutable", "<key>CFBundleExecutable</key><string>[^<]*</string>()");
+    MacAssociations.executable = Bundle::executable;
+    assertTrue(rig.fa(true).knownExtensions().contains(one));
+    var o= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(Rig.kept(o), Rig.inEffect(familyId));
   }
   @EnabledOnOs(MAC) @Test void onMacOsAFileOfFinderInTheFolderOfTheFamilyIdLeavesWithTheLastExtension(){
     var before= rig.snapshot();
