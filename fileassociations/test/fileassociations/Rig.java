@@ -326,6 +326,7 @@ final class Rig implements AutoCloseable{
     return Util.join(Stream.of(keys.map(k -> k+"\n"+reg("query", k, "/s")), toastLines, icos).flatMap(x -> x), "\n", "");
   }
   private String line(Path p){
+    if (!Files.exists(p)){ return root.relativize(p)+" -> "+Util.of(() -> Files.readSymbolicLink(p)); }
     if (Files.isDirectory(p)){ return root.relativize(p)+"/"; }
     if (rebuilt(p)){ return root.relativize(p).toString(); }
     return root.relativize(p)+" "+Util.hash(Util.of(() -> Files.readAllBytes(p)));

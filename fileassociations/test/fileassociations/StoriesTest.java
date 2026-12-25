@@ -1515,6 +1515,16 @@ final class StoriesTest{
     Util.ofV(() -> Files.createDirectories(p));
     return p;
   }
+  @Test void onMacOsOrLinuxAFolderThatIsALinkToAFolderThatIsNotThereIsNotAble(){
+    if (Util.isWindows()){ return; }
+    var folder= rig.root.resolve(Rig.isMac() ? "home/Library/Application Support" : "home/icons");
+    Util.ofV(() -> Files.deleteIfExists(folder));
+    Util.ofV(() -> Files.createSymbolicLink(folder, tmp.resolve("missing")));
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))).split(" \\[")[0]);
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void aCallFromAnInterruptedThreadDoesTheSame(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 1);
