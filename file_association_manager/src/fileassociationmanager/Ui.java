@@ -199,6 +199,27 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       g.dispose();
     }
   }
+  static final class Tap extends JButton{
+    interface Painter{ void paint(Graphics2D g, Tap tap, boolean hot); }
+    private final Painter painter;
+    Tap(int w, int h, Painter painter, Runnable action){
+      this.painter = painter;
+      setPreferredSize(new Dimension(w, h));
+      setContentAreaFilled(false);
+      setBorderPainted(false);
+      setFocusPainted(false);
+      setOpaque(false);
+      setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+      addActionListener(_ -> action.run());
+    }
+    @Override protected void paintComponent(Graphics graphics){
+      var g= Look.smooth(graphics);
+      if (!isEnabled()){ g.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.45f)); }
+      painter.paint(g, this, isEnabled() && getModel().isRollover());
+      if (isFocusOwner()){ Look.outline(g, 0, 0, getWidth(), getHeight(), 12, Look.a(Look.t.accent(), 150), 2); }
+      g.dispose();
+    }
+  }
   static JPanel card(int radius, int depth, JComponent inside){
     var res= new JPanel(new java.awt.BorderLayout()){
       @Override protected void paintComponent(Graphics graphics){

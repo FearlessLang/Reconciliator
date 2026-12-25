@@ -128,9 +128,9 @@ final class WindowsDesk implements Desk{
   private static String base(Path program){ return program.getFileName() == null ? program.toString() : program.getFileName().toString().replaceFirst("[.][^.]*$", ""); }
   @Override public Path pickable(Path program){
     if (isAlias(program) || !isPackaged(program)){ return program; }
-    return aliasOf().getOrDefault(program, program);
+    return aliasOf.getOrDefault(program, program);
   }
-  private static Map<Path,Path> aliasOf(){ return entries(aliases).stream().filter(p -> isExe(p)).flatMap(a -> Windows.aliased(a).stream().map(t -> Map.entry(t, a))).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a.toString().length() >= b.toString().length() ? a : b)); }
+  private static final Map<Path,Path> aliasOf= entries(aliases).stream().filter(p -> isExe(p)).flatMap(a -> Windows.aliased(a).stream().map(t -> Map.entry(t, a))).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a.toString().length() >= b.toString().length() ? a : b));
   @Override public Optional<String> trouble(Path program){
     if (isAlias(program)){ return Files.exists(program, LinkOption.NOFOLLOW_LINKS) ? Optional.empty() : Optional.of("This program is no longer installed."); }
     if (isPackaged(program)){ return Optional.of("This program comes from the Microsoft Store, and Windows does not let other programs start it."); }
@@ -152,6 +152,9 @@ final class WindowsDesk implements Desk{
     try (var s= Files.list(dir)){ return s.toList(); }
     catch (IOException _){ return List.of(); }
   }
+  @Override public void open(Path file){ Windows.open(file, null, null); }
+  @Override public void openThrough(Path file, String through){ Windows.open(file, null, through); }
+  @Override public void openAsked(Path file){ Windows.open(file, "openas", null); }
   @Override public Set<Path> personalFolders(){
     return Stream.of("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "374DE290-123F-4565-9164-39C4925E467B", "33E28130-4E1E-4676-835A-98395C3BC3BB", "4BD8D571-6D19-48D3-BE97-422220080E43", "18989B1D-99B5-455B-841C-AB7C74E4DDFC")
       .flatMap(i -> folder(i).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
@@ -175,18 +178,17 @@ final class WindowsDesk implements Desk{
   }
   @Override public List<Program> programs(List<IconAssociation> associations){
     var res= new ConcurrentHashMap<Path,Found>();
-    var alias= aliasOf();
     associations.forEach(a -> a.program().ifPresent(p -> {
-      var known= found(res, alias.getOrDefault(p.javaPath(), p.javaPath()), Clue.opensFiles);
+      var known= found(res, aliasOf.getOrDefault(p.javaPath(), p.javaPath()), Clue.opensFiles);
       known.claims.add(a.extension().name());
-      if (alias.containsKey(p.javaPath())){ known.clues.add(Clue.store); }
+      if (aliasOf.containsKey(p.javaPath())){ known.clues.add(Clue.store); }
     }));
     declared(res);
     shortcuts().forEach((name, target) -> found(res, target, Clue.menu).names.add(name));
     installed().forEach(p -> found(res, p, Clue.installed));
-    ProcessHandle.allProcesses().flatMap(p -> p.info().command().stream()).flatMap(c -> path(c).stream()).distinct().forEach(p -> found(res, alias.getOrDefault(p, p), Clue.running));
+    ProcessHandle.allProcesses().flatMap(p -> p.info().command().stream()).flatMap(c -> path(c).stream()).distinct().forEach(p -> found(res, aliasOf.getOrDefault(p, p), Clue.running));
     used().forEach((p, uses) -> {
-      var known= found(res, alias.getOrDefault(p, p), Clue.used);
+      var known= found(res, aliasOf.getOrDefault(p, p), Clue.used);
       known.uses = Math.max(known.uses, uses);
     });
     alone(inFolders(), res.keySet()).forEach(p -> found(res, p, Clue.folder));

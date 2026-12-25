@@ -93,6 +93,7 @@ final class Expert{
     return Flex.padded(Flex.row(4, Flex.tall(Flex.sized(Ui.card(16, 6, left), 240, 10)), centre, Flex.tall(Flex.sized(Ui.card(16, 6, right), 392, 10))), 0, 12, 12, 12);
   }
   void refresh(){
+    if (model.busy > 0){ preview(); return; }
     var by= model.all.stream().collect(Collectors.groupingBy(IconAssociation::familyId, LinkedHashMap::new, Collectors.toList()));
     var list= by.entrySet().stream().map(e -> new Family(Optional.of(e.getKey()), e.getValue().size(), e.getValue().stream().flatMap(a -> a.program().stream()).map(p -> p.javaPath()).findFirst())).sorted(Comparator.comparing((Family f) -> !f.id().equals(Optional.of(Library.mine))).thenComparing(f -> -f.count())).toList();
     families.show(Stream.concat(Stream.of(new Family(Optional.empty(), model.all.size(), Optional.empty())), list.stream()).toList());
@@ -158,7 +159,7 @@ final class Expert{
     Look.text(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Ui.tiny(), Look.t.soft(), 42, 35, c.w() - 88);
     Look.text(g, ""+f.count(), Look.font(12, false), Look.t.faint(), c.w() - 40, 27, 36);
   }
-  private static void marked(Graphics2D g, Listed.Cell c){
+  static void marked(Graphics2D g, Listed.Cell c){
     if (!c.hot() && !c.chosen()){ return; }
     g.setColor(Look.a(Look.t.accent(), c.chosen() ? 44 : 20));
     g.fill(Look.round(2, 1, c.w() - 8, c.h() - 2, 10));
@@ -257,7 +258,7 @@ final class Expert{
     });
     return Ui.card(12, 0, Flex.padded(Flex.col(8, Flex.row(6, Flex.grow(extension), gone), program, picture, asked), 10, 10, 10, 10));
   }
-  private void pickProgram(Draft d){ stage.open(new ProgramPicker(frame, model, d.extension, p -> picked(() -> d.program = Optional.of(p))).view(stage::close), 760, 620, () -> {}); }
+  private void pickProgram(Draft d){ stage.open(new ProgramPicker(frame, model, d.extension, o -> picked(() -> d.program = Optional.of(o.used(d.extension)))).view(stage::close), 760, 620, () -> {}); }
   private void pickPicture(Draft d){ stage.open(new IconPicker(frame, d.extension, p -> picked(() -> d.picture = Optional.of(p))).view(stage::close), 860, 640, () -> {}); }
   private void picked(Runnable change){
     change.run();

@@ -1,37 +1,75 @@
 package fileassociationmanager;
 
 import java.awt.EventQueue;
+import java.awt.GradientPaint;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Dimension;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.Timer;
+import javax.swing.UIManager;
 
 public final class Main{
   final JFrame frame= new JFrame("File Association Manager");
   final Stage stage= new Stage(frame);
   final Model model= new Model();
+  final Effects effects= new Effects(frame);
+  private boolean isExpert;
+  private final JComponent working= Ui.painted(10, 4, this::working);
+  private final Timer timer= new Timer(16, _ -> working.repaint());
   Expert expert;
+  Easy easy;
   Main(){
     frame.setIconImages(IntStream.of(16, 20, 24, 32, 40, 48, 64, 128, 256).mapToObj(s -> Pic.of("fearless").at(s)).toList());
     frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
     frame.setMinimumSize(new Dimension(1000, 620));
-    model.watchers.add(() -> { if (model.busy == 0){ expert.refresh(); } });
+    model.watchers.add(() -> {
+      if (model.busy > 0){ timer.start(); }
+      else{ timer.stop(); }
+      working.repaint();
+    });
+    model.watchers.add(() -> { refresh(); });
+    build();
+  }
+  private void working(Graphics2D g, JComponent c){
+    if (model.busy == 0){ return; }
+    var w= c.getWidth() - 40.0;
+    var at= (System.nanoTime()/1e9)%1.6/1.6;
+    g.setColor(Look.a(Look.t.accent(), 40));
+    g.fill(Look.round(20, 0, w, 3, 1.5));
+    g.setPaint(new GradientPaint(0, 0, Look.t.accent(), (float)w, 0, Look.t.warm()));
+    g.clip(Look.round(20, 0, w, 3, 1.5));
+    g.fill(Look.round(20 + w*(1.3*at - 0.3), 0, w*0.3, 3, 1.5));
+  }
+  void refresh(){
+    if (isExpert){ expert.refresh(); return; }
+    easy.refresh();
+  }
+  void expert(boolean on){
+    isExpert = on;
     build();
   }
   void build(){
+    UIManager.put("ToolTip.background", Look.t.ink());
+    UIManager.put("ToolTip.foreground", Look.t.card());
+    UIManager.put("ToolTip.font", Look.font(12, false));
+    UIManager.put("ToolTip.border", BorderFactory.createEmptyBorder(4, 8, 5, 8));
     expert = new Expert(frame, stage, model);
+    easy = new Easy(frame, stage, effects, model);
     var title= Ui.label("File Association Manager", 21, true, Look.t.ink());
-    var head= Flex.padded(Flex.row(14, Ui.painted(40, 40, (g, c) -> Pic.of("fearless").paint(g, c, 0, 0, 40)), Flex.grow(title), new Ui.Btn("", Pic.of("symbol/dark_mode"), Ui.Kind.ghost, () -> {
+    var head= Flex.padded(Flex.row(14, Ui.painted(40, 40, (g, c) -> Pic.of("fearless").paint(g, c, 0, 0, 40)), Flex.grow(title), Ui.card(13, 0, Flex.padded(Flex.row(2, new Ui.Btn("Easy", Pic.of("symbol/heart"), isExpert ? Ui.Kind.ghost : Ui.Kind.primary, () -> expert(false)), new Ui.Btn("Expert", Pic.of("symbol/settings"), isExpert ? Ui.Kind.primary : Ui.Kind.ghost, () -> expert(true))), 2, 2, 2, 2)), new Ui.Btn("", Pic.of("symbol/dark_mode"), Ui.Kind.ghost, () -> {
       Look.dark(!Look.dark);
       build();
     })), 14, 20, 8, 20);
-    frame.setContentPane(back(Flex.col(4, head, Flex.grow(expert.view()))));
-    if (!model.all.isEmpty()){ expert.refresh(); }
+    frame.setContentPane(back(Flex.col(0, head, working, Flex.grow(isExpert ? expert.view() : easy.view()))));
+    if (!model.all.isEmpty()){ refresh(); }
     frame.revalidate();
   }
   @SuppressWarnings("serial") private static JPanel back(JComponent inside){
@@ -64,6 +102,7 @@ public final class Main{
       m.frame.setVisible(true);
       Desk.here.dressed(m.frame, Look.dark);
       m.model.refresh();
+      m.model.look();
     });
   }
 }

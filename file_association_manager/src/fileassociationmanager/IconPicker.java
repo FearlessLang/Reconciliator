@@ -2,7 +2,6 @@ package fileassociationmanager;
 
 import java.awt.Graphics2D;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -11,8 +10,13 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 
 final class IconPicker{
-  private static final List<String> groups= Stream.concat(Stream.of("suggested", "all"), Picture.all.stream().map(Picture::group).distinct().filter(g -> !g.equals("fearless"))).toList();
+  static final List<String> groups= Stream.concat(Stream.of("suggested", "all"), Picture.all.stream().map(Picture::group).distinct().filter(g -> !g.equals("fearless"))).toList();
   private static final List<String> faces= List.of("symbol/sparkles", "symbol/star", "animal/cat", "device/laptop", "document/book", "fantasy/dragon", "food/pizza", "game/gamepad", "nature/rainbow", "object/teddy_bear", "person/princess", "place/castle", "sign/stop_usa", "sport/basketball", "street/traffic_light", "symbol/heart", "vehicle/rocket");
+  static String face(String group){ return faces.get(groups.indexOf(group)); }
+  static String named(String group){ return Character.toUpperCase(group.charAt(0))+group.substring(1); }
+  static List<Picture> of(String group, String extension){
+    return group.equals("all") ? Picture.all : group.equals("suggested") ? Picture.suggested(extension, 60) : Picture.all.stream().filter(p -> p.group().equals(group)).toList();
+  }
   private final JFrame frame;
   private final Consumer<Path> done;
   private final String extension;
@@ -43,8 +47,7 @@ final class IconPicker{
   }
   private void refresh(){
     var text= search.getText().strip();
-    var found= !text.isEmpty() ? Picture.searched(text) : chosen.equals("all") ? Picture.all : chosen.equals("suggested") ? Picture.suggested(extension, 60) : Picture.all.stream().filter(p -> p.group().equals(chosen)).toList();
-    grid.show(new ArrayList<>(found));
+    grid.show(!text.isEmpty() ? Picture.searched(text) : of(chosen, extension));
     grid.scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1));
   }
   private static void cell(Graphics2D g, Picture p, Listed.Cell c){
@@ -61,7 +64,7 @@ final class IconPicker{
       g.setColor(Look.a(Look.t.accent(), c.chosen() ? 46 : 22));
       g.fill(Look.round(2, 2, c.w() - 6, c.h() - 4, 10));
     }
-    Pic.of(faces.get(groups.indexOf(name))).paint(g, c.where(), 10, 8, 24);
-    Look.text(g, Character.toUpperCase(name.charAt(0))+name.substring(1), Look.font(13, c.chosen()), Look.t.ink(), 44, 25, c.w() - 50);
+    Pic.of(face(name)).paint(g, c.where(), 10, 8, 24);
+    Look.text(g, named(name), Look.font(13, c.chosen()), Look.t.ink(), 44, 25, c.w() - 50);
   }
 }

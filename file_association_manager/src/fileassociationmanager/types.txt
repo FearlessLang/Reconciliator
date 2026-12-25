@@ -25,7 +25,7 @@ nef Nikon raw photo|camera
 arw Sony raw photo|camera
 orf Olympus raw photo|camera
 rw2 Panasonic raw photo|camera
-[Drawings and design|symbol/photo_editor|painting pencil brush palette|inkscape illustrator affinitydesigner designer photoshop gimp krita figma coreldraw libreoffice draw]
+[Drawings|symbol/photo_editor|painting pencil brush palette|inkscape illustrator affinitydesigner designer photoshop gimp krita figma coreldraw libreoffice draw]
 svg Drawing that scales|crop
 psd Photoshop picture
 xcf GIMP picture
@@ -42,7 +42,7 @@ xd Adobe XD design
 odg Office drawing
 vsdx Visio diagram|flowchart
 drawio Diagram|flowchart
-[Music and sound|document/file_audio|music speaker headphones vinyl microphone|vlc wmplayer foobar2000 winamp musicbee aimp audacity itunes spotify mpc-hc64 mediamonkey]
+[Music|document/file_audio|music speaker headphones vinyl microphone|vlc wmplayer foobar2000 winamp musicbee aimp audacity itunes spotify mpc-hc64 mediamonkey]
 mp3 MP3 music
 wav Sound recording|microphone
 flac Music without loss|vinyl
@@ -91,7 +91,7 @@ docx Word document
 wpd WordPerfect document
 pages Apple document
 xps Printed document|printer
-[Books and comics|document/book|book library reading owl|calibre ebook-viewer sumatrapdf kindle thorium cdisplayex yacreader]
+[Books|document/book|book library reading owl|calibre ebook-viewer sumatrapdf kindle thorium cdisplayex yacreader]
 epub Electronic book
 mobi Kindle book
 azw3 Kindle book
@@ -100,7 +100,7 @@ djvu Scanned book|scanner
 cbz Comic|superhero
 cbr Comic|superhero
 chm Help book|help
-[Tables and data|document/spreadsheet|table chart database abacus|excel scalc soffice notepad++ dbeaver sqlitebrowser dbvis tableau code]
+[Tables|document/spreadsheet|chart database calculator coin scale spreadsheet binary briefcase crystal server profit|excel scalc soffice notepad notepad++ dbeaver sqlitebrowser dbvis tableau code]
 csv Table with commas
 tsv Table with tabs
 ods Office table
@@ -126,7 +126,7 @@ odp Office slides
 ppt PowerPoint slides
 pptx PowerPoint slides
 key Apple slides
-[Programming|document/file_code|code terminal robot processor lambda|code devenv sublime_text notepad++ idea64 pycharm64 webstorm64 clion64 eclipse rider64 vim gvim emacs atom zed cursor studio64 rstudio]
+[Programming|document/file_code|code terminal robot processor lambda|code devenv notepad sublime_text notepad++ idea64 pycharm64 webstorm64 clion64 eclipse rider64 vim gvim emacs atom zed cursor studio64 rstudio]
 fear Fearless program|lambda
 java Java program|coffee
 class Compiled Java|coffee
@@ -165,7 +165,7 @@ ps1 PowerShell program|terminal
 bat Windows commands|terminal
 cmd Windows commands|terminal
 sh Shell commands|terminal
-[Web|symbol/browser|globe browser link spider|chrome msedge firefox brave opera vivaldi iexplore]
+[Web|symbol/browser|globe browser link spider|chrome msedge firefox brave opera vivaldi iexplore notepad]
 html Web page
 htm Web page
 mhtml Saved web page
@@ -191,7 +191,7 @@ zst Zstandard archive
 cab Windows archive
 iso Disc image|cd
 img Disc image|cd
-[3D and making|symbol/cube_axes|cube robot printer hammer|blender freecad prusa-slicer cura orca-slicer bambu-studio solidworks autocad acad fusion360 openscad meshlab]
+[3D models|symbol/cube_axes|cube robot printer hammer|blender freecad prusa-slicer cura orca-slicer bambu-studio solidworks autocad acad fusion360 openscad meshlab]
 stl 3D model to print
 obj 3D model
 3mf 3D model to print
@@ -207,7 +207,7 @@ dwg AutoCAD drawing
 dxf Technical drawing
 fcstd FreeCAD part
 scad OpenSCAD program|code
-[Letters and fonts|document/file_font|letter font calligraphy|fontview fontforge birdfont]
+[Fonts|document/file_font|letter font calligraphy|fontview fontforge birdfont]
 ttf TrueType font
 otf OpenType font
 ttc Font collection
@@ -225,13 +225,13 @@ n64 Nintendo 64 game
 nds Nintendo DS game
 pak Pieces of a game|jigsaw
 unity Unity scene
-[Mail and people|symbol/mail|mail envelope mailbox people calendar|outlook olk thunderbird wab]
+[Mail|symbol/mail|mail envelope mailbox people calendar|outlook olk thunderbird wab]
 eml Mail message
 msg Outlook message
 mbox Mailbox|mailbox
 vcf Contact card|contact
 ics Calendar event|calendar
-[Keys and safety|symbol/lock|lock key shield fingerprint|keepass keepassxc kleopatra]
+[Safety|symbol/lock|lock key shield fingerprint|keepass keepassxc kleopatra]
 pem Certificate|certificate
 crt Certificate|certificate
 cer Certificate|certificate

@@ -22,6 +22,9 @@ final class OtherDesk implements Desk{
   @Override public Optional<Path> chosenProgram(JFrame frame){ throw hole(); }
   @Override public Optional<Path> chosenPicture(JFrame frame){ throw hole(); }
   @Override public boolean isProgram(Path file){ throw hole(); }
+  @Override public void open(Path file){ throw hole(); }
+  @Override public void openThrough(Path file, String through){ throw hole(); }
+  @Override public void openAsked(Path file){ throw hole(); }
   @Override public Set<Path> personalFolders(){ throw hole(); }
   @Override public Path ownFolder(){ throw hole(); }
   @Override public boolean prefersDark(){ throw hole(); }

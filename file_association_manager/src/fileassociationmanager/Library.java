@@ -1,9 +1,13 @@
 package fileassociationmanager;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+
+import javax.imageio.ImageIO;
 
 import fileassociations.Extension;
 import fileassociations.FamilyId;
@@ -30,6 +34,20 @@ final class Library{
       case undecodable -> "This picture is damaged.";
       case notSquare -> "This picture is not square.";
     };
+  }
+  static void checked(Path picture){
+    var name= Types.extension(picture);
+    if (!List.of("png", "svg").contains(name)){ throw new Failed("NoPicture", because(FileAssociations.Wrong.neitherSvgNorPng), List.of()); }
+    if (name.equals("svg")){
+      var size= Picture.document(picture).orElseThrow(() -> new Failed("NoPicture", because(FileAssociations.Wrong.undecodable), List.of())).size();
+      if (size.width != size.height){ throw new Failed("NoPicture", because(FileAssociations.Wrong.notSquare), List.of()); }
+      return;
+    }
+    try{
+      var image= Optional.ofNullable(ImageIO.read(picture.toFile())).orElseThrow(() -> new Failed("NoPicture", because(FileAssociations.Wrong.undecodable), List.of()));
+      if (image.getWidth() != image.getHeight()){ throw new Failed("NoPicture", because(FileAssociations.Wrong.notSquare), List.of()); }
+    }
+    catch (IOException _){ throw new Failed("NoPicture", because(FileAssociations.Wrong.unreadable), List.of()); }
   }
   static String shown(Objective o){ return "."+o.extension()+" -> "+o.program().javaPath()+", "+o.picture().javaPath(); }
   static Objective objective(Extension extension, Path program, Path picture){ return new Objective(extension, FileAssociations.path(program), FileAssociations.path(picture)); }

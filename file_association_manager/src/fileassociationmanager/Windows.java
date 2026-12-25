@@ -34,6 +34,19 @@ final class Windows{
     try{ return (int)handle.invokeWithArguments(args); }
     catch (Throwable e){ throw new AssertionError(e); }
   }
+  static void open(Path file, String verb, String through){
+    try (var arena= Arena.ofConfined()){
+      call("CoInitializeEx", MemorySegment.NULL, 2);
+      var info= arena.allocate(112, 8);
+      info.set(ValueLayout.JAVA_INT, 0, 112);
+      info.set(ValueLayout.JAVA_INT, 4, through == null ? 0x100 : 0x101);
+      info.set(ValueLayout.ADDRESS, 16, verb == null ? MemorySegment.NULL : wide(arena, verb));
+      info.set(ValueLayout.ADDRESS, 24, wide(arena, file.toString()));
+      info.set(ValueLayout.JAVA_INT, 48, 1);
+      info.set(ValueLayout.ADDRESS, 72, through == null ? MemorySegment.NULL : wide(arena, through));
+      call("ShellExecuteExW", info);
+    }
+  }
   static MemorySegment wide(Arena arena, String text){ return arena.allocateFrom(text, StandardCharsets.UTF_16LE); }
   private static int reg(Arena arena, String function, String key, Object... rest){
     var root= MemorySegment.ofAddress(key.startsWith(classes) ? 0x80000000L : key.startsWith(machine) ? 0x80000002L : 0x80000001L);

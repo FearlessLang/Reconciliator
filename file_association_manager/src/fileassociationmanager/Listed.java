@@ -21,6 +21,7 @@ import javax.swing.ListSelectionModel;
   private final Painter<T> painter;
   private List<T> items= List.of();
   private int hot= -1;
+  private java.util.function.Function<T,String> tip;
   Listed(int w, int h, boolean wrapped, boolean many, Painter<T> painter){
     this.painter = painter;
     setOpaque(false);
@@ -69,7 +70,25 @@ import javax.swing.ListSelectionModel;
     hot = now;
     for (int i : new int[]{old, now}){ if (i >= 0 && i < items.size()){ repaint(getCellBounds(i, i)); } }
   }
+  Listed<T> filled(int least){
+    addComponentListener(new java.awt.event.ComponentAdapter(){
+      @Override public void componentResized(java.awt.event.ComponentEvent e){
+        var wide= getWidth()/Math.max(1, getWidth()/least);
+        if (wide != getFixedCellWidth()){ setFixedCellWidth(wide); }
+      }
+    });
+    return this;
+  }
+  Listed<T> tips(java.util.function.Function<T,String> tip){
+    this.tip = tip;
+    javax.swing.ToolTipManager.sharedInstance().registerComponent(this);
+    return this;
+  }
+  void lit(T item){ hot(item == null ? -1 : items.indexOf(item)); }
   void show(List<T> now){
+    var chosen= getSelectedValuesList();
+    var same= items.equals(now);
+    if (same){ repaint(); return; }
     items = List.copyOf(now);
     hot = -1;
     setModel(new AbstractListModel<T>(){
@@ -77,6 +96,7 @@ import javax.swing.ListSelectionModel;
       @Override public int getSize(){ return all.size(); }
       @Override public T getElementAt(int i){ return all.get(i); }
     });
+    setSelectedIndices(chosen.stream().mapToInt(items::indexOf).filter(i -> i >= 0).toArray());
   }
   List<T> items(){ return items; }
   Listed<T> onChoice(Consumer<List<T>> action){
@@ -93,5 +113,5 @@ import javax.swing.ListSelectionModel;
     registerKeyboardAction(_ -> { if (getSelectedValue() != null){ action.accept(getSelectedValue()); } }, javax.swing.KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED);
     return this;
   }
-  @Override public String getToolTipText(MouseEvent e){ return null; }
+  @Override public String getToolTipText(MouseEvent e){ return tip == null || item(e.getPoint()) == null ? null : tip.apply(item(e.getPoint())); }
 }

@@ -22,6 +22,9 @@ interface Desk{
   boolean isProgram(Path file);
   Optional<Path> chosenProgram(JFrame frame);
   Optional<Path> chosenPicture(JFrame frame);
+  void open(Path file);
+  void openThrough(Path file, String through);
+  void openAsked(Path file);
   Set<Path> personalFolders();
   Path ownFolder();
   boolean prefersDark();
