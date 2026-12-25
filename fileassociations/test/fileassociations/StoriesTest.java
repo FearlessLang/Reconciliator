@@ -2818,6 +2818,22 @@ final class StoriesTest{
     assertEquals(List.of(), rig.given(f));
     assertEquals(List.of(List.of(), List.of()), List.of(new Bundle(copy).extensions().toList(), new Bundle(rig.apps.get(f)).extensions().toList()));
   }
+  @EnabledOnOs(MAC) @Test void onMacOsASetTakesConnectedExtensionsOutOfEachCopyOfABundle(){
+    var f= installedWithOneTypeForTwoExtensions();
+    var copy= rig.root.resolve("apps/copies/otherprogram.app");
+    Util.tree(rig.apps.get(f)).stream().filter(Files::isRegularFile).forEach(p -> Util.write(copy.resolve(rig.apps.get(f).relativize(p)), Util.content(p)));
+    rig.known.add(copy);
+    var apps= MacAssociations.apps;
+    MacAssociations.apps = i -> i.equals(f) ? List.of(rig.apps.get(f), copy) : apps.apply(i);
+    var types= MacAssociations.fileTypes;
+    MacAssociations.fileTypes = e -> types.apply(e).stream().collect(java.util.stream.Collectors.toMap(SystemType::type, t -> t, (a, _) -> a, LinkedHashMap::new)).values().stream().toList();
+    rig.holders.clear();
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    assertEquals(List.of(List.of(), List.of()), List.of(new Bundle(copy).extensions().toList(), new Bundle(rig.apps.get(f)).extensions().toList()));
+    List.of(o1, o2).forEach(o -> assertTrue(rig.associated(familyId, o)));
+  }
   @EnabledOnOs(MAC) @Test void onMacOsAnExtensionReleasedAfterAnotherFamilyIdReleasedItStaysReleased(){
     var o= rig.objective(one, "editor", 1);
     var kept= rig.objective(two, "editor", 1);

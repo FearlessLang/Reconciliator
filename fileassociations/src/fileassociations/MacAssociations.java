@@ -182,8 +182,9 @@ final class MacAssociations implements Desk{
     return types.flatMap(List::stream).filter(t -> spills(t.type(), slot));
   }
   private static boolean takeable(Path bundle){ return typed(parsed(Util.content(plist(bundle))), "CFDictionaryGetTypeID") && !developer.test(bundle); }
+  private static Stream<Path> copies(Path bundle){ return Stream.concat(Stream.of(bundle), new Bundle(bundle).family().stream().flatMap(f -> apps.apply(f).stream())).distinct(); }
   private static Map<Path,Set<String>> taken(Collection<List<Objective>> slots){
-    return slots.stream().flatMap(os -> os.stream().flatMap(o -> connected(o, os).map(t -> Map.entry(t.bundle(), o.extension().name())))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toSet())));
+    return slots.stream().flatMap(os -> os.stream().flatMap(o -> connected(o, os).flatMap(t -> copies(t.bundle())).map(p -> Map.entry(p, o.extension().name())))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toSet())));
   }
   private static Obstacles sealed(List<Bundle> bundles, Predicate<String> which){
     var sealed= bundles.stream().filter(b -> developer.test(b.path())).toList();
@@ -211,8 +212,9 @@ final class MacAssociations implements Desk{
     var folder= Stream.of(own(f)).filter(p -> !Util.changeable(p) || p.getFileName().toString().length() > 255 || Util.bytes(p).length > 860);
     var rewritten= slots.keySet().stream().flatMap(s -> Util.tree(s).stream()).filter(p -> !Files.isReadable(p) || !Util.changeable(p));
     var left= leaving(bundles, slots.keySet(), set).flatMap(b -> locked(b, set));
-    var edited= Stream.concat(bundles.stream().filter(b -> !b.inFolder()), taken(slots.values()).keySet().stream().filter(MacAssociations::takeable).map(Bundle::new)).flatMap(MacAssociations::locked);
-    var fixed= slots.values().stream().flatMap(os -> os.stream().filter(o -> connected(o, os).anyMatch(t -> !takeable(t.bundle())))).map(o -> o.extension().name());
+    var taken= taken(slots.values());
+    var edited= Stream.concat(bundles.stream().filter(b -> !b.inFolder()), taken.keySet().stream().filter(MacAssociations::takeable).map(Bundle::new)).flatMap(MacAssociations::locked);
+    var fixed= taken.keySet().stream().filter(p -> !takeable(p)).flatMap(p -> taken.get(p).stream()).sorted();
     return obstacles(Stream.of(closed(f), folder, rewritten, left, edited), fixed);
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
