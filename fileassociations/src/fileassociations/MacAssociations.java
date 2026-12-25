@@ -192,7 +192,8 @@ final class MacAssociations implements Desk{
     return new Obstacles(Stream.concat(notWritable.flatMap(p -> p), settings).distinct().toList(), blocked.distinct().toList());
   }
   private static Stream<Path> locked(Bundle b){
-    var changed= Stream.concat(Stream.of("", "Info.plist", "_CodeSignature", "_CodeSignature/CodeResources").map(b.path().resolve("Contents")::resolve), Stream.of(executable.apply(b).javaPath()));
+    var contents= b.path().resolve("Contents");
+    var changed= Stream.concat(Stream.of(contents, plist(b.path()), executable.apply(b).javaPath()), Util.tree(contents.resolve("_CodeSignature")).stream());
     var unreadable= Util.tree(b.path()).stream().filter(p -> !Files.isSymbolicLink(p) && !Files.isReadable(p));
     return Stream.of(changed.filter(p -> Files.exists(p) && !Util.changeable(p)), unreadable, Stream.of(plist(b.path())).filter(p -> !Files.exists(p))).flatMap(p -> p);
   }

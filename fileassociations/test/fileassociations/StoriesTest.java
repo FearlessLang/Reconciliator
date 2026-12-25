@@ -1823,6 +1823,14 @@ final class StoriesTest{
     if (!Rig.isMac()){ return; }
     notAbleWhile(Rig::withReadOnly, List.of(MacAssociations.own(familyId).getParent()), releases());
   }
+  @Test void onMacOsAFileOfTheSignatureOfABundleThatThePersonCanNotChangeIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one, two);
+    var signature= rig.apps.get(f).resolve("Contents/_CodeSignature/CodeDirectory");
+    var before= rig.snapshot();
+    Rig.withReadOnly(signature, () -> Err.strCmp("[###]NotAble com.example.otherprogram [[###]"+signature+"[###]] []", assertThrows(Throwable.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).toString()));
+    assertEquals(before, rig.snapshot());
+  }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
       var p= Rig.windowsIcons(otherFamilyId).resolve("0000000000000000.ico");
