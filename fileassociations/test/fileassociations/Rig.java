@@ -183,6 +183,7 @@ final class Rig implements AutoCloseable{
     var icon= ByteBuffer.wrap(Util.joined(madeIcon(o)));
     return called(() -> FileAssociations.desk.inEffect(f)).stream().anyMatch(s -> s.kept().equals(Kept.of(o)) && s.icon().equals(icon));
   }
+  boolean associated(FamilyId f, Objective o){ return stored(f).contains(Kept.of(o)) && opener(o.extension()).equals(Optional.of(o.program().javaPath())) && shows(f, o); }
   FileAssociations fa(boolean answer){ return fa(objectives -> { asked.add(objectives); return answer; }); }
   FileAssociations fa(Predicate<List<Objective>> ask){
     return new FileAssociations(

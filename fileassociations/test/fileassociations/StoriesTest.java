@@ -63,6 +63,38 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of(o2));
     assertEquals(List.of(List.of(o2)), rig.asked);
     assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
+    List.of(o1, o2).forEach(o -> assertTrue(rig.associated(familyId, o)));
+  }
+  @Test void oneQuestionHoldsEachObjectiveOfTheSecondListThatDoesNotHold(){
+    var o1= rig.objective(one, "editor", 0x112233);
+    var o2= rig.objective(two, "viewer", 0x445566);
+    var o3= rig.objective(three, "editor", 0x778899);
+    rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
+    rig.fa(true).setExtensions(familyId, List.of(), List.of(o1, o2, o3));
+    assertEquals(List.of(List.of(o1, o3)), rig.asked);
+    List.of(o1, o2, o3).forEach(o -> assertTrue(rig.associated(familyId, o)));
+  }
+  @Test void aSetOfNothingAndAReleaseOfNothingChangeNothingAndRefreshNothing(){
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    var before= rig.snapshot();
+    var refreshes= refreshes();
+    rig.fa(true).setExtensions(familyId, List.of(), List.of());
+    rig.fa(true).releaseExtensions(familyId, List.of());
+    assertEquals(before, rig.snapshot());
+    assertEquals(refreshes, refreshes());
+    assertEquals(List.of(), rig.asked);
+  }
+  @Test void aSetChangesNoAssociationOfAnotherExtension(){
+    var o1= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
+    assertNotEquals(Optional.of(o1.program().javaPath()), rig.opener(two));
+    var o2= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
+    List.of(o1, o2).forEach(o -> assertTrue(rig.associated(familyId, o)));
+    var o3= rig.objective(three, "editor", 1);
+    rig.fa(true).setExtensions(otherFamilyId, List.of(o3), List.of());
+    List.of(o1, o2).forEach(o -> assertTrue(rig.associated(familyId, o)));
+    assertTrue(rig.associated(otherFamilyId, o3));
   }
   @Test void aFamilyIdOfManyLettersSetsAndEradicates(){
     var many= FileAssociations.familyId("abcdefghijklmnopqrstuvwxyzabcdefghij");
