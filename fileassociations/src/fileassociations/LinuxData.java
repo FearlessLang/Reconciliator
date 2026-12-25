@@ -134,12 +134,34 @@ final class LinuxData{
   List<Path> mimes(){ return mimeDirs().stream().filter(m -> m.equals(data("mime")) || Stream.concat(write.keySet().stream(), delete.stream()).anyMatch(p -> p.getParent().equals(m.resolve("packages")))).toList(); }
 
   LinuxData set(FamilyId f, Map<Objective,List<byte[]>> pictures){
+    var before= opened(planned());
     for (var o : pictures.keySet()){
       var type= only(f, o.extension().name()).filter(t -> whole(t, o, pictures));
       if (type.isEmpty()){ blocked.add(o.extension().name()); continue; }
       associate(f, o, pictures.get(o), type.get());
     }
+    var set= pictures.keySet().stream().map(o -> o.extension().name()).toList();
+    var after= opened(planned());
+    moved(before, after, set::contains).filter(e -> !pinned(before.get(e))).forEach(e -> set.stream().filter(x -> after.get(x).getFirst().equals(after.get(e).getFirst())).forEach(blocked::add));
     return this;
+  }
+  private List<Glob> planned(){ return rules().stream().map(Rule::glob).toList(); }
+  private Stream<String> moved(Map<String,List<String>> before, Map<String,List<String>> after, Predicate<String> named){
+    return before.keySet().stream().filter(e -> !named.test(e) && !e.contains(".") && after.containsKey(e) && !after.get(e).getFirst().equals(before.get(e).getFirst()));
+  }
+  private boolean pinned(List<String> opener){
+    var there= ids().containsKey(opener.getFirst());
+    if (there){ choose(opener.getLast(), List.of(opener.getFirst())); }
+    return there;
+  }
+  private void unpinned(Set<String> freed){
+    var parents= parents();
+    for (var c : List.copyOf(heeded())){
+      var above= chain(c.key(), parents);
+      if (!c.section().equals(defaults) || !c.file().startsWith(configHome()) || above.stream().skip(1).noneMatch(freed::contains) || !ranked(c.key()).equals(c.values())){ continue; }
+      var inherited= above.stream().skip(1).flatMap(t -> first(t).stream()).findFirst();
+      if (c.values().size() == 1 && inherited.equals(Optional.of(c.values().getFirst()))){ rewrite(x -> x.equals(c) ? Optional.empty() : Optional.of(x.line())); }
+    }
   }
   private Optional<String> only(FamilyId f, String e){
     var all= rules().stream().filter(r -> r.glob().matches(e)).toList();
@@ -199,6 +221,7 @@ final class LinuxData{
     var chosen= choices().stream().filter(c -> c.values().stream().anyMatch(mine::contains)).map(Choice::key);
     var ours= holds(f);
     var own= Stream.concat(packs.stream().flatMap(p -> elements(p).map(LinuxData::typeIn)), choices().stream().map(Choice::key).filter(ours));
+    var before= opened(planned());
     var types= Stream.of(own, entries.stream().flatMap(this::types), chosen).flatMap(t -> t).map(this::named).distinct().toList();
     for (var t : types){
       var exts= Stream.concat(extensions(t).stream(), Stream.of(t).filter(ours).map(x -> fromName(x.substring(typesOf(f).length())))).distinct().toList();
@@ -210,6 +233,8 @@ final class LinuxData{
     }
     iconFiles(f).filter(p -> all || extensionOf(f, fileName(p)).filter(gone).isPresent()).forEach(this::gone);
     if (all){ erased(f, packs, mine, ours); }
+    moved(before, opened(planned()), all ? _ -> false : gone).forEach(e -> pinned(before.get(e)));
+    unpinned(new HashSet<>(types));
     return this;
   }
   private void erased(FamilyId f, List<Path> packs, Set<String> mine, Predicate<String> ours){
@@ -483,9 +508,15 @@ MimeType=%s
     }
     return aliases.getOrDefault(Util.lower(type), Util.lower(type));
   }
+  private Map<String,List<String>> parents(){ return pairs("subclasses").collect(Collectors.groupingBy(p -> named(p.getFirst()), Collectors.mapping(p -> named(p.getLast()), Collectors.toList()))); }
+  private static List<String> chain(String type, Map<String,List<String>> parents){
+    var res= new ArrayList<>(List.of(type));
+    for (var i= 0; i < res.size(); i += 1){ parents.getOrDefault(res.get(i), List.of()).stream().filter(p -> !res.contains(p)).forEach(res::add); }
+    return res;
+  }
   private Map<String,List<String>> opened(List<Glob> all){
     var globs= all.stream().filter(g -> onKde() || g.pattern().chars().allMatch(c -> c < 128)).toList();
-    var parents= pairs("subclasses").collect(Collectors.groupingBy(p -> named(p.getFirst()), Collectors.mapping(p -> named(p.getLast()), Collectors.toList())));
+    var parents= parents();
     var odd= globs.stream().filter(g -> g.extension().isEmpty()).toList();
     var byExtension= globs.stream().filter(g -> g.extension().isPresent()).collect(Collectors.groupingBy(g -> g.extension().get(), LinkedHashMap::new, Collectors.toCollection(ArrayList::new)));
     byExtension.forEach((e, same) -> odd.stream().filter(g -> g.matches(e)).forEach(same::add));
@@ -494,15 +525,11 @@ MimeType=%s
     return res;
   }
   private List<String> opener(String type, Map<String,List<String>> parents){
-    var seen= new LinkedHashSet<>(List.of(type));
-    var next= new ArrayList<>(List.of(type));
-    for (var i= 0; i < next.size(); i += 1){
-      var found= ranked(next.get(i)).stream().filter(this::starts).findFirst();
-      if (found.isPresent()){ return List.of(found.get(), i == 0 ? "direct" : "inherited", type); }
-      parents.getOrDefault(next.get(i), List.of()).stream().filter(seen::add).forEach(next::add);
-    }
-    return List.of("", "none", type);
+    var direct= first(type);
+    var found= direct.or(() -> chain(type, parents).stream().flatMap(t -> first(t).stream()).findFirst());
+    return List.of(found.orElse(""), direct.isPresent() ? "direct" : found.isPresent() ? "inherited" : "none", type);
   }
+  private Optional<String> first(String type){ return ranked(type).stream().filter(this::starts).findFirst(); }
   private boolean starts(String id){
     var text= lines(ids().get(id));
     var tried= text.stream().filter(l -> l.startsWith("TryExec=")).findFirst().map(l -> LinuxAssociations.onPath(l.substring(8).strip()));

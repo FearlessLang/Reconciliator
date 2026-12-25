@@ -1012,6 +1012,44 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     Util.write(rig.root.resolve("sys/applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+program.javaPath()+"\" %f\nMimeType=text/plain;\n");
     assertEquals(List.of("fassocone", "fassoctwo", "txt"), rig.given(new FamilyId("otherprogram.desktop")).stream().map(Kept::extension).toList());
   }
+  private void children(String... mimeTypes){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-parent:*.fassocone\n50:text/x-child:*.fassoctwo\n50:text/x-grandchild:*.fassocthree\n50:text/x-tar:*.tar.fassocone\n");
+    Util.write(rig.root.resolve("sys/mime/subclasses"), "text/x-child text/x-parent\ntext/x-grandchild text/x-child\ntext/x-tar text/x-parent\n");
+    for (var t : mimeTypes){ Util.write(rig.root.resolve("sys/applications/"+t.substring(5)+".desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program(t.substring(5))+"\" %f\nMimeType="+t+";\n"); }
+  }
+  private String openers(){ return rig.fa(true).associations().stream().filter(a -> a.program().isPresent()).collect(java.util.stream.Collectors.toMap(a -> a.extension().name(), a -> a.extension()+" "+a.program().get().javaPath().getFileName(), (a, _) -> a, java.util.TreeMap::new)).values().toString(); }
+  @Test void anExtensionWhoseTypeInheritsFromTheTypeOfTheSetExtensionKeepsItsProgram(){
+    children("text/x-parent");
+    var before= rig.snapshot();
+    assertEquals("[fassocone x-parent, fassocthree x-parent, fassoctwo x-parent, tar.fassocone x-parent]", openers());
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals("[fassocone editor, fassocthree x-parent, fassoctwo x-parent, tar.fassocone editor]", openers());
+    assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+    var other= rig.objective(one, "viewer", 2);
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(other), List.of());
+    assertEquals("[fassocone viewer, fassocthree x-parent, fassoctwo x-parent, tar.fassocone viewer]", openers());
+    rig.fa(true).eradicateAll(Rig.otherFamilyId);
+    assertEquals("[fassocone editor, fassocthree x-parent, fassoctwo x-parent, tar.fassocone editor]", openers());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void anExtensionWithNoProgramWhoseTypeInheritsFromTheTypeOfTheExtensionMakesTheSetNotAble(){
+    children("text/x-grandchild");
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassocone]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of())));
+    assertEquals(before, rig.snapshot());
+    children("text/x-child", "text/x-grandchild");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals("[fassocone editor, fassocthree x-grandchild, fassoctwo x-child, tar.fassocone editor]", openers());
+  }
+  @Test void aReleaseOfAParentTypeKeepsTheProgramOfTheInheritingExtensions(){
+    children();
+    Util.write(home("applications/person.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program("person")+"\" %f\nMimeType=text/x-parent;text/x-other;\n");
+    assertEquals("[fassocone person, fassocthree person, fassoctwo person, tar.fassocone person]", openers());
+    rig.fa(true).releaseExtensions(new FamilyId("person.desktop"), List.of(one));
+    assertEquals("[fassocthree person, fassoctwo person]", openers());
+  }
   @Test void aGlobOnlyForUppercaseIsNoTypeOfTheExtension(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.fassocone\n50:text/x-upper:*.FASSOCONE:cs\n");
     var o= rig.objective(one, "editor", 1);
