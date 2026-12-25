@@ -81,7 +81,18 @@ final class ImagesTest{
       found.add(type(b, from)+" "+png.getWidth());
       at += b.getInt(at + 4);
     }
-    assertEquals(List.of("icp4 16", "icp5 32", "icp6 64", "ic07 128", "ic08 256", "ic09 512", "ic10 1024", "ic11 32", "ic12 64", "ic13 256", "ic14 512"), found);
+    assertEquals(List.of("ic07 128", "ic08 256", "ic09 512", "ic10 1024", "ic11 32", "ic12 64", "ic13 256", "ic14 512"), found);
+  }
+  @Test void onMacOsEachPictureThatMacOsFindsInAnIcnsIsThePicture(){
+    if (!Rig.isMac()){ return; }
+    Util.write(tmp.resolve("one.icns"), Images.icns(rig.fa(true), rig.picture(0x123456)).orElseThrow());
+    Util.req(List.of("/usr/bin/iconutil", "-c", "iconset", "-o", tmp.resolve("one.iconset").toString(), tmp.resolve("one.icns").toString()));
+    var found= Util.entries(tmp.resolve("one.iconset"));
+    assertEquals(8, found.size());
+    for (var p : found){
+      var png= Util.of(() -> ImageIO.read(p.toFile()));
+      assertEquals(0xff123456, png.getRGB(png.getWidth() / 2, png.getHeight() / 2), p.toString());
+    }
   }
   private static String type(ByteBuffer b, int at){ return new String(b.array(), at, 4, StandardCharsets.US_ASCII); }
   @Test void aGrayPngWithTransparencyKeepsItsGray(){

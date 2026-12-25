@@ -22,7 +22,7 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
 import fileassociations.FileAssociations.Wrong;
 
 final class Images{
-  private static final List<Map.Entry<String,Integer>> icnsTypes= List.of(Map.entry("icp4", 16), Map.entry("icp5", 32), Map.entry("icp6", 64), Map.entry("ic07", 128), Map.entry("ic08", 256),
+  private static final List<Map.Entry<String,Integer>> icnsTypes= List.of(Map.entry("ic07", 128), Map.entry("ic08", 256),
     Map.entry("ic09", 512), Map.entry("ic10", 1024), Map.entry("ic11", 32), Map.entry("ic12", 64), Map.entry("ic13", 256), Map.entry("ic14", 512));
   static Optional<Wrong> wrong(FileAssociations fa, Path picture){
     if (!Files.isRegularFile(picture)){ return Optional.of(Wrong.missing); }
