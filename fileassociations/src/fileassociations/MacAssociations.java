@@ -203,7 +203,7 @@ final class MacAssociations implements Desk{
     var sealed= sealed(bundles, set);
     if (!sealed.none()){ return sealed; }
     var slots= slots(f, icons);
-    var folder= Stream.of(own(f)).filter(p -> !Util.changeable(p) || Files.exists(p) && !Files.isReadable(p) || p.getFileName().toString().length() > 255);
+    var folder= Stream.of(own(f)).filter(p -> !Util.changeable(p) || Files.exists(p) && !Files.isReadable(p) || p.getFileName().toString().length() > 255 || Util.bytes(p).length > 860);
     var rewritten= slots.keySet().stream().flatMap(s -> Util.tree(s).stream()).filter(p -> !Files.isReadable(p) || !Util.changeable(p));
     var left= leaving(bundles, slots.keySet(), set).flatMap(b -> locked(b, set));
     var edited= Stream.concat(bundles.stream().filter(b -> !b.inFolder()), taken(slots.values()).keySet().stream().filter(MacAssociations::takeable).map(Bundle::new)).flatMap(MacAssociations::locked);
@@ -289,7 +289,7 @@ final class MacAssociations implements Desk{
   }
   private static Path named(Path slot, byte[] program){
     var name= Arrays.copyOfRange(program, Util.lastIndexOf(program, (byte)'/') + 1, program.length);
-    var wanted= Util.path(Util.joined(List.of(Util.bytes(slot), Util.utf8("/"), name, Util.utf8(".app")))).filter(_ -> name.length > 0);
+    var wanted= Util.path(Util.joined(List.of(Util.bytes(slot), Util.utf8("/"), name, Util.utf8(".app")))).filter(p -> name.length > 0 && Util.bytes(p).length <= 900);
     try{ if (wanted.isPresent()){ return Files.createDirectories(wanted.get()); } }
     catch (IOException _){}
     return Util.of(() -> Files.createDirectories(slot.resolve(Util.hash(program)+".app")));

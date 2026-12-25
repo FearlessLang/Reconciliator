@@ -2852,6 +2852,30 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(f, List.of(two));
     assertEquals(List.of(one.name()), rig.given(f).stream().map(Kept::extension).toList());
   }
+  @Test void onMacOsAHomeFolderWithALongPathWorksOrIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var home= System.getProperty("user.home");
+    var o= Rig.objective(one, rig.root.resolve("programs").resolve("p".repeat(250)), rig.picture(1));
+    for (var length : List.of(700, 786, 850)){
+      var deep= rig.root.toString()+"/"+"d".repeat(200)+"/"+"d".repeat(200)+"/"+"d".repeat(200)+"/";
+      var folder= Path.of(deep+"d".repeat(length - deep.length()));
+      Util.ofV(() -> Files.createDirectories(folder.resolve("Library/Application Support")));
+      Util.ofV(() -> Files.createDirectories(folder.resolve("Library/Preferences/com.apple.LaunchServices")));
+      System.setProperty("user.home", folder.toString());
+      var before= Util.tree(folder);
+      if (length < 800){
+        rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+        assertEquals(Rig.kept(o), rig.given(familyId));
+        rig.fa(true).eradicateAll(familyId);
+        assertEquals(List.of(), Util.entries(folder.resolve("Library/Application Support")));
+      }
+      else{
+        assertEquals("NotAble fassoctest ["+MacAssociations.own(familyId)+"] []", refused(rig.fa(true), List.of(o), List.of()));
+        assertEquals(before, Util.tree(folder));
+      }
+      System.setProperty("user.home", home);
+    }
+  }
   @Test void onMacOsTheRecordOfABundleWhoseNameHoldsANewLineIsReadWhole(){
     if (!Rig.isMac()){ return; }
     var line= "-".repeat(80)+"\n";
