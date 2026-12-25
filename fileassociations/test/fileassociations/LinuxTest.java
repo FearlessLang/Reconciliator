@@ -986,19 +986,6 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertEquals(Optional.of(program), rig.opener(three));
     Util.write(rig.root.resolve("config/mimeapps.list"), "");
   }
-  @Test void theExtensionsOfOneTypeOfTheSystemAreSetAndReleasedTogether(){
-    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-pair:*.fassocone\n50:text/x-pair:*.fassoctwo\n");
-    var o1= rig.objective(one, "editor", 1);
-    var o2= rig.objective(two, "editor", 1);
-    assertEquals("NotAble fassoctest [] [fassocone]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o1), List.of())));
-    assertEquals("NotAble fassoctest [] [fassocone, fassoctwo]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "editor", 2)), List.of())));
-    assertEquals("NotAble fassoctest [] [fassocone, fassoctwo]", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o1, rig.objective(two, "viewer", 1)), List.of())));
-    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    assertEquals(Rig.kept(o1, o2), Rig.inEffect(familyId));
-    assertEquals("NotAble fassoctest [] [fassocone]", refused(() -> rig.fa(true).releaseExtensions(familyId, List.of(one))));
-    rig.fa(true).releaseExtensions(familyId, List.of(one, two));
-    assertEquals(List.of(), rig.snapshot().lines().filter(l -> l.contains("fassoctest")).toList());
-  }
   @Test void theIconIsInEachThemeOfTheDesk(){
     var themes= rig.root.resolve("sys/icons");
     Util.write(themes.resolve("Some/index.theme"), "[Icon Theme]\nName=Some\nDirectories=16/mimetypes,big/apps,64@2/mimetypes\n[16/mimetypes]\nSize=16\nContext=MimeTypes\n[big/apps]\nSize=48\nContext=Applications\n[64@2/mimetypes]\nSize=64\nScale=2\nContext=mimetypes\n");

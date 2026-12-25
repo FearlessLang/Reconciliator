@@ -247,9 +247,17 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 1);
+    for (var other : List.of(rig.objective(two, "viewer", 1), rig.objective(two, "editor", 2))){ assertEquals("NotAble fassoctest [] [fassocone, fassoctwo]", refused(rig.fa(true), List.of(o1), List.of(other))); }
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
     rig.fa(true).setExtensions(familyId, List.of(), List.of(o1, o2));
     assertEquals(List.of(List.of(o1, o2)), rig.asked);
-    assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
+    List.of(o1, o2).forEach(o -> assertTrue(rig.associated(familyId, o)));
+    var set= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+    assertEquals(set, rig.snapshot());
+    rig.fa(true).releaseExtensions(familyId, List.of(one, two));
+    assertEquals(before, rig.snapshot());
   }
   @Test void onMacOsConnectedExtensionsOfABundleNotSignedWithADeveloperIdentityAreTakenOutOfThatBundle(){
     if (!Rig.isMac()){ return; }
