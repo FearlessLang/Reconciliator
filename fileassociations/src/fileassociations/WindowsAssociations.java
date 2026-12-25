@@ -175,11 +175,11 @@ final class WindowsAssociations implements Desk{
     return ok == 0 ? Optional.empty() : Optional.of(string(res));
   }
   private static Optional<Matcher> matched(Pattern p, String text){ return Optional.of(p.matcher(text)).filter(Matcher::matches); }
-  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return obstacles(f, icons, taken(f, icons)); }
-  private static Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons, List<Ref> taken){
+  public Change toSet(FamilyId f, Map<Objective,List<byte[]>> icons){
+    var taken= taken(f, icons);
     var blocked= Stream.concat(icons.keySet().stream().filter(o -> !ableToChange(f, o)).map(o -> o.extension().name()), taken.stream().filter(r -> !ableToRelease(r)).map(Ref::ext)).distinct().toList();
     var deep= icons.values().stream().map(i -> icoFile(f, i.getFirst())).filter(p -> p.toString().length() > 259).toList();
-    return new Obstacles(Util.push(ownNotWritable(f), deep), blocked);
+    return new Change(Util.push(ownNotWritable(f), deep), blocked, () -> commit(f, icons, taken));
   }
   private static List<Ref> taken(FamilyId f, Map<Objective,List<byte[]>> icons){
     var set= icons.keySet().stream().map(o -> o.extension().name()).toList();
@@ -215,10 +215,7 @@ final class WindowsAssociations implements Desk{
     var commands= progIds.stream().flatMap(p -> value(classes+p+"\\shell\\open\\command", "").stream()).toList();
     return Stream.concat(icons(f).stream().filter(p -> !icons.contains(p+",0")), copy(f).stream().filter(p -> commands.stream().noneMatch(c -> c.startsWith("\""+p+"\" ")))).toList();
   }
-  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
-    var taken= taken(f, icons);
-    var res= obstacles(f, icons, taken);
-    if (!res.none()){ return res; }
+  private static void commit(FamilyId f, Map<Objective,List<byte[]>> icons, List<Ref> taken){
     if (!delegatorKept(f) && icons.keySet().stream().anyMatch(o -> delegates(o.program()))){ Util.write(own(f).resolve(delegator), delegatorContent()); }
     remove(taken);
     for (var o : icons.keySet()){
@@ -242,20 +239,19 @@ final class WindowsAssociations implements Desk{
     }
     tidy(f, unused(f, refs().toList()));
     notifyShell.run();
-    return res;
   }
-  public Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
+  public Change toRelease(FamilyId f, Predicate<String> gone, boolean everything){
     var all= refs().toList();
     var refs= all.stream().filter(r -> of(f, r.progId())).toList();
     var leaving= withHidden(Stream.of(refs.stream(), toasted().filter(r -> of(f, r.progId())), keys(f, refs)).flatMap(r -> r).filter(r -> gone.test(r.ext()) || gone.test(ownExt(r))).toList());
     var orphans= unused(f, all);
-    if (leaving.isEmpty() && (!everything || orphans.isEmpty())){ return new Obstacles(List.of(), List.of()); }
-    var res= new Obstacles(ownNotWritable(f), leaving.stream().filter(r -> !ableToRelease(r)).map(Ref::ext).distinct().toList());
-    if (!res.none()){ return res; }
+    if (leaving.isEmpty() && (!everything || orphans.isEmpty())){ return new Change(List.of(), List.of(), () -> {}); }
+    return new Change(ownNotWritable(f), leaving.stream().filter(r -> !ableToRelease(r)).map(Ref::ext).distinct().toList(), () -> released(f, all, leaving, everything ? List.of() : orphans));
+  }
+  private static void released(FamilyId f, List<Ref> all, List<Ref> leaving, List<Path> staying){
     remove(leaving);
-    tidy(f, unused(f, all).stream().filter(p -> everything || !orphans.contains(p)).toList());
+    tidy(f, unused(f, all).stream().filter(p -> !staying.contains(p)).toList());
     notifyShell.run();
-    return res;
   }
   private static void remove(List<Ref> leaving){
     leaving.forEach(r -> r.value().ifPresentOrElse(v -> deleteValue(r.key(), v), () -> deleteKey(r.key())));
