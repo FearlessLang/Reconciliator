@@ -491,7 +491,7 @@ MimeType=%s
   }
   private Stream<IconAssociation> ordered(List<Map.Entry<String,IconAssociation>> same, List<Glob> globs){
     if (same.size() == 1){ return Stream.of(same.getFirst().getValue()); }
-    var e= same.getFirst().getValue().extension();
+    var e= same.getFirst().getValue().extension().name();
     var types= globs.stream().filter(g -> g.matches(e)).sorted(Comparator.comparingInt(Glob::weight).reversed()).map(Glob::type).distinct().toList();
     var programs= types.stream().collect(Collectors.toMap(t -> t, t -> ranked(t).stream().flatMap(id -> programOf(lines(ids().get(id))).stream()).toList()));
     Comparator<Map.Entry<String,IconAssociation>> byType= Comparator.comparingInt(a -> rank(types, a.getKey()));
