@@ -141,7 +141,7 @@ final class WindowsDesk implements Desk{
     if (helpers.contains(Types.base(program))){ return Optional.of("This is a helper program of Windows. It can not open a file by itself."); }
     return Optional.empty();
   }
-  @Override public boolean isProgram(Path file){ return Files.isRegularFile(file) && Set.of("exe", "com", "bat", "cmd").contains(Types.extension(file)); }
+  @Override public boolean isProgram(Path file){ return isAlias(file) || Files.isRegularFile(file) && Set.of("exe", "com", "bat", "cmd").contains(Types.extension(file)); }
   @Override public Optional<Path> chosenProgram(){ return chosen("Choose a program", "Programs", "*.exe;*.com;*.bat;*.cmd;*.lnk", "0139D44E-6AFE-49F2-8690-3DAFCAE6FFB8"); }
   @Override public Optional<Path> chosenPicture(){ return chosen("Choose a picture", "Pictures", "*.png;*.svg;*.jpg;*.jpeg;*.gif;*.bmp;*.ico;*.tif;*.tiff", "33E28130-4E1E-4676-835A-98395C3BC3BB"); }
   private static Optional<Path> chosen(String title, String kind, String files, String start){

@@ -10,7 +10,9 @@ import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.dnd.DnDConstants;
 import java.awt.dnd.DropTarget;
 import java.awt.dnd.DropTargetAdapter;
+import java.awt.dnd.DropTargetDragEvent;
 import java.awt.dnd.DropTargetDropEvent;
+import java.awt.dnd.DropTargetEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -245,7 +247,7 @@ final class Easy{
     var reserved= Types.isReserved(extension);
     var lift= c.hot() ? 2 : 0;
     Look.card(g, 7, 7 - lift, c.w() - 14, c.h() - 14, 16, c.chosen() ? Look.mix(Look.t.raised(), Look.t.accent(), 0.14) : Look.t.raised(), c.hot() ? 7 : 3);
-    if (change || c.chosen()){ Look.outline(g, 7, 7 - lift, c.w() - 14, c.h() - 14, 16, c.chosen() ? Look.t.accent() : Look.t.warm(), c.chosen() ? 2.5 : 1.5); }
+    if (change || c.chosen() || c.hot()){ Look.outline(g, 7, 7 - lift, c.w() - 14, c.h() - 14, 16, c.chosen() ? Look.t.accent() : change ? Look.t.warm() : Look.a(Look.t.accent(), 130), c.chosen() ? 2.5 : 1.5); }
     var glow= change ? Look.t.warm() : Dress.color(extension);
     g.setPaint(new java.awt.RadialGradientPaint((float)(c.w()/2), 52f - lift, 48f, new float[]{0, 1}, new Color[]{Look.a(glow, reserved ? 0 : change ? 110 : 66), Look.a(glow, 0)}));
     g.fill(Look.round(9, 9 - lift, c.w() - 18, 88, 14));
@@ -610,7 +612,7 @@ final class Easy{
   }
   private void dropped(List<Path> files, Point where, JComponent view){
     var card= wall.item(SwingUtilities.convertPoint(view, where, wall));
-    var first= Desk.here.pickable(files.getFirst());
+    var first= files.getFirst();
     var isProgram= Desk.here.isProgram(first);
     var onShop= SwingUtilities.isDescendingFrom(view.findComponentAt(where), shop) && !chosen().isEmpty();
     if (isProgram || isPicture(first) && (onShop || card != null)){
@@ -640,13 +642,21 @@ final class Easy{
   private final class Dropping extends DropTargetAdapter{
     private final JComponent view;
     Dropping(JComponent view){ this.view = view; }
+    @Override public void dragOver(DropTargetDragEvent e){
+      if (!e.isDataFlavorSupported(DataFlavor.javaFileListFlavor)){ e.rejectDrag(); return; }
+      e.acceptDrag(DnDConstants.ACTION_COPY);
+      wall.lit(wall.item(SwingUtilities.convertPoint(view, e.getLocation(), wall)));
+    }
+    @Override public void dragEnter(DropTargetDragEvent e){ dragOver(e); }
+    @Override public void dragExit(DropTargetEvent e){ wall.lit(null); }
     @SuppressWarnings("unchecked") @Override public void drop(DropTargetDropEvent e){
+      wall.lit(null);
       e.acceptDrop(DnDConstants.ACTION_COPY);
       try{
         if (!e.isDataFlavorSupported(DataFlavor.javaFileListFlavor)){ e.dropComplete(false); return; }
         var files= (List<File>)e.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
         e.dropComplete(true);
-        dropped(files.stream().map(File::toPath).toList(), e.getLocation(), view);
+        dropped(files.stream().map(File::toPath).map(Desk.here::pickable).toList(), e.getLocation(), view);
       }
       catch (UnsupportedFlavorException | IOException x){ throw new UncheckedIOException(new IOException(x)); }
     }
