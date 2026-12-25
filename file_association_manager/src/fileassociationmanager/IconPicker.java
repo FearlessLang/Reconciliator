@@ -20,9 +20,9 @@ final class IconPicker{
   private final JFrame frame;
   private final Consumer<Path> done;
   private final String extension;
-  private final Listed<Picture> grid= new Listed<>(96, 104, true, false, IconPicker::cell);
+  private final Listed<Picture> grid= new Listed<Picture>(96, 104, true, false, IconPicker::cell).filled(92);
   private final Listed<String> menu= new Listed<>(0, 40, false, false, IconPicker::group);
-  private final Ui.Field search= new Ui.Field("", "Search 1285 pictures: cat, music, rocket ...", Pic.of("symbol/search"), _ -> refresh());
+  private final Ui.Field search= new Ui.Field("", "Search "+Picture.all.size()+" pictures: cat, music, rocket ...", Pic.of("symbol/search"), _ -> refresh());
   private String chosen= "suggested";
   IconPicker(JFrame frame, String extension, Consumer<Path> done){
     this.frame = frame;
@@ -57,7 +57,7 @@ final class IconPicker{
     }
     var size= c.hot() ? 64 : 56;
     p.pic().paint(g, c.where(), (c.w() - size)/2, 8 + (56 - size)/2.0, size);
-    Look.centered(g, p.title(), Look.font(10.5, false), Look.t.soft(), 6, c.h() - 14, c.w() - 12);
+    Look.centered(g, p.title(), Look.font(12, false), Look.t.soft(), 6, c.h() - 14, c.w() - 12);
   }
   private static void group(Graphics2D g, String name, Listed.Cell c){
     if (c.hot() || c.chosen()){

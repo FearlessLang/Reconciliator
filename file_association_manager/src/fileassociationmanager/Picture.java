@@ -69,13 +69,15 @@ record Picture(String name, Path file, List<String> words, Pic pic){
     var res= new LinkedHashSet<Picture>();
     var words= Stream.concat(Types.types.containsKey(extension) ? Stream.empty() : Stream.of(extension), Types.words(extension).stream()).toList();
     res.add(named(Types.kind(extension).picture()));
-    added(res, words, 40);
-    added(res, words, 12);
-    added(res, Types.other.words(), 40);
+    if (Types.kind(extension) != Types.other){
+      added(res, words, 40, 8);
+      added(res, words, 12, 8);
+    }
+    added(res, Types.other.words(), 40, 1);
     return res.stream().limit(60).toList();
   }
-  private static void added(Set<Picture> res, List<String> words, int least){
-    for (int i= 0; i < 8; i += 1){
+  private static void added(Set<Picture> res, List<String> words, int least, int rounds){
+    for (int i= 0; i < rounds; i += 1){
       for (var w : words){ searched(w).stream().filter(p -> p.score(w) >= least && !res.contains(p)).findFirst().ifPresent(res::add); }
     }
   }

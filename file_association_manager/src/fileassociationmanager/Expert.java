@@ -42,6 +42,7 @@ final class Expert{
     final List<Draft> drafts= new ArrayList<>(List.of(new Draft()));
     String familyId= Library.mine.name();
     Verb verb= Verb.set;
+    String others= "";
   }
   enum Verb{ set, release, eradicate, extensions }
   private final JFrame frame;
@@ -58,12 +59,11 @@ final class Expert{
     new Filter("Made here", a -> a.familyId().equals(Library.mine)));
   private Filter filter= filters.getFirst();
   private Optional<FamilyId> only= Optional.empty();
-  private final JPanel chips= Flex.row(8);
+  private final JPanel chips= Flex.row(2);
   private final JPanel command= Flex.col(12);
   private final JPanel inspector= Flex.col(5);
   private final State state;
   private final Ui.Field familyId;
-  private final Set<String> released= new LinkedHashSet<>();
   private final JComponent code= Ui.code("");
   private final javax.swing.JLabel trouble= Ui.label(" ", 12.5, false, Look.t.soft());
   private Ui.Btn run;
@@ -134,20 +134,19 @@ final class Expert{
       var icon= Ui.painted(52, 48, (g, c) -> Pic.type(name).paint(g, c, 0, 0, 48));
       var use= new Ui.Btn("Use in Set", null, Ui.Kind.soft, () -> taken(a));
       inspector.add(Flex.row(10, icon, Flex.grow(Flex.col(2, Ui.label("."+name, 16, true, Look.t.ink()), Ui.label(Types.name(name), 12.5, false, Look.t.soft()))), use));
-      detail("program", a.program().map(p -> ""+p.javaPath()).orElse("none"));
-      detail("FamilyId", a.familyId().name());
-      detail("owner", ""+a.owner());
-      detail("icon", ""+a.icon());
+      detail("program", a.program().map(p -> ""+p.javaPath()).orElse("none"), 16);
+      detail("FamilyId", a.familyId().name(), 16);
+      detail("owner", ""+a.owner(), 16);
+      detail("icon", ""+a.icon(), 46);
     }
     inspector.revalidate();
     inspector.repaint();
   }
-  private void detail(String name, String text){
+  private void detail(String name, String text, int h){
     var value= Ui.code(text);
-    value.setLineWrap(false);
-    value.setFont(Look.code(11.5));
-    value.setToolTipText(null);
-    inspector.add(Flex.row(8, Flex.sized(Ui.label(name, 11.5, false, Look.t.faint()), 58, 16), Flex.grow(Flex.sized(value, 10, 16))));
+    value.setLineWrap(h > 16);
+    value.setWrapStyleWord(false);
+    inspector.add(Flex.row(8, Flex.tall(Flex.col(0, Flex.sized(Ui.label(name, 12, false, Look.t.faint()), 58, 16))), Flex.grow(Flex.sized(value, 10, h))));
   }
   private void chips(int count){
     chips.removeAll();
@@ -233,7 +232,7 @@ final class Expert{
       run = new Ui.Btn(state.verb == Verb.set ? "Set these extensions" : state.verb == Verb.release ? "Release these extensions" : "Eradicate this FamilyId", null, state.verb == Verb.set ? Ui.Kind.primary : Ui.Kind.danger, this::run);
       command.add(Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(state.verb == Verb.set ? drafts() : leaving())), 10, 10)));
       command.add(Ui.label("The call", 12.5, true, Look.t.soft()));
-      command.add(Flex.sized(Ui.scroll(new Ui.Filling(code)), 10, 96));
+      command.add(Flex.sized(Ui.scroll(new Ui.Filling(code)), 10, frame.getHeight() < 700 ? 54 : 96));
       command.add(trouble);
       command.add(run);
     }
@@ -275,13 +274,18 @@ final class Expert{
     rebuild();
   }
   private List<IconAssociation> owned(){ return model.all.stream().filter(a -> a.familyId().name().equals(familyId.getText())).toList(); }
+  private List<String> selected(){ return table.getSelectedValuesList().stream().filter(a -> a.familyId().name().equals(familyId.getText())).map(a -> a.extension().name()).distinct().toList(); }
+  private List<String> released(){ return Stream.concat(selected().stream(), Stream.of(state.others.split("[\\s,.]+")).filter(e -> !e.isEmpty())).distinct().toList(); }
   private JPanel leaving(){
-    var chosen= table.getSelectedValuesList().stream().filter(a -> a.familyId().name().equals(familyId.getText())).map(a -> a.extension().name()).distinct().toList();
-    released.clear();
-    released.addAll(chosen);
-    var going= state.verb == Verb.eradicate ? owned().stream().map(a -> a.extension().name()).distinct().toList() : List.copyOf(released);
-    var text= state.verb == Verb.eradicate ? "Everything stored under this FamilyId goes away: "+going.size()+" extensions." : going.isEmpty() ? "Select rows of this FamilyId in the table. Their extensions are released." : going.size()+" extensions are released.";
+    var going= state.verb == Verb.eradicate ? owned().stream().map(a -> a.extension().name()).distinct().toList() : selected();
+    var text= state.verb == Verb.eradicate ? "Everything stored under this FamilyId goes away: "+going.size()+" extensions." : "Select rows of this FamilyId in the table, or write extensions here.";
     var res= Flex.col(8, Ui.words(text, 13, Look.t.soft()));
+    if (state.verb == Verb.release){
+      res.add(new Ui.Field(state.others, "extensions, such as csv, txt", null, t -> {
+        state.others = t;
+        preview();
+      }));
+    }
     going.forEach(e -> res.add(type(e)));
     return Flex.padded(res, 0, 0, 0, 8);
   }
@@ -310,16 +314,21 @@ final class Expert{
     var text= familyId.getText();
     return model.all.stream().map(IconAssociation::familyId).filter(f -> f.name().equals(text)).findFirst().orElseGet(() -> FileAssociations.familyId(text));
   }
+  private static final String notExtension= "A new extension has only the characters a to z and 0 to 9.";
+  private boolean isExtension(String text){
+    try{ return model.extension(text) != null; }
+    catch (IllegalArgumentException _){ return false; }
+  }
   private Optional<String> wrong(){
     try{ family(); }
     catch (IllegalArgumentException _){ return Optional.of("A new FamilyId has only the letters a to z, and is not dyn or public."); }
-    if (state.verb == Verb.release && released.isEmpty()){ return Optional.of("No extension is selected."); }
+    if (state.verb == Verb.release && released().isEmpty()){ return Optional.of("There is no extension."); }
+    if (state.verb == Verb.release && !released().stream().allMatch(this::isExtension)){ return Optional.of(notExtension); }
     if (state.verb != Verb.set){ return Optional.empty(); }
     if (state.drafts.isEmpty()){ return Optional.of("There is no extension."); }
     for (var d : state.drafts){
       if (d.extension.isEmpty()){ return Optional.of("Write an extension, such as csv."); }
-      try{ model.extension(d.extension); }
-      catch (IllegalArgumentException _){ return Optional.of("A new extension has only the characters a to z and 0 to 9."); }
+      if (!isExtension(d.extension)){ return Optional.of(notExtension); }
       if (d.opening.isEmpty()){ return Optional.of("."+d.extension+" needs a program."); }
       var trouble= Model.trouble(d.opening.get());
       if (trouble.isPresent()){ return trouble; }
@@ -338,7 +347,7 @@ final class Expert{
     var f= "familyId(\""+familyId.getText()+"\")";
     return switch(state.verb){
       case eradicate -> "eradicateAll("+f+")";
-      case release -> "releaseExtensions("+f+", List.of("+released.stream().map(e -> "extension(\""+e+"\")").collect(Collectors.joining(", "))+"))";
+      case release -> "releaseExtensions("+f+", List.of("+released().stream().map(e -> "extension(\""+e+"\")").collect(Collectors.joining(", "))+"))";
       case extensions -> "knownExtensions()";
       case set -> "setExtensions("+f+",\n  "+listed(false)+",\n  "+listed(true)+")";
     };
@@ -353,10 +362,10 @@ final class Expert{
       model.set(text(), f, changes(false), changes(true), failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), this::empty));
       return;
     }
-    var going= released.stream().map(model::extension).toList();
+    var going= released().stream().map(model::extension).toList();
     Consumer<FileAssociations> action= state.verb == Verb.eradicate ? l -> l.eradicateAll(f) : l -> l.releaseExtensions(f, going);
     if (f.equals(Library.mine)){ go(action); return; }
-    var gone= state.verb == Verb.eradicate ? owned().size() : released.size();
+    var gone= state.verb == Verb.eradicate ? owned().size() : going.size();
     var text= "The FamilyId "+familyId.getText()+" belongs to another program. This call removes "+gone+" associations of that program, and this window can not bring them back. With the rights of an administrator, the call changes also what every other user of this computer sees.";
     stage.open(Dialogs.told("symbol/warning", "Remove what another program made?", text, new Ui.Btn("Cancel", null, Ui.Kind.soft, stage::close), new Ui.Btn("Remove them", null, Ui.Kind.danger, () -> {
       stage.close();

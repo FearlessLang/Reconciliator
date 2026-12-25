@@ -156,7 +156,7 @@ final class Easy{
     wall.show(list);
     title.setText(text.isEmpty() ? shelf.name() : "Found: "+list.size());
     var previews= List.of("Pictures", "Videos").contains(shelf.name()) && text.isEmpty();
-    hint.setText(list.isEmpty() ? "" : previews ? "Big icons can show the content of a file. Lists show your picture." : "Click a card, or drag a picture on it.");
+    hint.setText(list.isEmpty() || wall.getWidth() < 400 ? "" : previews ? "Big icons can show the content of a file. Lists show your picture." : "Click a card, or drag a picture on it.");
     headButtons.removeAll();
     if (text.isEmpty() && shelf == shelves.get(1) && !list.isEmpty()){ headButtons.add(back("Put everything back", Ui.Kind.soft, list)); }
     else if (!list.isEmpty()){
@@ -195,7 +195,7 @@ final class Easy{
     Pic.of(s.picture()).paint(g, c.where(), 10, 8, 24);
     Look.text(g, s.name(), Look.font(13, c.chosen()), Look.t.ink(), 44, 25, c.w() - 84);
     var count= counts.getOrDefault(s, 0);
-    if (count > 0){ Look.text(g, ""+count, Look.font(11.5, false), Look.t.faint(), c.w() - 36, 25, 30); }
+    if (count > 0){ Look.text(g, ""+count, Look.font(12, false), Look.t.faint(), c.w() - 36, 25, 30); }
   }
   private void card(Graphics2D g, String extension, Listed.Cell c){
     var change= state.pending.containsKey(extension);
@@ -349,7 +349,7 @@ final class Easy{
     now(one).paint(g, c, x - small/2.0, 14, small);
     var name= Optional.ofNullable(model.files.get(one)).map(f -> f.example().getFileName().toString()).filter(n -> n.length() < 22).orElse("example."+one);
     Look.centered(g, name, Look.font(13, true), Color.white, x - 78, small + 31, 156);
-    Look.centered(g, Types.name(one), Look.font(11.5, false), new Color(255, 255, 255, 200), x - 78, small + 47, 156);
+    Look.centered(g, Types.name(one), Look.font(12, false), new Color(255, 255, 255, 200), x - 78, small + 47, 156);
     g.setColor(new Color(255, 255, 255, 235));
     var left= w - 104.0;
     g.fill(Look.round(left, 16, 92, small + 28, 10));
@@ -437,7 +437,7 @@ final class Easy{
   private void ready(){
     var list= List.copyOf(state.pending.values());
     var open= list.stream().filter(c -> c.opening().isEmpty()).toList();
-    var text= open.isEmpty() ? (list.size() == 1 ? "1 change ready" : list.size()+" changes ready") : "."+open.getFirst().extension()+" needs a program";
+    var text= open.isEmpty() ? list.size()+" ready" : "."+open.getFirst().extension()+" needs a program";
     var shown= (open.isEmpty() ? list : open.subList(0, 1)).stream().limit(4).toList();
     var faces= Ui.painted(50 + 30*(shown.size() - 1), 48, (g, c) -> {
       for (int i= shown.size() - 1; i >= 0; i -= 1){ shown.get(i).pic().paint(g, c, i*30, 4, 40); }

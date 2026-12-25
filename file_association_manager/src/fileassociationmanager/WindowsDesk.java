@@ -38,6 +38,7 @@ import java.util.stream.StreamSupport;
 import javax.swing.JFrame;
 import javax.swing.filechooser.FileSystemView;
 
+import fileassociations.FileAssociations;
 import fileassociations.IconAssociation;
 
 import fileassociationmanager.Program.Clue;
@@ -230,7 +231,7 @@ final class WindowsDesk implements Desk{
   }
   private boolean useful(Found f){
     if (trouble(f.path).isPresent() || f.path.getFileName() == null){ return false; }
-    if (f.path.startsWith(system)){ return f.claims.stream().anyMatch(Types.types::containsKey); }
+    if (f.path.startsWith(system)){ return f.claims.stream().anyMatch(c -> Types.types.containsKey(c) && FileAssociations.reservedExtensions.stream().noneMatch(e -> e.name().equals(c))); }
     if (f.clues.contains(Clue.opensFiles) || f.clues.contains(Clue.declared)){ return true; }
     var isService= service.matcher(base(f.path)).matches() || f.clues.equals(Set.of(Clue.running));
     return !isService && !isAlias(f.path) && isExe(f.path) && hasWindows(f.path);
