@@ -79,6 +79,7 @@ final class LinuxData{
   }
   record Choice(Path file, String section, String line, String key){
     List<String> values(){ return line.indexOf('=') < 0 ? List.of() : split(line.substring(line.indexOf('=') + 1).strip()).toList(); }
+    String written(){ return line.substring(0, Math.max(line.indexOf('='), 0)).strip(); }
     boolean names(){ return section.equals(defaults) || section.equals("[Added Associations]"); }
     String of(List<String> values){ return line.substring(0, line.indexOf('=')).strip()+"="+Util.join(values, ";", line.strip().endsWith(";") ? ";" : ""); }
     Optional<String> without(Predicate<String> gone){
@@ -173,16 +174,16 @@ final class LinuxData{
     if (there){ choose(opener.getLast(), List.of(opener.getFirst())); }
     return there;
   }
-  private void unpinned(Set<String> freed){
+  private void unpinned(Set<String> types, Predicate<String> freed){
     var before= opened(planned());
     for (var c : List.copyOf(heeded())){
       var type= shared(c.key());
-      if (c.values().size() != 1 || c.line().strip().endsWith(";") || !c.section().equals(defaults) || !c.file().startsWith(configHome()) || chain(type).stream().skip(1).noneMatch(t -> freed.stream().map(this::shared).anyMatch(t::equals))){ continue; }
+      if (c.values().size() != 1 || c.line().strip().endsWith(";") || !c.section().equals(defaults) || !c.file().startsWith(configHome()) || chain(type).stream().skip(1).noneMatch(t -> types.stream().map(this::shared).anyMatch(t::equals))){ continue; }
       var id= c.values().getFirst();
       if (ranked(type).stream().filter(n -> !n.equals(id)).anyMatch(this::starts) || appDirs().stream().flatMap(d -> offering(d, type)).anyMatch(id::equals)){ continue; }
       var text= text(c.file());
       rewrite(x -> x.equals(c) ? Optional.empty() : Optional.of(x.line()));
-      if (moved(before, opened(planned()), _ -> false).findAny().isEmpty()){ unpinned(freed); return; }
+      if (moved(before, opened(planned()), freed).findAny().isEmpty()){ unpinned(types, freed); return; }
       put(c.file(), text);
     }
   }
@@ -256,8 +257,9 @@ final class LinuxData{
     }
     iconFiles(f).filter(p -> all || extensionOf(f, fileName(p)).filter(gone).isPresent()).forEach(this::gone);
     if (all){ erased(f, packs, mine, ours); }
-    unstable(before, all ? _ -> false : gone, new HashSet<>());
-    unpinned(new HashSet<>(types));
+    var freed= before.entrySet().stream().filter(x -> all ? mine.contains(x.getValue().getFirst()) : gone.test(x.getKey())).map(Map.Entry::getKey).collect(Collectors.toSet());
+    unstable(before, freed::contains, new HashSet<>());
+    unpinned(new HashSet<>(types), freed::contains);
     return this;
   }
   private void erased(FamilyId f, List<Path> packs, Set<String> mine, Predicate<String> ours){
@@ -399,12 +401,12 @@ final class LinuxData{
 
   private Map<String,Path> ids(){
     if (ids != null){ return ids; }
-    var all= appDirs().stream().flatMap(d -> entries(d).sorted().map(p -> Map.entry(idOf(d, p), p))).filter(x -> !onKde() || !says(x.getValue(), "Hidden", "true")).toList();
+    var all= appDirs().stream().flatMap(d -> entries(d).sorted().map(p -> Map.entry(idOf(d, p), p))).filter(x -> !onKde() || !says(x.getValue(), "Hidden", "true") && starts(x.getValue())).toList();
     masks= new LinkedHashMap<>();
     all.forEach(x -> masks.putIfAbsent(x.getKey(), x.getValue()));
     var res= new LinkedHashMap<String,Path>();
     var usable= all.stream().filter(x -> onKde() || says(x.getValue(), "Type", "Application")).toList();
-    usable.stream().filter(x -> onKde() || starts(x.getValue())).forEach(x -> res.putIfAbsent(x.getKey(), x.getValue()));
+    usable.stream().filter(x -> starts(x.getValue())).forEach(x -> res.putIfAbsent(x.getKey(), x.getValue()));
     usable.forEach(x -> res.putIfAbsent(x.getKey(), x.getValue()));
     ids= res;
     return res;
@@ -480,7 +482,7 @@ MimeType=%s
     return res;
   }
   private List<Choice> heeded(){
-    if (heeded == null){ heeded= List.copyOf(choices().stream().collect(Collectors.toMap(c -> List.of(c.file(), c.section(), c.line().substring(0, Math.max(c.line().indexOf('='), 0)).strip()), c -> c, (_, b) -> b, LinkedHashMap::new)).values()); }
+    if (heeded == null){ heeded= List.copyOf(choices().stream().collect(Collectors.toMap(c -> List.of(c.file(), c.section(), c.written()), c -> c, (_, b) -> b, LinkedHashMap::new)).values()); }
     return heeded;
   }
   private void rewrite(Function<Choice,Optional<String>> rewrite){
@@ -551,16 +553,17 @@ MimeType=%s
     appDirs().stream().flatMap(d -> offering(d, type)).forEach(id -> res.put(id, new Offer(id, 0, 1)));
     var weight= 1000;
     for (var f : choiceFiles().reversed()){
-      weighed(res, values(f, type, "[Added Associations]"), weight);
-      values(f, type, "[Removed Associations]").forEach(id -> { removed.add(id); res.remove(id); });
-      weighed(res, values(f, type, defaults), weight + 25);
+      var w= weight;
+      heard(f, type, "[Added Associations]").forEach(c -> weighed(res, c, w));
+      heard(f, type, "[Removed Associations]").filter(c -> c.written().equals(type)).flatMap(c -> c.values().stream()).forEach(id -> { removed.add(id); res.remove(id); });
+      heard(f, type, defaults).forEach(c -> weighed(res, c, w + 25));
       weight += 50;
     }
     parents(type).stream().flatMap(p -> offers(p).stream()).filter(o -> !removed.contains(o.id())).forEach(o -> res.merge(o.id(), o.above(), Offer::with));
     return res.values().stream().sorted(Comparator.comparingInt(Offer::level).thenComparing(Comparator.comparingInt(Offer::weight).reversed())).toList();
   }
-  private void weighed(Map<String,Offer> res, Stream<String> chosen, int weight){
-    var known= chosen.filter(ids()::containsKey).toList();
+  private void weighed(Map<String,Offer> res, Choice chosen, int weight){
+    var known= chosen.values().stream().filter(ids()::containsKey).toList();
     known.forEach(id -> res.merge(id, new Offer(id, 0, weight - known.indexOf(id)), Offer::with));
   }
   private List<Offer> offersOnGio(String type){
@@ -579,10 +582,11 @@ MimeType=%s
     }
     return res.stream().filter(ids()::containsKey).toList();
   }
-  private Stream<String> values(Path file, String type, String section){
-    var heard= section.equals(defaults) || fileName(file).equals("mimeapps.list");
-    return heeded().stream().filter(c -> heard && c.file().equals(file) && shared(c.key()).equals(type) && c.section().equals(section)).flatMap(c -> c.values().stream());
+  private Stream<Choice> heard(Path file, String type, String section){
+    var asked= section.equals(defaults) || fileName(file).equals("mimeapps.list");
+    return heeded().stream().filter(c -> asked && c.file().equals(file) && shared(c.key()).equals(type) && c.section().equals(section));
   }
+  private Stream<String> values(Path file, String type, String section){ return heard(file, type, section).flatMap(c -> c.values().stream()); }
 
   Map<FamilyId,List<Item>> items(){
     var globs= allGlobs();

@@ -914,9 +914,9 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     Util.write(rig.root.resolve("sys/mime/subclasses"), "text/x-fassocone text/plain\n");
     assertEquals(List.of("missing", "tried", "editor"), programsOfOne());
     rig.variables.put("KDE_SESSION_VERSION", "6");
-    assertEquals(List.of("missing", "tried"), programsOfOne());
+    assertEquals(List.of("missing"), programsOfOne());
     for (var n : List.of("missing", "viewer")){ Util.of(() -> Files.deleteIfExists(rig.root.resolve("sys/applications/"+n+".desktop"))); }
-    assertEquals(List.of("tried", "editor"), programsOfOne());
+    assertEquals(List.of("editor"), programsOfOne());
   }
   @Test void anEntryAndAChoiceThatNameAnAliasOfTheTypeAreAssociationsOfItsExtension(){
     Util.write(rig.root.resolve("sys/mime/aliases"), "text/x-alias text/x-fassocone\n");
@@ -1086,6 +1086,8 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertTrue(openers().startsWith("[fassocone x-first, fassocthree x-first"), openers());
     rig.variables.put("KDE_SESSION_VERSION", "6");
     assertTrue(openers().startsWith("[fassocone missing, fassocthree missing"), openers());
+    Util.write(home("applications/x-first.desktop"), "[Desktop Entry]\nType=Application\nName=o\nTryExec="+rig.root.resolve("missing")+"\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/x-first;\n");
+    assertTrue(openers().startsWith("[fassocone x-first, fassocthree x-first"), openers());
   }
   @Test void onlyOnKdeAProgramForAnyFileOpensAnExtensionWithNoProgram(){
     twoParents();
