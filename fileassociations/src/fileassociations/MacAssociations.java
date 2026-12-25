@@ -241,11 +241,13 @@ final class MacAssociations implements Desk{
     var handled= LongStream.range(0, count(all)).anyMatch(i -> ofRelease(f, gone, everything, all, i));
     var empty= everything && Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty();
     var opaque= everything ? List.<Path>of() : opaque(f).toList();
-    if (touched.isEmpty() && theirs.isEmpty() && !handled && !empty && opaque.isEmpty()){ return new Obstacles(List.of(), List.of()); }
+    var lost= everything ? recorded.get().stream().filter(b -> b.startsWith(own(f)) && !Files.exists(b)).toList() : List.<Path>of();
+    if (touched.isEmpty() && theirs.isEmpty() && !handled && !empty && opaque.isEmpty() && lost.isEmpty()){ return new Obstacles(List.of(), List.of()); }
     var res= new Obstacles(Stream.of(notWritable(f, touched).stream(), unreadable(touched.stream().filter(b -> !named(b).allMatch(gone))), opaque.stream(), foreignNotWritable(theirs.stream())).flatMap(s -> s).distinct().toList(), Stream.concat(blocked(f, gone).stream(), split(f, gone)).distinct().toList());
     if (!res.none()){ return res; }
     theirs.forEach(b -> signedAgain(b, without(b, gone)));
     touched.forEach(b -> edited(f, b, gone, List.of()));
+    lost.forEach(MacAssociations::registered);
     choose(f, gone, everything, List.of());
     if (Files.isDirectory(own(f)) && Util.entries(own(f)).isEmpty()){ Util.ofV(() -> Files.delete(own(f))); }
     reloaded();

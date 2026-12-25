@@ -1847,6 +1847,21 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     assertTrue(rig.registered.contains(gone));
   }
+  @Test void onMacOsEradicateAllUnregistersABundleOfTheFamilyIdThatIsGoneAndWhoseRecordStayed(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var bundle= rig.macBundle(familyId, o);
+    rig.fa(true).eradicateAll(familyId);
+    rig.known.add(bundle);
+    rig.fa(true).eradicateAll(otherFamilyId);
+    assertTrue(rig.known.contains(bundle));
+    rig.fa(true).eradicateAll(familyId);
+    assertFalse(rig.known.contains(bundle));
+    var refreshes= refreshes();
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(refreshes, refreshes());
+  }
   @Test void onMacOsACallRegistersAgainARecordedBundleChangedJustBefore(){
     if (!Rig.isMac()){ return; }
     var bundle= rig.apps.get(rig.installed("otherprogram", one));
