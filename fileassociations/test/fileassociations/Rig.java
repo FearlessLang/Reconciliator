@@ -499,7 +499,7 @@ final class Rig implements AutoCloseable{
     var own= List.of(familyId, otherFamilyId);
     var cleaned= Stream.concat(extensions.stream(), windowsNames.stream().map(Extension::new)).toList();
     own.stream().map(Rig::windowsIcons).forEach(Util::rmTree);
-    var keys= Stream.concat(Stream.of("Classes\\.fassocfour", "Classes\\otherProgram.doc", "Classes\\fassoctest", "Classes\\Applications\\fassocprog.exe", "Microsoft\\Windows\\CurrentVersion\\App Paths\\fassocprog.exe", "Classes\\SystemFileAssociations\\fassocgeneral", "Classes\\Applications\\fassocprog.fassoctwo", "fassocmachine", "Classes\\FASSOC\u0130.fassocone").map(k -> hkcu+k), cleaned.stream().flatMap(e -> Stream.concat(
+    var keys= Stream.concat(Stream.of("Classes\\.fassocfour", "Classes\\otherProgram.doc", "Classes\\fassoctest", "Classes\\Applications\\fassocprog.exe", "Microsoft\\Windows\\CurrentVersion\\App Paths\\fassocprog.exe", "Classes\\SystemFileAssociations\\fassocgeneral", "Classes\\Applications\\fassocprog.fassoctwo", "fassocmachine", "Classes\\FASSOC\u0130.fassocone", "Classes\\\u00e9diteur.fassocone").map(k -> hkcu+k), cleaned.stream().flatMap(e -> Stream.concat(
       Stream.of(hkcu+"Classes\\."+e.name(), fileExts+"."+e.name(), hkcu+"Classes\\otherProgram."+e.name(), hkcu+"Classes\\SystemFileAssociations\\."+e.name()), own.stream().map(f -> hkcu+"Classes\\"+f.name()+"."+e.name()))));
     var muiCache= own.stream().map(f -> regGone(hkcu+"Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache", windowsIcons(f).resolve("delegator.exe")+".FriendlyAppName"));
     var opened= cleaned.stream().flatMap(e -> own.stream().map(f -> regGone(toasts, f.name()+"."+e.name()+"_."+e.name())));
