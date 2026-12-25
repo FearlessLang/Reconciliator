@@ -17,7 +17,6 @@ interface Desk{
   List<Shown> inEffect(FamilyId familyId);
   List<IconAssociation> associations();
   List<byte[]> madeIcon(IntFunction<byte[]> drawn);
-  List<Kept> stored(FamilyId familyId);
   Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles release(FamilyId familyId, Predicate<String> gone);

@@ -172,7 +172,7 @@ final class Rig implements AutoCloseable{
     LinuxAssociations.run = run;
   }
   static <T> T called(Supplier<T> body){ return FileAssociations.desk.call(FileAssociations.opener.get().orElseThrow(), body); }
-  List<Kept> stored(FamilyId f){ return sorted(called(() -> FileAssociations.desk.stored(f))); }
+  List<Kept> stored(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f) && a.program().isPresent()).map(Rig::kept).distinct().toList(); }
   static List<Kept> inEffect(FamilyId f){ return sorted(called(() -> FileAssociations.desk.inEffect(f)).stream().map(Desk.Shown::kept).toList()); }
   static List<Kept> sorted(List<Kept> kept){ return kept.stream().sorted(Comparator.comparing(Kept::extension)).toList(); }
   static List<Kept> kept(Objective... objectives){ return Stream.of(objectives).map(Kept::of).toList(); }

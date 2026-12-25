@@ -52,7 +52,7 @@ final class WindowsAssociations implements Desk{
   private static final Pattern quoted= Pattern.compile("\"([^\"]*)\".*");
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("explorer.exe"))).findFirst().map(_ -> Map.of()); }
-  public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(icon(i)))).toList(); }
+  public List<Shown> inEffect(FamilyId f){ return items(r -> of(f, r.progId())).stream().filter(i -> i.program().isPresent() && inEffect(i)).map(i -> new Shown(i.kept(), ByteBuffer.wrap(icon(i)))).toList(); }
   public List<IconAssociation> associations(){
     var held= items(_ -> true).stream().filter(i -> !confused(i.ext())).collect(Collectors.partitioningBy(i -> i.progId().startsWith(linked) || choice("."+i.ext()).map(WindowsAssociations::osLower).equals(Optional.of(i.progId()))));
     return Stream.concat(held.get(true).stream(), held.get(false).stream()).map(WindowsAssociations::association).toList();
@@ -76,7 +76,6 @@ final class WindowsAssociations implements Desk{
   static Optional<String> choice(String ext){ return chosen(ext).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value(merged+ext, "")); }
   private static Stream<String> chosen(String ext){ return userChoices(ext).filter(k -> value(k, "Hash").isPresent()); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
-  private static List<Item> declared(FamilyId f){ return items(r -> of(f, r.progId())).stream().filter(i -> i.program().isPresent()).toList(); }
   private static List<Item> items(Predicate<Ref> which){
     var read= new HashMap<String,Optional<Item>>();
     var named= refs().filter(which).map(r -> Map.entry(r.ext(), osLower(r.progId()))).distinct();
@@ -120,7 +119,6 @@ final class WindowsAssociations implements Desk{
   private static String familyOf(String progId){ return progId.replaceFirst("(?s)^([.]*[^.]*).*", "$1"); }
   private static boolean of(FamilyId f, String progId){ return osLower(familyOf(progId)).equals(osLower(f.name())); }
   public List<byte[]> madeIcon(IntFunction<byte[]> drawn){ return List.of(Images.ico(drawn)); }
-  public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
   private static String command(String key){
     var verbs= subkeys(key+"\\shell");
     var named= value(key+"\\shell", "").filter(v -> !v.isEmpty()).map(v -> v.split("[ ,]", -1)[0]);

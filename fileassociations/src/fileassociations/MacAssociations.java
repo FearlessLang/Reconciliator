@@ -117,7 +117,6 @@ final class MacAssociations implements Desk{
   private static Path iconFile(Path bundle, Item i){ return bundle.resolve("Contents/Resources").resolve(i.iconName()); }
   private static byte[] iconOf(Path bundle, Item i){ return Util.content(iconFile(bundle, i)); }
   public List<byte[]> madeIcon(IntFunction<byte[]> drawn){ return List.of(Images.icns(drawn)); }
-  public List<Kept> stored(FamilyId f){ return held(f).values().stream().map(e -> e.getValue().kept()).toList(); }
   private static List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
   private static Path support(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support"); }
   private static String hex(String text){ return HexFormat.of().formatHex(text.getBytes(StandardCharsets.UTF_8)); }
