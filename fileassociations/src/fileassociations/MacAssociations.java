@@ -88,7 +88,7 @@ final class MacAssociations implements Desk{
       var places= Stream.of("Contents/MacOS", "WrappedBundle", "").map(d -> path.resolve(d).resolve(name)).toList();
       return FileAssociations.path(places.stream().filter(Files::exists).findFirst().orElse(places.getFirst()));
     }
-    boolean hidden(){ return Stream.of(path, path.resolve("Contents"), plist(path)).anyMatch(MacAssociations::closed); }
+    boolean closed(){ return Stream.of(path, path.resolve("Contents"), plist(path)).anyMatch(MacAssociations::closed); }
     Stream<String> types(){ return documents().flatMap(d -> strings(value(d, "LSItemContentTypes"))).map(Util::lower); }
     List<String> extensions(String type){ return Optional.ofNullable(own.get(Util.lower(type))).orElseGet(() -> extensionsOf(type)); }
     Stream<String> extensions(MemorySegment document){
@@ -96,8 +96,8 @@ final class MacAssociations implements Desk{
     }
     Stream<String> claimed(){ return documents().flatMap(this::extensions).distinct(); }
     Stream<String> extensions(){ return Stream.concat(claimed(), own.values().stream().flatMap(List::stream)).distinct(); }
-    boolean touched(Predicate<String> gone){ return hidden() || extensions().anyMatch(gone); }
-    boolean leaves(Predicate<String> gone){ return inFolder() && !hidden() && extensions().allMatch(gone); }
+    boolean touched(Predicate<String> gone){ return closed() || extensions().anyMatch(gone); }
+    boolean leaves(Predicate<String> gone){ return inFolder() && !closed() && extensions().allMatch(gone); }
     List<Shown> shown(){
       return program().stream().flatMap(p -> documents().flatMap(d -> icon(d).flatMap(i -> extensions(d).map(e -> new Shown(e, p, i))))).distinct().toList();
     }
@@ -341,7 +341,7 @@ final class MacAssociations implements Desk{
   private static byte[] exported(){ return Util.req(List.of("/usr/bin/defaults", "export", launchServices, "-")); }
   private static MemorySegment storedHandlers(){
     var start= Instant.now();
-    var recent= chosenAt.get().stream().filter(t -> start.minusSeconds(20).getEpochSecond() < t).map(t -> t - 978307200).toList();
+    var recent= chosenAt.get().stream().filter(t -> start.minusSeconds(20).getEpochSecond() < t).map(t -> t - Instant.parse("2001-01-01T00:00:00Z").getEpochSecond()).toList();
     awaited(20, () -> seconds("LSHandlerModificationDate</key>\\s*<integer>", exported()).containsAll(recent));
     return value(parsed(exported()), "LSHandlers");
   }
