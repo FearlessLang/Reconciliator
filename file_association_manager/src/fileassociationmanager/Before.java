@@ -15,10 +15,11 @@ final class Before{
   private static Path folder(){ return Desk.here.ownFolder().resolve("before"); }
   private static Path place(String extension){ return folder().resolve(Types.fileName(extension)+".txt"); }
   static boolean isKnown(String extension){ return Files.isRegularFile(place(extension)); }
-  static List<String> of(String extension){
-    try{ return Files.readAllLines(place(extension)); }
+  static List<String> read(Path file){
+    try{ return Files.readAllLines(file); }
     catch (IOException _){ return List.of(); }
   }
+  static List<String> of(String extension){ return read(place(extension)); }
   static List<Opening> openings(String extension){ return of(extension).stream().filter(l -> l.startsWith(">")).flatMap(l -> Opening.of(List.of(l.substring(1).split("\t"))).stream()).toList(); }
   static Path face(String extension){ return folder().resolve(Types.fileName(extension)+".png"); }
   static void remember(String extension, List<Opening> openings){
@@ -37,9 +38,9 @@ final class Before{
     write(returning(), extensions);
   }
   static void returned(){ delete(returning()); }
-  private static void write(Path file, List<String> lines){
+  static void write(Path file, List<String> lines){
     try{
-      Files.createDirectories(folder());
+      Files.createDirectories(file.getParent());
       Files.write(file, lines);
     }
     catch (IOException e){ throw new UncheckedIOException(e); }

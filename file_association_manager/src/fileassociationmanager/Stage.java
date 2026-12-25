@@ -4,7 +4,6 @@ import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -94,7 +93,6 @@ import javax.swing.Timer;
     }
   }
   @Override public void doLayout(){ place(); }
-  @Override public Dimension getPreferredSize(){ return new Dimension(0, 0); }
   private void print(){
     sharp = Look.printed(getRootPane().getContentPane());
     frost = sharp;

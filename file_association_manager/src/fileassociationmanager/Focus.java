@@ -30,7 +30,7 @@ final class Focus{
   }
   private static Component owner(){ return KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner(); }
   static boolean isShown(Component c){ return byKeys && c.isFocusOwner(); }
-  static <C extends JComponent> C marked(C c, Supplier<Rectangle> where){
+  static void marked(JComponent c, Supplier<Rectangle> where){
     c.addFocusListener(new FocusListener(){
       @Override public void focusGained(FocusEvent e){
         c.repaint();
@@ -38,7 +38,6 @@ final class Focus{
       }
       @Override public void focusLost(FocusEvent e){ c.repaint(); }
     });
-    return c;
   }
   static List<Integer> path(Container room){
     var res= new ArrayList<Integer>();

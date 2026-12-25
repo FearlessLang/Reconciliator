@@ -1,6 +1,5 @@
 package fileassociationmanager;
 
-import java.awt.Color;
 import java.awt.Image;
 import java.nio.file.Path;
 import java.util.List;
@@ -42,5 +41,5 @@ final class OtherDesk implements Desk{
   @Override public Path ownFolder(){ throw hole(); }
   @Override public boolean prefersDark(){ throw hole(); }
   @Override public boolean prefersStill(){ throw hole(); }
-  @Override public void dressed(JFrame frame, boolean dark, Color back, Color ink){ throw hole(); }
+  @Override public void dressed(JFrame frame){ throw hole(); }
 }

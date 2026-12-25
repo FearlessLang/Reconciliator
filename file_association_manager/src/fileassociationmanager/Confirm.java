@@ -65,7 +65,7 @@ final class Confirm{
     var extension= a.extension().name();
     var program= a.program().orElseThrow().javaPath();
     var count= all.size() == 1 ? "" : "  ("+(at + 1)+" of "+all.size()+")";
-    var buttons= Flex.row(10, new Ui.Btn("Not now", null, Ui.Kind.ghost, stage::close), Flex.grow(Ui.space(1, 1)));
+    var buttons= Flex.row(10, new Ui.Btn("Not now", null, Ui.Kind.ghost, stage::close), Flex.grow(Flex.row(0)));
     if (at + 1 < all.size()){ buttons.add(new Ui.Btn("Skip", null, Ui.Kind.soft, this::next)); }
     buttons.add(new Ui.Btn("Open that window", null, Ui.Kind.primary, () -> Pic.painters.execute(() -> Desk.here.openAsked(model.files.containsKey(extension) ? model.files.get(extension).example() : Desk.here.example(extension)))));
     var icon= made ? new Pic(s -> Desk.here.iconOf(a, s)) : Pic.program(program);
@@ -88,7 +88,7 @@ final class Confirm{
       g.fill(Look.round(72, y, 32, 32, 8));
       g.fill(Look.round(122, y + 11, 90 + y % 50, 10, 5));
     }
-    number(g, "1", 20, 123);
+    number(g, "1", 123);
     g.setColor(Look.t.accent());
     if (!eleven){
       g.fill(Look.round(64, h - 76, 18, 18, 4));
@@ -99,19 +99,19 @@ final class Confirm{
       g.draw(new java.awt.geom.Line2D.Double(72, h - 63, 78, h - 71));
       Look.centered(g, "OK", Look.font(14, false), Color.white, w - 56, h - 23, 86);
       Look.text(g, "Always use this app to open ."+extension+" files", Look.font(12.5, false), Look.t.ink(), 92, h - 62, w - 70);
-      number(g, "2", 20, h - 67);
-      number(g, "3", 20, h - 28);
+      number(g, "2", h - 67);
+      number(g, "3", h - 28);
       return;
     }
     g.fill(Look.round(64, h - 44, w/2 - 28, 32, 6));
     Look.centered(g, "Always", Look.font(14, false), Color.white, 64, h - 23, w/2 - 28);
     Look.outline(g, 44 + w/2, h - 44, w/2 - 20, 32, 6, Look.t.line(), 1);
     Look.centered(g, "Just once", Look.font(14, false), Look.t.faint(), 44 + w/2, h - 23, w/2 - 20);
-    number(g, "2", 20, h - 28);
+    number(g, "2", h - 28);
   }
-  private static void number(Graphics2D g, String text, double x, double y){
+  private static void number(Graphics2D g, String text, double y){
     g.setColor(Look.t.warm());
-    g.fill(new java.awt.geom.Ellipse2D.Double(x - 15, y - 15, 30, 30));
-    Look.centered(g, text, Look.font(16, true), Look.onWarm, x - 15, y + 6, 30);
+    g.fill(new java.awt.geom.Ellipse2D.Double(5, y - 15, 30, 30));
+    Look.centered(g, text, Look.font(16, true), Look.onWarm, 5, y + 6, 30);
   }
 }

@@ -22,11 +22,9 @@ import java.util.stream.Stream;
 import javax.swing.text.StyleContext;
 
 final class Look{
-  record Tones(Color top, Color bottom, Color glowCold, Color glowWarm, Color card, Color raised, Color line, Color ink, Color soft, Color faint, Color accent, Color link, Color idle, Color onAccent, Color warm, Color warmText, Color good, Color bad, Color shadow){}
-  private static final Tones light= new Tones(c(0xE9EFFB), c(0xD8E2F6), a(0x5B9DFF, 60), a(0xFF9A56, 55), c(0xF5F8FE), c(0xFFFFFF), a(0x1B2A4E, 26), c(0x17223B), c(0x4A5570), c(0x5A6680), c(0x2F7BF6), c(0x1B57CF), c(0x8791A6), c(0xFFFFFF), c(0xF07A1F), c(0xB8540A), c(0x147A48), c(0xC42B3C), c(0x1B2A4E));
-  private static final Tones night= new Tones(c(0x121829), c(0x0B0F1C), a(0x2F6BDB, 80), a(0x7A4BD8, 45), c(0x1C2438), c(0x263049), a(0xFFFFFF, 26), c(0xEFF3FC), c(0xB4BED3), c(0x9FAAC3), c(0x4C8EFF), c(0x6FA5FF), c(0x6E7892), c(0xFFFFFF), c(0xFF9A4D), c(0xFFAE70), c(0x3CCB84), c(0xFF6B78), c(0x000000));
-  static final Color strong= c(0x3B78F0);
-  static final Color strongDeep= c(0x1F55CC);
+  record Tones(Color top, Color bottom, Color glowCold, Color glowWarm, Color card, Color raised, Color line, Color ink, Color soft, Color faint, Color accent, Color link, Color idle, Color warm, Color warmText, Color good, Color bad, Color shadow){}
+  private static final Tones light= new Tones(c(0xE9EFFB), c(0xD8E2F6), a(0x5B9DFF, 60), a(0xFF9A56, 55), c(0xF5F8FE), c(0xFFFFFF), a(0x1B2A4E, 26), c(0x17223B), c(0x4A5570), c(0x5A6680), c(0x2F7BF6), c(0x1B57CF), c(0x8791A6), c(0xF07A1F), c(0xB8540A), c(0x147A48), c(0xC42B3C), c(0x1B2A4E));
+  private static final Tones night= new Tones(c(0x121829), c(0x0B0F1C), a(0x2F6BDB, 80), a(0x7A4BD8, 45), c(0x1C2438), c(0x263049), a(0xFFFFFF, 26), c(0xEFF3FC), c(0xB4BED3), c(0x9FAAC3), c(0x4C8EFF), c(0x6FA5FF), c(0x6E7892), c(0xFF9A4D), c(0xFFAE70), c(0x3CCB84), c(0xFF6B78), c(0x000000));
   static boolean still;
   static final Color onWarm= c(0x2E1500);
   static Tones t= light;
@@ -109,11 +107,17 @@ final class Look{
     g.dispose();
     return res;
   }
+  static BufferedImage square(int size, Consumer<Graphics2D> painter){
+    var res= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+    var g= res.createGraphics();
+    painter.accept(g);
+    g.dispose();
+    return res;
+  }
   static void text(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
     g.setFont(able(f, s));
     g.setColor(c);
-    var shown= fitted(g, s, width);
-    g.drawString(shown, (float)x, (float)baseline);
+    g.drawString(fitted(g, s, width), (float)x, (float)baseline);
   }
   static double right(Graphics2D g, String s, Font f, Color c, double end, double baseline){
     var x= end - g.getFontMetrics(able(f, s)).getStringBounds(s, g).getWidth();

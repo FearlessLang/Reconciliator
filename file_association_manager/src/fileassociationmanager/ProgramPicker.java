@@ -35,8 +35,7 @@ final class ProgramPicker{
     var seen= new HashSet<Path>();
     through = Stream.concat(model.byExtension.getOrDefault(extension, List.of()).stream().flatMap(a -> Model.opening(a).stream()), Before.openings(extension).stream()).filter(o -> o.through().isPresent() && Model.trouble(o).isEmpty() && seen.add(o.program())).toList();
     goodTitle.setText(types.size() == 1 ? "Good for ."+extension : "Good for these files");
-    good.onOpen(p -> done.accept(opening(p)), 1);
-    list.onOpen(p -> done.accept(opening(p)), 1);
+    List.of(good, list).forEach(l -> l.onOpen(p -> done.accept(opening(p)), 1));
     search.addActionListener(_ -> Stream.of(good, list).flatMap(l -> l.items().stream()).limit(search.getText().isBlank() ? 0 : 1).forEach(p -> done.accept(opening(p))));
     note.setVisible(false);
     model.watchers.add(watcher);
@@ -64,8 +63,7 @@ final class ProgramPicker{
     list.show(Ranking.others(model.programs, types).stream().filter(p -> isFound(p, text)).toList());
     var none= good.items().isEmpty() && list.items().isEmpty();
     list.blank(model.programs.isEmpty() ? "symbol/hierarchy" : "symbol/search", model.programs.isEmpty() ? "Looking for your programs ...\nThis takes a few seconds." : "No program has this name\nThe button \"Find it myself\" opens your folders.");
-    Flex.sized(list, 10, none ? 260 : 0);
-    if (!none){ list.setPreferredSize(null); }
+    list.setPreferredSize(none ? new java.awt.Dimension(10, 260) : null);
     goodTitle.setVisible(!good.items().isEmpty());
     title.setVisible(!list.items().isEmpty());
     lists.revalidate();

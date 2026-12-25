@@ -73,14 +73,10 @@ final class Flex implements LayoutManager{
       var d= sizes.get(i);
       var extra= is(p, "grow") ? spare/growing + (given < Math.abs(spare%growing) ? Integer.signum(spare) : 0) : 0;
       if (is(p, "grow")){ given += 1; }
-      if (across){
-        var high= is(p, "tall") ? h : Math.min(h, d.height);
-        p.setBounds(at, in.top + (h - high)/2, Math.max(0, d.width + extra), high);
-        at += d.width + extra + gap;
-        continue;
-      }
-      p.setBounds(in.left, at, is(p, "hug") ? Math.min(w, d.width) : w, Math.max(0, d.height + extra));
-      at += d.height + extra + gap;
+      var high= is(p, "tall") ? h : Math.min(h, d.height);
+      if (across){ p.setBounds(at, in.top + (h - high)/2, Math.max(0, d.width + extra), high); }
+      else{ p.setBounds(in.left, at, is(p, "hug") ? Math.min(w, d.width) : w, Math.max(0, d.height + extra)); }
+      at += (across ? d.width : d.height) + extra + gap;
     }
   }
   @Override public void addLayoutComponent(String name, Component c){}

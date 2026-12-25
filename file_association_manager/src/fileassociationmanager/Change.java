@@ -23,7 +23,7 @@ record Change(String extension, Optional<Opening> opening, Optional<Path> pictur
       var lines= Files.readAllLines(file);
       return Optional.of(new Change(lines.get(0), Optional.empty(), lines.stream().skip(2).findFirst().map(p -> Path.of(p)), Dress.valueOf(lines.get(1))));
     }
-    catch (IOException _){ return Optional.empty(); }
+    catch (IOException | IndexOutOfBoundsException | IllegalArgumentException _){ return Optional.empty(); }
   }
   private static Path folder(){ return Desk.here.ownFolder().resolve("made"); }
   static Path stored(byte[] content, String kind){

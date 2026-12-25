@@ -1,6 +1,5 @@
 package fileassociationmanager;
 
-import java.awt.Color;
 import java.awt.Image;
 import java.nio.file.Path;
 import java.util.List;
@@ -42,5 +41,5 @@ interface Desk{
   Path ownFolder();
   boolean prefersDark();
   boolean prefersStill();
-  void dressed(JFrame frame, boolean dark, Color back, Color ink);
+  void dressed(JFrame frame);
 }

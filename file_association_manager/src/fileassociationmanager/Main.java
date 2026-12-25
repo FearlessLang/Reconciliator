@@ -2,7 +2,6 @@ package fileassociationmanager;
 
 import java.awt.EventQueue;
 import java.awt.GradientPaint;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Dimension;
 import java.awt.event.ComponentAdapter;
@@ -14,7 +13,6 @@ import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
-import javax.swing.JPanel;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 
@@ -30,8 +28,7 @@ public final class Main{
   private final Expert.State expertState= new Expert.State();
   private final Easy.State easyState= new Easy.State();
   private Ui.Btn sun;
-  Expert expert;
-  Easy easy;
+  private Runnable refresh;
   Main(){
     frame.setIconImages(IntStream.of(16, 20, 24, 32, 40, 48, 64, 128, 256).mapToObj(s -> Pic.of("fearless").at(s)).toList());
     frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -44,7 +41,8 @@ public final class Main{
       else{ timer.stop(); }
       working.repaint();
     });
-    model.watchers.add(() -> { refresh(); });
+    model.ask = o -> Dialogs.asked(stage, model, o);
+    model.watchers.add(() -> refresh.run());
     model.unread = e -> stage.open(Dialogs.told("symbol/face_sad", "This computer does not answer", e instanceof Failed ? e.getMessage() : ""+e, new Ui.Btn("Try again", null, Ui.Kind.primary, stage::close)), 500, 0, model::refresh);
     model.resumed = l -> Confirm.open(stage, model, l, false, _ -> {});
     build();
@@ -66,7 +64,7 @@ public final class Main{
   }
   private void closing(){
     stage.end();
-    if (!easy.isUnfinished()){ end(); return; }
+    if (easyState.pending.isEmpty()){ end(); return; }
     var text= model.busy > 0 ? "This program still works on a change. It finishes that change and then closes, but it forgets what is not real yet." : "You dressed some files, but you did not press \"Make it real\". These changes get lost when this window closes.";
     var go= new Ui.Btn("Close and forget them", null, Ui.Kind.soft, this::end);
     stage.open(Dialogs.told("symbol/warning", "Some changes are not real yet", text, go, new Ui.Btn("Stay here", null, Ui.Kind.primary, stage::close)), 500, 0, () -> {});
@@ -90,11 +88,6 @@ public final class Main{
     g.clip(Look.round(20, 0, w, 3, 1.5));
     g.fill(Look.still ? Look.round(20, 0, w, 3, 1.5) : Look.round(20 + w*(1.3*at - 0.3), 0, w*0.3, 3, 1.5));
   }
-  private void dressed(){ Desk.here.dressed(frame, Look.dark, Look.t.top(), Look.t.soft()); }
-  void refresh(){
-    if (isExpert){ expert.refresh(); return; }
-    easy.refresh();
-  }
   void expert(boolean on){
     isExpert = on;
     build();
@@ -103,7 +96,7 @@ public final class Main{
     effects.turned(sun, () -> {
       Look.dark(!Look.dark);
       build();
-      dressed();
+      Desk.here.dressed(frame);
     });
   }
   void build(){ Focus.kept(frame.getRootPane(), this::newView); }
@@ -112,25 +105,18 @@ public final class Main{
     UIManager.put("ToolTip.foreground", Look.t.card());
     UIManager.put("ToolTip.font", Look.font(12, false));
     UIManager.put("ToolTip.border", BorderFactory.createEmptyBorder(4, 8, 5, 8));
-    expert = new Expert(frame, stage, model, expertState);
-    easy = new Easy(frame, stage, effects, model, easyState);
+    var expert= new Expert(frame, stage, model, expertState);
+    var easy= new Easy(frame, stage, effects, model, easyState);
     var title= Ui.label("File Association Manager", 15, true, Look.t.soft());
     sun = new Ui.Btn("", Pic.of("symbol/dark_mode"), Ui.Kind.ghost, this::turned).tip(Look.dark ? "Light colours" : "Dark colours");
     var head= Flex.padded(Flex.row(14, Ui.painted(40, 40, (g, c) -> Pic.of("fearless").paint(g, c, 0, 0, 40)), Flex.grow(title), Ui.card(13, 0, Flex.padded(Flex.row(2, new Ui.Btn("Easy", Pic.of("symbol/heart"), isExpert ? Ui.Kind.ghost : Ui.Kind.chosen, () -> expert(false)), new Ui.Btn("Expert", Pic.of("symbol/settings"), isExpert ? Ui.Kind.chosen : Ui.Kind.ghost, () -> expert(true))), 2, 2, 2, 2)), sun), 14, 20, 8, 20);
-    frame.setContentPane(back(Flex.col(0, head, working, Flex.grow(isExpert ? expert.view() : easy.view()))));
-    if (!model.all.isEmpty()){ refresh(); }
+    refresh = isExpert ? expert::refresh : easy::refresh;
+    var all= Ui.painted((g, c) -> Look.backdrop(g, c.getWidth(), c.getHeight()));
+    all.setOpaque(true);
+    all.add(Flex.col(0, head, working, Flex.grow(isExpert ? expert.view() : easy.view())));
+    frame.setContentPane(all);
+    if (!model.all.isEmpty()){ refresh.run(); }
     frame.revalidate();
-  }
-  @SuppressWarnings("serial") private static JPanel back(JComponent inside){
-    var res= new JPanel(new java.awt.BorderLayout()){
-      @Override protected void paintComponent(Graphics graphics){
-        var g= Look.smooth(graphics);
-        Look.backdrop(g, getWidth(), getHeight());
-        g.dispose();
-      }
-    };
-    res.add(inside);
-    return res;
   }
   private static void shocked(Throwable e){
     e.printStackTrace();
@@ -152,7 +138,7 @@ public final class Main{
       m.frame.setSize(Math.min(1400, room.width*24/25), Math.min(900, room.height*24/25));
       m.frame.setLocationRelativeTo(null);
       m.frame.setVisible(true);
-      m.dressed();
+      Desk.here.dressed(m.frame);
       m.model.refresh();
       Pic.painters.execute(Change::tidy);
     });

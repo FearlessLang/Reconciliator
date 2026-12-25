@@ -99,25 +99,17 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
     if (Types.extension(file).equals("dress")){ return Change.read(file).map(c -> c.pic()::buffered); }
     return Types.extension(file).equals("svg") ? document(file).map(d -> s -> drawn(d, s)) : Optional.empty();
   }
-  static BufferedImage scaled(Image image, int size){
-    var res= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-    var g= res.createGraphics();
-    g.drawImage(new ImageIcon(image.getScaledInstance(size, size, Image.SCALE_AREA_AVERAGING)).getImage(), 0, 0, null);
-    g.dispose();
-    return res;
-  }
+  private static BufferedImage scaled(Image image, int size){ return Look.square(size, g -> g.drawImage(new ImageIcon(image.getScaledInstance(size, size, Image.SCALE_AREA_AVERAGING)).getImage(), 0, 0, null)); }
   static Optional<SVGDocument> document(Path svg){
     try{ return Optional.ofNullable(new SVGLoader().load(svg.toUri().toURL())); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static BufferedImage drawn(SVGDocument document, int size){
-    var res= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-    var g= res.createGraphics();
-    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-    document.render((Component)null, g, new ViewBox(0, 0, size, size));
-    g.dispose();
-    return res;
+    return Look.square(size, g -> {
+      g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+      g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+      document.render((Component)null, g, new ViewBox(0, 0, size, size));
+    });
   }
   static Optional<FileAssociations.Svg> svg(Path file){
     if (Types.extension(file).equals("svg")){ return document(file).map(d -> new FileAssociations.Svg(d.size().width, d.size().height, s -> png(drawn(d, s)))); }

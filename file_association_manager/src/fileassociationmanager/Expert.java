@@ -38,7 +38,6 @@ final class Expert{
     Optional<Opening> opening= Optional.empty();
     Optional<Path> picture= Optional.empty();
     boolean asked= true;
-    Change change(){ return new Change(extension, opening, picture, Dress.plain); }
   }
   static final class State{
     final List<Draft> drafts= new ArrayList<>(List.of(new Draft()));
@@ -156,8 +155,7 @@ final class Expert{
     state.text = search.getText();
     var only= only();
     var words= List.of(search.getText().toLowerCase(Locale.ROOT).strip().split("\\s+"));
-    var res= model.all.stream().filter(filters.get(state.filter).kept()).filter(a -> only.isEmpty() || only.get().equals(a.familyId())).filter(a -> words.stream().allMatch(w -> matches(a, w))).toList();
-    table.show(res);
+    table.show(model.all.stream().filter(filters.get(state.filter).kept()).filter(a -> only.isEmpty() || only.get().equals(a.familyId())).filter(a -> words.stream().allMatch(w -> matches(a, w))).toList());
     titles.repaint();
   }
   private boolean matches(IconAssociation a, String word){
@@ -342,15 +340,12 @@ final class Expert{
     var text= state.verb == Verb.eradicate ? "Everything stored under this FamilyId goes away: "+(going.size() == 1 ? "1 extension." : going.size()+" extensions.") : "Select rows of this FamilyId in the table, or write extensions here.";
     var res= Flex.col(8, Ui.words(text, 13, Look.t.soft()));
     if (state.verb == Verb.release){ res.add(others); }
-    going.forEach(e -> res.add(type(e)));
+    going.forEach(e -> res.add(Ui.painted(100, 34, (g, c) -> {
+      Pic.type(e).paint(g, c, 4, 5, 24);
+      Look.text(g, "."+e, Look.font(13, true), Look.t.ink(), 38, 22, 90);
+      Look.text(g, Types.name(e), Look.font(12, false), Look.t.soft(), 132, 22, c.getWidth() - 136);
+    })));
     return Flex.padded(res, 0, 0, 0, 8);
-  }
-  private JComponent type(String extension){
-    return Ui.painted(100, 34, (g, c) -> {
-      Pic.type(extension).paint(g, c, 4, 5, 24);
-      Look.text(g, "."+extension, Look.font(13, true), Look.t.ink(), 38, 22, 90);
-      Look.text(g, Types.name(extension), Look.font(12, false), Look.t.soft(), 132, 22, c.getWidth() - 136);
-    });
   }
   private void extensions(){
     command.add(Ui.words("knownExtensions() gives "+model.byExtension.size()+" extensions. The library never changes the "+FileAssociations.reservedExtensions.size()+" reserved ones.", 13, Look.t.soft()));
@@ -371,10 +366,7 @@ final class Expert{
     return model.all.stream().map(IconAssociation::familyId).filter(f -> f.name().equals(text)).findFirst().orElseGet(() -> FileAssociations.familyId(text));
   }
   private static final String notExtension= "A new extension has only the characters a to z and 0 to 9.";
-  private boolean isExtension(String text){
-    try{ return model.extension(text) != null; }
-    catch (IllegalArgumentException _){ return false; }
-  }
+  private boolean isExtension(String text){ return model.byExtension.containsKey(text) || text.matches("[a-z0-9]+"); }
   private Optional<String> wrong(){
     try{ family(); }
     catch (IllegalArgumentException _){ return Optional.of("Only the letters a to z, and not dyn or public."); }
@@ -412,11 +404,10 @@ final class Expert{
   }
   private String listed(boolean asked){ return "List.of("+state.drafts.stream().filter(d -> d.asked == asked).map(d -> "new Objective(extension(\""+d.extension+"\"), path("+shown(d.opening.map(Opening::command))+"), path("+shown(d.picture)+"))").collect(Collectors.joining(",\n    "))+")"; }
   private static String shown(Optional<Path> path){ return path.map(Path::toString).orElse("..."); }
-  private List<Change> changes(boolean asked){ return state.drafts.stream().filter(d -> d.asked == asked).map(Draft::change).toList(); }
+  private List<Change> changes(boolean asked){ return state.drafts.stream().filter(d -> d.asked == asked).map(d -> new Change(d.extension, d.opening, d.picture, Dress.plain)).toList(); }
   private void run(){
     var f= family();
     if (state.verb == Verb.set){
-      model.ask = o -> Dialogs.asked(stage, model, o);
       model.set(text(), f, changes(false), changes(true), failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), () -> wasSet(f)));
       return;
     }
@@ -439,12 +430,9 @@ final class Expert{
   }
   private void wasSet(FamilyId f){
     var waiting= model.waiting(f).stream().filter(a -> state.drafts.stream().anyMatch(d -> d.extension.equals(a.extension().name()))).toList();
-    empty();
-    Confirm.open(stage, model, waiting, true, _ -> {});
-  }
-  private void empty(){
     state.drafts.clear();
     state.drafts.add(new Draft());
     rebuild();
+    Confirm.open(stage, model, waiting, true, _ -> {});
   }
 }

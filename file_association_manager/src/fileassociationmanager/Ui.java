@@ -76,7 +76,6 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     b.getInputMap().put(KeyStroke.getKeyStroke("released ENTER"), "released");
     Focus.marked(b, () -> new Rectangle(b.getSize()));
   }
-  private static final Color danger= new Color(0xCE3343);
   static final class Btn extends JButton{
     final Kind kind;
     private final Pic pic;
@@ -103,7 +102,6 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       repaint();
     }
     @Override public Dimension getPreferredSize(){
-      if (isPreferredSizeSet()){ return super.getPreferredSize(); }
       var text= getText().isEmpty() ? 0 : getFontMetrics(getFont()).stringWidth(getText()) + 2;
       return new Dimension(text + (pic == null ? 0 : 20) + (text > 0 && pic != null ? 8 : 0) + (text > 0 ? 28 : 16), 36);
     }
@@ -114,37 +112,24 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       double h= getHeight();
       var isEnabled= getModel().isEnabled();
       var strong= isEnabled && (kind == Kind.primary || kind == Kind.danger);
-      if (!isEnabled && kind != Kind.ghost){
-        g.setColor(Look.mix(Look.t.card(), Look.t.ink(), 0.07));
-        g.fill(Look.round(1, 1, w - 2, h - 2, 10));
-      }
-      if (strong){
-        Look.shadow(g, 2, 2, w - 4, h - 4, 9, 4, 60);
-        var from= kind == Kind.danger ? danger : Look.strong;
-        g.setPaint(new java.awt.GradientPaint(0, 0, Look.mix(from, Color.white, heat*0.10), 0, (float)h, kind == Kind.danger ? Look.mix(from, Color.black, 0.18) : Look.strongDeep));
-        g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
-      }
-      if (kind == Kind.chosen){
-        g.setColor(Look.a(Look.t.accent(), 48));
-        g.fill(Look.round(1, 1, w - 2, h - 2, 10));
-      }
-      if (isEnabled && kind == Kind.soft){
-        g.setColor(Look.mix(Look.t.raised(), Look.t.accent(), heat*0.10));
-        g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
-        Look.outline(g, 1, 1 + pressed, w - 2, h - 2, 10, Look.mix(Look.t.line(), Look.a(Look.t.accent(), 160), heat), 1);
-      }
-      if (kind == Kind.ghost){
-        g.setColor(Look.a(Look.t.accent(), (int)(heat*34)));
-        g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
-      }
-      if (Focus.isShown(this) && strong){ Look.outline(g, 4, 4 + pressed, w - 8, h - 8, 7, Look.t.onAccent(), 1.5); }
+      if (strong){ Look.shadow(g, 2, 2, w - 4, h - 4, 9, 4, 60); }
+      g.setPaint(!isEnabled && kind != Kind.ghost ? Look.mix(Look.t.card(), Look.t.ink(), 0.07) : switch(kind){
+        case primary -> new java.awt.GradientPaint(0, 0, Look.mix(new Color(0x3B78F0), Color.white, heat*0.10), 0, (float)h, new Color(0x1F55CC));
+        case danger -> new java.awt.GradientPaint(0, 0, Look.mix(new Color(0xCE3343), Color.white, heat*0.10), 0, (float)h, Look.mix(new Color(0xCE3343), Color.black, 0.18));
+        case chosen -> Look.a(Look.t.accent(), 48);
+        case soft -> Look.mix(Look.t.raised(), Look.t.accent(), heat*0.10);
+        case ghost -> Look.a(Look.t.accent(), (int)(heat*34));
+      });
+      g.fill(Look.round(1, kind == Kind.chosen ? 1 : 1 + pressed, w - 2, h - 2, 10));
+      if (isEnabled && kind == Kind.soft){ Look.outline(g, 1, 1 + pressed, w - 2, h - 2, 10, Look.mix(Look.t.line(), Look.a(Look.t.accent(), 160), heat), 1); }
+      if (Focus.isShown(this) && strong){ Look.outline(g, 4, 4 + pressed, w - 8, h - 8, 7, Color.white, 1.5); }
       if (Focus.isShown(this) && !strong){ Look.outline(g, 0, 0, w, h + 1, 11, Look.a(Look.t.accent(), 150), 2); }
       g.setFont(getFont());
       var m= g.getFontMetrics();
       var text= m.stringWidth(getText());
       var x= (w - text - (pic == null ? 0 : 20) - (pic != null && text > 0 ? 8 : 0))/2;
       if (pic != null){ (strong ? Pic.white(pic) : pic).paint(g, this, x, (h - 20)/2 + pressed, 20, isEnabled ? 1f : 0.45f); }
-      Look.text(g, getText(), getFont(), strong ? Look.t.onAccent() : isEnabled ? Look.t.ink() : Look.t.faint(), x + (pic == null ? 0 : 28), (h + m.getAscent() - m.getDescent())/2 + pressed, w);
+      Look.text(g, getText(), getFont(), strong ? Color.white : isEnabled ? Look.t.ink() : Look.t.faint(), x + (pic == null ? 0 : 28), (h + m.getAscent() - m.getDescent())/2 + pressed, w);
       g.dispose();
     }
   }
@@ -167,7 +152,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       if (at == goal){ timer.stop(); }
       repaint();
     }
-    @Override public Dimension getPreferredSize(){ return new Dimension(44 + (getText().isEmpty() ? 0 : getFontMetrics(getFont()).stringWidth(getText()) + 10), 26); }
+    @Override public Dimension getPreferredSize(){ return new Dimension(54 + getFontMetrics(getFont()).stringWidth(getText()), 26); }
     @Override protected void paintComponent(Graphics graphics){
       var g= Look.smooth(graphics);
       var y= (getHeight() - 22)/2.0;
@@ -203,7 +188,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
         @Override public void changedUpdate(DocumentEvent e){}
       });
     }
-    @Override public Dimension getPreferredSize(){ return isPreferredSizeSet() ? super.getPreferredSize() : new Dimension(180, 38); }
+    @Override public Dimension getPreferredSize(){ return new Dimension(180, 38); }
     @Override protected void paintComponent(Graphics graphics){
       var g= Look.smooth(graphics);
       double w= getWidth();
@@ -234,30 +219,22 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     }
   }
   static JPanel card(int radius, int depth, JComponent inside){
-    var res= new JPanel(new java.awt.BorderLayout()){
-      @Override protected void paintComponent(Graphics graphics){
-        var g= Look.smooth(graphics);
-        Look.card(g, depth, depth, getWidth() - 2.0*depth, getHeight() - 2.0*depth, radius, Look.t.card(), depth);
-        g.dispose();
-      }
-    };
-    res.setOpaque(false);
-    res.setBorder(BorderFactory.createEmptyBorder(depth, depth, depth, depth));
+    var res= painted((g, c) -> Look.card(g, depth, depth, c.getWidth() - 2.0*depth, c.getHeight() - 2.0*depth, radius, Look.t.card(), depth));
     res.add(inside);
-    return res;
+    return Flex.padded(res, depth, depth, depth, depth);
   }
-  static JComponent painted(int w, int h, BiConsumer<Graphics2D,JComponent> paint){
-    var res= new JComponent(){
+  static JPanel painted(int w, int h, BiConsumer<Graphics2D,JComponent> paint){ return Flex.sized(painted(paint), w, h); }
+  static JPanel painted(BiConsumer<Graphics2D,JComponent> paint){
+    var res= new JPanel(new java.awt.BorderLayout()){
       @Override protected void paintComponent(Graphics graphics){
         var g= Look.smooth(graphics);
         paint.accept(g, this);
         g.dispose();
       }
     };
-    res.setPreferredSize(new Dimension(w, h));
+    res.setOpaque(false);
     return res;
   }
-  static JComponent space(int w, int h){ return painted(w, h, (_, _) -> {}); }
   static JScrollPane scroll(Component inside){
     var res= new JScrollPane(inside, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER){
       @Override protected void paintChildren(Graphics g){

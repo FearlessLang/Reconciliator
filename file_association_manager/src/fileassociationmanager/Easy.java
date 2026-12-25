@@ -75,7 +75,7 @@ final class Easy{
   private final Stage stage;
   private final Effects effects;
   private final Model model;
-  private final State state;
+  private State state;
   private final List<Shelf> shelves= new ArrayList<>();
   private final Listed<Shelf> menu= new Listed<>(0, 40, false, false, this::shelf);
   private final Listed<String> wall= new Listed<String>(150, 182, true, true, this::card);
@@ -85,11 +85,11 @@ final class Easy{
   private final Listed<String> themes= new Listed<String>(130, 96, true, false, this::theme).filled(118).pointed(this::preview);
   private final javax.swing.JScrollPane themeRoom= Ui.scroll(themes);
   private final Ui.Field find= new Ui.Field("", "png, music, paint ...", Pic.of("symbol/search"), t -> {
-    state().text = t;
+    state.text = t;
     walls();
   });
   private final Ui.Field pictures= new Ui.Field("", "Find: cat, rocket ...", Pic.of("symbol/search"), t -> {
-    state().words = t;
+    state.words = t;
     palettes();
   });
   private final javax.swing.JScrollPane room= Ui.scroll(palette);
@@ -108,7 +108,6 @@ final class Easy{
   private List<String> kept= List.of();
   private int high;
   private final javax.swing.Timer rising= new javax.swing.Timer(12, _ -> rise());
-  private State state(){ return state; }
   Easy(JFrame frame, Stage stage, Effects effects, Model model, State state){
     this.state = state;
     this.frame = frame;
@@ -251,7 +250,6 @@ final class Easy{
     res.setEnabled(model.busy == 0);
     return res;
   }
-  private static boolean isPicture(Path file){ return List.of("png", "svg", "jpg", "jpeg", "gif", "bmp", "ico", "tif", "tiff").contains(Types.extension(file)); }
   private boolean found(String extension, String text){ return extension.startsWith(text) || text.length() > 1 && (Types.name(extension)+" "+Types.kind(extension).name()+" "+openingNow(extension).map(model::programName).orElse("")).toLowerCase(Locale.ROOT).contains(text); }
   private void palettes(){
     var text= pictures.getText().strip();
@@ -311,7 +309,6 @@ final class Easy{
     shop.repaint();
   }
   private Path sample(String extension){ return Optional.ofNullable(state.worn.get(extension)).filter(Files::exists).orElseGet(() -> Picture.suggested(extension, 1).getFirst().file()); }
-  private List<String> loose(List<String> types){ return types.stream().filter(e -> !state.pending.containsKey(e) || state.pending.get(e).picture().isEmpty() || state.themed.contains(e)).toList(); }
   private Pic now(String extension){
     if (peeked.containsKey(extension)){ return Pic.dressed(peeked.get(extension).file(), state.pending.containsKey(extension) ? state.pending.get(extension).dress() : Dress.plain, extension); }
     return state.pending.containsKey(extension) ? state.pending.get(extension).pic() : Pic.type(extension);
@@ -417,7 +414,7 @@ final class Easy{
       for (int i= 0; i < show.size(); i += 1){ Pic.of(show.get(i)).paint(g, c, (c.getWidth() - 5.0*step)/2 + i*step + (step - (tall ? 52 : 46))/2.0, (tall ? 26 : 8) + Math.abs(i - 2)*(tall ? 10 : 6), tall ? 52 : 46); }
       Look.centered(g, "Give your files a new face", Look.font(17, true), Color.white, 10, sky - (tall ? 18 : 14), c.getWidth() - 20);
     }));
-    var types= loose(wall.items().stream().filter(e -> !Types.isReserved(e)).toList());
+    var types= wall.items().stream().filter(e -> !Types.isReserved(e) && (!state.pending.containsKey(e) || state.pending.get(e).picture().isEmpty() || state.themed.contains(e))).toList();
     if (!types.isEmpty() && shelf != shelves.get(1)){
       shop.add(Ui.label(types.size() == 1 ? "One click dresses ."+types.getFirst() : "One click dresses these "+types.size()+" types", 14, true, Look.t.ink()));
       for (var three : List.of(List.of("animal", "food", "fantasy"), List.of("vehicle", "suggested", "all"))){
@@ -654,12 +651,9 @@ final class Easy{
     state.fresh();
     pictures.keySet().forEach(e -> flip(e, wait(e)));
     peeked = Map.of();
-    pictures.forEach(this::dressed);
+    pictures.forEach((e, p) -> state.pending.put(e, changeOf(e).pictured(p.file())));
+    state.themed.addAll(pictures.keySet());
     model.changed();
-  }
-  private void dressed(String extension, Picture picture){
-    state.pending.put(extension, changeOf(extension).pictured(picture.file()));
-    state.themed.add(extension);
   }
   private void themes(List<String> types){
     state.dressing = types;
@@ -755,23 +749,18 @@ final class Easy{
     bar(inside);
   }
   private Path example(String extension){ return Optional.ofNullable(model.files.get(extension)).map(f -> f.example()).orElseGet(() -> Desk.here.example(extension)); }
-  private boolean isSame(Change c){ return c.opening().equals(Optional.ofNullable(model.openings.get(c.extension()))); }
   private void make(List<Change> list){
-    model.ask = o -> Dialogs.asked(stage, model, o);
-    var ask= list.stream().collect(Collectors.partitioningBy(c -> state.asking && !isSame(c)));
+    var ask= list.stream().collect(Collectors.partitioningBy(c -> state.asking && !c.opening().equals(Optional.ofNullable(model.openings.get(c.extension())))));
     model.set("setExtensions(familyId(\""+Library.mine+"\"), "+list.stream().map(c -> "."+c.extension()).toList()+")", Library.mine, ask.get(false), ask.get(true), failure -> {
       if (failure.isPresent()){ sad(failure.get()); return; }
       list.forEach(c -> {
         state.pending.remove(c.extension(), c);
         c.picture().ifPresent(p -> state.worn.put(c.extension(), p));
       });
-      settle(list);
+      waiting = model.waiting(Library.mine).stream().map(a -> a.extension().name()).toList();
+      done(list.stream().filter(c -> !waiting.contains(c.extension())).toList());
+      confirm(list.stream().map(Change::extension).toList());
     });
-  }
-  private void settle(List<Change> list){
-    waiting = model.waiting(Library.mine).stream().map(a -> a.extension().name()).toList();
-    done(list.stream().filter(c -> !waiting.contains(c.extension())).toList());
-    confirm(list.stream().map(Change::extension).toList());
   }
   private void done(List<Change> list){
     state.fresh();
@@ -793,7 +782,6 @@ final class Easy{
       Confirm.open(stage, model, asking, false, _ -> {});
     });
   }
-  boolean isUnfinished(){ return !state.pending.isEmpty(); }
   private void sad(RuntimeException e){
     if (e instanceof Failed f && f.error.equals("Refused")){ return; }
     told("This did not work", e instanceof Failed ? e.getMessage() : "The computer answered in an unexpected way: "+e);
@@ -803,7 +791,7 @@ final class Easy{
     var first= files.getFirst();
     var isProgram= program.isPresent();
     var onShop= SwingUtilities.isDescendingFrom(view.findComponentAt(where), shop) && !chosen().isEmpty();
-    if (isProgram || isPicture(first) && (onShop || card != null)){
+    if (isProgram || List.of("png", "svg", "jpg", "jpeg", "gif", "bmp", "ico", "tif", "tiff").contains(Types.extension(first)) && (onShop || card != null)){
       if (card != null && !wall.isSelectedIndex(wall.items().indexOf(card))){ wall.setSelectedIndex(wall.items().indexOf(card)); }
       if (card == null && chosen().isEmpty()){ told("Drop the program on a card", "Then this program opens these files."); }
       if (chosen().isEmpty()){ return; }

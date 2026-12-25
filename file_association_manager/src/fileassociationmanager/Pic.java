@@ -114,11 +114,5 @@ final class Pic{
     h.drawImage(image, 0, 0, (int)Math.round(pixels*turn), pixels, null);
     h.dispose();
   }
-  BufferedImage buffered(int size){
-    var res= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-    var g= res.createGraphics();
-    g.drawImage(at(size), 0, 0, size, size, null);
-    g.dispose();
-    return res;
-  }
+  BufferedImage buffered(int size){ return Look.square(size, g -> g.drawImage(at(size), 0, 0, size, size, null)); }
 }

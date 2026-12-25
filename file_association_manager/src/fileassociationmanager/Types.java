@@ -24,12 +24,9 @@ final class Types{
   static final Map<String,Type> types= new LinkedHashMap<>();
   private static final Map<String,String> unknown= new ConcurrentHashMap<>();
   static{
-    lines("types.txt").forEach(Types::line);
-    kinds.add(other);
-  }
-  static List<String> lines(String resource){
-    try (var in= Types.class.getResourceAsStream(resource)){ return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList(); }
+    try (var in= Types.class.getResourceAsStream("types.txt")){ new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().forEach(Types::line); }
     catch (IOException e){ throw new UncheckedIOException(e); }
+    kinds.add(other);
   }
   private static void line(String line){
     if (line.startsWith("[")){

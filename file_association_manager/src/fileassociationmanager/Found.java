@@ -1,6 +1,7 @@
 package fileassociationmanager;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -34,6 +35,6 @@ record Found(int count, Path example){
         @Override public FileVisitResult postVisitDirectory(Path d, IOException e){ return FileVisitResult.CONTINUE; }
       });
     }
-    catch (IOException _){}
+    catch (IOException e){ throw new UncheckedIOException(e); }
   }
 }

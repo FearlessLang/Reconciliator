@@ -62,13 +62,7 @@ final class Model{
   }
   static Optional<String> trouble(Opening o){ return o.through().isPresent() && Opening.opener().isPresent() && Files.exists(o.program(), LinkOption.NOFOLLOW_LINKS) ? Optional.empty() : Desk.here.trouble(o.program()); }
   private static Map<String,List<IconAssociation>> by(List<IconAssociation> all){ return all.stream().collect(Collectors.groupingBy(a -> a.extension().name(), LinkedHashMap::new, Collectors.toList())); }
-  private static Map<String,Opening> openings(Map<String,List<IconAssociation>> by){
-    var res= new LinkedHashMap<String,Opening>();
-    by.forEach((e, l) -> opening(l.getFirst()).ifPresent(o -> res.put(e, o)));
-    return res;
-  }
   private List<Objective> objectives(List<Change> changes){ return changes.stream().map(c -> c.objective(extension(c.extension()))).toList(); }
-  private static void settled(List<Change> changes, FamilyId f){ changes.forEach(c -> Desk.here.isSettled(c.extension(), f)); }
   List<IconAssociation> waiting(FamilyId f){ return byExtension.values().stream().filter(l -> !l.getFirst().familyId().equals(f)).flatMap(l -> l.stream().filter(a -> a.familyId().equals(f)).limit(1)).toList(); }
   void set(String code, FamilyId f, List<Change> silent, List<Change> asked, Consumer<Optional<RuntimeException>> after){
     var both= Stream.concat(silent.stream(), asked.stream()).toList();
@@ -84,7 +78,7 @@ final class Model{
       }
       l.setExtensions(f, objectives(silent), objectives(asked));
       both.forEach(c -> c.opening().orElseThrow().remember(c.extension()));
-      settled(both, f);
+      both.forEach(c -> Desk.here.isSettled(c.extension(), f));
     }, failure -> {
       if (failure.isPresent()){ remembered.stream().filter(e -> !hasMine(e, byExtension)).forEach(Before::forget); }
       after.accept(failure);
@@ -170,10 +164,10 @@ final class Model{
     var worked= failure(action);
     var millis= (System.nanoTime() - start)/1000000;
     var now= new ArrayList<IconAssociation>();
-    var failure= worked.or(() -> read(now));
-    if (worked.isPresent()){ read(now); }
+    var failure= Stream.of(worked, read(now)).flatMap(Optional::stream).findFirst();
     var by= by(now);
-    var opened= openings(by);
+    var opened= new LinkedHashMap<String,Opening>();
+    by.forEach((e, l) -> opening(l.getFirst()).ifPresent(o -> opened.put(e, o)));
     var fine= opened.entrySet().stream().filter(e -> trouble(e.getValue()).isEmpty()).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     var missing= opened.entrySet().stream().filter(e -> !Files.exists(e.getValue().program(), LinkOption.NOFOLLOW_LINKS)).map(Map.Entry::getKey).collect(Collectors.toSet());
     now.stream().flatMap(a -> a.program().stream()).map(p -> p.javaPath()).forEach(this::programName);

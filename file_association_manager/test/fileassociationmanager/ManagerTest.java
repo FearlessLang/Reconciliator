@@ -138,6 +138,10 @@ class ManagerTest{
     assertEquals(Optional.of(change), Change.read(file));
     for (int s : new int[]{16, 32, 256}){ assertArrayEquals(Picture.png(change.pic().buffered(s)), Picture.svg(file).orElseThrow().png().apply(s)); }
   }
+  @Test void aCorruptedFileCountsAsMissing() throws IOException{
+    for (var content : List.of("", "\0\0\0", "csv", "csv\nwrong", "csv\nplain\n\0")){ assertEquals(Optional.empty(), Change.read(Files.writeString(dir.resolve("a.dress"), content)), content); }
+    assertEquals(Optional.empty(), Opening.of(List.of("\0\0\0")));
+  }
   @Test void aForgottenPictureIsDrawnAgain(){
     var count= new java.util.concurrent.atomic.AtomicInteger();
     var pic= new Pic(s -> new BufferedImage(s, s + count.incrementAndGet(), BufferedImage.TYPE_INT_ARGB));

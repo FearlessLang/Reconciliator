@@ -14,7 +14,7 @@ final class Dialogs{
   static JPanel told(String picture, String title, String text, Ui.Btn... buttons){
     var icon= Ui.painted(64, 64, (g, c) -> Pic.of(picture).paint(g, c, 0, 0, 60));
     var words= Flex.grow(Flex.col(10, Ui.label(title, 19, true, Look.t.ink()), Ui.words(text, 14, Look.t.soft())));
-    var row= Flex.row(10, Flex.grow(Ui.space(1, 1)));
+    var row= Flex.row(10, Flex.grow(Flex.row(0)));
     java.util.stream.Stream.of(buttons).forEach(row::add);
     return Flex.padded(Flex.col(14, Flex.grow(Flex.row(18, icon, Flex.tall(words))), row), 24, 24, 20, 24);
   }
@@ -34,7 +34,7 @@ final class Dialogs{
     EventQueue.invokeLater(() -> {
       var list= Flex.col(8);
       objectives.forEach(o -> list.add(Ui.painted(10, 56, (g, c) -> asked(g, c, model, o))));
-      var buttons= Flex.row(10, Flex.grow(Ui.space(1, 1)), new Ui.Btn("No", null, Ui.Kind.soft, stage::close), new Ui.Btn("Yes, change", null, Ui.Kind.primary, () -> {
+      var buttons= Flex.row(10, Flex.grow(Flex.row(0)), new Ui.Btn("No", null, Ui.Kind.soft, stage::close), new Ui.Btn("Yes, change", null, Ui.Kind.primary, () -> {
         answer.complete(true);
         stage.close();
       }));

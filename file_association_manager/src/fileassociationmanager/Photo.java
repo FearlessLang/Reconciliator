@@ -66,10 +66,6 @@ final class Photo{
       how.translate(side, 0);
       how.scale(-1, 1);
     }
-    var res= new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
-    var g= res.createGraphics();
-    g.drawImage(image, new AffineTransformOp(how, AffineTransformOp.TYPE_NEAREST_NEIGHBOR), 0, 0);
-    g.dispose();
-    return res;
+    return Look.square(side, g -> g.drawImage(image, new AffineTransformOp(how, AffineTransformOp.TYPE_NEAREST_NEIGHBOR), 0, 0));
   }
 }

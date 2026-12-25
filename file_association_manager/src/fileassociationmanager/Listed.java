@@ -127,8 +127,7 @@ import javax.swing.ListSelectionModel;
   void lit(T item){ hot(item == null ? -1 : items.indexOf(item)); }
   void show(List<T> now){
     var chosen= getSelectedValuesList();
-    var same= items.equals(now);
-    if (same){ repaint(); return; }
+    if (items.equals(now)){ repaint(); return; }
     items = List.copyOf(now);
     hot(-1);
     setValueIsAdjusting(true);
@@ -149,7 +148,7 @@ import javax.swing.ListSelectionModel;
     addListSelectionListener(e -> { if (!e.getValueIsAdjusting()){ action.accept(getSelectedValuesList()); } });
     return this;
   }
-  Listed<T> onOpen(Consumer<T> action, int clicks){
+  void onOpen(Consumer<T> action, int clicks){
     addMouseListener(new MouseAdapter(){
       @Override public void mouseClicked(MouseEvent e){
         var item= item(e.getPoint());
@@ -157,7 +156,6 @@ import javax.swing.ListSelectionModel;
       }
     });
     registerKeyboardAction(_ -> { if (getSelectedValue() != null){ action.accept(getSelectedValue()); } }, javax.swing.KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED);
-    return this;
   }
   @Override public String getToolTipText(MouseEvent e){ return tip == null || item(e.getPoint()) == null ? null : tip.apply(item(e.getPoint())); }
 }
