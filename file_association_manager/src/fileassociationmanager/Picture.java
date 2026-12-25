@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -62,14 +63,16 @@ record Picture(String name, Path file, List<String> words, Pic pic){
     var scores= all.stream().filter(p -> asked.stream().allMatch(w -> p.score(w) > 0)).collect(Collectors.toMap(p -> p, p -> asked.stream().mapToInt(p::score).sum()));
     return scores.keySet().stream().sorted(Comparator.comparingInt((Picture p) -> -scores.get(p)).thenComparing(Picture::name)).toList();
   }
-  static List<Picture> suggested(String extension, int size){
+  private static final Map<String,List<Picture>> suggestions= new ConcurrentHashMap<>();
+  static List<Picture> suggested(String extension, int size){ return suggestions.computeIfAbsent(extension, Picture::suggested).stream().limit(size).toList(); }
+  private static List<Picture> suggested(String extension){
     var res= new LinkedHashSet<Picture>();
     var words= Stream.concat(Types.types.containsKey(extension) ? Stream.empty() : Stream.of(extension), Types.words(extension).stream()).toList();
     res.add(named(Types.kind(extension).picture()));
     added(res, words, 40);
     added(res, words, 12);
     added(res, Types.other.words(), 40);
-    return res.stream().limit(size).toList();
+    return res.stream().limit(60).toList();
   }
   private static void added(Set<Picture> res, List<String> words, int least){
     for (int i= 0; i < 8; i += 1){

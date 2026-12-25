@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,15 +20,15 @@ record Found(int count, Path example){
     Desk.here.personalFolders().forEach(f -> walk(f, res, end));
     return Map.copyOf(res);
   }
+  private static boolean isSkipped(String name){ return name.startsWith(".") || skipped.contains(name); }
   private static void walk(Path folder, Map<String,Found> res, long end){
     try{
       Files.walkFileTree(folder, Set.<FileVisitOption>of(), 7, new SimpleFileVisitor<>(){
         @Override public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes a){
-          var name= d.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-          return System.nanoTime() > end ? FileVisitResult.TERMINATE : !d.equals(folder) && (name.startsWith(".") || skipped.contains(name)) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+          return System.nanoTime() > end ? FileVisitResult.TERMINATE : !d.equals(folder) && isSkipped(d.getFileName().toString().toLowerCase(Locale.ROOT)) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
         }
         @Override public FileVisitResult visitFile(Path f, BasicFileAttributes a){
-          if (a.isRegularFile() && !f.toFile().isHidden()){ res.merge(Types.extension(f), new Found(1, f), (x, _) -> new Found(x.count() + 1, x.example())); }
+          if (a.isRegularFile() && Types.extension(f).matches("[a-z0-9]+") && !f.toFile().isHidden()){ res.merge(Types.extension(f), new Found(1, f), (x, _) -> new Found(x.count() + 1, x.example())); }
           return FileVisitResult.CONTINUE;
         }
         @Override public FileVisitResult visitFileFailed(Path f, IOException e){ return FileVisitResult.CONTINUE; }

@@ -32,7 +32,8 @@ public final class Main{
   Easy easy;
   Main(){
     frame.setIconImages(IntStream.of(16, 20, 24, 32, 40, 48, 64, 128, 256).mapToObj(s -> Pic.of("fearless").at(s)).toList());
-    frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+    frame.addWindowListener(new java.awt.event.WindowAdapter(){ @Override public void windowClosing(java.awt.event.WindowEvent e){ end(); } });
     frame.setMinimumSize(new Dimension(1000, 620));
     model.watchers.add(() -> {
       if (model.busy > 0){ timer.start(); }
@@ -50,6 +51,14 @@ public final class Main{
         refresh();
       }
     });
+  }
+  private void end(){
+    frame.setVisible(false);
+    stage.end();
+    new Thread(() -> {
+      model.end();
+      System.exit(0);
+    }).start();
   }
   private boolean isSlim(){ return frame.getHeight() < 700; }
   private void working(Graphics2D g, JComponent c){
@@ -118,7 +127,6 @@ public final class Main{
       m.frame.setVisible(true);
       m.dressed();
       m.model.refresh();
-      m.model.look();
     });
   }
 }

@@ -10,18 +10,20 @@ import java.awt.GraphicsEnvironment;
 import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
-import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import javax.swing.text.StyleContext;
 
 final class Look{
-  record Tones(Color top, Color bottom, Color glowCold, Color glowWarm, Color card, Color raised, Color line, Color ink, Color soft, Color faint, Color accent, Color accentDeep, Color onAccent, Color warm, Color good, Color bad, Color shadow){}
-  private static final Tones light= new Tones(c(0xF6F8FE), c(0xE8EDF9), a(0x5B9DFF, 60), a(0xFF9A56, 55), c(0xFFFFFF), c(0xF1F5FD), a(0x1B2A4E, 26), c(0x17223B), c(0x56627D), c(0x8C97AF), c(0x2F7BF6), c(0x1B57CF), c(0xFFFFFF), c(0xF07A1F), c(0x1FA463), c(0xD93A4A), c(0x1B2A4E));
-  private static final Tones night= new Tones(c(0x121829), c(0x0B0F1C), a(0x2F6BDB, 80), a(0xC8602A, 60), c(0x1C2438), c(0x263049), a(0xFFFFFF, 26), c(0xEFF3FC), c(0xAAB5CC), c(0x77829B), c(0x4C8EFF), c(0x2B64DC), c(0xFFFFFF), c(0xFF9A4D), c(0x3CCB84), c(0xFF6B78), c(0x000000));
+  record Tones(Color top, Color bottom, Color glowCold, Color glowWarm, Color card, Color raised, Color line, Color ink, Color soft, Color faint, Color accent, Color accentDeep, Color onAccent, Color warm, Color warmText, Color good, Color bad, Color shadow){}
+  private static final Tones light= new Tones(c(0xF6F8FE), c(0xE8EDF9), a(0x5B9DFF, 60), a(0xFF9A56, 55), c(0xFFFFFF), c(0xF1F5FD), a(0x1B2A4E, 26), c(0x17223B), c(0x56627D), c(0x66718A), c(0x2F7BF6), c(0x1B57CF), c(0xFFFFFF), c(0xF07A1F), c(0xB8540A), c(0x147A48), c(0xD93A4A), c(0x1B2A4E));
+  private static final Tones night= new Tones(c(0x121829), c(0x0B0F1C), a(0x2F6BDB, 80), a(0x7A4BD8, 45), c(0x1C2438), c(0x263049), a(0xFFFFFF, 26), c(0xEFF3FC), c(0xAAB5CC), c(0x94A0BA), c(0x4C8EFF), c(0x2B64DC), c(0xFFFFFF), c(0xFF9A4D), c(0xFFAE70), c(0x3CCB84), c(0xFF6B78), c(0x000000));
   static Tones t= light;
   static boolean dark;
-  private static final String family= family();
+  private static final Set<String> here= Set.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
+  private static final String family= first(Font.SANS_SERIF, "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Inter", "Cantarell", "Ubuntu", "Noto Sans", "DejaVu Sans");
+  private static final String codes= first(Font.MONOSPACED, "Cascadia Mono", "Consolas", "SF Mono", "Menlo", "Ubuntu Mono", "Noto Sans Mono", "DejaVu Sans Mono");
   static void dark(boolean on){
     dark = on;
     t = on ? night : light;
@@ -32,12 +34,9 @@ final class Look{
   static Color mix(Color a, Color b, double part){
     return new Color((int)(a.getRed() + (b.getRed() - a.getRed())*part), (int)(a.getGreen() + (b.getGreen() - a.getGreen())*part), (int)(a.getBlue() + (b.getBlue() - a.getBlue())*part), (int)(a.getAlpha() + (b.getAlpha() - a.getAlpha())*part));
   }
-  private static String family(){
-    var here= Set.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
-    return List.of("Segoe UI Variable Text", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Inter", "Cantarell", "Ubuntu", "Noto Sans", "DejaVu Sans").stream().filter(here::contains).findFirst().orElse(Font.SANS_SERIF);
-  }
+  private static String first(String other, String... families){ return Stream.of(families).filter(here::contains).findFirst().orElse(other); }
   static Font font(double size, boolean bold){ return StyleContext.getDefaultStyleContext().getFont(family, bold ? Font.BOLD : Font.PLAIN, 12).deriveFont((float)size); }
-  static Font code(double size){ return new Font(Font.MONOSPACED, Font.PLAIN, 12).deriveFont((float)size); }
+  static Font code(double size){ return new Font(codes, Font.PLAIN, 12).deriveFont((float)size); }
   static Graphics2D smooth(Graphics g){
     var res= (Graphics2D)g.create();
     res.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -76,12 +75,11 @@ final class Look{
     g.setPaint(new RadialGradientPaint((float)x, (float)y, (float)r, new float[]{0, 1}, new Color[]{c, a(c, 0)}));
     g.fillRect(0, 0, w, h);
   }
-  static double text(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
+  static void text(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
     g.setFont(f);
     g.setColor(c);
     var shown= fitted(g, s, width);
     g.drawString(shown, (float)x, (float)baseline);
-    return g.getFontMetrics().getStringBounds(shown, g).getWidth();
   }
   static void centered(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
     g.setFont(f);

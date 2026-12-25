@@ -16,7 +16,6 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -122,7 +121,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       var m= g.getFontMetrics();
       var text= m.stringWidth(getText());
       var x= (w - text - (pic == null ? 0 : 20) - (pic != null && text > 0 ? 8 : 0))/2;
-      if (pic != null){ pic.paint(g, this, x, (h - 20)/2 + pressed, 20); }
+      if (pic != null){ (strong ? Pic.white(pic) : pic).paint(g, this, x, (h - 20)/2 + pressed, 20); }
       Look.text(g, getText(), getFont(), strong ? Look.t.onAccent() : Look.t.ink(), x + (pic == null ? 0 : 28), (h + m.getAscent() - m.getDescent())/2 + pressed, w);
       g.dispose();
     }
@@ -167,7 +166,6 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
   static final class Field extends JTextField{
     private final String hint;
     private final Pic pic;
-    boolean wrong;
     Field(String text, String hint, Pic pic, Consumer<String> changed){
       super(text);
       this.hint = hint;
@@ -192,7 +190,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       double h= getHeight();
       g.setColor(Look.t.card());
       g.fill(Look.round(1, 1, w - 2, h - 2, 10));
-      Look.outline(g, 1, 1, w - 2, h - 2, 10, wrong ? Look.t.bad() : isFocusOwner() ? Look.t.accent() : Look.t.line(), wrong || isFocusOwner() ? 2 : 1);
+      Look.outline(g, 1, 1, w - 2, h - 2, 10, isFocusOwner() ? Look.t.accent() : Look.t.line(), isFocusOwner() ? 2 : 1);
       if (pic != null){ pic.paint(g, this, 11, (h - 20)/2, 20); }
       if (getText().isEmpty()){ Look.text(g, hint, getFont(), Look.t.faint(), getInsets().left, getBaseline(getWidth(), getHeight()), w - getInsets().left - 8); }
       super.paintComponent(g);
@@ -282,6 +280,5 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     }
     @Override protected Dimension getMinimumThumbSize(){ return new Dimension(8, 40); }
   }
-  static Font tiny(){ return Look.font(11.5, false); }
-  static JScrollBar bar(JScrollPane p){ return p.getVerticalScrollBar(); }
+  static Font tiny(){ return Look.font(12, false); }
 }

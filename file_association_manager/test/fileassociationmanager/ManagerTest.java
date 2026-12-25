@@ -8,6 +8,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -89,9 +90,48 @@ class ManagerTest{
     Library.checked(image("good.png", 40, 40));
     var wide= image("wide.png", 40, 30);
     assertEquals("This picture is not square.", assertThrows(Failed.class, () -> Library.checked(wide)).getMessage());
-    var broken= Files.writeString(dir.resolve("broken.png"), "broken");
+    var broken= Files.write(dir.resolve("broken.png"), new byte[]{(byte)0x89, 'P', 'N', 'G', 0, 0});
     assertEquals("This picture is damaged.", assertThrows(Failed.class, () -> Library.checked(broken)).getMessage());
     assertEquals("This file is not a picture in the format SVG or PNG.", assertThrows(Failed.class, () -> Library.checked(dir.resolve("a.gif"))).getMessage());
+  }
+  private Path photo(int turn) throws IOException{
+    var image= new BufferedImage(96, 64, BufferedImage.TYPE_INT_RGB);
+    var g= image.createGraphics();
+    g.setColor(java.awt.Color.white);
+    g.fillRect(0, 0, 96, 64);
+    g.setColor(java.awt.Color.red);
+    g.fillRect(16, 0, 32, 32);
+    g.dispose();
+    var out= new java.io.ByteArrayOutputStream();
+    ImageIO.write(image, "jpg", out);
+    var plain= ByteBuffer.wrap(out.toByteArray());
+    var start= 4 + plain.getShort(4);
+    var exif= ByteBuffer.allocate(36).putInt(0xFFE10022).put("Exif\0\0".getBytes()).put("MM\0*".getBytes()).putInt(8).putShort((short)1).putShort((short)0x112).putShort((short)3).putInt(1).putShort((short)turn).array();
+    var all= ByteBuffer.allocate(plain.capacity() + exif.length).put(plain.array(), 0, start).put(exif).put(plain.array(), start, plain.capacity() - start);
+    return Files.write(dir.resolve("photo"+turn+".jpg"), all.array());
+  }
+  @Test void photosAreTurnedAndCutToASquare() throws IOException{
+    var corners= List.of("8 8", "56 8", "56 56", "8 56", "8 8", "56 8", "56 56", "8 56");
+    for (int turn= 1; turn <= 8; turn += 1){
+      var image= Photo.read(photo(turn)).orElseThrow();
+      assertEquals(64, image.getWidth());
+      assertEquals(64, image.getHeight());
+      var red= Stream.of("8 8", "56 8", "56 56", "8 56").filter(c -> (image.getRGB(Integer.parseInt(c.split(" ")[0]), Integer.parseInt(c.split(" ")[1])) & 0xFF) < 100).toList();
+      assertEquals(List.of(corners.get(turn - 1)), red, "turn "+turn);
+    }
+  }
+  @Test void everyPictureOfThePersonBecomesSquare() throws IOException{
+    var good= image("good.png", 40, 40);
+    assertEquals(good, Library.squared(good));
+    for (var p : List.of(photo(1), image("wide.png", 90, 30), Files.copy(photo(6), dir.resolve("named.png")), Files.writeString(dir.resolve("wide.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='90' height='30'><rect width='90' height='30'/></svg>"))){ Library.checked(Library.squared(p)); }
+    assertThrows(Failed.class, () -> Library.squared(Files.writeString(dir.resolve("broken.jpg"), "broken")));
+  }
+  @Test void listKeepsTheSelectionWhenTheItemsChange(){
+    var list= new Listed<String>(0, 20, false, true, (_, _, _) -> {}).keyed(s -> s.charAt(0));
+    list.show(List.of("a1", "b1", "c1"));
+    list.setSelectedIndices(new int[]{0, 2});
+    list.show(List.of("c2", "d2", "a2"));
+    assertEquals(List.of("c2", "a2"), list.getSelectedValuesList());
   }
   private static JPanel box(int w, int h){ return Flex.sized(new JPanel(), w, h); }
   @Test void flexGivesTheSpareRoomToWhatGrows(){
@@ -111,7 +151,6 @@ class ManagerTest{
     Before.forget(name);
     assertEquals(Optional.empty(), Before.of(name));
     Before.remember(name, Optional.of(through));
-    Before.remember(name, Optional.empty());
     assertEquals(Optional.of(through), Before.of(name).orElseThrow().opening());
     assertTrue(Before.extensions().contains(name));
     Before.forget(name);

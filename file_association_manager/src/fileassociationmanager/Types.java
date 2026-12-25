@@ -5,10 +5,12 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 final class Types{
@@ -17,6 +19,7 @@ final class Types{
   static final Kind other= new Kind("Everything else", "symbol/question", List.of("star", "rocket", "heart", "diamond", "key", "crown", "gift", "fire"), List.of());
   static final List<Kind> kinds= new ArrayList<>();
   static final Map<String,Type> types= new LinkedHashMap<>();
+  private static final Map<String,String> unknown= new ConcurrentHashMap<>();
   static{
     lines("types.txt").forEach(Types::line);
     kinds.add(other);
@@ -37,11 +40,12 @@ final class Types{
     types.put(extension, new Type(extension, parts[0], kinds.getLast(), parts.length == 1 ? List.of() : List.of(parts[1].split(" "))));
   }
   static Kind kind(String extension){ return types.containsKey(extension) ? types.get(extension).kind() : other; }
-  static String name(String extension){ return types.containsKey(extension) ? types.get(extension).name() : Desk.here.typeName(extension); }
+  static String name(String extension){ return types.containsKey(extension) ? types.get(extension).name() : unknown.computeIfAbsent(extension, Desk.here::typeName); }
   static List<String> words(String extension){
     var type= types.get(extension);
     return type == null ? other.words() : Stream.concat(type.words().stream(), type.kind().words().stream()).toList();
   }
+  static String fileName(String extension){ return HexFormat.of().formatHex(extension.getBytes(StandardCharsets.UTF_8)); }
   static String extension(Path file){
     var name= file.getFileName() == null ? "" : file.getFileName().toString();
     return name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";

@@ -13,7 +13,8 @@ import java.util.stream.Stream;
 
 record Before(String extension, Optional<Opening> opening, Path picture){
   private static Path folder(){ return Desk.here.ownFolder().resolve("before"); }
-  private static Path place(String extension, String kind){ return folder().resolve(HexFormat.of().formatHex(extension.getBytes(StandardCharsets.UTF_8))+kind); }
+  private static Path place(String extension, String kind){ return folder().resolve(Types.fileName(extension)+kind); }
+  Change change(){ return new Change(extension, opening, Optional.of(picture), Dress.plain); }
   static Optional<Before> of(String extension){
     var picture= place(extension, ".png");
     if (!Files.isRegularFile(picture)){ return Optional.empty(); }
@@ -24,7 +25,6 @@ record Before(String extension, Optional<Opening> opening, Path picture){
     catch (IOException | InvalidPathException _){ return Optional.empty(); }
   }
   static void remember(String extension, Optional<Opening> opening){
-    if (of(extension).isPresent()){ return; }
     try{
       Files.createDirectories(folder());
       Files.write(place(extension, ".txt"), opening.stream().flatMap(o -> Stream.concat(Stream.of(o.program().toString()), o.through().stream())).toList());

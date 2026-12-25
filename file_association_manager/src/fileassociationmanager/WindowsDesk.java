@@ -51,15 +51,21 @@ final class WindowsDesk implements Desk{
   private static final Set<String> helpers= Set.of("rundll32", "wscript", "cscript", "mshta", "msiexec", "mmc", "regsvr32", "cmd", "powershell", "pwsh", "conhost", "explorer", "openwith", "dllhost", "java", "javaw", "python", "pythonw", "control", "svchost", "wusa");
   private static final Pattern service= Pattern.compile("(?i).*(unins|setup|install|updat|crash|report|helper|service|elevat|notif|redist|vcredist|bootstrap|repair|proxy|broker|daemon|agent|telemetry|cefsub|subprocess|webview|migrat|register|assistant|pingsender|maintenance).*");
   private static final Pattern quoted= Pattern.compile("\\s*\"([^\"]+)\".*");
-  private final Path samples= samples();
-  private static Optional<Path> folder(String id){ return Windows.folder(id); }
-  private static Path samples(){
-    try{ return Files.createTempDirectory("file_association_manager"); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
+  private static final class Samples{
+    static final Path folder= folder();
+    private static Path folder(){
+      try{
+        var res= Files.createTempDirectory("file_association_manager");
+        res.toFile().deleteOnExit();
+        return res;
+      }
+      catch (IOException e){ throw new UncheckedIOException(e); }
+    }
   }
+  private static Optional<Path> folder(String id){ return Windows.folder(id); }
   private Optional<java.io.File> sample(String extension){
     try{
-      var res= samples.resolve("sample."+extension);
+      var res= Samples.folder.resolve("sample."+extension);
       if (!Files.exists(res)){ Files.write(res, new byte[0]); }
       res.toFile().deleteOnExit();
       return Optional.of(res.toFile());
@@ -141,7 +147,7 @@ final class WindowsDesk implements Desk{
   }
   @Override public boolean isProgram(Path file){ return Files.isRegularFile(file) && Set.of("exe", "com", "bat", "cmd").contains(Types.extension(file)); }
   @Override public Optional<Path> chosenProgram(JFrame frame){ return chosen(frame, "Choose a program", "*.exe;*.com;*.bat;*.cmd"); }
-  @Override public Optional<Path> chosenPicture(JFrame frame){ return chosen(frame, "Choose a square picture", "*.png;*.svg"); }
+  @Override public Optional<Path> chosenPicture(JFrame frame){ return chosen(frame, "Choose a picture", "*.png;*.svg;*.jpg;*.jpeg;*.gif;*.bmp;*.ico;*.tif"); }
   private static Optional<Path> chosen(JFrame frame, String title, String files){
     var dialog= new FileDialog(frame, title);
     dialog.setFile(files);
@@ -155,6 +161,16 @@ final class WindowsDesk implements Desk{
   }
   @Override public void open(Path file){ Windows.open(file, null, null); }
   @Override public void openThrough(Path file, String through){ Windows.open(file, null, through); }
+  @Override public Path opened(String[] args){
+    var line= Windows.commandLine();
+    assert line.endsWith("\"");
+    return Path.of(line.substring(line.lastIndexOf('"', line.length() - 2) + 1, line.length() - 1));
+  }
+  @Override public Optional<String> through(IconAssociation a){
+    var ext= "."+a.extension();
+    var listed= Stream.of(Windows.classes+ext, Windows.user+current+"Explorer\\FileExts\\"+ext).flatMap(k -> Windows.names(k+"\\OpenWithProgids").stream());
+    return Stream.concat(Windows.progId(ext).stream(), listed).filter(p -> p.replaceFirst("(?s)^([.]*[^.]*).*", "$1").equalsIgnoreCase(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
+  }
   @Override public void openAsked(Path file){ Windows.open(file, "openas", null); }
   @Override public Set<Path> personalFolders(){
     return Stream.of("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "374DE290-123F-4565-9164-39C4925E467B", "33E28130-4E1E-4676-835A-98395C3BC3BB", "4BD8D571-6D19-48D3-BE97-422220080E43", "18989B1D-99B5-455B-841C-AB7C74E4DDFC")
@@ -195,7 +211,11 @@ final class WindowsDesk implements Desk{
       known.uses = Math.max(known.uses, uses);
     });
     alone(inFolders(), res.keySet()).forEach(p -> found(res, p, Clue.folder));
-    return res.values().parallelStream().filter(this::useful).map(f -> new Program(f.path, f.names.isEmpty() ? programName(f.path) : f.names.getFirst(), Set.copyOf(f.clues), Set.copyOf(f.claims), f.uses)).toList();
+    return distinct(res.values().parallelStream().filter(this::useful).map(f -> new Program(f.path, f.names.isEmpty() ? programName(f.path) : f.names.getFirst(), Set.copyOf(f.clues), Set.copyOf(f.claims), f.uses)).toList());
+  }
+  private static List<Program> distinct(List<Program> all){
+    var evidence= Comparator.comparingInt((Program p) -> p.clues().size() + p.claims().size() + p.uses());
+    return List.copyOf(all.stream().collect(Collectors.toMap(p -> p.name().toLowerCase(Locale.ROOT), p -> p, java.util.function.BinaryOperator.maxBy(evidence))).values());
   }
   private static List<Path> alone(List<Path> programs, Set<Path> known){
     var homes= known.stream().map(Path::getParent).filter(p -> p != null && p.getNameCount() > 1).collect(Collectors.toSet());
@@ -210,10 +230,10 @@ final class WindowsDesk implements Desk{
   }
   private boolean useful(Found f){
     if (trouble(f.path).isPresent() || f.path.getFileName() == null){ return false; }
+    if (f.path.startsWith(system)){ return f.claims.stream().anyMatch(Types.types::containsKey); }
     if (f.clues.contains(Clue.opensFiles) || f.clues.contains(Clue.declared)){ return true; }
-    if (service.matcher(base(f.path)).matches() || isAlias(f.path)){ return false; }
-    var hidden= f.path.startsWith(system) && !f.clues.contains(Clue.menu);
-    return !hidden && isExe(f.path) && hasWindows(f.path);
+    var isService= service.matcher(base(f.path)).matches() || f.clues.equals(Set.of(Clue.running));
+    return !isService && !isAlias(f.path) && isExe(f.path) && hasWindows(f.path);
   }
   private static boolean hasWindows(Path exe){
     try (var file= FileChannel.open(exe)){
@@ -256,16 +276,12 @@ final class WindowsDesk implements Desk{
   }
   private static Set<Path> installed(){
     var res= new LinkedHashSet<Path>();
-    for (var root : List.of(Windows.machine+software, Windows.machine+software+"WOW6432Node\\", Windows.user+software)){
-      var paths= root+"Microsoft\\Windows\\CurrentVersion\\App Paths\\";
-      Windows.keys(paths.substring(0, paths.length() - 1)).forEach(k -> Windows.text(paths+k, "").flatMap(WindowsDesk::started).ifPresent(res::add));
-      var gone= root+"Microsoft\\Windows\\CurrentVersion\\Uninstall\\";
-      for (var k : Windows.keys(gone.substring(0, gone.length() - 1))){
-        Windows.text(gone+k, "DisplayIcon").flatMap(WindowsDesk::started).ifPresent(res::add);
-        Windows.text(gone+k, "InstallLocation").map(t -> t.replace("\"", "")).flatMap(WindowsDesk::path).filter(p -> p.getNameCount() > 0 && !p.startsWith(system)).ifPresent(p -> res.addAll(below(p, 2, "exe")));
-      }
-    }
+    known("App Paths", "").flatMap(t -> started(t).stream()).forEach(res::add);
+    known("Uninstall", "DisplayIcon").flatMap(t -> started(t).stream()).forEach(res::add);
     return res;
+  }
+  private static Stream<String> known(String list, String value){
+    return Stream.of(Windows.machine+software, Windows.machine+software+"WOW6432Node\\", Windows.user+software).map(root -> root+"Microsoft\\Windows\\CurrentVersion\\"+list).flatMap(key -> Windows.keys(key).stream().flatMap(k -> Windows.text(key+"\\"+k, value).stream()));
   }
   private static Map<Path,Integer> used(){
     var res= new java.util.HashMap<Path,Integer>();
@@ -290,7 +306,9 @@ final class WindowsDesk implements Desk{
     var users= Path.of(System.getProperty("user.home"));
     var drives= StreamSupport.stream(FileSystems.getDefault().getRootDirectories().spliterator(), false).filter(d -> Windows.isFixed(d.toString()));
     var tops= drives.flatMap(d -> entries(d).stream()).filter(p -> !p.startsWith(system) && !users.startsWith(p) && program.stream().noneMatch(q -> q.startsWith(p))).filter(p -> !hidden(p)).toList();
-    return Stream.of(program, tops, List.of(users.resolve("scoop").resolve("apps"))).flatMap(List::stream).parallel().flatMap(p -> below(p, 4, "exe").stream()).distinct().toList();
+    var places= known("Uninstall", "InstallLocation").map(t -> t.replace("\"", "")).flatMap(t -> path(t).stream()).filter(p -> p.getNameCount() > 0 && !p.startsWith(system)).toList();
+    var downloads= folder("374DE290-123F-4565-9164-39C4925E467B");
+    return Stream.of(program, tops, places, List.of(users.resolve("scoop").resolve("apps"))).flatMap(List::stream).parallel().flatMap(p -> below(p, 4, "exe").stream()).filter(p -> !downloads.equals(Optional.of(p.getParent()))).distinct().toList();
   }
   private static boolean hidden(Path p){
     try{ return Files.isHidden(p) || p.getFileName().toString().startsWith("$"); }

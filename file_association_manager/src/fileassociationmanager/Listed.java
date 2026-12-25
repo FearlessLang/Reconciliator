@@ -21,7 +21,10 @@ import javax.swing.ListSelectionModel;
   private final Painter<T> painter;
   private List<T> items= List.of();
   private int hot= -1;
+  private String picture= "";
+  private String text= "";
   private java.util.function.Function<T,String> tip;
+  private java.util.function.Function<T,Object> key= t -> t;
   Listed(int w, int h, boolean wrapped, boolean many, Painter<T> painter){
     this.painter = painter;
     setOpaque(false);
@@ -63,7 +66,7 @@ import javax.swing.ListSelectionModel;
     var res= locationToIndex(p);
     return res >= 0 && getCellBounds(res, res).contains(p) ? res : -1;
   }
-  T item(Point p){ return at(p) < 0 ? null : items.get(at(p)); }
+  T item(Point p){ return at(p) < 0 || !getVisibleRect().contains(p) ? null : items.get(at(p)); }
   private void hot(int now){
     if (now == hot){ return; }
     var old= hot;
@@ -84,9 +87,27 @@ import javax.swing.ListSelectionModel;
     javax.swing.ToolTipManager.sharedInstance().registerComponent(this);
     return this;
   }
+  Listed<T> keyed(java.util.function.Function<T,Object> key){
+    this.key = key;
+    return this;
+  }
+  void blank(String picture, String text){
+    this.picture = picture;
+    this.text = text;
+  }
+  @Override protected void paintComponent(Graphics graphics){
+    super.paintComponent(graphics);
+    if (!items.isEmpty() || text.isEmpty()){ return; }
+    var g= Look.smooth(graphics);
+    var y= Math.max(16, getHeight()/2.0 - 90);
+    Pic.of(picture).paint(g, this, getWidth()/2.0 - 48, y, 96);
+    var lines= text.split("\n");
+    for (int i= 0; i < lines.length; i += 1){ Look.centered(g, lines[i], Look.font(i == 0 ? 16 : 13, i == 0), i == 0 ? Look.t.ink() : Look.t.soft(), 12, y + 126 + i*21, getWidth() - 24); }
+    g.dispose();
+  }
   void lit(T item){ hot(item == null ? -1 : items.indexOf(item)); }
   void show(List<T> now){
-    var chosen= getSelectedValuesList();
+    var chosen= getSelectedValuesList().stream().map(key).collect(java.util.stream.Collectors.toSet());
     var same= items.equals(now);
     if (same){ repaint(); return; }
     items = List.copyOf(now);
@@ -96,7 +117,7 @@ import javax.swing.ListSelectionModel;
       @Override public int getSize(){ return all.size(); }
       @Override public T getElementAt(int i){ return all.get(i); }
     });
-    setSelectedIndices(chosen.stream().mapToInt(items::indexOf).filter(i -> i >= 0).toArray());
+    setSelectedIndices(java.util.stream.IntStream.range(0, items.size()).filter(i -> chosen.contains(key.apply(items.get(i)))).toArray());
   }
   List<T> items(){ return items; }
   Listed<T> onChoice(Consumer<List<T>> action){

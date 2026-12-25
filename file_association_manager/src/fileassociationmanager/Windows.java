@@ -28,11 +28,27 @@ final class Windows{
   private static final class Native{
     @SuppressWarnings("restricted") static final SymbolLookup lib= Stream.of("advapi32.dll", "kernel32.dll", "version.dll", "shell32.dll", "ole32.dll", "user32.dll", "shlwapi.dll", "dwmapi.dll").map(l -> SymbolLookup.libraryLookup(l, Arena.global())).reduce(SymbolLookup::or).orElseThrow();
   }
-  @SuppressWarnings("restricted") static int call(String function, Object... args){
+  static int call(String function, Object... args){ return (int)called(ValueLayout.JAVA_INT, function, args); }
+  @SuppressWarnings("restricted") private static Object called(MemoryLayout result, String function, Object... args){
     var layouts= Stream.of(args).map(a -> a instanceof Integer ? ValueLayout.JAVA_INT : ValueLayout.ADDRESS).toArray(MemoryLayout[]::new);
-    var handle= handles.computeIfAbsent(function, f -> Linker.nativeLinker().downcallHandle(Native.lib.find(f).orElseThrow(), FunctionDescriptor.of(ValueLayout.JAVA_INT, layouts)));
-    try{ return (int)handle.invokeWithArguments(args); }
+    var handle= handles.computeIfAbsent(function, f -> Linker.nativeLinker().downcallHandle(Native.lib.find(f).orElseThrow(), FunctionDescriptor.of(result, layouts)));
+    try{ return handle.invokeWithArguments(args); }
     catch (Throwable e){ throw new AssertionError(e); }
+  }
+  @SuppressWarnings("restricted") static String commandLine(){ return ((MemorySegment)called(ValueLayout.ADDRESS, "GetCommandLineW")).reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE); }
+  static Optional<String> progId(String dotted){
+    try (var arena= Arena.ofConfined()){
+      var res= arena.allocate(2L*nameMax);
+      var size= arena.allocateFrom(ValueLayout.JAVA_INT, nameMax);
+      return call("AssocQueryStringW", 0, 20, wide(arena, dotted), MemorySegment.NULL, res, size) == 0 ? Optional.of(res.getString(0, StandardCharsets.UTF_16LE)) : Optional.empty();
+    }
+  }
+  static boolean has(String key){
+    try (var arena= Arena.ofConfined()){
+      var opened= arena.allocate(ValueLayout.ADDRESS);
+      if (reg(arena, "RegOpenKeyExW", key, 0, 0x20019, opened) != 0){ return false; }
+      return call("RegCloseKey", opened.get(ValueLayout.ADDRESS, 0)) == 0;
+    }
   }
   static void open(Path file, String verb, String through){
     try (var arena= Arena.ofConfined()){

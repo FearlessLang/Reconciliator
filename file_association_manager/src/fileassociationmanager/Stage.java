@@ -61,11 +61,7 @@ import javax.swing.Timer;
     place();
     repaint();
   }
-  void settle(){
-    shown = 1;
-    timer.stop();
-    place();
-  }
+  void end(){ while (!sheets.isEmpty()){ close(); } }
   private void place(){
     for (var s : sheets){
       var w= Math.min(s.w(), getWidth() - 16);

@@ -33,9 +33,10 @@ final class Expert{
   private record Filter(String name, Predicate<IconAssociation> kept){}
   static final class Draft{
     String extension= "";
-    Optional<Path> program= Optional.empty();
+    Optional<Opening> opening= Optional.empty();
     Optional<Path> picture= Optional.empty();
     boolean asked= true;
+    Change change(){ return new Change(extension, opening, picture, Dress.plain); }
   }
   static final class State{
     final List<Draft> drafts= new ArrayList<>(List.of(new Draft()));
@@ -46,8 +47,8 @@ final class Expert{
   private final JFrame frame;
   private final Stage stage;
   private final Model model;
-  private final Listed<Family> families= new Listed<>(0, 46, false, false, this::family);
-  private final Listed<IconAssociation> table= new Listed<>(0, 54, false, true, this::row);
+  private final Listed<Family> families= new Listed<Family>(0, 46, false, false, this::family).keyed(Family::id);
+  private final Listed<IconAssociation> table= new Listed<IconAssociation>(0, 54, false, true, this::row).keyed(a -> List.of(a.extension(), a.familyId(), a.program()));
   private final Listed<Model.Call> calls= new Listed<>(0, 34, false, false, this::call);
   private final Ui.Field search= new Ui.Field("", "Search by extension, program, FamilyId or icon", Pic.of("symbol/search"), _ -> filter());
   private final List<Filter> filters= List.of(
@@ -212,7 +213,7 @@ final class Expert{
     state.verb = Verb.set;
     var d= new Draft();
     d.extension = a.extension().name();
-    d.program = a.program().map(p -> Desk.here.pickable(p.javaPath()));
+    d.opening = Model.opening(a);
     state.drafts.removeIf(x -> x.extension.isEmpty() || x.extension.equals(d.extension));
     state.drafts.add(d);
     rebuild();
@@ -258,7 +259,7 @@ final class Expert{
       state.drafts.remove(d);
       rebuild();
     });
-    var program= new Ui.Btn(d.program.map(model::programName).orElse("Choose a program"), d.program.map(Pic::program).orElse(Pic.of("symbol/window")), Ui.Kind.soft, () -> pickProgram(d));
+    var program= new Ui.Btn(d.opening.map(o -> model.programName(o.program())).orElse("Choose a program"), d.opening.map(o -> Pic.program(o.program())).orElse(Pic.of("symbol/window")), Ui.Kind.soft, () -> pickProgram(d));
     var picture= new Ui.Btn(d.picture.map(p -> p.getFileName().toString()).orElse("Choose a picture"), d.picture.map(Pic::file).orElse(Pic.of("document/file_image")), Ui.Kind.soft, () -> pickPicture(d));
     var asked= new Ui.Switch("Ask the person first", d.asked, on -> {
       d.asked = on;
@@ -266,7 +267,7 @@ final class Expert{
     });
     return Ui.card(12, 0, Flex.padded(Flex.col(8, Flex.row(6, Flex.grow(extension), gone), program, picture, asked), 10, 10, 10, 10));
   }
-  private void pickProgram(Draft d){ stage.open(new ProgramPicker(frame, model, d.extension, o -> picked(() -> d.program = Optional.of(o.used(d.extension)))).view(stage::close), 760, 620, () -> {}); }
+  private void pickProgram(Draft d){ stage.open(new ProgramPicker(frame, model, d.extension, o -> picked(() -> d.opening = Optional.of(o))).view(stage::close), 760, 620, () -> {}); }
   private void pickPicture(Draft d){ stage.open(new IconPicker(frame, d.extension, p -> picked(() -> d.picture = Optional.of(p))).view(stage::close), 860, 640, () -> {}); }
   private void picked(Runnable change){
     change.run();
@@ -316,9 +317,12 @@ final class Expert{
     if (state.verb != Verb.set){ return Optional.empty(); }
     if (state.drafts.isEmpty()){ return Optional.of("There is no extension."); }
     for (var d : state.drafts){
+      if (d.extension.isEmpty()){ return Optional.of("Write an extension, such as csv."); }
       try{ model.extension(d.extension); }
       catch (IllegalArgumentException _){ return Optional.of("A new extension has only the characters a to z and 0 to 9."); }
-      if (d.program.isEmpty()){ return Optional.of("."+d.extension+" needs a program."); }
+      if (d.opening.isEmpty()){ return Optional.of("."+d.extension+" needs a program."); }
+      var trouble= Model.trouble(d.opening.get());
+      if (trouble.isPresent()){ return trouble; }
       if (d.picture.isEmpty()){ return Optional.of("."+d.extension+" needs a picture."); }
     }
     return state.drafts.stream().map(d -> d.extension).distinct().count() == state.drafts.size() ? Optional.empty() : Optional.of("One extension is there twice.");
@@ -339,40 +343,30 @@ final class Expert{
       case set -> "setExtensions("+f+",\n  "+listed(false)+",\n  "+listed(true)+")";
     };
   }
-  private String listed(boolean asked){ return "List.of("+state.drafts.stream().filter(d -> d.asked == asked).map(d -> "new Objective(extension(\""+d.extension+"\"), path("+shown(d.program)+"), path("+shown(d.picture)+"))").collect(Collectors.joining(",\n    "))+")"; }
+  private String listed(boolean asked){ return "List.of("+state.drafts.stream().filter(d -> d.asked == asked).map(d -> "new Objective(extension(\""+d.extension+"\"), path("+shown(d.opening.map(Opening::command))+"), path("+shown(d.picture)+"))").collect(Collectors.joining(",\n    "))+")"; }
   private static String shown(Optional<Path> path){ return path.map(Path::toString).orElse("..."); }
-  private List<Objective> objectives(boolean asked){ return state.drafts.stream().filter(d -> d.asked == asked).map(d -> Library.objective(model.extension(d.extension), d.program.orElseThrow(), d.picture.orElseThrow())).toList(); }
-  private Consumer<FileAssociations> action(){
-    var f= family();
-    var silent= state.verb == Verb.set ? objectives(false) : List.<Objective>of();
-    var asked= state.verb == Verb.set ? objectives(true) : List.<Objective>of();
-    var going= released.stream().map(model::extension).toList();
-    return switch(state.verb){
-      case eradicate -> l -> l.eradicateAll(f);
-      case release -> l -> l.releaseExtensions(f, going);
-      case set -> l -> l.setExtensions(f, silent, asked);
-      case extensions -> FileAssociations::knownExtensions;
-    };
-  }
+  private List<Change> changes(boolean asked){ return state.drafts.stream().filter(d -> d.asked == asked).map(Draft::change).toList(); }
   private void run(){
-    var action= action();
-    if (state.verb == Verb.set || familyId.getText().equals(Library.mine.name())){ go(action); return; }
+    var f= family();
+    if (state.verb == Verb.set){
+      model.ask = o -> Dialogs.asked(stage, model, o);
+      model.set(text(), f, changes(false), changes(true), failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), this::empty));
+      return;
+    }
+    var going= released.stream().map(model::extension).toList();
+    Consumer<FileAssociations> action= state.verb == Verb.eradicate ? l -> l.eradicateAll(f) : l -> l.releaseExtensions(f, going);
+    if (f.equals(Library.mine)){ go(action); return; }
     var gone= state.verb == Verb.eradicate ? owned().size() : released.size();
     var text= "The FamilyId "+familyId.getText()+" belongs to another program. This call removes "+gone+" associations of that program, and this window can not bring them back. With the rights of an administrator, the call changes also what every other user of this computer sees.";
-    stage.open(Dialogs.warning("Remove what another program made?", text, "Remove them", () -> {
+    stage.open(Dialogs.told("symbol/warning", "Remove what another program made?", text, new Ui.Btn("Cancel", null, Ui.Kind.soft, stage::close), new Ui.Btn("Remove them", null, Ui.Kind.danger, () -> {
       stage.close();
       go(action);
-    }, stage::close), 520, 270, () -> {});
+    })), 520, 270, () -> {});
   }
-  private void go(Consumer<FileAssociations> action){
-    model.ask = o -> Dialogs.asked(stage, model, o);
-    model.run(text(), action, failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), () -> {
-      if (state.verb == Verb.set){
-        state.drafts.clear();
-        state.drafts.add(new Draft());
-        rebuild();
-      }
-    }));
+  private void go(Consumer<FileAssociations> action){ model.run(text(), action, failure -> failure.ifPresent(_ -> shown(model.journal.getFirst()))); }
+  private void empty(){
+    state.drafts.clear();
+    state.drafts.add(new Draft());
+    rebuild();
   }
-  Component focus(){ return search; }
 }

@@ -1,7 +1,6 @@
 package fileassociationmanager;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.charset.Charset;
@@ -12,11 +11,8 @@ import java.util.Optional;
 
 record Shortcut(Path target, boolean plain){
   static Optional<Shortcut> read(Path file){
-    byte[] bytes;
-    try{ bytes = Files.readAllBytes(file); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-    try{ return read(MemorySegment.ofArray(bytes)); }
-    catch (IndexOutOfBoundsException | java.nio.file.InvalidPathException _){ return Optional.empty(); }
+    try{ return read(MemorySegment.ofArray(Files.readAllBytes(file))); }
+    catch (IOException | IndexOutOfBoundsException | java.nio.file.InvalidPathException _){ return Optional.empty(); }
   }
   private static Optional<Shortcut> read(MemorySegment s){
     var flags= number(s, 20);

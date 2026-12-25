@@ -28,24 +28,36 @@ final class Pic{
   private static final Map<Path,Pic> programs= new ConcurrentHashMap<>();
   private static final Map<Path,Pic> files= new ConcurrentHashMap<>();
   private static final Map<List<Object>,Pic> dressed= new ConcurrentHashMap<>();
+  private static final Map<Pic,Pic> white= new ConcurrentHashMap<>();
   static Pic type(String extension){ return types.computeIfAbsent(extension, e -> new Pic(s -> Desk.here.typeIcon(e, s))); }
   static Pic program(Path program){ return programs.computeIfAbsent(program, p -> new Pic(s -> Desk.here.programIcon(p, s))); }
   static Pic file(Path picture){ return files.computeIfAbsent(picture, p -> new Pic(s -> Picture.shown(p, s))); }
   static Pic dressed(Path picture, Dress dress, String extension){ return dressed.computeIfAbsent(List.of(picture, dress, extension), _ -> new Pic(s -> dress.drawn(file(picture), extension, s))); }
+  static Pic white(Pic pic){ return white.computeIfAbsent(pic, p -> new Pic(s -> whitened(p.buffered(s)))); }
+  private static Image whitened(BufferedImage image){
+    var g= image.createGraphics();
+    g.setComposite(AlphaComposite.SrcIn);
+    g.setColor(java.awt.Color.white);
+    g.fillRect(0, 0, image.getWidth(), image.getHeight());
+    g.dispose();
+    return image;
+  }
   static Pic of(String name){ return Picture.named(name).pic(); }
   static void typesChanged(){ types.values().forEach(Pic::forget); }
   private final IntFunction<? extends Image> at;
   private final Map<Integer,Image> drawn= new ConcurrentHashMap<>();
+  private final Set<Integer> stale= ConcurrentHashMap.newKeySet();
   private final Map<Integer,Set<Component>> waiting= new ConcurrentHashMap<>();
   Pic(IntFunction<? extends Image> at){ this.at = at; }
   Image at(int size){ return drawn.computeIfAbsent(size, at::apply); }
-  void forget(){ drawn.clear(); }
+  void forget(){ stale.addAll(drawn.keySet()); }
   private void ask(int size, Component where){
     var first= !waiting.containsKey(size);
     waiting.computeIfAbsent(size, _ -> ConcurrentHashMap.newKeySet()).add(where);
     if (first){ painters.execute(() -> ready(size)); }
   }
   private void ready(int size){
+    if (stale.remove(size)){ drawn.put(size, at.apply(size)); }
     at(size);
     EventQueue.invokeLater(() -> waiting.remove(size).forEach(Component::repaint));
   }
@@ -54,8 +66,8 @@ final class Pic{
     var zoom= g.getTransform().getScaleX();
     var pixels= (int)Math.round(size*zoom);
     var image= drawn.get(pixels);
+    if (image == null || stale.contains(pixels)){ ask(pixels, where); }
     if (image == null){
-      ask(pixels, where);
       image = drawn.entrySet().stream().min(Comparator.comparingInt(e -> Math.abs(e.getKey() - pixels))).map(Map.Entry::getValue).orElse(null);
       if (image == null){ return; }
     }

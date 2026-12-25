@@ -1,6 +1,7 @@
 package fileassociationmanager;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -35,9 +36,25 @@ final class Library{
       case notSquare -> "This picture is not square.";
     };
   }
+  private static boolean isPng(Path picture){
+    try (var in= Files.newInputStream(picture)){ return java.util.Arrays.equals(in.readNBytes(4), new byte[]{(byte)0x89, 'P', 'N', 'G'}); }
+    catch (IOException _){ return false; }
+  }
+  static Path squared(Path picture){
+    try{
+      checked(picture);
+      return picture;
+    }
+    catch (Failed _){}
+    var kind= Types.extension(picture);
+    if (kind.equals("svg")){ return Change.stored(Picture.png(Picture.drawn(Picture.document(picture).orElseThrow(Library::undecodable), 256))); }
+    if (List.of("ico", "exe").contains(kind)){ return Change.stored(Picture.png(new Pic(s -> Desk.here.programIcon(picture, s)).buffered(256))); }
+    return Change.stored(Picture.png(Photo.read(picture).map(i -> Picture.scaled(i, 256)).orElseThrow(Library::undecodable)));
+  }
+  private static Failed undecodable(){ return new Failed("NoPicture", "This picture can not be read. The formats that work are PNG, JPG, GIF, BMP, ICO and SVG.", List.of()); }
   static void checked(Path picture){
     var name= Types.extension(picture);
-    if (!List.of("png", "svg").contains(name)){ throw new Failed("NoPicture", because(FileAssociations.Wrong.neitherSvgNorPng), List.of()); }
+    if (!name.equals("svg") && !(name.equals("png") && isPng(picture))){ throw new Failed("NoPicture", because(FileAssociations.Wrong.neitherSvgNorPng), List.of()); }
     if (name.equals("svg")){
       var size= Picture.document(picture).orElseThrow(() -> new Failed("NoPicture", because(FileAssociations.Wrong.undecodable), List.of())).size();
       if (size.width != size.height){ throw new Failed("NoPicture", because(FileAssociations.Wrong.notSquare), List.of()); }

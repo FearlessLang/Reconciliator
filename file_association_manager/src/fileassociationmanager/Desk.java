@@ -25,6 +25,8 @@ interface Desk{
   Optional<Path> chosenPicture(JFrame frame);
   void open(Path file);
   void openThrough(Path file, String through);
+  Path opened(String[] args);
+  Optional<String> through(IconAssociation a);
   void openAsked(Path file);
   Set<Path> personalFolders();
   Path ownFolder();
