@@ -1118,7 +1118,6 @@ final class StoriesTest{
     var program= rig.program("otherviewer");
     if (Util.isWindows()){
       rig.importReg(Util.join(Stream.of(one, two).map(e -> opens(Rig.hkcu+"Classes\\otherProgram."+e, "open", program)+Rig.regKey(Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids", "otherProgram."+e, "")), "", ""));
-      throw new Error("..");
     }
     if (Util.isLinux()){ Stream.of("0123456789abcdef", "fedcba9876543210").forEach(h -> Util.write(rig.root.resolve("home/applications/otherprogram_"+h+".desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+program+"\" %f\nMimeType=text/x-fassocone;\n")); }
     if (Rig.isMac()){
@@ -1583,7 +1582,6 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     if (Util.isWindows()){
       rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids", "otherProgram.fassocone", "")+opens(Rig.hkcu+"Classes\\otherProgram.fassocone", "open", rig.program("viewer")));
-      throw new Error("..");
     }
     else{ rig.opened(one, "otherprogram"); }
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -1852,7 +1850,6 @@ final class StoriesTest{
     var before= rig.snapshot();
     var folder= Util.isWindows() ? Rig.windowsIcons(familyId) : MacAssociations.own(familyId);
     Util.ofV(() -> Files.createDirectories(folder));
-    if (Util.isWindows()){ throw new Error(".."); }
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertTrue(Files.exists(folder));
     assertEquals(0, refreshes());
