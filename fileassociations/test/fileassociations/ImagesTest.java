@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.condition.OS.MAC;
 
 import java.awt.Color;
 import java.awt.Transparency;
@@ -32,6 +33,7 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.io.TempDir;
 
 final class ImagesTest{
@@ -86,8 +88,7 @@ final class ImagesTest{
     }
     assertEquals(List.of("ic07 128", "ic08 256", "ic09 512", "ic10 1024", "ic11 32", "ic12 64", "ic13 256", "ic14 512"), found);
   }
-  @Test void onMacOsEachPictureThatMacOsFindsInAnIcnsIsThePicture(){
-    if (!Rig.isMac()){ return; }
+  @EnabledOnOs(MAC) @Test void onMacOsEachPictureThatMacOsFindsInAnIcnsIsThePicture(){
     Util.write(tmp.resolve("one.icns"), Images.icns(Rig.drawn(rig.picture(0x123456))));
     Util.req(List.of("/usr/bin/iconutil", "-c", "iconset", "-o", tmp.resolve("one.iconset").toString(), tmp.resolve("one.icns").toString()));
     var found= Util.entries(tmp.resolve("one.iconset"));

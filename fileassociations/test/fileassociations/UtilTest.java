@@ -3,6 +3,7 @@ package fileassociations;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.condition.OS.WINDOWS;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.io.TempDir;
 
 final class UtilTest{
@@ -51,8 +53,7 @@ final class UtilTest{
     Util.ofV(() -> Files.createDirectories(p));
     assertArrayEquals(before, Util.bytes(p));
   }
-  @Test void aWrittenFileKeepsItsPermissions(@TempDir Path tmp){
-    if (Util.isWindows()){ return; }
+  @DisabledOnOs(WINDOWS) @Test void aWrittenFileKeepsItsPermissions(@TempDir Path tmp){
     var file= tmp.resolve("shared.txt");
     Util.write(file, "a");
     var shared= PosixFilePermissions.fromString("rw-r--r--");
@@ -60,8 +61,7 @@ final class UtilTest{
     Util.write(file, "b");
     assertEquals(shared, Util.of(() -> Files.getPosixFilePermissions(file)));
   }
-  @Test void aNewFileGetsThePermissionsThatEveryProgramGivesToANewFile(@TempDir Path tmp){
-    if (Util.isWindows()){ return; }
+  @DisabledOnOs(WINDOWS) @Test void aNewFileGetsThePermissionsThatEveryProgramGivesToANewFile(@TempDir Path tmp){
     Util.write(tmp.resolve("written.txt"), "a");
     var made= Util.of(() -> Files.createFile(tmp.resolve("made.txt")));
     assertEquals(Util.of(() -> Files.getPosixFilePermissions(made)), Util.of(() -> Files.getPosixFilePermissions(tmp.resolve("written.txt"))));

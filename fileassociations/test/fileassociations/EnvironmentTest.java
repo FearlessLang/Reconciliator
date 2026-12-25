@@ -2,6 +2,8 @@ package fileassociations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.condition.OS.MAC;
+import static org.junit.jupiter.api.condition.OS.WINDOWS;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -12,6 +14,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.io.TempDir;
 
 final class EnvironmentTest{
@@ -33,14 +36,12 @@ final class EnvironmentTest{
     assertEquals(0, p.onExit().join().exitValue(), out);
     return out.lines().toList();
   }
-  @Test void onMacOsTheEnvironmentVariablesOfTheCallerChangeNoCall(){
-    if (!Rig.isMac()){ return; }
+  @EnabledOnOs(MAC) @Test void onMacOsTheEnvironmentVariablesOfTheCallerChangeNoCall(){
     var plain= associations("extension=txt,", Map.of());
     assertFalse(plain.isEmpty());
     assertEquals(plain, associations("extension=txt,", Map.of("HOME", "/nowhere", "PATH", "/nowhere", "TMPDIR", "/nowhere", "LC_ALL", "C")));
   }
-  @Test void onWindowsTheEnvironmentVariablesOfTheCallerChangeNoCall(){
-    if (!Util.isWindows()){ return; }
+  @EnabledOnOs(WINDOWS) @Test void onWindowsTheEnvironmentVariablesOfTheCallerChangeNoCall(){
     var command= HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes("\"%USERPROFILE%\\fassocprogram.exe\" \"%1\"\0"));
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+"\r\n["+Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command]\r\n@=hex(2):"+command+"\r\n");
     var other= associations("fassoc", Map.of("PATH", "C:\\nowhere", "USERPROFILE", "C:\\nowhere", "TEMP", "C:\\nowhere", "TMP", "C:\\nowhere"));
