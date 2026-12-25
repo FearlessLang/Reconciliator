@@ -122,7 +122,7 @@ final class MacAssociations implements Desk{
   private static boolean closed(Path p){ return Files.exists(p) && !Files.isReadable(p); }
   private static Stream<Path> closed(FamilyId f){ return Stream.concat(Stream.of(own(f)), Util.entries(own(f)).stream()).filter(MacAssociations::closed); }
   private static List<Bundle> bundles(FamilyId f, Stream<Path> declaring){
-    return Stream.of(inside(f), apps.apply(f).stream(), declaring).flatMap(p -> p).distinct().map(Bundle::new).filter(b -> b.family().equals(Optional.of(f))).toList();
+    return Stream.of(inside(f), apps.apply(f).stream(), declaring).flatMap(p -> p).distinct().map(Bundle::new).filter(b -> b.family().equals(Optional.of(f)) || b.closed() && apps.apply(f).contains(b.path())).toList();
   }
   static Optional<FilePath> launched(Path bundle){
     var start= bundle.resolve("Contents/Resources/start");

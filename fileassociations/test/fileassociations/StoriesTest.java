@@ -1831,6 +1831,20 @@ final class StoriesTest{
     Rig.withReadOnly(signature, () -> Err.strCmp("[###]NotAble com.example.otherprogram [[###]"+signature+"[###]] []", assertThrows(Throwable.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).toString()));
     assertEquals(before, rig.snapshot());
   }
+  @EnabledOnOs(MAC) @Test void onMacOsABundleOfAFamilyIdThatAssociationsGivesIsNotAbleWhileThePersonCanNotReadIt(){
+    var f= rig.installed("otherprogram", one, two);
+    var bundle= rig.apps.get(f);
+    var before= rig.snapshot();
+    MacAssociations.apps = i -> i.equals(f) ? List.of(bundle) : List.of();
+    for (var place : List.of(bundle, bundle.resolve("Contents"), bundle.resolve("Contents/Info.plist"))){
+      Rig.withUnreadable(place, () -> {
+        for (var call : List.<Executable>of(() -> rig.fa(true).releaseExtensions(f, List.of(one)), () -> rig.fa(true).eradicateAll(f))){
+          Err.strCmp("NotAble com.example.otherprogram [###]", assertThrows(IllegalStateException.class, call, place.toString()).getMessage());
+        }
+      });
+      assertEquals(before, rig.snapshot());
+    }
+  }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
       var p= Rig.windowsIcons(otherFamilyId).resolve("0000000000000000.ico");
