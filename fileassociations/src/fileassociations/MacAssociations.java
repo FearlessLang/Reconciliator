@@ -18,6 +18,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,9 +73,19 @@ final class MacAssociations implements Desk{
     return elements(value(plist, "CFBundleDocumentTypes")).filter(d -> documentTags(plist, d).anyMatch(extension::equals)).flatMap(d -> strings(value(d, "CFBundleTypeIconFile"))).map(n -> Util.content(bundle.resolve("Contents/Resources").resolve(n)));
   }
   public List<IconAssociation> associations(){
-    var held= families().stream().flatMap(f -> held(f).values().stream()).filter(e -> offered.apply(e.getValue().kept().extension()).contains(identifier(e.getKey()))).collect(Collectors.partitioningBy(MacAssociations::holds));
-    var mine= Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), owner(e.getKey(), e.getValue().kept().extension())));
-    return Stream.concat(mine, foreign.get().stream()).toList();
+    var mine= families().stream().flatMap(f -> held(f).values().stream()).filter(e -> offered.apply(e.getValue().kept().extension()).contains(identifier(e.getKey())))
+      .map(e -> Map.entry(identifier(e.getKey()), e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), owner(e.getKey(), e.getValue().kept().extension()))));
+    var all= Stream.concat(mine, foreign.get().stream().map(a -> Map.entry(Util.lower(a.familyId().name()), a))).collect(Collectors.groupingBy(e -> e.getValue().extension().name()));
+    var handlers= storedHandlers();
+    return all.entrySet().stream().flatMap(e -> ordered(e.getKey(), e.getValue(), handlers)).toList();
+  }
+  private static Stream<IconAssociation> ordered(String e, List<Map.Entry<String,IconAssociation>> all, MemorySegment handlers){
+    if (all.size() == 1){ return Stream.of(all.getFirst().getValue()); }
+    var types= Stream.of(fileTypes, folderTypes).flatMap(t -> t.apply(e).stream().limit(1)).map(t -> Util.lower(t.type())).toList();
+    var chosen= LongStream.range(0, elements(handlers).count()).filter(i -> type(handlers, i).map(Util::lower).filter(types::contains).isPresent()).boxed().toList().reversed().stream().flatMap(i -> field(handlers, i, "LSHandlerRoleAll").stream()).map(Util::lower);
+    var opener= holder.apply(e).stream().flatMap(b -> familyIn(b).map(_ -> identifier(b)).or(() -> family(url(b)).map(f -> Util.lower(f.name()))).stream());
+    var order= Stream.of(opener, chosen, offered.apply(e).stream()).flatMap(o -> o).distinct().toList();
+    return all.stream().sorted(Comparator.comparingInt(a -> a.getValue().program().isPresent() && order.contains(a.getKey()) ? order.indexOf(a.getKey()) : order.size())).map(Map.Entry::getValue);
   }
   private static FamilyId owner(Path bundle, String extension){
     var claimed= claims(bundle).stream().map(c -> Util.lower(c.type())).toList();

@@ -102,7 +102,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.refresh = () -> refreshed.add("Finder");
       MacAssociations.foreign = this::appAssociations;
       MacAssociations.apps = f -> Optional.ofNullable(apps.get(f)).stream().toList();
-      MacAssociations.offered = _ -> known.stream().filter(b -> b.startsWith(this.root.resolve("home")) && Files.exists(b)).map(MacAssociations::identifier).toList();
+      MacAssociations.offered = e -> Stream.concat(apps.entrySet().stream().filter(a -> MacAssociations.declaredIn(a.getValue()).anyMatch(e::equals)).map(a -> a.getKey().name()).sorted(), known.stream().filter(b -> b.startsWith(this.root.resolve("home")) && Files.exists(b)).map(MacAssociations::identifier).sorted()).toList();
       MacAssociations.executable = b -> Optional.of(FileAssociations.path(program(app(b))));
       MacAssociations.developer = b -> developer.contains(b) || !b.startsWith(this.root);
       MacAssociations.recorded = () -> Stream.concat(known.stream(), apps.values().stream()).distinct().toList();

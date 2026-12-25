@@ -464,6 +464,22 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     assertEquals(none, rig.snapshot());
   }
+  @Test void onMacOsTheOrderOfTheAssociationsOfAnExtensionIsTheOrderInWhichTheyOpenThatExtension(){
+    if (!Rig.isMac()){ return; }
+    var app= rig.installed("otherprogram", one);
+    rig.systemTypes.put(one.name(), new SystemType("com.example.fassocone", rig.apps.get(app)));
+    java.util.function.Supplier<List<FamilyId>> order= () -> rig.fa(true).associations().stream().filter(a -> a.extension().equals(one)).map(IconAssociation::familyId).toList();
+    assertEquals(List.of(app), order.get());
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals(List.of(otherFamilyId, app), order.get());
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "viewer", 2)), List.of());
+    assertEquals(List.of(familyId, otherFamilyId, app), order.get());
+    Rig.unpick(MacAssociations.identifier(rig.macBundle(otherFamilyId, rig.objective(one, "editor", 1))));
+    assertEquals(List.of(familyId, app, otherFamilyId), order.get());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(app, otherFamilyId), order.get());
+    assertEquals(Optional.of(rig.program("otherprogram")), rig.opener(one));
+  }
   @Test void onMacOsAReleaseLeavesNoChoiceForATypeThatIsGone(){
     if (!Rig.isMac()){ return; }
     rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
