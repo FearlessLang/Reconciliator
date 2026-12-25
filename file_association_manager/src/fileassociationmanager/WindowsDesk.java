@@ -1,0 +1,310 @@
+package fileassociationmanager;
+
+import java.awt.FileDialog;
+import java.awt.Image;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
+import java.nio.file.FileSystems;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+
+import javax.swing.JFrame;
+import javax.swing.filechooser.FileSystemView;
+
+import fileassociations.IconAssociation;
+
+import fileassociationmanager.Program.Clue;
+
+final class WindowsDesk implements Desk{
+  private static final String software= "Software\\";
+  private static final String current= software+"Microsoft\\Windows\\CurrentVersion\\";
+  private static final Path local= folder("F1B32785-6FBA-4FCF-9D55-7B8E7F157091").orElseThrow();
+  private static final Path system= folder("F38BF404-1D43-42F2-9305-67DE0B28FC23").orElseThrow();
+  private static final Path aliases= local.resolve("Microsoft").resolve("WindowsApps");
+  private static final Set<String> helpers= Set.of("rundll32", "wscript", "cscript", "mshta", "msiexec", "mmc", "regsvr32", "cmd", "powershell", "pwsh", "conhost", "explorer", "openwith", "dllhost", "java", "javaw", "python", "pythonw", "control", "svchost", "wusa");
+  private static final Pattern service= Pattern.compile("(?i).*(unins|setup|install|updat|crash|report|helper|service|elevat|notif|redist|vcredist|bootstrap|repair|proxy|broker|daemon|agent|telemetry|cefsub|subprocess|webview|migrat|register|assistant|pingsender|maintenance).*");
+  private static final Pattern quoted= Pattern.compile("\\s*\"([^\"]+)\".*");
+  private final Path samples= samples();
+  private static Optional<Path> folder(String id){ return Windows.folder(id); }
+  private static Path samples(){
+    try{ return Files.createTempDirectory("file_association_manager"); }
+    catch (IOException e){ throw new UncheckedIOException(e); }
+  }
+  private Optional<java.io.File> sample(String extension){
+    try{
+      var res= samples.resolve("sample."+extension);
+      if (!Files.exists(res)){ Files.write(res, new byte[0]); }
+      res.toFile().deleteOnExit();
+      return Optional.of(res.toFile());
+    }
+    catch (InvalidPathException | IOException _){ return Optional.empty(); }
+  }
+  @Override public Image typeIcon(String extension, int size){ return sample(extension).map(f -> icon(f, size)).orElseGet(() -> blank(size)); }
+  @Override public String typeName(String extension){ return sample(extension).map(FileSystemView.getFileSystemView()::getSystemTypeDescription).orElse(""); }
+  private static Image blank(int size){ return new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB); }
+  private static Image icon(java.io.File file, int size){
+    var icon= FileSystemView.getFileSystemView().getSystemIcon(file, size, size);
+    var res= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+    if (icon == null){ return res; }
+    var g= res.createGraphics();
+    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+    g.scale(size / (double)icon.getIconWidth(), size / (double)icon.getIconHeight());
+    icon.paintIcon(null, g, 0, 0);
+    g.dispose();
+    return res;
+  }
+  private static Path real(Path program){ return isAlias(program) ? Windows.aliased(program).orElse(program) : program; }
+  private static boolean isAlias(Path program){ return aliases.equals(program.getParent()); }
+  private static boolean isPackaged(Path program){ return Stream.iterate(program, p -> p != null, Path::getParent).anyMatch(p -> p.getFileName() != null && p.getFileName().toString().equalsIgnoreCase("WindowsApps")); }
+  @Override public Image programIcon(Path program, int size){
+    var real= real(program);
+    if (!Files.exists(real)){ return Pic.of("symbol/question").at(size); }
+    return home(real).flatMap(h -> logo(h, element(h, real))).map(f -> Picture.shown(f, size)).orElseGet(() -> icon(real.toFile(), size));
+  }
+  private static Optional<Path> logo(Path home, String element){
+    return matched("Square44x44Logo=\"([^\"]+)\"", element).flatMap(l -> {
+      var file= home.resolve(l);
+      var start= file.getFileName().toString().replaceFirst("[.][^.]*$", "").toLowerCase(Locale.ROOT);
+      var there= entries(file.getParent()).stream().collect(Collectors.toMap(p -> p.getFileName().toString().toLowerCase(Locale.ROOT), p -> p));
+      return Stream.of(".targetsize-256_altform-unplated", ".targetsize-256", ".scale-400", ".scale-200", ".targetsize-48_altform-unplated", ".targetsize-48", ".scale-100", "").map(e -> there.get(start+e+".png")).filter(p -> p != null).findFirst();
+    });
+  }
+  @Override public String programName(Path program){
+    var real= real(program);
+    return home(real).flatMap(h -> storeName(h, real)).or(() -> Windows.about(real.toString(), "FileDescription")).filter(d -> !d.isBlank() && d.length() < 60).orElseGet(() -> base(program));
+  }
+  private static Optional<Path> home(Path program){
+    if (!isPackaged(program)){ return Optional.empty(); }
+    return Stream.iterate(program, p -> p.getParent() != null, Path::getParent).filter(p -> p.getParent().getFileName() != null && p.getParent().getFileName().toString().equalsIgnoreCase("WindowsApps")).findFirst();
+  }
+  private static String manifest(Path home){
+    try{ return Files.readString(home.resolve("AppxManifest.xml")); }
+    catch (IOException _){ return ""; }
+  }
+  private static String element(Path home, Path program){
+    var place= home.relativize(program).toString();
+    return Pattern.compile("(?s)<Application\\b.*?</Application>").matcher(manifest(home)).results().map(m -> m.group()).filter(e -> matched("Executable=\"([^\"]+)\"", e).filter(x -> x.replace('/', '\\').equalsIgnoreCase(place)).isPresent()).findFirst().orElse("");
+  }
+  private static Optional<String> storeName(Path home, Path program){
+    var fullName= home.getFileName().toString();
+    return matched("(?s)VisualElements\\b[^>]*?\\bDisplayName=\"([^\"]+)\"", element(home, program)).flatMap(n -> named(fullName, n)).or(() -> matched("<DisplayName>([^<]+)</DisplayName>", manifest(home)).flatMap(n -> named(fullName, n)));
+  }
+  private static Optional<String> named(String fullName, String name){
+    if (!name.startsWith("ms-resource:")){ return Optional.of(name); }
+    var key= name.substring("ms-resource:".length());
+    var place= key.startsWith("//") ? key : "//"+fullName.replaceFirst("_.*", "")+(key.contains("/") ? "/" : "/Resources/")+key;
+    return Windows.resource("@{"+fullName+"?ms-resource:"+place+"}");
+  }
+  private static Optional<String> matched(String regex, String text){
+    var m= Pattern.compile(regex).matcher(text);
+    return m.find() ? Optional.of(m.group(1)) : Optional.empty();
+  }
+  private static String base(Path program){ return program.getFileName() == null ? program.toString() : program.getFileName().toString().replaceFirst("[.][^.]*$", ""); }
+  @Override public Path pickable(Path program){
+    if (isAlias(program) || !isPackaged(program)){ return program; }
+    return aliasOf().getOrDefault(program, program);
+  }
+  private static Map<Path,Path> aliasOf(){ return entries(aliases).stream().filter(p -> isExe(p)).flatMap(a -> Windows.aliased(a).stream().map(t -> Map.entry(t, a))).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a.toString().length() >= b.toString().length() ? a : b)); }
+  @Override public Optional<String> trouble(Path program){
+    if (isAlias(program)){ return Files.exists(program, LinkOption.NOFOLLOW_LINKS) ? Optional.empty() : Optional.of("This program is no longer installed."); }
+    if (isPackaged(program)){ return Optional.of("This program comes from the Microsoft Store, and Windows does not let other programs start it."); }
+    if (!Files.isRegularFile(program)){ return Optional.of("There is no program at this place any more."); }
+    if (helpers.contains(base(program).toLowerCase(Locale.ROOT))){ return Optional.of("This is a helper program of Windows. It can not open a file by itself."); }
+    return Optional.empty();
+  }
+  @Override public boolean isProgram(Path file){ return Files.isRegularFile(file) && Set.of("exe", "com", "bat", "cmd").contains(Types.extension(file)); }
+  @Override public Optional<Path> chosenProgram(JFrame frame){ return chosen(frame, "Choose a program", "*.exe;*.com;*.bat;*.cmd"); }
+  @Override public Optional<Path> chosenPicture(JFrame frame){ return chosen(frame, "Choose a square picture", "*.png;*.svg"); }
+  private static Optional<Path> chosen(JFrame frame, String title, String files){
+    var dialog= new FileDialog(frame, title);
+    dialog.setFile(files);
+    dialog.setVisible(true);
+    return Optional.ofNullable(dialog.getFile()).map(f -> Path.of(dialog.getDirectory(), f));
+  }
+  private static boolean isExe(Path p){ return Types.extension(p).equals("exe"); }
+  private static List<Path> entries(Path dir){
+    try (var s= Files.list(dir)){ return s.toList(); }
+    catch (IOException _){ return List.of(); }
+  }
+  @Override public Set<Path> personalFolders(){
+    return Stream.of("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "374DE290-123F-4565-9164-39C4925E467B", "33E28130-4E1E-4676-835A-98395C3BC3BB", "4BD8D571-6D19-48D3-BE97-422220080E43", "18989B1D-99B5-455B-841C-AB7C74E4DDFC")
+      .flatMap(i -> folder(i).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
+  }
+  @Override public Path ownFolder(){ return local.resolve("FileAssociationManager"); }
+  @Override public boolean prefersDark(){ return Windows.number(Windows.user+current+"Themes\\Personalize", "AppsUseLightTheme").equals(Optional.of(0)); }
+  @Override public void dressed(JFrame frame, boolean dark){
+    var title= frame.getTitle();
+    var name= title+" "+java.util.UUID.randomUUID();
+    frame.setTitle(name);
+    Windows.title(name, 20, dark ? 1 : 0);
+    frame.setTitle(title);
+  }
+  private static final class Found{
+    final Path path;
+    final List<String> names= new ArrayList<>();
+    final Set<Clue> clues= EnumSet.noneOf(Clue.class);
+    final Set<String> claims= new TreeSet<>();
+    int uses;
+    Found(Path path){ this.path = path; }
+  }
+  @Override public List<Program> programs(List<IconAssociation> associations){
+    var res= new ConcurrentHashMap<Path,Found>();
+    var alias= aliasOf();
+    associations.forEach(a -> a.program().ifPresent(p -> {
+      var known= found(res, alias.getOrDefault(p.javaPath(), p.javaPath()), Clue.opensFiles);
+      known.claims.add(a.extension().name());
+      if (alias.containsKey(p.javaPath())){ known.clues.add(Clue.store); }
+    }));
+    declared(res);
+    shortcuts().forEach((name, target) -> found(res, target, Clue.menu).names.add(name));
+    installed().forEach(p -> found(res, p, Clue.installed));
+    ProcessHandle.allProcesses().flatMap(p -> p.info().command().stream()).flatMap(c -> path(c).stream()).distinct().forEach(p -> found(res, alias.getOrDefault(p, p), Clue.running));
+    used().forEach((p, uses) -> {
+      var known= found(res, alias.getOrDefault(p, p), Clue.used);
+      known.uses = Math.max(known.uses, uses);
+    });
+    alone(inFolders(), res.keySet()).forEach(p -> found(res, p, Clue.folder));
+    return res.values().parallelStream().filter(this::useful).map(f -> new Program(f.path, f.names.isEmpty() ? programName(f.path) : f.names.getFirst(), Set.copyOf(f.clues), Set.copyOf(f.claims), f.uses)).toList();
+  }
+  private static List<Path> alone(List<Path> programs, Set<Path> known){
+    var homes= known.stream().map(Path::getParent).filter(p -> p != null && p.getNameCount() > 1).collect(Collectors.toSet());
+    var others= programs.stream().filter(p -> Stream.iterate(p.getParent(), q -> q != null, Path::getParent).noneMatch(homes::contains) && homes.stream().noneMatch(h -> p.getParent().getNameCount() > 1 && h.startsWith(p.getParent())));
+    var main= others.filter(p -> !service.matcher(base(p)).matches()).collect(Collectors.groupingBy(Path::getParent, Collectors.maxBy(Comparator.comparingLong(p -> p.toFile().length()))));
+    return main.values().stream().flatMap(Optional::stream).filter(p -> Windows.about(p.toString(), "CompanyName").filter(c -> c.startsWith("Microsoft")).isEmpty()).toList();
+  }
+  private static Found found(Map<Path,Found> all, Path program, Clue clue){
+    var res= all.computeIfAbsent(program, Found::new);
+    res.clues.add(clue);
+    return res;
+  }
+  private boolean useful(Found f){
+    if (trouble(f.path).isPresent() || f.path.getFileName() == null){ return false; }
+    if (f.clues.contains(Clue.opensFiles) || f.clues.contains(Clue.declared)){ return true; }
+    if (service.matcher(base(f.path)).matches() || isAlias(f.path)){ return false; }
+    var hidden= f.path.startsWith(system) && !f.clues.contains(Clue.menu);
+    return !hidden && isExe(f.path) && hasWindows(f.path);
+  }
+  private static boolean hasWindows(Path exe){
+    try (var file= FileChannel.open(exe)){
+      var start= ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN);
+      file.read(start, 0);
+      var header= start.getInt(0x3C);
+      if (header < 0 || header + 94 > start.position()){ return false; }
+      return start.getInt(header) == 0x4550 && start.getShort(header + 92) == 2;
+    }
+    catch (IOException _){ return false; }
+  }
+  private static Optional<Path> path(String text){
+    try{ return Optional.of(Path.of(text)).filter(Path::isAbsolute); }
+    catch (InvalidPathException _){ return Optional.empty(); }
+  }
+  private static Optional<Path> started(String command){
+    var text= Windows.expanded(command);
+    var quote= quoted.matcher(text);
+    if (quote.matches()){ return path(quote.group(1)); }
+    var end= text.toLowerCase(Locale.ROOT).indexOf(".exe");
+    return end < 0 ? Optional.empty() : path(text.substring(0, end + 4).strip());
+  }
+  private static Optional<Path> opener(String progId){ return Windows.text(Windows.classes+progId+"\\shell\\open\\command", "").flatMap(WindowsDesk::started); }
+  private static void declared(Map<Path,Found> all){
+    for (var root : List.of(Windows.machine, Windows.user)){
+      for (var name : Windows.names(root+software+"RegisteredApplications")){
+        var place= Windows.text(root+software+"RegisteredApplications", name).map(p -> root+p+"\\FileAssociations").orElse(root);
+        Windows.names(place).forEach(ext -> Windows.text(place, ext).flatMap(WindowsDesk::opener).ifPresent(p -> found(all, p, Clue.declared).claims.add(name(ext))));
+      }
+    }
+    for (var name : Windows.keys(Windows.classes+"Applications")){
+      opener("Applications\\"+name).ifPresent(p -> Windows.names(Windows.classes+"Applications\\"+name+"\\SupportedTypes").forEach(ext -> found(all, p, Clue.declared).claims.add(name(ext))));
+    }
+  }
+  private static String name(String ext){ return ext.replaceFirst("^[.]", "").toLowerCase(Locale.ROOT); }
+  private static Map<String,Path> shortcuts(){
+    var places= Stream.of("A77F5D77-2E2B-44C3-A6A2-ABA601054A51", "0139D44E-6AFE-49F2-8690-3DAFCAE6FFB8", "B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "C4AA340D-F20F-4863-AFEF-F87EF2E6BA25", "9E3995AB-1F9C-4F13-B827-48B24B6C7174").flatMap(i -> folder(i).stream());
+    var links= places.flatMap(p -> below(p, 5, "lnk").stream()).toList();
+    return links.stream().flatMap(l -> Shortcut.read(l).filter(Shortcut::plain).filter(s -> isExe(s.target())).stream().map(s -> Map.entry(base(l), s.target()))).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, _) -> a));
+  }
+  private static Set<Path> installed(){
+    var res= new LinkedHashSet<Path>();
+    for (var root : List.of(Windows.machine+software, Windows.machine+software+"WOW6432Node\\", Windows.user+software)){
+      var paths= root+"Microsoft\\Windows\\CurrentVersion\\App Paths\\";
+      Windows.keys(paths.substring(0, paths.length() - 1)).forEach(k -> Windows.text(paths+k, "").flatMap(WindowsDesk::started).ifPresent(res::add));
+      var gone= root+"Microsoft\\Windows\\CurrentVersion\\Uninstall\\";
+      for (var k : Windows.keys(gone.substring(0, gone.length() - 1))){
+        Windows.text(gone+k, "DisplayIcon").flatMap(WindowsDesk::started).ifPresent(res::add);
+        Windows.text(gone+k, "InstallLocation").map(t -> t.replace("\"", "")).flatMap(WindowsDesk::path).filter(p -> p.getNameCount() > 0 && !p.startsWith(system)).ifPresent(p -> res.addAll(below(p, 2, "exe")));
+      }
+    }
+    return res;
+  }
+  private static Map<Path,Integer> used(){
+    var res= new java.util.HashMap<Path,Integer>();
+    var root= Windows.user+current+"Explorer\\UserAssist\\";
+    for (var k : Windows.keys(root.substring(0, root.length() - 1))){
+      for (var name : Windows.names(root+k+"\\Count")){
+        var uses= Windows.bytes(root+k+"\\Count", name).filter(b -> b.length >= 72).map(b -> MemorySegment.ofArray(b).get(ValueLayout.JAVA_INT_UNALIGNED, 4)).orElse(0);
+        var plain= name.chars().map(WindowsDesk::turned).collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+        var known= plain.matches("[{][0-9A-Fa-f-]{36}[}]\\\\.*") ? folder(plain.substring(1, 37)).map(f -> f+plain.substring(38)) : Optional.of(plain);
+        known.flatMap(WindowsDesk::path).ifPresent(p -> (Types.extension(p).equals("lnk") ? target(p) : Optional.of(p)).filter(t -> isExe(t)).ifPresent(t -> res.merge(t, uses, Math::max)));
+      }
+    }
+    return res;
+  }
+  private static Optional<Path> target(Path link){ return Files.isRegularFile(link) ? Shortcut.read(link).map(Shortcut::target) : Optional.empty(); }
+  private static int turned(int c){
+    if (c >= 'a' && c <= 'z'){ return 'a' + (c - 'a' + 13)%26; }
+    return c >= 'A' && c <= 'Z' ? 'A' + (c - 'A' + 13)%26 : c;
+  }
+  private static List<Path> inFolders(){
+    var program= Stream.of("905E63B6-C1BF-494E-B29C-65B732D3D21A", "7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E", "5CD7AEE2-2219-4A67-B85D-6C9CE15660CB", "374DE290-123F-4565-9164-39C4925E467B", "B4BFCC3A-DB2C-424C-B029-7FE99A87C641").flatMap(i -> folder(i).stream()).toList();
+    var users= Path.of(System.getProperty("user.home"));
+    var drives= StreamSupport.stream(FileSystems.getDefault().getRootDirectories().spliterator(), false).filter(d -> Windows.isFixed(d.toString()));
+    var tops= drives.flatMap(d -> entries(d).stream()).filter(p -> !p.startsWith(system) && !users.startsWith(p) && program.stream().noneMatch(q -> q.startsWith(p))).filter(p -> !hidden(p)).toList();
+    return Stream.of(program, tops, List.of(users.resolve("scoop").resolve("apps"))).flatMap(List::stream).parallel().flatMap(p -> below(p, 4, "exe").stream()).distinct().toList();
+  }
+  private static boolean hidden(Path p){
+    try{ return Files.isHidden(p) || p.getFileName().toString().startsWith("$"); }
+    catch (IOException _){ return true; }
+  }
+  static List<Path> below(Path top, int depth, String extension){
+    var res= new ArrayList<Path>();
+    var end= System.nanoTime() + 4_000_000_000L;
+    try{
+      Files.walkFileTree(top, Set.of(), depth, new SimpleFileVisitor<Path>(){
+        @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attributes){
+          if (Types.extension(file).equals(extension) && attributes.isRegularFile()){ res.add(file); }
+          return System.nanoTime() < end ? FileVisitResult.CONTINUE : FileVisitResult.TERMINATE;
+        }
+        @Override public FileVisitResult visitFileFailed(Path file, IOException e){ return FileVisitResult.CONTINUE; }
+        @Override public FileVisitResult postVisitDirectory(Path dir, IOException e){ return FileVisitResult.CONTINUE; }
+      });
+    }
+    catch (IOException e){ throw new UncheckedIOException(e); }
+    return res;
+  }
+}

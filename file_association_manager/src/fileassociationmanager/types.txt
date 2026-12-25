@@ -1,0 +1,254 @@
+[Pictures|document/file_image|picture photo camera image painting rainbow|photos mspaint gimp krita paintdotnet photoshop irfanview i_view64 i_view32 xnview xnviewmp imageglass jpegview affinityphoto photo nomacs]
+png PNG picture
+jpg JPEG photo|camera
+jpeg JPEG photo|camera
+jfif JPEG photo|camera
+gif Moving GIF picture|video
+bmp Windows bitmap picture
+webp Web picture|globe
+tif Scanned picture|scanner
+tiff Scanned picture|scanner
+ico Icon picture|star
+heic Phone photo|smartphone
+heif Phone photo|smartphone
+avif Compressed photo
+jxl Compressed photo
+tga Game texture|game
+dds Game texture|game
+hdr Bright light picture|sun
+exr Film picture|video
+raw Camera raw photo|camera
+dng Camera raw photo|camera
+cr2 Canon raw photo|camera
+cr3 Canon raw photo|camera
+nef Nikon raw photo|camera
+arw Sony raw photo|camera
+orf Olympus raw photo|camera
+rw2 Panasonic raw photo|camera
+[Drawings and design|symbol/photo_editor|painting pencil brush palette|inkscape illustrator affinitydesigner designer photoshop gimp krita figma coreldraw libreoffice draw]
+svg Drawing that scales|crop
+psd Photoshop picture
+xcf GIMP picture
+kra Krita picture
+ora Layered picture|layers
+ai Illustrator drawing
+eps Printer drawing|printer
+cdr CorelDRAW drawing
+afdesign Affinity drawing
+afphoto Affinity photo
+sketch Sketch drawing
+fig Figma drawing
+xd Adobe XD design
+odg Office drawing
+vsdx Visio diagram|flowchart
+drawio Diagram|flowchart
+[Music and sound|document/file_audio|music speaker headphones vinyl microphone|vlc wmplayer foobar2000 winamp musicbee aimp audacity itunes spotify mpc-hc64 mediamonkey]
+mp3 MP3 music
+wav Sound recording|microphone
+flac Music without loss|vinyl
+ogg Ogg music
+opus Opus sound
+m4a Apple music
+aac AAC music
+wma Windows music
+aiff Studio sound|microphone
+mid MIDI notes|sheet
+midi MIDI notes|sheet
+m3u Playlist|checklist
+m3u8 Playlist|checklist
+pls Playlist|checklist
+aup3 Audacity project|audio
+flp FL Studio project|audio
+[Videos|document/file_video|video film television projector|vlc wmplayer mpc-hc64 mpc-be64 mpv potplayermini64 kmplayer smplayer kodi resolve premiere shotcut kdenlive]
+mp4 MP4 video
+mkv Matroska video
+avi AVI video
+mov Apple video
+wmv Windows video
+webm Web video|globe
+flv Flash video
+m4v Apple video
+mpg MPEG video
+mpeg MPEG video
+3gp Phone video|smartphone
+ts Television stream|tv
+vob DVD video|cd
+srt Subtitles|chat
+sub Subtitles|chat
+vtt Subtitles|chat
+[Documents|document/notepad|book page writing notebook scroll|winword notepad notepad++ soffice swriter sublime_text code sumatrapdf acrobat acrord32 foxitpdfreader pdfxedit]
+txt Plain text|notepad
+rtf Text with styles
+odt Office text
+md Markdown notes|sticky
+markdown Markdown notes|sticky
+tex LaTeX article|certificate
+bib Bibliography|library
+log Diary of a program|history
+pdf PDF document
+doc Word document
+docx Word document
+wpd WordPerfect document
+pages Apple document
+xps Printed document|printer
+[Books and comics|document/book|book library reading owl|calibre ebook-viewer sumatrapdf kindle thorium cdisplayex yacreader]
+epub Electronic book
+mobi Kindle book
+azw3 Kindle book
+fb2 Electronic book
+djvu Scanned book|scanner
+cbz Comic|superhero
+cbr Comic|superhero
+chm Help book|help
+[Tables and data|document/spreadsheet|table chart database abacus|excel scalc soffice notepad++ dbeaver sqlitebrowser dbvis tableau code]
+csv Table with commas
+tsv Table with tabs
+ods Office table
+xls Excel table
+xlsx Excel table
+xlsm Excel table with macros
+json JSON data|code
+jsonl JSON data|code
+xml XML data|code
+yaml YAML settings|sliders
+yml YAML settings|sliders
+toml TOML settings|sliders
+sql Database questions|database
+db Database|database
+sqlite Database|database
+sqlite3 Database|database
+mdb Access database|database
+accdb Access database|database
+parquet Column data|database
+dat Data of a program|binary
+[Slides|symbol/presentation|presentation projector audience|powerpnt simpress soffice]
+odp Office slides
+ppt PowerPoint slides
+pptx PowerPoint slides
+key Apple slides
+[Programming|document/file_code|code terminal robot processor lambda|code devenv sublime_text notepad++ idea64 pycharm64 webstorm64 clion64 eclipse rider64 vim gvim emacs atom zed cursor studio64 rstudio]
+fear Fearless program|lambda
+java Java program|coffee
+class Compiled Java|coffee
+jar Java program|coffee
+kt Kotlin program
+scala Scala program
+py Python program|snake
+ipynb Python notebook|snake
+c C program
+h C header
+cpp C++ program
+hpp C++ header
+cs C# program
+fs F# program
+go Go program
+rs Rust program|crab
+rb Ruby program|gem
+php PHP program|elephant
+pl Perl program|camel
+lua Lua program|moon
+r R program|chart
+swift Swift program|bird
+dart Dart program|target
+hs Haskell program|lambda
+ml OCaml program|camel
+clj Clojure program|lambda
+ex Elixir program|potion
+erl Erlang program|phone
+asm Assembly program|processor
+diff Changes of a program|merge
+patch Changes of a program|merge
+sln Visual Studio solution
+gradle Gradle build|elephant
+cmake CMake build
+ps1 PowerShell program|terminal
+bat Windows commands|terminal
+cmd Windows commands|terminal
+sh Shell commands|terminal
+[Web|symbol/browser|globe browser link spider|chrome msedge firefox brave opera vivaldi iexplore]
+html Web page
+htm Web page
+mhtml Saved web page
+css Look of web pages|painting
+scss Look of web pages|painting
+less Look of web pages|painting
+js Web program|code
+jsx Web program|code
+tsx Web program|code
+vue Web program|code
+url Web address|link
+torrent Shared download|download
+[Archives|document/file_zip|zip box chest treasure backpack|7zfm winrar peazip bandizip explorer nanazip]
+zip ZIP archive
+7z 7-Zip archive
+rar RAR archive
+tar TAR archive
+gz GZIP archive
+tgz TAR archive
+bz2 BZIP2 archive
+xz XZ archive
+zst Zstandard archive
+cab Windows archive
+iso Disc image|cd
+img Disc image|cd
+[3D and making|symbol/cube_axes|cube robot printer hammer|blender freecad prusa-slicer cura orca-slicer bambu-studio solidworks autocad acad fusion360 openscad meshlab]
+stl 3D model to print
+obj 3D model
+3mf 3D model to print
+gcode Moves of a 3D printer|robot
+blend Blender scene
+fbx 3D scene
+gltf 3D scene
+glb 3D scene
+dae 3D scene
+step Machine part|settings
+stp Machine part|settings
+dwg AutoCAD drawing
+dxf Technical drawing
+fcstd FreeCAD part
+scad OpenSCAD program|code
+[Letters and fonts|document/file_font|letter font calligraphy|fontview fontforge birdfont]
+ttf TrueType font
+otf OpenType font
+ttc Font collection
+fon Windows font
+woff Web font|globe
+woff2 Web font|globe
+[Games|game/gamepad|game joystick controller dice chess|retroarch dolphin pcsx2 mgba snes9x mednafen scummvm steam]
+sav Saved game|save
+pgn Chess games|chess
+nes NES game
+sfc Super Nintendo game
+gba Game Boy Advance game
+gb Game Boy game
+n64 Nintendo 64 game
+nds Nintendo DS game
+pak Pieces of a game|jigsaw
+unity Unity scene
+[Mail and people|symbol/mail|mail envelope mailbox people calendar|outlook olk thunderbird wab]
+eml Mail message
+msg Outlook message
+mbox Mailbox|mailbox
+vcf Contact card|contact
+ics Calendar event|calendar
+[Keys and safety|symbol/lock|lock key shield fingerprint|keepass keepassxc kleopatra]
+pem Certificate|certificate
+crt Certificate|certificate
+cer Certificate|certificate
+pfx Certificate with key|certificate
+kdbx Password safe|password
+gpg Locked file
+asc Signature|certificate
+[System|symbol/settings|gear settings wrench computer|notepad++ notepad regedit]
+ini Settings of a program|sliders
+cfg Settings of a program|sliders
+conf Settings of a program|sliders
+inf Driver information
+reg Registry entries
+dll Part of a program|module
+sys Driver|circuit
+exe Program|window
+msi Installer|download
+lnk Shortcut|link
+tmp Temporary file|trash
+bak Backup copy|backup

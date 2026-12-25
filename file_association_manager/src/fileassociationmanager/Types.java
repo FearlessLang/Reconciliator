@@ -1,0 +1,49 @@
+package fileassociationmanager;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Stream;
+
+final class Types{
+  record Kind(String name, String picture, List<String> words, List<String> programs){}
+  record Type(String extension, String name, Kind kind, List<String> words){}
+  static final Kind other= new Kind("Everything else", "symbol/question", List.of("star", "rocket", "heart", "diamond", "key", "crown", "gift", "fire"), List.of());
+  static final List<Kind> kinds= new ArrayList<>();
+  static final Map<String,Type> types= new LinkedHashMap<>();
+  static{
+    lines("types.txt").forEach(Types::line);
+    kinds.add(other);
+  }
+  static List<String> lines(String resource){
+    try (var in= Types.class.getResourceAsStream(resource)){ return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList(); }
+    catch (IOException e){ throw new UncheckedIOException(e); }
+  }
+  private static void line(String line){
+    if (line.startsWith("[")){
+      var parts= line.substring(1, line.length() - 1).split("[|]");
+      kinds.add(new Kind(parts[0], parts[1], List.of(parts[2].split(" ")), List.of(parts[3].split(" "))));
+      return;
+    }
+    var space= line.indexOf(' ');
+    var parts= line.substring(space + 1).split("[|]");
+    var extension= line.substring(0, space);
+    types.put(extension, new Type(extension, parts[0], kinds.getLast(), parts.length == 1 ? List.of() : List.of(parts[1].split(" "))));
+  }
+  static Kind kind(String extension){ return types.containsKey(extension) ? types.get(extension).kind() : other; }
+  static String name(String extension){ return types.containsKey(extension) ? types.get(extension).name() : Desk.here.typeName(extension); }
+  static List<String> words(String extension){
+    var type= types.get(extension);
+    return type == null ? other.words() : Stream.concat(type.words().stream(), type.kind().words().stream()).toList();
+  }
+  static String extension(Path file){
+    var name= file.getFileName() == null ? "" : file.getFileName().toString();
+    return name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
+  }
+}

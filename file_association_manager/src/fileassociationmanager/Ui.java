@@ -1,0 +1,266 @@
+package fileassociationmanager;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.JToggleButton;
+import javax.swing.Timer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.plaf.basic.BasicScrollBarUI;
+
+@SuppressWarnings("serial") final class Ui{
+  enum Kind{ primary, soft, ghost, danger }
+  static JLabel label(String text, double size, boolean bold, Color color){
+    var res= new JLabel(text){
+      @Override protected void paintComponent(Graphics g){
+        var s= Look.smooth(g);
+        Look.text(s, getText(), getFont(), getForeground(), getInsets().left, s.getFontMetrics(getFont()).getAscent() + getInsets().top, getWidth() - getInsets().left - getInsets().right + 1);
+        s.dispose();
+      }
+    };
+    res.putClientProperty("html.disable", true);
+    res.setFont(Look.font(size, bold));
+    res.setForeground(color);
+    return res;
+  }
+  static JTextArea words(String text, double size, Color color){
+    var res= new JTextArea(text){
+      @Override protected void paintComponent(Graphics g){
+        var s= Look.smooth(g);
+        super.paintComponent(s);
+        s.dispose();
+      }
+    };
+    res.setFont(Look.font(size, false));
+    res.setForeground(color);
+    res.setLineWrap(true);
+    res.setWrapStyleWord(true);
+    res.setEditable(false);
+    res.setFocusable(false);
+    res.setOpaque(false);
+    res.setBorder(null);
+    return res;
+  }
+  static JTextArea code(String text){
+    var res= words(text, 12, Look.t.soft());
+    res.setFont(Look.code(12));
+    res.setFocusable(true);
+    res.setSelectionColor(Look.a(Look.t.accent(), 90));
+    return res;
+  }
+  static final class Btn extends JButton{
+    private final Kind kind;
+    private final Pic pic;
+    private double heat;
+    private final Timer timer= new Timer(15, _ -> step());
+    Btn(String text, Pic pic, Kind kind, Runnable action){
+      super(text);
+      this.kind = kind;
+      this.pic = pic;
+      setFont(Look.font(13, true));
+      setContentAreaFilled(false);
+      setBorderPainted(false);
+      setFocusPainted(false);
+      setOpaque(false);
+      setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+      getModel().addChangeListener(_ -> timer.start());
+      addActionListener(_ -> action.run());
+    }
+    private void step(){
+      var goal= getModel().isRollover() && isEnabled() ? 1.0 : 0.0;
+      heat += Math.signum(goal - heat)*Math.min(0.14, Math.abs(goal - heat));
+      if (heat == goal){ timer.stop(); }
+      repaint();
+    }
+    @Override public Dimension getPreferredSize(){
+      if (isPreferredSizeSet()){ return super.getPreferredSize(); }
+      var text= getText().isEmpty() ? 0 : getFontMetrics(getFont()).stringWidth(getText()) + 2;
+      return new Dimension(text + (pic == null ? 0 : 20) + (text > 0 && pic != null ? 8 : 0) + (text > 0 ? 28 : 16), 36);
+    }
+    @Override protected void paintComponent(Graphics graphics){
+      var g= Look.smooth(graphics);
+      if (!isEnabled()){ g.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.45f)); }
+      var pressed= getModel().isArmed() ? 1 : 0;
+      double w= getWidth();
+      double h= getHeight() - 2;
+      var strong= kind == Kind.primary || kind == Kind.danger;
+      var from= kind == Kind.danger ? Look.t.bad() : Look.t.accent();
+      if (strong){
+        if (isEnabled()){ Look.shadow(g, 2, 2, w - 4, h - 4, 9, 4, 60); }
+        g.setPaint(new java.awt.GradientPaint(0, 0, Look.mix(from, Color.white, 0.10 + heat*0.12), 0, (float)h, kind == Kind.danger ? Look.mix(from, Color.black, 0.15) : Look.t.accentDeep()));
+        g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
+      }
+      if (kind == Kind.soft){
+        g.setColor(Look.mix(Look.t.card(), Look.t.accent(), 0.02 + heat*0.10));
+        g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
+        Look.outline(g, 1, 1 + pressed, w - 2, h - 2, 10, Look.mix(Look.t.line(), Look.a(Look.t.accent(), 160), heat), 1);
+      }
+      if (kind == Kind.ghost){
+        g.setColor(Look.a(Look.t.accent(), (int)(heat*34)));
+        g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
+      }
+      if (isFocusOwner()){ Look.outline(g, 0, 0, w, h + 1, 11, Look.a(Look.t.accent(), 150), 2); }
+      g.setFont(getFont());
+      var m= g.getFontMetrics();
+      var text= m.stringWidth(getText());
+      var x= (w - text - (pic == null ? 0 : 20) - (pic != null && text > 0 ? 8 : 0))/2;
+      if (pic != null){ pic.paint(g, this, x, (h - 20)/2 + pressed, 20); }
+      Look.text(g, getText(), getFont(), strong ? Look.t.onAccent() : Look.t.ink(), x + (pic == null ? 0 : 28), (h + m.getAscent() - m.getDescent())/2 + pressed, w);
+      g.dispose();
+    }
+  }
+  static final class Switch extends JToggleButton{
+    private double at;
+    private final Timer timer= new Timer(15, _ -> step());
+    Switch(String text, boolean on, Consumer<Boolean> changed){
+      super(text, on);
+      at = on ? 1 : 0;
+      setFont(Look.font(13, false));
+      setContentAreaFilled(false);
+      setBorderPainted(false);
+      setFocusPainted(false);
+      setOpaque(false);
+      setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+      addItemListener(_ -> {
+        timer.start();
+        changed.accept(isSelected());
+      });
+    }
+    private void step(){
+      var goal= isSelected() ? 1.0 : 0.0;
+      at += Math.signum(goal - at)*Math.min(0.16, Math.abs(goal - at));
+      if (at == goal){ timer.stop(); }
+      repaint();
+    }
+    @Override public Dimension getPreferredSize(){ return new Dimension(44 + (getText().isEmpty() ? 0 : getFontMetrics(getFont()).stringWidth(getText()) + 10), 26); }
+    @Override protected void paintComponent(Graphics graphics){
+      var g= Look.smooth(graphics);
+      var y= (getHeight() - 22)/2.0;
+      g.setColor(Look.mix(Look.a(Look.t.faint(), 120), Look.t.accent(), at));
+      g.fill(Look.round(1, y, 40, 22, 11));
+      if (isFocusOwner()){ Look.outline(g, 0, y - 1, 42, 24, 12, Look.a(Look.t.accent(), 150), 2); }
+      g.setColor(Color.white);
+      g.fill(new java.awt.geom.Ellipse2D.Double(3 + 18*at, y + 2, 18, 18));
+      var m= getFontMetrics(getFont());
+      Look.text(g, getText(), getFont(), Look.t.ink(), 50, (getHeight() + m.getAscent() - m.getDescent())/2.0, getWidth() - 50);
+      g.dispose();
+    }
+  }
+  static final class Field extends JTextField{
+    private final String hint;
+    private final Pic pic;
+    boolean wrong;
+    Field(String text, String hint, Pic pic, Consumer<String> changed){
+      super(text);
+      this.hint = hint;
+      this.pic = pic;
+      setFont(Look.font(14, false));
+      setForeground(Look.t.ink());
+      setCaretColor(Look.t.accent());
+      setSelectionColor(Look.a(Look.t.accent(), 90));
+      setSelectedTextColor(Look.t.ink());
+      setOpaque(false);
+      setBorder(BorderFactory.createEmptyBorder(0, pic == null ? 12 : 38, 0, 12));
+      getDocument().addDocumentListener(new DocumentListener(){
+        @Override public void insertUpdate(DocumentEvent e){ changed.accept(getText()); }
+        @Override public void removeUpdate(DocumentEvent e){ changed.accept(getText()); }
+        @Override public void changedUpdate(DocumentEvent e){}
+      });
+    }
+    @Override public Dimension getPreferredSize(){ return isPreferredSizeSet() ? super.getPreferredSize() : new Dimension(180, 38); }
+    @Override protected void paintComponent(Graphics graphics){
+      var g= Look.smooth(graphics);
+      double w= getWidth();
+      double h= getHeight();
+      g.setColor(Look.t.card());
+      g.fill(Look.round(1, 1, w - 2, h - 2, 10));
+      Look.outline(g, 1, 1, w - 2, h - 2, 10, wrong ? Look.t.bad() : isFocusOwner() ? Look.t.accent() : Look.t.line(), wrong || isFocusOwner() ? 2 : 1);
+      if (pic != null){ pic.paint(g, this, 11, (h - 20)/2, 20); }
+      if (getText().isEmpty()){ Look.text(g, hint, getFont(), Look.t.faint(), getInsets().left, getBaseline(getWidth(), getHeight()), w - getInsets().left - 8); }
+      super.paintComponent(g);
+      g.dispose();
+    }
+  }
+  static JPanel card(int radius, int depth, JComponent inside){
+    var res= new JPanel(new java.awt.BorderLayout()){
+      @Override protected void paintComponent(Graphics graphics){
+        var g= Look.smooth(graphics);
+        Look.card(g, depth, depth, getWidth() - 2.0*depth, getHeight() - 2.0*depth, radius, Look.t.card(), depth);
+        g.dispose();
+      }
+    };
+    res.setOpaque(false);
+    res.setBorder(BorderFactory.createEmptyBorder(depth, depth, depth, depth));
+    res.add(inside);
+    return res;
+  }
+  static JComponent painted(int w, int h, BiConsumer<Graphics2D,JComponent> paint){
+    var res= new JComponent(){
+      @Override protected void paintComponent(Graphics graphics){
+        var g= Look.smooth(graphics);
+        paint.accept(g, this);
+        g.dispose();
+      }
+    };
+    res.setPreferredSize(new Dimension(w, h));
+    return res;
+  }
+  static JComponent space(int w, int h){ return painted(w, h, (_, _) -> {}); }
+  static JScrollPane scroll(Component inside){
+    var res= new JScrollPane(inside, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+    res.setOpaque(false);
+    res.getViewport().setOpaque(false);
+    res.setBorder(null);
+    res.setViewportBorder(null);
+    res.getVerticalScrollBar().setUI(new Slim());
+    res.getVerticalScrollBar().setUnitIncrement(24);
+    res.getVerticalScrollBar().setOpaque(false);
+    res.getVerticalScrollBar().setPreferredSize(new Dimension(12, 0));
+    return res;
+  }
+  static final class Filling extends JPanel implements javax.swing.Scrollable{
+    Filling(JComponent inside){
+      super(new java.awt.BorderLayout());
+      setOpaque(false);
+      add(inside);
+    }
+    @Override public Dimension getPreferredScrollableViewportSize(){ return getPreferredSize(); }
+    @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d){ return 24; }
+    @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d){ return r.height; }
+    @Override public boolean getScrollableTracksViewportWidth(){ return true; }
+    @Override public boolean getScrollableTracksViewportHeight(){ return false; }
+  }
+  private static final class Slim extends BasicScrollBarUI{
+    private static JButton none(){ return Flex.sized(new JButton(), 0, 0); }
+    @Override protected JButton createDecreaseButton(int o){ return none(); }
+    @Override protected JButton createIncreaseButton(int o){ return none(); }
+    @Override protected void paintTrack(Graphics g, JComponent c, Rectangle r){}
+    @Override protected void paintThumb(Graphics graphics, JComponent c, Rectangle r){
+      var g= Look.smooth(graphics);
+      g.setColor(Look.a(Look.t.soft(), isDragging ? 170 : isThumbRollover() ? 130 : 80));
+      g.fill(Look.round(r.x + 3, r.y + 2, r.width - 5, r.height - 4, 3.5));
+      g.dispose();
+    }
+    @Override protected Dimension getMinimumThumbSize(){ return new Dimension(8, 40); }
+  }
+  static Font tiny(){ return Look.font(11.5, false); }
+  static JScrollBar bar(JScrollPane p){ return p.getVerticalScrollBar(); }
+}

@@ -1,0 +1,29 @@
+package fileassociationmanager;
+
+import java.awt.Image;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import javax.swing.JFrame;
+
+import fileassociations.IconAssociation;
+
+interface Desk{
+  Desk here= System.getProperty("os.name").startsWith("Windows") ? new WindowsDesk() : new OtherDesk();
+  Image typeIcon(String extension, int size);
+  String typeName(String extension);
+  Image programIcon(Path program, int size);
+  String programName(Path program);
+  List<Program> programs(List<IconAssociation> associations);
+  Path pickable(Path program);
+  Optional<String> trouble(Path program);
+  boolean isProgram(Path file);
+  Optional<Path> chosenProgram(JFrame frame);
+  Optional<Path> chosenPicture(JFrame frame);
+  Set<Path> personalFolders();
+  Path ownFolder();
+  boolean prefersDark();
+  void dressed(JFrame frame, boolean dark);
+}
