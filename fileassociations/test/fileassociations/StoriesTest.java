@@ -151,7 +151,7 @@ final class StoriesTest{
   }
   @Test void withNoProgramThatOpensAFileEachCallEndsWithNoOpener(){
     var o1= rig.objective(one, "editor", 1);
-    var o2= rig.objective(two, "editor", 2);
+    var o2= Rig.objective(new Extension("pdf"), rig.program("editor"), tmp.resolve("missing.png"));
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
     var before= rig.snapshot();
     var opener= FileAssociations.opener;
@@ -175,6 +175,16 @@ final class StoriesTest{
     assertEquals("NoPicture fassoctest missing.svg missing", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.svg")))));
     Util.write(unreadable, Arrays.copyOf(Rig.png(1, 64), 60));
     assertEquals("NoPicture fassoctest unreadable.png undecodable", refused(rig.fa(true), List.of(), List.of(Rig.objective(one, rig.program("editor"), unreadable))));
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void aFamilyIdTooLongForTheDeskIsNotAbleOnlyAfterEachExtensionAndEachPictureIsChecked(){
+    var over= FileAssociations.familyId("f".repeat(300));
+    var before= rig.snapshot();
+    Function<Objective,String> error= o -> assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(over, List.of(rig.objective(two, "editor", 1)), List.of(o))).getMessage().split(" ")[0];
+    assertEquals("NotAble", error.apply(rig.objective(one, "editor", 1)));
+    assertEquals("ReservedExtension", error.apply(rig.objective(new Extension("pdf"), "editor", 1)));
+    assertEquals("NoPicture", error.apply(Rig.objective(one, rig.program("editor"), tmp.resolve("missing.png"))));
     assertEquals(List.of(), rig.asked);
     assertEquals(before, rig.snapshot());
   }
