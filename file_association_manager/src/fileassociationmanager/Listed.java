@@ -24,6 +24,7 @@ import javax.swing.ListSelectionModel;
   private String picture= "";
   private String text= "";
   private java.util.function.Function<T,String> tip;
+  private java.util.function.Consumer<T> pointed= _ -> {};
   private java.util.function.Function<T,Object> key= t -> t;
   Listed(int w, int h, boolean wrapped, boolean many, Painter<T> painter){
     this.painter = painter;
@@ -72,6 +73,7 @@ import javax.swing.ListSelectionModel;
     if (now == hot){ return; }
     var old= hot;
     hot = now;
+    pointed.accept(now >= 0 && now < items.size() ? items.get(now) : null);
     for (int i : new int[]{old, now}){ if (i >= 0 && i < items.size()){ repaint(getCellBounds(i, i)); } }
   }
   Listed<T> filled(int least){
@@ -86,6 +88,10 @@ import javax.swing.ListSelectionModel;
   Listed<T> tips(java.util.function.Function<T,String> tip){
     this.tip = tip;
     javax.swing.ToolTipManager.sharedInstance().registerComponent(this);
+    return this;
+  }
+  Listed<T> pointed(java.util.function.Consumer<T> pointed){
+    this.pointed = pointed;
     return this;
   }
   Listed<T> keyed(java.util.function.Function<T,Object> key){
@@ -114,7 +120,7 @@ import javax.swing.ListSelectionModel;
     var same= items.equals(now);
     if (same){ repaint(); return; }
     items = List.copyOf(now);
-    hot = -1;
+    hot(-1);
     setModel(new AbstractListModel<T>(){
       private final List<T> all= items;
       @Override public int getSize(){ return all.size(); }

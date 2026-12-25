@@ -22,8 +22,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -32,6 +32,7 @@ import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import fileassociations.FamilyId;
 import fileassociations.FileAssociations;
 import fileassociations.IconAssociation;
 import fileassociations.Objective;
@@ -204,40 +205,59 @@ class ManagerTest{
   private static String place(Component c){ return c.getX()+" "+c.getY()+" "+c.getWidth()+" "+c.getHeight(); }
   @Test void memoryOfHowItWas(){
     var name= "fassoc \u00e9 + 'x'";
-    var through= new Opening(Path.of("folder", "store.exe").toAbsolutePath(), Optional.of("appx"));
     Before.forget(name);
-    assertEquals(Optional.empty(), Before.of(name));
-    Before.remember(name, Optional.of(through));
-    assertEquals(Optional.of(through), Before.of(name).orElseThrow().opening());
+    assertFalse(Before.isKnown(name));
+    Before.remember(name);
+    assertTrue(Before.isKnown(name));
+    assertEquals(Desk.here.lists(name), Before.of(name));
     assertTrue(Before.extensions().contains(name));
     Before.forget(name);
-    assertEquals(Optional.empty(), Before.of(name));
+    assertFalse(Before.isKnown(name));
   }
   private static Optional<RuntimeException> ended(Consumer<Consumer<Optional<RuntimeException>>> change){
     var end= new CompletableFuture<Optional<RuntimeException>>();
     EventQueue.invokeLater(() -> change.accept(end::complete));
     return end.orTimeout(1, TimeUnit.MINUTES).join();
   }
-  @Test void aTypePutBackIsAsBefore(){
-    var name= "fassocback";
-    var other= FileAssociations.familyId("fassocother");
-    var library= Library.asking(_ -> true);
-    var java= Path.of(ProcessHandle.current().info().command().orElseThrow());
-    Supplier<List<IconAssociation>> now= () -> library.associations().stream().filter(a -> a.extension().name().equals(name)).toList();
-    try{
-      library.setExtensions(other, List.of(new Objective(FileAssociations.extension(name), FileAssociations.path(java), FileAssociations.path(Picture.named("animal/dog").file()))), List.of());
-      var before= now.get();
-      var lists= Desk.here.lists(name);
-      var model= new Model();
-      assertEquals(Optional.empty(), ended(after -> model.run("associations()", _ -> {}, after)));
-      var change= new Change(name, Optional.of(new Opening(java, Optional.empty())), Optional.of(Picture.named("animal/cat").file()), Dress.plain);
-      assertEquals(Optional.empty(), ended(after -> model.set("", Library.mine, List.of(change), List.of(), after)));
-      assertEquals(Library.mine, now.get().getFirst().familyId());
-      assertEquals(Optional.empty(), ended(after -> model.putBack(List.of(name), after)));
-      assertEquals(before.toString(), now.get().toString());
-      assertEquals(lists, Desk.here.lists(name));
-      assertEquals(Optional.empty(), Before.of(name));
-    }
-    finally{ library.eradicateAll(other); }
+  private static final String type= "fassocback";
+  private static final FamilyId other= FileAssociations.familyId("fassocother");
+  private static final Path runtime= Path.of(ProcessHandle.current().info().command().orElseThrow());
+  private static List<IconAssociation> now(){ return Library.asking(_ -> true).associations().stream().filter(a -> a.extension().name().equals(type)).toList(); }
+  private static Model read(){
+    var model= new Model();
+    assertEquals(Optional.empty(), ended(after -> model.run("associations()", _ -> {}, after)));
+    return model;
   }
+  private static void dressed(Model model, String animal){
+    var change= new Change(type, Optional.of(new Opening(runtime, Optional.empty())), Optional.of(Picture.named("animal/"+animal).file()), Dress.plain);
+    assertEquals(Optional.empty(), ended(after -> model.set("", Library.mine, List.of(change), List.of(), after)));
+    assertEquals(Library.mine, now().getFirst().familyId());
+  }
+  private static void isPutBack(Consumer<Model> middle, BiConsumer<Model,BiConsumer<Optional<RuntimeException>,List<IconAssociation>>> back){
+    var library= Library.asking(_ -> true);
+    try{
+      library.setExtensions(other, List.of(new Objective(FileAssociations.extension(type), FileAssociations.path(runtime), FileAssociations.path(Picture.named("animal/dog").file()))), List.of());
+      var before= now();
+      var lists= Desk.here.lists(type);
+      var model= read();
+      dressed(model, "cat");
+      assertEquals(List.of(type), model.changes());
+      middle.accept(model);
+      assertEquals(Optional.empty(), ended(after -> back.accept(model, (failure, asking) -> {
+        assertEquals(List.of(), asking);
+        after.accept(failure);
+      })));
+      assertEquals(before.toString(), now().toString());
+      assertEquals(lists, Desk.here.lists(type));
+      assertFalse(Before.isKnown(type));
+    }
+    finally{
+      library.eradicateAll(other);
+      library.releaseExtensions(Library.mine, List.of(FileAssociations.extension(type)));
+      Before.forget(type);
+    }
+  }
+  @Test void aTypePutBackIsAsBefore(){ isPutBack(_ -> {}, (m, after) -> m.putBack(List.of(type), after)); }
+  @Test void aTypeChangedTwiceIsPutBackAsBeforeTheFirstChange(){ isPutBack(m -> dressed(m, "owl"), (m, after) -> m.putBack(List.of(type), after)); }
+  @Test void aTypeReleasedByACallIsPutBackToo(){ isPutBack(_ -> {}, (m, after) -> m.restoring("", l -> l.releaseExtensions(Library.mine, List.of(FileAssociations.extension(type))), after)); }
 }

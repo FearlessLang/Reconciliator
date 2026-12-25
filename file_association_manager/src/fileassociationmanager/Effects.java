@@ -36,17 +36,20 @@ import javax.swing.Timer;
     carried = null;
     setVisible(timer.isRunning());
   }
-  void party(List<Pic> pics){
+  void party(List<Pic> pics, List<Point> from){
     Pic.painters.execute(() -> {
       pics.stream().limit(46).forEach(p -> p.at(64));
-      EventQueue.invokeLater(() -> flying(pics));
+      EventQueue.invokeLater(() -> flying(pics, from));
     });
   }
-  private void flying(List<Pic> pics){
+  private void flying(List<Pic> pics, List<Point> from){
     var r= new Random();
     var res= new ArrayList<Flake>();
     setBounds(0, 0, getParent().getWidth(), getParent().getHeight());
-    for (int i= 0; i < 46; i += 1){ res.add(new Flake(pics.get(i%pics.size()), getWidth()*(0.2 + 0.6*r.nextDouble()), getHeight() - 30, (r.nextDouble() - 0.5)*getWidth()*0.55, getHeight()*(0.85 + 0.75*r.nextDouble()), 24 + r.nextInt(26), (r.nextDouble() - 0.5)*7)); }
+    for (int i= 0; i < 46; i += 1){
+      var at= from.isEmpty() ? new Point((int)(getWidth()*(0.2 + 0.6*r.nextDouble())), getHeight() - 30) : from.get(i%from.size());
+      res.add(new Flake(pics.get(i%pics.size()), at.x, at.y, (r.nextDouble() - 0.5)*getWidth()*0.55, getHeight()*((from.isEmpty() ? 0.85 : 0.35) + 0.75*r.nextDouble()), 24 + r.nextInt(26), (r.nextDouble() - 0.5)*7));
+    }
     flakes = res;
     start = System.nanoTime();
     setVisible(true);

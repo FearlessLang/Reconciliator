@@ -32,7 +32,7 @@ final class DeployManager{
     catch (IOException e){ throw new UncheckedIOException(e); }
     Build.gone(Build.out.resolve("file_association_manager.app"));
     Build.tool("jpackage", List.of("--type", "app-image", "--name", "file_association_manager", "--description", "File Association Manager", "--dest", Build.out.toString(), "--icon", icon.toString(), "--add-launcher", "file_opener="+opener,
-      "--java-options", "--enable-native-access=fileassociations,file_association_manager", "--java-options", "-Dfileassociationmanager.pictures=$APPDIR", "--input", home.resolve("pictures").toString(),
+      "--java-options", "-ea", "--java-options", "--enable-native-access=fileassociations,file_association_manager", "--java-options", "-Dfileassociationmanager.pictures=$APPDIR", "--input", home.resolve("pictures").toString(),
       "--module-path", jar+File.pathSeparator+modules, "--module", "file_association_manager/fileassociationmanager.Main"));
   }
 }

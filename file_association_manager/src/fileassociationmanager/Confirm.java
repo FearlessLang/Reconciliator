@@ -12,25 +12,25 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
-import fileassociations.FamilyId;
+import fileassociations.IconAssociation;
 
 final class Confirm{
   private final Stage stage;
   private final Model model;
-  private final FamilyId family;
-  private final List<String> all;
+  private final List<IconAssociation> all;
+  private final boolean made;
   private final Consumer<List<String>> after;
   private final List<String> done= new ArrayList<>();
   private final Timer timer= new Timer(700, _ -> look());
   private int at;
   private boolean goesOn;
-  Confirm(Stage stage, Model model, FamilyId family, List<String> all, Consumer<List<String>> after){
+  static void open(Stage stage, Model model, List<IconAssociation> all, boolean made, Consumer<List<String>> after){ if (!all.isEmpty()){ new Confirm(stage, model, all, made, after).show(); } }
+  private Confirm(Stage stage, Model model, List<IconAssociation> all, boolean made, Consumer<List<String>> after){
     this.stage = stage;
     this.model = model;
-    this.family = family;
     this.all = all;
+    this.made = made;
     this.after = after;
-    show();
   }
   private void show(){
     stage.open(view(all.get(at)), 560, 470, this::closed);
@@ -53,23 +53,24 @@ final class Confirm{
   private void look(){
     var asked= at;
     Pic.painters.execute(() -> {
-      if (!Desk.here.isSettled(all.get(asked), family)){ return; }
+      if (!Desk.here.isSettled(all.get(asked).extension().name(), all.get(asked).familyId())){ return; }
       EventQueue.invokeLater(() -> {
         if (asked != at || !timer.isRunning()){ return; }
-        done.add(all.get(at));
+        done.add(all.get(at).extension().name());
         next();
       });
     });
   }
-  private JPanel view(String extension){
+  private JPanel view(IconAssociation a){
+    var extension= a.extension().name();
+    var program= a.program().orElseThrow().javaPath();
     var count= all.size() == 1 ? "" : "  ("+(at + 1)+" of "+all.size()+")";
     var buttons= Flex.row(10, new Ui.Btn("Not now", null, Ui.Kind.ghost, stage::close), Flex.grow(Ui.space(1, 1)));
     if (at + 1 < all.size()){ buttons.add(new Ui.Btn("Skip ."+extension, null, Ui.Kind.soft, this::next)); }
-    buttons.add(new Ui.Btn("Open the window of Windows", null, Ui.Kind.primary, () -> Desk.here.openAsked(model.files.containsKey(extension) ? model.files.get(extension).example() : Desk.here.example(extension))));
-    var mine= model.byExtension.get(extension).stream().filter(a -> a.familyId().equals(family)).findFirst().orElseThrow();
-    var icon= new Pic(s -> Desk.here.iconOf(mine, s));
-    var name= mine.program().orElseThrow().javaPath().getFileName()+"";
-    var text= Ui.words("Windows guards this type of file: only you can change it, in a window of Windows. That window opens one of your files. Do there what you see here:", 14, Look.t.soft());
+    buttons.add(new Ui.Btn("Open the window of Windows", null, Ui.Kind.primary, () -> Pic.painters.execute(() -> Desk.here.openAsked(model.files.containsKey(extension) ? model.files.get(extension).example() : Desk.here.example(extension)))));
+    var icon= made ? new Pic(s -> Desk.here.iconOf(a, s)) : Pic.program(program);
+    var name= made ? program.getFileName()+"" : model.programName(program);
+    var text= Ui.words((made ? "Windows guards this type of file: only you can change it, in a window of Windows." : "Windows forgot which program opens these files. Only you can tell it again, in a window of Windows.")+" That window opens one of your files. Do there what you see here:", 14, Look.t.soft());
     return Flex.padded(Flex.col(14, Ui.label("Windows wants your OK for ."+extension+count, 20, true, Look.t.ink()), text, Flex.grow(Ui.painted(10, 10, (g, c) -> shown(g, c, extension, icon, name))), buttons), 22, 24, 20, 24);
   }
   private void shown(Graphics2D g, JComponent c, String extension, Pic icon, String name){
@@ -111,6 +112,6 @@ final class Confirm{
   private static void number(Graphics2D g, String text, double x, double y){
     g.setColor(Look.t.warm());
     g.fill(new java.awt.geom.Ellipse2D.Double(x - 15, y - 15, 30, 30));
-    Look.centered(g, text, Look.font(16, true), Color.white, x - 15, y + 6, 30);
+    Look.centered(g, text, Look.font(16, true), Look.onWarm, x - 15, y + 6, 30);
   }
 }

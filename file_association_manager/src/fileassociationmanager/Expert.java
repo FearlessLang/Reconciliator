@@ -8,7 +8,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -106,7 +105,7 @@ final class Expert{
     var head= Flex.row(10, Flex.grow(search), new Ui.Btn("Read again", Pic.of("symbol/refresh"), Ui.Kind.soft, model::refresh));
     var middle= Flex.padded(Flex.col(10, head, chips, Flex.grow(Flex.sized(Ui.scroll(table), 10, 10))), 16, 16, 12, 8);
     var journal= Flex.padded(Flex.col(6, Ui.label("Calls of this window", 13, true, Look.t.soft()), Flex.grow(Flex.sized(Ui.scroll(calls), 10, 10))), 12, 16, 8, 8);
-    var bottom= Flex.row(0, Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, Flex.padded(inspector, 12, 16, 8, 12)), 10, 10))), Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, journal), 10, 10))));
+    var bottom= Flex.row(0, Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, Flex.padded(Flex.col(0, Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(inspector)), 10, 10))), 12, 16, 8, 8)), 10, 10))), Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, journal), 10, 10))));
     inspect(List.of());
     var right= Flex.padded(command, 16, 16, 14, 16);
     var centre= Flex.tall(Flex.grow(Flex.col(4, Flex.grow(Ui.card(16, 6, middle)), Flex.sized(bottom, 10, frame.getHeight() < 620 ? 132 : 190))));
@@ -148,19 +147,18 @@ final class Expert{
       var icon= Ui.painted(52, 48, (g, c) -> Pic.type(name).paint(g, c, 0, 0, 48));
       var use= new Ui.Btn("Use in Set", null, Ui.Kind.soft, () -> taken(a));
       inspector.add(Flex.row(10, icon, Flex.grow(Flex.col(2, Ui.label("."+name, 16, true, Look.t.ink()), Ui.label(Types.name(name), 12.5, false, Look.t.soft()))), use));
-      detail("program", a.program().map(p -> ""+p.javaPath()).orElse("none"), 16);
-      detail("FamilyId", a.familyId().name(), 16);
-      detail("owner", ""+a.owner(), 16);
-      detail("icon", ""+a.icon(), 46);
+      detail("program", a.program().map(p -> ""+p.javaPath()).orElse("none"));
+      detail("FamilyId", a.familyId().name());
+      detail("owner", ""+a.owner());
+      detail("icon", ""+a.icon());
     }
     inspector.revalidate();
     inspector.repaint();
   }
-  private void detail(String name, String text, int h){
+  private void detail(String name, String text){
     var value= Ui.code(text);
-    value.setLineWrap(h > 16);
     value.setWrapStyleWord(false);
-    inspector.add(Flex.row(8, Flex.tall(Flex.col(0, Flex.sized(Ui.label(name, 12, false, Look.t.faint()), 58, 16))), Flex.grow(Flex.sized(value, 10, h))));
+    inspector.add(Flex.row(8, Flex.tall(Flex.col(0, Flex.sized(Ui.label(name, 12, false, Look.t.faint()), 58, 16))), Flex.grow(value)));
   }
   private void chips(int count){
     chips.removeAll();
@@ -176,7 +174,7 @@ final class Expert{
     f.program().ifPresentOrElse(p -> Pic.program(p).paint(g, c.where(), 10, 11, 24), () -> Pic.of(f.id().isEmpty() ? "symbol/globe" : "symbol/question").paint(g, c.where(), 10, 11, 24));
     var mine= f.id().equals(Optional.of(Library.mine));
     var room= Look.right(g, ""+f.count(), Look.font(12, false), Look.t.faint(), c.w() - 14, 27) - 46;
-    Look.text(g, mine ? "This program" : f.program().map(model::programName).orElse(f.id().isEmpty() ? "All of them" : "No program"), Look.font(12.5, true), mine ? Look.t.warm() : Look.t.ink(), 40, 20, room);
+    Look.text(g, mine ? "This program" : f.program().map(model::programName).orElse(f.id().isEmpty() ? "All of them" : "No program"), Look.font(12.5, true), mine ? Look.t.warmText() : Look.t.ink(), 40, 20, room);
     Look.text(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Look.font(12, false), Look.t.soft(), 40, 35, room);
   }
   static void marked(Graphics2D g, Listed.Cell c){
@@ -201,7 +199,7 @@ final class Expert{
     }, () -> Look.text(g, "no program", Look.font(13, false), Look.t.faint(), second + 32, 32, third - second - 40));
     if (!wide){ return; }
     var owner= a.owner().equals(a.familyId()) ? "" : "  declared by "+a.owner();
-    Look.text(g, a.familyId()+owner, Look.font(12.5, false), a.familyId().equals(Library.mine) ? Look.t.warm() : Look.t.ink(), third, 25, c.w() - third - 14);
+    Look.text(g, a.familyId()+owner, Look.font(12.5, false), a.familyId().equals(Library.mine) ? Look.t.warmText() : Look.t.ink(), third, 25, c.w() - third - 14);
     Look.text(g, a.icon().toString().isEmpty() ? "no icon of its own" : ""+a.icon(), Look.font(12, false), Look.t.faint(), third, 42, c.w() - third - 14);
   }
   private void call(Graphics2D g, Model.Call j, Listed.Cell c){
@@ -394,11 +392,16 @@ final class Expert{
       go(action);
     })), 520, 270, () -> {});
   }
-  private void go(Consumer<FileAssociations> action){ model.run(text(), action, failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), model::forgotten)); }
+  private void go(Consumer<FileAssociations> action){
+    model.restoring(text(), action, (failure, asking) -> {
+      failure.ifPresent(_ -> shown(model.journal.getFirst()));
+      Confirm.open(stage, model, asking, false, _ -> {});
+    });
+  }
   private void wasSet(FamilyId f){
-    var waiting= model.waiting(f).stream().filter(e -> state.drafts.stream().anyMatch(d -> d.extension.equals(e))).toList();
+    var waiting= model.waiting(f).stream().filter(a -> state.drafts.stream().anyMatch(d -> d.extension.equals(a.extension().name()))).toList();
     empty();
-    if (!waiting.isEmpty()){ new Confirm(stage, model, f, waiting, _ -> {}); }
+    Confirm.open(stage, model, waiting, true, _ -> {});
   }
   private void empty(){
     state.drafts.clear();

@@ -75,6 +75,7 @@ final class ProgramPicker{
     Pic.program(p.path()).paint(g, c.where(), 16, (c.h() - 36)/2, 36);
     Look.text(g, p.name(), Look.font(13.5, true), Look.t.ink(), 64, 30, c.w() - 78);
     var isNow= Optional.ofNullable(model.openings.get(extension)).filter(o -> o.program().equals(p.path())).isPresent();
-    Look.text(g, isNow ? "Opens these files now" : Ranking.reason(p, types), Look.font(12, isNow), isNow ? Look.t.accent() : Ranking.fit(p, types) > 0 ? Look.t.good() : Look.t.soft(), 64, 48, c.w() - 78);
+    var twins= model.programs.stream().filter(q -> q.name().equals(p.name())).count() > 1;
+    Look.text(g, isNow ? "Opens these files now" : twins ? ""+p.path().getParent() : Ranking.reason(p, types), Look.font(12, isNow), isNow ? Look.t.accent() : Ranking.fit(p, types) > 0 ? Look.t.good() : Look.t.soft(), 64, 48, c.w() - 78);
   }
 }

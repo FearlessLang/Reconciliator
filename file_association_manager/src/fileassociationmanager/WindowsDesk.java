@@ -181,27 +181,31 @@ final class WindowsDesk implements Desk{
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   @Override public Image iconOf(IconAssociation a, int size){ return icon(Path.of(a.icon().toString().replaceFirst(",0$", "")), size); }
-  @Override public boolean isSettled(String extension, FamilyId f){ return Windows.asked(20, "."+extension).filter(p -> p.startsWith(f.name()+".")).isPresent(); }
+  @Override public boolean isSettled(String extension, FamilyId f){ return Windows.asked(20, "."+extension).filter(p -> familyOf(p).equalsIgnoreCase(f.name())).isPresent(); }
   @Override public Path opened(String[] args){ return Path.of(Windows.lastArgument()); }
   @Override public Optional<String> through(IconAssociation a){
     var ext= "."+a.extension();
     var listed= Stream.of(Windows.classes+ext, Windows.user+current+"Explorer\\FileExts\\"+ext).flatMap(k -> Windows.names(k+"\\OpenWithProgids").stream());
-    return Stream.concat(Windows.asked(20, ext).stream(), listed).filter(p -> p.replaceFirst("(?s)^([.]*[^.]*).*", "$1").equalsIgnoreCase(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
+    return Stream.concat(Windows.asked(20, ext).stream(), listed).filter(p -> familyOf(p).equalsIgnoreCase(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
   }
   @Override public void openAsked(Path file){ Windows.openAsked(file); }
   private static List<String> places(String extension){ return List.of(Windows.user+software+"Classes\\."+extension, Windows.user+current+"Explorer\\FileExts\\."+extension); }
+  private static String familyOf(String progId){ return progId.replaceFirst("(?s)^([.]*[^.]*).*", "$1").toLowerCase(Locale.ROOT); }
   @Override public List<String> lists(String extension){
     var places= places(extension);
     var named= IntStream.range(0, 2).boxed().flatMap(i -> Windows.names(places.get(i)+"\\OpenWithProgids").stream().map(n -> i+n));
-    return Stream.concat(Windows.text(places.getFirst(), "").map(t -> "="+t).stream(), named).filter(l -> !l.startsWith(Library.mine.name()+".", 1)).toList();
+    var opens= Windows.asked(20, "."+extension).filter(p -> !p.equals("Unknown")).map(p -> "*"+p);
+    return Stream.of(Windows.text(places.getFirst(), "").map(t -> "="+t).stream(), named, opens.stream()).flatMap(s -> s).filter(l -> !familyOf(l.substring(1)).equals(Library.mine.name())).toList();
   }
-  @Override public void relist(String extension, List<String> lists){
+  private static boolean isOpened(String extension, String line){ return Windows.asked(20, "."+extension).filter(p -> p.equalsIgnoreCase(line.substring(1))).isPresent(); }
+  @Override public Optional<String> relist(String extension, List<String> lists){
     var places= places(extension);
-    lists.stream().filter(l -> Windows.has(Windows.classes+l.substring(1))).forEach(l -> {
+    var there= lists.stream().filter(l -> l.matches("[=*01].+") && Windows.has(Windows.classes+l.substring(1))).toList();
+    for (var l : there){
       var name= l.substring(1);
-      if (!l.startsWith("=")){ Windows.write(places.get(l.charAt(0) - '0')+"\\OpenWithProgids", name, ""); }
-      else if (Windows.text(places.getFirst(), "").isEmpty()){ Windows.write(places.getFirst(), "", name); }
-    });
+      if (l.startsWith("=") && Windows.text(places.getFirst(), "").isEmpty()){ Windows.write(places.getFirst(), "", name); }
+      if (l.matches("[01].+")){ Windows.write(places.get(l.charAt(0) - '0')+"\\OpenWithProgids", name, ""); }
+    }
     var used= places.getLast()+"\\OpenWithList";
     Windows.names(used).stream().filter(n -> Windows.text(used, n).equals(Optional.of("file_opener.exe"))).forEach(n -> {
       Windows.remove(used, n);
@@ -210,6 +214,12 @@ final class WindowsDesk implements Desk{
       else{ Windows.write(used, "MRUList", left); }
     });
     Windows.typesChanged();
+    var lost= there.stream().filter(l -> l.startsWith("*") && !isOpened(extension, l)).findFirst();
+    lost.ifPresent(l -> {
+      Windows.write(places.getFirst(), "", l.substring(1));
+      Windows.typesChanged();
+    });
+    return lost.filter(l -> !isOpened(extension, l)).map(l -> familyOf(l.substring(1)));
   }
   @Override public Set<Path> personalFolders(){
     return Stream.of("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "374DE290-123F-4565-9164-39C4925E467B", "33E28130-4E1E-4676-835A-98395C3BC3BB", "4BD8D571-6D19-48D3-BE97-422220080E43", "18989B1D-99B5-455B-841C-AB7C74E4DDFC")

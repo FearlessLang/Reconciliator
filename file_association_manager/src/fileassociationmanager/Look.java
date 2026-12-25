@@ -19,6 +19,7 @@ final class Look{
   record Tones(Color top, Color bottom, Color glowCold, Color glowWarm, Color card, Color raised, Color line, Color ink, Color soft, Color faint, Color accent, Color accentDeep, Color onAccent, Color warm, Color warmText, Color good, Color bad, Color shadow){}
   private static final Tones light= new Tones(c(0xF6F8FE), c(0xE8EDF9), a(0x5B9DFF, 60), a(0xFF9A56, 55), c(0xFFFFFF), c(0xF1F5FD), a(0x1B2A4E, 26), c(0x17223B), c(0x56627D), c(0x66718A), c(0x2F7BF6), c(0x1B57CF), c(0xFFFFFF), c(0xF07A1F), c(0xB8540A), c(0x147A48), c(0xD93A4A), c(0x1B2A4E));
   private static final Tones night= new Tones(c(0x121829), c(0x0B0F1C), a(0x2F6BDB, 80), a(0x7A4BD8, 45), c(0x1C2438), c(0x263049), a(0xFFFFFF, 26), c(0xEFF3FC), c(0xAAB5CC), c(0x94A0BA), c(0x4C8EFF), c(0x2B64DC), c(0xFFFFFF), c(0xFF9A4D), c(0xFFAE70), c(0x3CCB84), c(0xFF6B78), c(0x000000));
+  static final Color onWarm= c(0x2E1500);
   static Tones t= light;
   static boolean dark;
   private static final Set<String> here= Set.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());

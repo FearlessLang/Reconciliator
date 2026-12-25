@@ -38,10 +38,12 @@ final class IconPicker{
   private final Listed<Picture> grid= new Listed<Picture>(96, 104, true, false, IconPicker::cell).filled(92);
   private final Listed<String> menu= new Listed<>(0, 40, false, false, IconPicker::group);
   private final Ui.Field search= new Ui.Field("", "Search "+Picture.all.size()+" pictures: cat, music, rocket ...", Pic.of("symbol/search"), _ -> refresh());
+  static final String nothing= "No picture has this name\nTry cat, music or rocket.";
   private String chosen= "suggested";
   IconPicker(String extension, Consumer<Path> done){
     this.extension = extension;
     this.done = done;
+    grid.blank("symbol/search", nothing);
     grid.onOpen(p -> done.accept(p.file()), 1);
     menu.show(groups);
     menu.setSelectedIndex(0);
