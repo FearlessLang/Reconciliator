@@ -1128,7 +1128,11 @@ final class StoriesTest{
     assertEquals(1, rig.fa(true).associations().stream().filter(a -> a.extension().equals(one) && a.program().equals(Optional.of(FileAssociations.path(program)))).count());
   }
   @Test void associationsGivesNoExtensionWithAnEmptyText(){
-    if (Util.isWindows()){ throw new Error(".."); }
+    if (Util.isWindows()){
+      rig.importReg(Rig.regKey(Rig.machine+".", "", "otherProgram.fassocone")+opens(Rig.hkcu+"Classes\\otherProgram.fassocone", "open", rig.program("viewer")));
+      assertTrue(rig.fa(true).knownExtensions().stream().noneMatch(e -> e.name().isEmpty()));
+      return;
+    }
     if (Rig.isMac()){ return; }
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.\n50:text/x-fassocone:*.fassocone\n");
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
