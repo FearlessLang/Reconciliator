@@ -370,7 +370,7 @@ final class Expert{
   private Optional<String> wrong(){
     try{ family(); }
     catch (IllegalArgumentException _){ return Optional.of("Only the letters a to z, and not dyn or public."); }
-    if (state.verb == Verb.release && released().isEmpty()){ return Optional.of("There is no extension."); }
+    if (state.verb == Verb.release && released().isEmpty()){ return Optional.of(table.isSelectionEmpty() ? "There is no extension." : "The selected rows have another FamilyId."); }
     if (state.verb == Verb.release && !released().stream().allMatch(this::isExtension)){ return Optional.of(notExtension); }
     if (state.verb != Verb.set){ return Optional.empty(); }
     if (state.drafts.isEmpty()){ return Optional.of("There is no extension."); }

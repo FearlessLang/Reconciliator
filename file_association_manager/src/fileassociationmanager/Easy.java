@@ -5,6 +5,7 @@ import java.awt.EventQueue;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.dnd.DnDConstants;
@@ -13,6 +14,7 @@ import java.awt.dnd.DropTargetAdapter;
 import java.awt.dnd.DropTargetDragEvent;
 import java.awt.dnd.DropTargetDropEvent;
 import java.awt.dnd.DropTargetEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Area;
@@ -53,7 +55,6 @@ final class Easy{
     int shelf;
     boolean rare;
     boolean locked;
-    boolean asking= true;
     List<Change> done= List.of();
     Map<String,Change> forgotten= Map.of();
     int back;
@@ -157,8 +158,6 @@ final class Easy{
   private boolean isNarrow(){ return frame.getWidth() < 1120; }
   private boolean isLow(){ return frame.getHeight() < 620; }
   JPanel view(){
-    var ask= new Ui.Switch("Confirm programs", state.asking, on -> state.asking = on);
-    ask.setToolTipText("Ask before another program opens your files");
     var line= Ui.painted(10, 9, (g, c) -> {
       g.setColor(Look.t.line());
       g.fill(Look.round(4, 2, c.getWidth() - 8, 1, 0));
@@ -169,7 +168,7 @@ final class Easy{
     }), new Ui.Switch("Show locked types", state.locked, on -> {
       state.locked = on;
       refresh();
-    }), ask);
+    }));
     var left= Flex.padded(Flex.col(8, find, Flex.grow(Flex.sized(Ui.scroll(menu), 10, 10)), options), 12, 10, 12, 10);
     var head= Flex.padded(Flex.col(0, Flex.row(12, Flex.grow(Flex.sized(title, 10, 38)), headButtons), hint), 0, 7, 0, 20);
     var middle= Flex.padded(Flex.col(8, head, Flex.grow(Flex.sized(Ui.scroll(wall), 10, 10))), 14, 14, 8, 8);
@@ -217,13 +216,13 @@ final class Easy{
     var nothing= list.isEmpty() && !text.isEmpty();
     if (nothing && text.matches("[a-z0-9]+")){ list.add(text); }
     var mine= shelf == shelves.get(1) && text.isEmpty();
-    var previews= List.of("Pictures", "Videos").contains(shelf.name()) && text.isEmpty();
+    var previews= List.of("For you", "Pictures", "Videos").contains(shelf.name()) && text.isEmpty();
     var hidden= state.locked || !text.isEmpty() ? 0 : (int)everything().filter(e -> Types.isReserved(e) && Types.kind(e).name().equals(shelf.name()) && Types.types.containsKey(e)).count();
     var blank= mine ? "Nothing yet\nWhat you change appears here, and you can put it back." : !text.isEmpty() ? "Nothing has this name\nDrop one of your files here instead." : hidden > 0 ? "These types are locked\nThe switch \"Show locked types\" shows them." : "This computer has no such files\nThe switch \"Show all types\" shows them.";
     wall.blank(mine ? "symbol/sparkles" : "symbol/search", blank);
     wall.show(list);
     title.setText(text.isEmpty() ? shelf.name() : nothing ? list.isEmpty() ? "Nothing is called \""+text+"\"" : "A new type: ."+text : "Found: "+list.size());
-    hint.setText(nothing ? list.isEmpty() ? "" : "Nothing here knows it yet. Dress it, and your files get a face." : hidden > 0 && !list.isEmpty() ? hidden+" more types are locked. A switch at the left shows them." : list.isEmpty() ? "" : list.stream().allMatch(Types::isReserved) ? "These types are locked. Click a card to read why." : mine ? "Put everything back before you delete this program." : previews ? "Big icons can show the content of a file. Lists show your picture." : "Click a card, or drag a picture on it.");
+    hint.setText(nothing ? list.isEmpty() ? "" : "Nothing here knows it yet. Dress it, and your files get a face." : hidden > 0 && !list.isEmpty() ? hidden+" more types are locked. A switch at the left shows them." : list.isEmpty() ? "" : list.stream().allMatch(Types::isReserved) ? "These types are locked. Click a card to read why." : mine ? model.changes().isEmpty() ? "Nothing is real yet. Press \"Make it real\" below." : "Before you delete this program, put everything back." : previews ? "Photos and videos show your picture only in lists." : "Click a card, or drag a picture on it.");
     var open= list.stream().filter(e -> !Types.isReserved(e)).toList();
     if (!state.dressing.isEmpty()){ state.dressing = mine ? List.of() : open; }
     headButtons.removeAll();
@@ -232,7 +231,7 @@ final class Easy{
     if (!late.isEmpty()){ headButtons.add(new Ui.Btn("Finish "+late.size(), Pic.of("symbol/sparkles"), Ui.Kind.primary, () -> confirm(late)).tip("Windows still uses something else for these types")); }
     if (!undone.isEmpty()){ headButtons.add(back("Put everything back", () -> all(undone))); }
     if (!mine && !open.isEmpty()){
-      if (frame.getWidth() >= 1000){ headButtons.add(new Ui.Btn("Select all", null, Ui.Kind.soft, () -> wall.setSelectionInterval(0, list.size() - 1))); }
+      if (frame.getWidth() >= 1000){ headButtons.add(new Ui.Btn("Select all", null, Ui.Kind.soft, () -> wall.setSelectionInterval(0, list.size() - 1)).tip("Or hold "+InputEvent.getModifiersExText(Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx())+" and click the cards you want")); }
       headButtons.add(new Ui.Btn("Dress all", Pic.of("object/theater_masks"), Ui.Kind.soft, () -> themes(open)));
     }
     headButtons.revalidate();
@@ -262,7 +261,7 @@ final class Easy{
     groups.repaint();
     named(Optional.empty());
   }
-  private void named(Optional<String> group){ groupName.setText(group.isPresent() || pictures.getText().isBlank() ? IconPicker.named(group.orElse(state.group)) : "Found: "+palette.items().size()); }
+  private void named(Optional<String> group){ groupName.setText(group.isPresent() || pictures.getText().isBlank() ? IconPicker.named(group.orElse(state.group))+(group.isPresent() ? "" : ": click one to use it") : "Found: "+palette.items().size()); }
   private List<String> chosen(){ return wall.getSelectedValuesList().stream().filter(e -> !Types.isReserved(e)).toList(); }
   private Change changeOf(String extension){ return state.pending.getOrDefault(extension, new Change(extension, opening(extension), Optional.empty(), Dress.plain)); }
   private Optional<Opening> opening(String extension){ return Optional.ofNullable(model.usable.get(extension)).or(() -> Ranking.best(model.programs, List.of(extension)).stream().filter(p -> Ranking.fit(p, extension) >= 50).findFirst().map(p -> new Opening(p.path(), Optional.empty()))); }
@@ -377,11 +376,12 @@ final class Easy{
     p.pic().paint(g, c.where(), (c.w() - size)/2, (c.h() - size)/2, size);
   }
   private void group(Graphics2D g, String name, Listed.Cell c){
-    if (c.hot() || c.chosen() && pictures.getText().isEmpty()){
+    var on= c.hot() || c.chosen() && pictures.getText().isEmpty();
+    if (on){
       g.setColor(Look.a(Look.t.accent(), c.chosen() ? 70 : 34));
       g.fill(Look.round(0, 1, c.w(), c.h() - 2, 7));
     }
-    Pic.of(IconPicker.faces(name).getFirst()).paint(g, c.where(), (c.w() - 26)/2, 4, 26);
+    Pic.of(IconPicker.faces(name).getFirst()).paint(g, c.where(), (c.w() - 22)/2, 6, 22, on ? 1 : 0.6f);
   }
   private void shop(){ Focus.kept(shop, this::newShop); }
   private void newShop(){
@@ -396,33 +396,15 @@ final class Easy{
     shop.repaint();
   }
   private void dressing(){
-    var done= new Ui.Btn("Done", null, Ui.Kind.soft, () -> {
+    var done= new Ui.Btn("Back", null, Ui.Kind.soft, () -> {
       state.dressing = List.of();
       shop();
     });
     shop.add(Flex.row(8, Flex.grow(Ui.label("Dress all", 20, true, Look.t.ink())), done));
-    shop.add(Ui.words((state.dressing.size() == 1 ? "1 type gets a new picture." : state.dressing.size()+" types get new pictures.")+" Try as many themes as you like: nothing is real until you say so.", 13, Look.t.soft()));
+    shop.add(Ui.words((state.dressing.size() == 1 ? "1 type gets a new picture." : state.dressing.size()+" types get new pictures.")+" Try as many themes as you like: nothing changes until you press \"Make it real\".", 13, Look.t.soft()));
     shop.add(Flex.grow(Flex.sized(themeRoom, 10, 10)));
   }
   private void welcome(){
-    var tall= frame.getHeight() >= 700;
-    var sky= tall ? 150 : 104;
-    shop.add(Ui.painted(10, sky, (g, c) -> {
-      sky(g, c.getWidth(), sky);
-      var show= List.of("animal/cat", "vehicle/rocket", "fantasy/dragon", "food/pizza", "nature/rainbow");
-      var step= Math.min(66, (c.getWidth() - 30)/5);
-      for (int i= 0; i < show.size(); i += 1){ Pic.of(show.get(i)).paint(g, c, (c.getWidth() - 5.0*step)/2 + i*step + (step - (tall ? 52 : 46))/2.0, (tall ? 26 : 8) + Math.abs(i - 2)*(tall ? 10 : 6), tall ? 52 : 46); }
-      Look.centered(g, "Give your files a new face", Look.font(17, true), Color.white, 10, sky - (tall ? 18 : 14), c.getWidth() - 20);
-    }));
-    var types= wall.items().stream().filter(e -> !Types.isReserved(e) && (!state.pending.containsKey(e) || state.pending.get(e).picture().isEmpty() || state.themed.contains(e))).toList();
-    if (!types.isEmpty() && shelf != shelves.get(1)){
-      shop.add(Ui.label(types.size() == 1 ? "One click dresses ."+types.getFirst() : "One click dresses these "+types.size()+" types", 14, true, Look.t.ink()));
-      for (var three : List.of(List.of("animal", "food", "fantasy"), List.of("vehicle", "suggested", "all"))){
-        var row= Flex.row(8);
-        three.forEach(n -> row.add(Flex.grow(theme(n, types))));
-        shop.add(row);
-      }
-    }
     var changed= shelves.get(1).types().get();
     if (shelf == shelves.get(1) && !changed.isEmpty()){
       var pairs= new Listed<String>(0, 58, false, false, this::pair);
@@ -435,7 +417,25 @@ final class Easy{
       shop.add(Flex.grow(Flex.sized(Ui.scroll(pairs), 10, 10)));
       return;
     }
-    var steps= List.of("symbol/cursor", "Click a card", "It is a type of file. Ctrl chooses more.", "symbol/photo_editor", "Choose a picture and a program", "Or drag a picture on a card.", "symbol/sparkles", "Make it real", "The files themselves never change.", "symbol/undo", "Not happy? Put it back", "It remembers how it was.");
+    var tall= frame.getHeight() >= 700;
+    var sky= tall ? 150 : 104;
+    shop.add(Ui.painted(10, sky, (g, c) -> {
+      sky(g, c.getWidth(), sky);
+      var show= List.of("animal/cat", "vehicle/rocket", "fantasy/dragon", "food/pizza", "nature/rainbow");
+      var step= Math.min(66, (c.getWidth() - 30)/5);
+      for (int i= 0; i < show.size(); i += 1){ Pic.of(show.get(i)).paint(g, c, (c.getWidth() - 5.0*step)/2 + i*step + (step - (tall ? 52 : 46))/2.0, (tall ? 26 : 8) + Math.abs(i - 2)*(tall ? 10 : 6), tall ? 52 : 46); }
+      Look.centered(g, "Give your files a new face", Look.font(17, true), Color.white, 10, sky - (tall ? 18 : 14), c.getWidth() - 20);
+    }));
+    var types= wall.items().stream().filter(e -> !Types.isReserved(e) && (!state.pending.containsKey(e) || state.pending.get(e).picture().isEmpty() || state.themed.contains(e))).toList();
+    if (!types.isEmpty()){
+      shop.add(Ui.label(types.size() == 1 ? "One click dresses ."+types.getFirst() : "One click dresses these "+types.size()+" types", 14, true, Look.t.ink()));
+      for (var three : List.of(List.of("animal", "food", "fantasy"), List.of("vehicle", "suggested", "all"))){
+        var row= Flex.row(8);
+        three.forEach(n -> row.add(Flex.grow(theme(n, types))));
+        shop.add(row);
+      }
+    }
+    var steps= List.of("symbol/cursor", "Click a card", "Or drag a picture on it.", "symbol/sparkles", "Make it real", "The files themselves never change.", "symbol/undo", "Not happy? Put it back", "It remembers how it was.");
     shop.add(Flex.grow(Ui.painted(10, 10, (g, c) -> {
       for (int i= 0; i < Math.min(steps.size(), c.getHeight()/50*3); i += 3){
         Pic.of(steps.get(i)).paint(g, c, 8, 8, 32);
@@ -459,13 +459,14 @@ final class Easy{
     (isNew ? Pic.type(extension) : Pic.file(Before.face(extension))).paint(g, c.where(), 10, 8, 42);
     Pic.of("symbol/forward").paint(g, c.where(), 60, 19, 20);
     now(extension).paint(g, c.where(), 88, 8, 42);
-    Look.text(g, "."+extension, Look.font(14, true), Look.t.ink(), 142, 26, c.w() - 150);
-    Look.text(g, isNew ? "not real yet" : waiting.contains(extension) ? "not in use" : Types.name(extension), Look.font(12, false), isNew || waiting.contains(extension) ? Look.t.warmText() : Look.t.soft(), 142, 43, c.w() - 150);
+    Look.text(g, Types.name(extension)+"  ."+extension, Look.font(14, true), Look.t.ink(), 142, 26, c.w() - 150);
+    Look.text(g, isNew ? "not real yet" : waiting.contains(extension) ? "not in use" : "in use", Look.font(12, false), isNew || waiting.contains(extension) ? Look.t.warmText() : Look.t.soft(), 142, 43, c.w() - 150);
   }
   private void theme(Graphics2D g, String name, Listed.Cell c){ theme(g, name, state.dressing, c); }
   private static void theme(Graphics2D g, String name, List<String> types, Listed.Cell c){
     var big= c.w() > 160;
-    Look.card(g, 3, 3, c.w() - 6, c.h() - 8, 14, c.hot() ? Look.mix(Look.t.card(), Look.t.accent(), 0.12) : Look.t.raised(), c.hot() ? 5 : 2);
+    Look.card(g, 3, 3, c.w() - 6, c.h() - 8, 14, c.hot() ? Look.mix(Look.t.raised(), Look.t.accent(), 0.18) : Look.t.raised(), c.hot() ? 5 : 2);
+    if (c.chosen()){ Look.outline(g, 3, 3, c.w() - 6, c.h() - 8, 14, Look.t.accent(), 2.5); }
     var count= big ? 4 : 3;
     var size= big ? 36 : Math.min(34, (c.w() - 20)/3);
     var step= (c.w() - (big ? 28 : 16))/count;
@@ -493,8 +494,7 @@ final class Easy{
       Look.centered(g, "."+extension, Look.font(17, true), Color.white, 10, 160, c.getWidth() - 20);
     }));
     shop.add(Ui.label("This type is locked", 17, true, Look.t.ink()));
-    shop.add(Ui.words("Some files start programs, and some belong to the browser or to the office programs. The computer can stop working well when these change, so this program never touches them.", 14, Look.t.soft()));
-    shop.add(Ui.words("You can still choose their program in the settings of your computer.", 14, Look.t.soft()));
+    shop.add(Ui.words("Your computer looks after ."+extension+" files itself, so this program never changes them. You can choose the program that opens them in the settings of your computer.", 14, Look.t.soft()));
     shop.add(Flex.hug(new Ui.Btn("Open these settings", Pic.of("symbol/settings"), Ui.Kind.soft, Desk.here::openSettings)));
   }
   private void bench(List<String> types){
@@ -508,7 +508,7 @@ final class Easy{
     var before= Optional.ofNullable(model.openings.get(one));
     var other= state.pending.containsKey(one) && known.isPresent() && !known.equals(before);
     bench.add(new Ui.Tap(10, 54, (g, t, hot) -> {
-      Look.card(g, 1, 1, t.getWidth() - 2, t.getHeight() - 2, 12, hot ? Look.mix(Look.t.card(), Look.t.accent(), 0.08) : Look.t.raised(), 0);
+      Look.card(g, 1, 1, t.getWidth() - 2, t.getHeight() - 2, 12, hot ? Look.mix(Look.t.raised(), Look.t.accent(), 0.18) : Look.t.raised(), 0);
       var programs= types.stream().flatMap(e -> openingNow(e).stream()).map(Opening::program).distinct().limit(3).toList();
       if (!same){ for (int i= programs.size() - 1; i >= 0; i -= 1){ Pic.program(programs.get(i)).paint(g, t, 8 + i*9, 9 + i*7, 22); } }
       if (same){ known.ifPresentOrElse(o -> Pic.program(o.program()).paint(g, t, 12, 11, 32), () -> Pic.of("symbol/window").paint(g, t, 12, 11, 32)); }
@@ -537,7 +537,7 @@ final class Easy{
     shop.add(Flex.grow(Flex.sized(room, 10, 10)));
     var last= Flex.row(6, Flex.grow(new Ui.Btn("My own picture", Pic.of("document/folder_open"), Ui.Kind.ghost, () -> Desk.here.chosenPicture().ifPresent(p -> own(types, p)))));
     if (types.stream().anyMatch(state.pending::containsKey)){
-      var forget= new Ui.Btn(types.size() == 1 ? "Forget it" : "Forget them", Pic.of("symbol/remove"), Ui.Kind.ghost, () -> forget(types));
+      var forget= new Ui.Btn("Undo", Pic.of("symbol/undo"), Ui.Kind.ghost, () -> forget(types));
       forget.setEnabled(model.busy == 0);
       last.add(Flex.grow(forget));
     }
@@ -658,6 +658,7 @@ final class Easy{
   private void themes(List<String> types){
     state.dressing = types;
     wall.clearSelection();
+    themes.clearSelection();
     shop();
   }
   private void forget(List<String> types){
@@ -710,20 +711,20 @@ final class Easy{
       var pick= new Ui.Btn(isNarrow() ? missing : "Choose programs", null, Ui.Kind.soft, () -> programs(open.stream().map(c -> List.of(c.extension())).toList(), 0));
       inside.add(isNarrow() ? Flex.grow(pick) : pick);
     }
-    var cancel= new Ui.Btn(small ? "" : "Forget all", small ? Pic.of("symbol/remove") : null, Ui.Kind.ghost, () -> forget(List.copyOf(state.pending.keySet())));
+    var cancel= new Ui.Btn(small ? "" : "Undo all", small ? Pic.of("symbol/undo") : null, Ui.Kind.ghost, () -> forget(List.copyOf(state.pending.keySet())));
     cancel.setEnabled(model.busy == 0);
-    inside.add(cancel.tip("Forget the changes that are not real yet"));
+    inside.add(cancel.tip("Undo the changes that are not real yet"));
     inside.add(go);
     bar(inside);
   }
   private void sorry(){
     var one= state.forgotten.size() == 1;
-    var bring= new Ui.Btn(one ? "Bring it back" : "Bring them back", isNarrow() ? null : Pic.of("symbol/undo"), Ui.Kind.soft, () -> {
+    var bring= new Ui.Btn(one ? "Bring it back" : "Bring them back", isNarrow() ? null : Pic.of("symbol/redo"), Ui.Kind.soft, () -> {
       state.pending.putAll(state.forgotten);
       state.forgotten = Map.of();
       model.changed();
     });
-    told(isNarrow() ? "Forgotten" : one ? "1 change is gone" : state.forgotten.size()+" changes are gone", Look.t.soft(), bring);
+    told(isNarrow() ? "Undone" : one ? "1 change is gone" : state.forgotten.size()+" changes are gone", Look.t.soft(), bring);
   }
   private void told(String text, Color color, Ui.Btn... more){
     var inside= Flex.row(isNarrow() ? 6 : 12, Flex.grow(Ui.label(text, 15, true, color)));
@@ -750,7 +751,7 @@ final class Easy{
   }
   private Path example(String extension){ return Optional.ofNullable(model.files.get(extension)).map(f -> f.example()).orElseGet(() -> Desk.here.example(extension)); }
   private void make(List<Change> list){
-    var ask= list.stream().collect(Collectors.partitioningBy(c -> state.asking && !c.opening().equals(Optional.ofNullable(model.openings.get(c.extension())))));
+    var ask= list.stream().collect(Collectors.partitioningBy(c -> !c.opening().equals(Optional.ofNullable(model.openings.get(c.extension())))));
     model.set("setExtensions(familyId(\""+Library.mine+"\"), "+list.stream().map(c -> "."+c.extension()).toList()+")", Library.mine, ask.get(false), ask.get(true), failure -> {
       if (failure.isPresent()){ sad(failure.get()); return; }
       list.forEach(c -> {

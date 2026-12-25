@@ -236,7 +236,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     return res;
   }
   static JScrollPane scroll(Component inside){
-    var res= new JScrollPane(inside, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER){
+    var res= new JScrollPane(inside, JScrollPane.VERTICAL_SCROLLBAR_ALWAYS, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER){
       @Override protected void paintChildren(Graphics g){
         super.paintChildren(g);
         var seen= getViewport().getViewRect();
