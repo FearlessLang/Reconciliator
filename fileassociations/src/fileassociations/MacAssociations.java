@@ -60,6 +60,12 @@ final class MacAssociations implements Desk{
   private static final String lsregister= "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script \"/usr/bin/open -n -a \" & quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" --args \" & quoted form of POSIX path of f", "end repeat", "end open");
+  private static Arena scope= Arena.global();
+  public <T> T call(Map<String,String> environment, Supplier<T> body){
+    var outer= scope;
+    try (var own= Arena.ofConfined()){ scope = own; return body.get(); }
+    finally{ scope = outer; }
+  }
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("finder"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){
     var theirs= apps.apply(f).stream().flatMap(b -> executable.apply(b).stream().flatMap(p -> documented(b).distinct().filter(e -> opened(e, apps.apply(f)::contains)).flatMap(e -> icons(b, e).map(i -> new Shown(new Kept(e, p), ByteBuffer.wrap(i))))));
@@ -358,12 +364,12 @@ final class MacAssociations implements Desk{
   private static boolean typed(MemorySegment cf, String typeId){ return (long)call("CFGetTypeID", ValueLayout.JAVA_LONG, cf) == (long)call(typeId, ValueLayout.JAVA_LONG); }
   private static MemorySegment parsed(Path file){ return parsed(Util.content(file)); }
   private static MemorySegment parsed(byte[] bytes){
-    return ptr("CFPropertyListCreateWithData", MemorySegment.NULL, ptr("CFDataCreate", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length), 1L, MemorySegment.NULL, MemorySegment.NULL);
+    return ptr("CFPropertyListCreateWithData", MemorySegment.NULL, ptr("CFDataCreate", MemorySegment.NULL, scope.allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length), 1L, MemorySegment.NULL, MemorySegment.NULL);
   }
   private static MemorySegment storedHandlers(){ return value(parsed(Util.req(List.of("/usr/bin/defaults", "export", launchServices, "-"))), "LSHandlers"); }
   private static List<Long> savedAt(MemorySegment all){ return elements(all).map(h -> value(h, "LSHandlerModificationDate")).filter(t -> !t.equals(MemorySegment.NULL) && typed(t, "CFNumberGetTypeID")).map(MacAssociations::epoch).toList(); }
   private static long epoch(MemorySegment number){
-    var res= Arena.ofAuto().allocate(ValueLayout.JAVA_LONG);
+    var res= scope.allocate(ValueLayout.JAVA_LONG);
     call("CFNumberGetValue", ValueLayout.JAVA_BOOLEAN, number, 4L, res);
     return res.get(ValueLayout.JAVA_LONG, 0) + 978307200L;
   }
@@ -469,11 +475,15 @@ final class MacAssociations implements Desk{
   }
   @SuppressWarnings("unchecked")
   private static <T> T call(String name, MemoryLayout res, Object... args){ return (T)Util.call(Native.lib, name, res, Stream.of(args).map(MacAssociations::layout).toArray(MemoryLayout[]::new), args); }
-  static MemorySegment ptr(String name, Object... args){ return call(name, ValueLayout.ADDRESS, args); }
+  @SuppressWarnings("restricted")
+  static MemorySegment ptr(String name, Object... args){
+    MemorySegment res= call(name, ValueLayout.ADDRESS, args);
+    return res.equals(MemorySegment.NULL) || !(name.contains("Create") || name.contains("Copy")) ? res : res.reinterpret(scope, cf -> call("CFRelease", null, cf));
+  }
   private static MemorySegment symbol(String name){ return Native.lib.find(name).orElseThrow(); }
-  private static MemorySegment cfString(String s){ return ptr("CFStringCreateWithCString", MemorySegment.NULL, Arena.ofAuto().allocateFrom(s), 0x08000100); }
+  private static MemorySegment cfString(String s){ return ptr("CFStringCreateWithCString", MemorySegment.NULL, scope.allocateFrom(s), 0x08000100); }
   static Path path(MemorySegment url){
-    var buffer= Arena.ofAuto().allocate(4096);
+    var buffer= scope.allocate(4096);
     boolean located= call("CFURLGetFileSystemRepresentation", ValueLayout.JAVA_BOOLEAN, url, true, buffer, 4096L);
     assert located;
     return Path.of(buffer.getString(0));
@@ -481,7 +491,7 @@ final class MacAssociations implements Desk{
   private static MemorySegment global(String name){ return symbol(name).reinterpret(ValueLayout.ADDRESS.byteSize()).get(ValueLayout.ADDRESS, 0); }
   private static CompletableFuture<Boolean> iconsCleared;
   static void iconsReplied(MemorySegment block, boolean ok, MemorySegment error){ iconsCleared.complete(ok); }
-  private static MemorySegment sent(MemorySegment to, String selector){ return ptr("objc_msgSend", to, ptr("sel_registerName", Arena.ofAuto().allocateFrom(selector))); }
+  private static MemorySegment sent(MemorySegment to, String selector){ return ptr("objc_msgSend", to, ptr("sel_registerName", scope.allocateFrom(selector))); }
   @SuppressWarnings("restricted")
   private static void iconsClearedNatively(){
     Util.library("/System/Library/PrivateFrameworks/IconServices.framework/IconServices");
@@ -573,7 +583,7 @@ final class MacAssociations implements Desk{
   }
   static MemorySegment url(Path bundle){
     var bytes= Util.bytes(bundle);
-    return ptr("CFURLCreateFromFileSystemRepresentation", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length, true);
+    return ptr("CFURLCreateFromFileSystemRepresentation", MemorySegment.NULL, scope.allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length, true);
   }
   private static List<String> tagsNatively(String type){
     return elements(ptr("UTTypeCopyAllTagsWithClass", cfString(type), cfString("public.filename-extension"))).map(MacAssociations::text).toList();
