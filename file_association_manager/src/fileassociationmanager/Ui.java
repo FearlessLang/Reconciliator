@@ -26,7 +26,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
 @SuppressWarnings("serial") final class Ui{
-  enum Kind{ primary, soft, ghost, danger }
+  enum Kind{ primary, soft, ghost, danger, chosen }
   static JLabel label(String text, double size, boolean bold, Color color){
     var res= new JLabel(text){
       @Override protected void paintComponent(Graphics g){
@@ -76,6 +76,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     b.getInputMap().put(KeyStroke.getKeyStroke("released ENTER"), "released");
     Focus.marked(b, () -> new Rectangle(b.getSize()));
   }
+  private static final Color danger= new Color(0xCE3343);
   static final class Btn extends JButton{
     final Kind kind;
     private final Pic pic;
@@ -97,7 +98,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     @Override public void setEnabled(boolean on){ getModel().setEnabled(on); }
     private void step(){
       var goal= getModel().isRollover() && getModel().isEnabled() ? 1.0 : 0.0;
-      heat += Math.signum(goal - heat)*Math.min(0.14, Math.abs(goal - heat));
+      heat += Math.signum(goal - heat)*Math.min(Look.still ? 1 : 0.14, Math.abs(goal - heat));
       if (heat == goal){ timer.stop(); }
       repaint();
     }
@@ -108,19 +109,27 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     }
     @Override protected void paintComponent(Graphics graphics){
       var g= Look.smooth(graphics);
-      if (!getModel().isEnabled()){ g.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.45f)); }
       var pressed= getModel().isArmed() ? 1 : 0;
       double w= getWidth();
       double h= getHeight();
-      var strong= kind == Kind.primary || kind == Kind.danger;
-      var from= kind == Kind.danger ? Look.t.bad() : Look.t.accent();
+      var isEnabled= getModel().isEnabled();
+      var strong= isEnabled && (kind == Kind.primary || kind == Kind.danger);
+      if (!isEnabled && kind != Kind.ghost){
+        g.setColor(Look.mix(Look.t.card(), Look.t.ink(), 0.07));
+        g.fill(Look.round(1, 1, w - 2, h - 2, 10));
+      }
       if (strong){
-        if (getModel().isEnabled()){ Look.shadow(g, 2, 2, w - 4, h - 4, 9, 4, 60); }
-        g.setPaint(new java.awt.GradientPaint(0, 0, Look.mix(from, Color.white, 0.10 + heat*0.12), 0, (float)h, kind == Kind.danger ? Look.mix(from, Color.black, 0.15) : Look.t.accentDeep()));
+        Look.shadow(g, 2, 2, w - 4, h - 4, 9, 4, 60);
+        var from= kind == Kind.danger ? danger : Look.strong;
+        g.setPaint(new java.awt.GradientPaint(0, 0, Look.mix(from, Color.white, heat*0.10), 0, (float)h, kind == Kind.danger ? Look.mix(from, Color.black, 0.18) : Look.strongDeep));
         g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
       }
-      if (kind == Kind.soft){
-        g.setColor(Look.mix(Look.t.card(), Look.t.accent(), 0.02 + heat*0.10));
+      if (kind == Kind.chosen){
+        g.setColor(Look.a(Look.t.accent(), 48));
+        g.fill(Look.round(1, 1, w - 2, h - 2, 10));
+      }
+      if (isEnabled && kind == Kind.soft){
+        g.setColor(Look.mix(Look.t.raised(), Look.t.accent(), heat*0.10));
         g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
         Look.outline(g, 1, 1 + pressed, w - 2, h - 2, 10, Look.mix(Look.t.line(), Look.a(Look.t.accent(), 160), heat), 1);
       }
@@ -134,8 +143,8 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       var m= g.getFontMetrics();
       var text= m.stringWidth(getText());
       var x= (w - text - (pic == null ? 0 : 20) - (pic != null && text > 0 ? 8 : 0))/2;
-      if (pic != null){ (strong ? Pic.white(pic) : pic).paint(g, this, x, (h - 20)/2 + pressed, 20); }
-      Look.text(g, getText(), getFont(), strong ? Look.t.onAccent() : Look.t.ink(), x + (pic == null ? 0 : 28), (h + m.getAscent() - m.getDescent())/2 + pressed, w);
+      if (pic != null){ (strong ? Pic.white(pic) : pic).paint(g, this, x, (h - 20)/2 + pressed, 20, isEnabled ? 1f : 0.45f); }
+      Look.text(g, getText(), getFont(), strong ? Look.t.onAccent() : isEnabled ? Look.t.ink() : Look.t.faint(), x + (pic == null ? 0 : 28), (h + m.getAscent() - m.getDescent())/2 + pressed, w);
       g.dispose();
     }
   }
@@ -154,7 +163,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     }
     private void step(){
       var goal= isSelected() ? 1.0 : 0.0;
-      at += Math.signum(goal - at)*Math.min(0.16, Math.abs(goal - at));
+      at += Math.signum(goal - at)*Math.min(Look.still ? 1 : 0.16, Math.abs(goal - at));
       if (at == goal){ timer.stop(); }
       repaint();
     }
@@ -162,7 +171,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     @Override protected void paintComponent(Graphics graphics){
       var g= Look.smooth(graphics);
       var y= (getHeight() - 22)/2.0;
-      g.setColor(Look.mix(Look.a(Look.t.faint(), 120), Look.t.accent(), at));
+      g.setColor(Look.mix(Look.t.idle(), Look.t.accent(), at));
       g.fill(Look.round(1, y, 40, 22, 11));
       if (Focus.isShown(this)){ Look.outline(g, 0, 0, getWidth(), getHeight(), 13, Look.a(Look.t.accent(), 150), 2); }
       g.setColor(Color.white);
@@ -199,7 +208,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       var g= Look.smooth(graphics);
       double w= getWidth();
       double h= getHeight();
-      g.setColor(Look.t.card());
+      g.setColor(Look.dark ? Look.t.card() : Look.t.raised());
       g.fill(Look.round(1, 1, w - 2, h - 2, 10));
       Look.outline(g, 1, 1, w - 2, h - 2, 10, isFocusOwner() ? Look.t.accent() : Look.t.line(), isFocusOwner() ? 2 : 1);
       if (pic != null){ pic.paint(g, this, 11, (h - 20)/2, 20); }

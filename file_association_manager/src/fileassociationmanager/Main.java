@@ -29,6 +29,7 @@ public final class Main{
   private final Timer growing= new Timer(200, _ -> grown());
   private final Expert.State expertState= new Expert.State();
   private final Easy.State easyState= new Easy.State();
+  private Ui.Btn sun;
   Expert expert;
   Easy easy;
   Main(){
@@ -81,7 +82,7 @@ public final class Main{
       System.exit(0);
     }).start();
   }
-  private int shape(){ return (int)IntStream.of(620, 700, 800).filter(h -> frame.getHeight() >= h).count() + 4*(int)IntStream.of(1120, 1150).filter(w -> frame.getWidth() >= w).count(); }
+  private int shape(){ return (int)IntStream.of(620, 700, 800).filter(h -> frame.getHeight() >= h).count() + 4*(int)IntStream.of(1000, 1120, 1150, 1200).filter(w -> frame.getWidth() >= w).count(); }
   private void working(Graphics2D g, JComponent c){
     if (model.busy == 0){ return; }
     var w= c.getWidth() - 40.0;
@@ -90,7 +91,7 @@ public final class Main{
     g.fill(Look.round(20, 0, w, 3, 1.5));
     g.setPaint(new GradientPaint(0, 0, Look.t.accent(), (float)w, 0, Look.t.warm()));
     g.clip(Look.round(20, 0, w, 3, 1.5));
-    g.fill(Look.round(20 + w*(1.3*at - 0.3), 0, w*0.3, 3, 1.5));
+    g.fill(Look.still ? Look.round(20, 0, w, 3, 1.5) : Look.round(20 + w*(1.3*at - 0.3), 0, w*0.3, 3, 1.5));
   }
   private void dressed(){ Desk.here.dressed(frame, Look.dark, Look.t.top(), Look.t.soft()); }
   void refresh(){
@@ -101,6 +102,13 @@ public final class Main{
     isExpert = on;
     build();
   }
+  private void turned(){
+    effects.turned(sun, () -> {
+      Look.dark(!Look.dark);
+      build();
+      dressed();
+    });
+  }
   void build(){ Focus.kept(frame.getRootPane(), this::newView); }
   private void newView(){
     UIManager.put("ToolTip.background", Look.t.ink());
@@ -109,12 +117,9 @@ public final class Main{
     UIManager.put("ToolTip.border", BorderFactory.createEmptyBorder(4, 8, 5, 8));
     expert = new Expert(frame, stage, model, expertState);
     easy = new Easy(frame, stage, effects, model, easyState);
-    var title= Ui.label("File Association Manager", 21, true, Look.t.ink());
-    var head= Flex.padded(Flex.row(14, Ui.painted(40, 40, (g, c) -> Pic.of("fearless").paint(g, c, 0, 0, 40)), Flex.grow(title), Ui.card(13, 0, Flex.padded(Flex.row(2, new Ui.Btn("Easy", Pic.of("symbol/heart"), isExpert ? Ui.Kind.ghost : Ui.Kind.primary, () -> expert(false)), new Ui.Btn("Expert", Pic.of("symbol/settings"), isExpert ? Ui.Kind.primary : Ui.Kind.ghost, () -> expert(true))), 2, 2, 2, 2)), new Ui.Btn("", Pic.of("symbol/dark_mode"), Ui.Kind.ghost, () -> {
-      Look.dark(!Look.dark);
-      build();
-      dressed();
-    }).tip(Look.dark ? "Light colours" : "Dark colours")), 14, 20, 8, 20);
+    var title= Ui.label("File Association Manager", 15, true, Look.t.soft());
+    sun = new Ui.Btn("", Pic.of("symbol/dark_mode"), Ui.Kind.ghost, this::turned).tip(Look.dark ? "Light colours" : "Dark colours");
+    var head= Flex.padded(Flex.row(14, Ui.painted(40, 40, (g, c) -> Pic.of("fearless").paint(g, c, 0, 0, 40)), Flex.grow(title), Ui.card(13, 0, Flex.padded(Flex.row(2, new Ui.Btn("Easy", Pic.of("symbol/heart"), isExpert ? Ui.Kind.ghost : Ui.Kind.chosen, () -> expert(false)), new Ui.Btn("Expert", Pic.of("symbol/settings"), isExpert ? Ui.Kind.chosen : Ui.Kind.ghost, () -> expert(true))), 2, 2, 2, 2)), sun), 14, 20, 8, 20);
     frame.setContentPane(back(Flex.col(0, head, working, Flex.grow(isExpert ? expert.view() : easy.view()))));
     if (!model.all.isEmpty()){ refresh(); }
     frame.revalidate();
@@ -144,6 +149,7 @@ public final class Main{
     Thread.setDefaultUncaughtExceptionHandler((_, e) -> EventQueue.invokeLater(() -> shocked(e)));
     EventQueue.invokeLater(() -> {
       Look.dark(Desk.here.prefersDark());
+      Look.still = Desk.here.prefersStill();
       var m= new Main();
       var room= java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
       m.frame.setSize(Math.min(1400, room.width*24/25), Math.min(900, room.height*24/25));

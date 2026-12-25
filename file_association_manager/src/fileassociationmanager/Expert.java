@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import javax.swing.JComponent;
@@ -44,6 +45,10 @@ final class Expert{
     String familyId= Library.mine.name();
     Verb verb= Verb.set;
     String others= "";
+    String text= "";
+    int filter;
+    List<Family> family= List.of();
+    List<IconAssociation> rows= List.of();
     Runnable rebuild= () -> {};
   }
   enum Verb{
@@ -70,9 +75,8 @@ final class Expert{
     new Filter("In use", this::isFirst),
     new Filter("No program", a -> a.program().isEmpty()),
     new Filter("Mine", a -> a.familyId().equals(Library.mine)));
-  private Filter filter= filters.getFirst();
-  private Optional<FamilyId> only= Optional.empty();
   private final JPanel chips= Flex.row(2);
+  private final JComponent titles= Ui.painted(10, 16, this::titles);
   private final JPanel command= Flex.col(12);
   private final JPanel inspector= Flex.col(5);
   private final State state;
@@ -93,27 +97,33 @@ final class Expert{
       preview();
     });
     state.rebuild = this::rebuild;
+    table.blank("symbol/search", "No association fits\nAnother search, filter or FamilyId shows more.");
     calls.blank("symbol/history", "No calls yet\nEach change you make is listed here.");
     this.frame = frame;
     this.stage = stage;
     this.model = model;
     families.onChoice(l -> {
-      only = l.isEmpty() ? Optional.empty() : l.getFirst().id();
-      only.ifPresent(f -> familyId.setText(f.name()));
+      var old= only();
+      state.family = l;
+      if (!old.equals(only())){ only().ifPresent(f -> familyId.setText(f.name())); }
       filter();
     });
     table.onChoice(l -> {
+      state.rows = l;
       inspect(l);
       if (state.verb != Verb.set){ rebuild(); }
     });
     table.onOpen(this::taken, 2);
     calls.onOpen(this::shown, 1);
+    search.setText(state.text);
   }
+  private Optional<FamilyId> only(){ return state.family.stream().flatMap(f -> f.id().stream()).findFirst(); }
   private boolean isSlim(){ return frame.getWidth() < 1150; }
   JPanel view(){
     var left= Flex.padded(Flex.col(8, Ui.label("FamilyIds", 15, true, Look.t.ink()), Flex.grow(Flex.sized(Ui.scroll(families), 10, 10))), 16, 14, 12, 8);
     var head= Flex.row(10, Flex.grow(search), new Ui.Btn("Read again", Pic.of("symbol/refresh"), Ui.Kind.soft, model::refresh));
-    var middle= Flex.padded(Flex.col(10, head, chips, Flex.grow(Flex.sized(Ui.scroll(table), 10, 10))), 16, 16, 12, 8);
+    chips();
+    var middle= Flex.padded(Flex.col(8, head, chips, titles, Flex.grow(Flex.sized(Ui.scroll(table), 10, 10))), 16, 16, 12, 8);
     var journal= Flex.padded(Flex.col(6, Ui.label("Calls of this window", 13, true, Look.t.soft()), Flex.grow(Flex.sized(Ui.scroll(calls), 10, 10))), 12, 16, 8, 8);
     var bottom= Flex.row(0, Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, Flex.padded(Flex.col(0, Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(inspector)), 10, 10))), 12, 16, 8, 8)), 10, 10))), Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, journal), 10, 10))));
     inspect(List.of());
@@ -123,21 +133,32 @@ final class Expert{
     return Flex.padded(Flex.row(4, Flex.tall(Flex.sized(Ui.card(16, 6, left), isSlim() ? 200 : 240, 10)), centre, Flex.tall(Flex.sized(Ui.card(16, 6, right), isSlim() ? 340 : 392, 10))), 0, 12, 12, 12);
   }
   void refresh(){
-    if (model.busy > 0){ preview(); return; }
+    if (model.busy > 0 && !families.items().isEmpty()){ preview(); return; }
     var by= model.all.stream().collect(Collectors.groupingBy(IconAssociation::familyId, LinkedHashMap::new, Collectors.toList()));
     var list= by.entrySet().stream().map(e -> new Family(Optional.of(e.getKey()), e.getValue().size(), e.getValue().stream().flatMap(a -> a.program().stream()).map(p -> p.javaPath()).findFirst())).sorted(Comparator.comparing((Family f) -> !f.id().equals(Optional.of(Library.mine))).thenComparing(f -> -f.count())).toList();
     families.show(Stream.concat(Stream.of(new Family(Optional.empty(), model.all.size(), Optional.empty())), list.stream()).toList());
+    if (families.isSelectionEmpty()){ families.choose(state.family); }
     calls.show(model.journal);
     filter();
+    if (table.isSelectionEmpty()){ table.choose(state.rows); }
     if (state.verb == Verb.set){ preview(); }
     else{ rebuild(); }
   }
   private boolean isFirst(IconAssociation a){ return model.byExtension.get(a.extension().name()).getFirst() == a; }
+  private void titles(Graphics2D g, JComponent c){
+    var w= table.getWidth();
+    var f= Look.font(12, true);
+    Look.text(g, "Extension  "+table.items().size(), f, Look.t.faint(), 60, 12, second(w) - 66);
+    Look.text(g, "Program", f, Look.t.faint(), second(w) + 32, 12, 200);
+    if (isWide(w)){ Look.text(g, "FamilyId and icon", f, Look.t.faint(), w*0.64, 12, w*0.36); }
+  }
   private void filter(){
+    state.text = search.getText();
+    var only= only();
     var words= List.of(search.getText().toLowerCase(Locale.ROOT).strip().split("\\s+"));
-    var res= model.all.stream().filter(filter.kept()).filter(a -> only.isEmpty() || only.get().equals(a.familyId())).filter(a -> words.stream().allMatch(w -> matches(a, w))).toList();
+    var res= model.all.stream().filter(filters.get(state.filter).kept()).filter(a -> only.isEmpty() || only.get().equals(a.familyId())).filter(a -> words.stream().allMatch(w -> matches(a, w))).toList();
     table.show(res);
-    chips(res.size());
+    titles.repaint();
   }
   private boolean matches(IconAssociation a, String word){
     if (word.startsWith(".")){ return ("."+a.extension()).startsWith(word); }
@@ -170,11 +191,12 @@ final class Expert{
     if (isSlim()){ inspector.add(Flex.col(0, Ui.label(name, 12, false, Look.t.faint()), value)); return; }
     inspector.add(Flex.row(8, Flex.tall(Flex.col(0, Flex.sized(Ui.label(name, 12, false, Look.t.faint()), 58, 16))), Flex.grow(value)));
   }
-  private void chips(int count){ Focus.kept(chips, () -> newChips(count)); }
-  private void newChips(int count){
+  private void chips(){ Focus.kept(chips, this::newChips); }
+  private void newChips(){
     chips.removeAll();
-    filters.forEach(f -> chips.add(new Ui.Btn(f == filter ? f.name()+"  "+count : f.name(), null, f == filter ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
-      filter = f;
+    IntStream.range(0, filters.size()).forEach(i -> chips.add(new Ui.Btn(filters.get(i).name(), null, i == state.filter ? Ui.Kind.chosen : Ui.Kind.ghost, () -> {
+      state.filter = i;
+      chips();
       filter();
     })));
     chips.revalidate();
@@ -186,19 +208,21 @@ final class Expert{
     var mine= f.id().equals(Optional.of(Library.mine));
     var room= Look.right(g, ""+f.count(), Look.font(12, false), Look.t.faint(), c.w() - 14, 27) - 46;
     Look.text(g, mine ? "This program" : f.program().map(model::programName).orElse(f.id().isEmpty() ? "All of them" : "No program"), Look.font(12.5, true), mine ? Look.t.warmText() : Look.t.ink(), 40, 20, room);
-    Look.text(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Look.font(12, false), Look.t.soft(), 40, 35, room);
+    Look.middle(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Look.font(12, false), Look.t.soft(), 40, 35, room);
   }
   static void marked(Graphics2D g, Listed.Cell c){
     if (!c.hot() && !c.chosen()){ return; }
     g.setColor(Look.a(Look.t.accent(), c.chosen() ? 44 : 20));
     g.fill(Look.round(2, 1, c.w() - 8, c.h() - 2, 10));
   }
+  private static boolean isWide(double w){ return w > 470; }
+  private static double second(double w){ return Math.max(150, w*0.29); }
   private void row(Graphics2D g, IconAssociation a, Listed.Cell c){
     marked(g, c);
     var first= isFirst(a);
     var name= a.extension().name();
-    var wide= c.w() > 470;
-    var second= Math.max(150, c.w()*0.29);
+    var wide= isWide(c.w());
+    var second= second(c.w());
     var third= wide ? c.w()*0.64 : c.w();
     if (first){ Pic.type(name).paint(g, c.where(), 12, 9, 36); }
     Look.text(g, "."+name, Look.font(14, true), first ? Look.t.ink() : Look.t.faint(), 60, 25, second - 66);
@@ -206,12 +230,12 @@ final class Expert{
     a.program().map(p -> p.javaPath()).ifPresentOrElse(p -> {
       Pic.program(p).paint(g, c.where(), second, 15, 24);
       Look.text(g, model.programName(p), Look.font(13, false), Look.t.ink(), second + 32, 25, third - second - 40);
-      Look.text(g, ""+p, Look.font(12, false), Look.t.faint(), second + 32, 42, third - second - 40);
+      Look.middle(g, ""+p, Look.font(12, false), Look.t.faint(), second + 32, 42, third - second - 40);
     }, () -> Look.text(g, "no program", Look.font(13, false), Look.t.faint(), second + 32, 32, third - second - 40));
     if (!wide){ return; }
     var owner= a.owner().equals(a.familyId()) ? "" : "  declared by "+a.owner();
-    Look.text(g, a.familyId()+owner, Look.font(12.5, false), a.familyId().equals(Library.mine) ? Look.t.warmText() : Look.t.ink(), third, 25, c.w() - third - 14);
-    Look.text(g, a.icon().toString().isEmpty() ? "no icon of its own" : ""+a.icon(), Look.font(12, false), Look.t.faint(), third, 42, c.w() - third - 14);
+    Look.middle(g, a.familyId()+owner, Look.font(12.5, false), a.familyId().equals(Library.mine) ? Look.t.warmText() : Look.t.ink(), third, 25, c.w() - third - 14);
+    Look.middle(g, a.icon().toString().isEmpty() ? "no icon of its own" : ""+a.icon(), Look.font(12, false), Look.t.faint(), third, 42, c.w() - third - 14);
   }
   private void call(Graphics2D g, Model.Call j, Listed.Cell c){
     marked(g, c);
@@ -250,7 +274,7 @@ final class Expert{
   private void newCommand(){
     command.removeAll();
     var verbs= Flex.row(4);
-    for (var v : Verb.values()){ verbs.add(Flex.grow(new Ui.Btn(v.title, null, state.verb == v ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
+    for (var v : Verb.values()){ verbs.add(Flex.grow(new Ui.Btn(v.title, null, state.verb == v ? Ui.Kind.chosen : Ui.Kind.ghost, () -> {
       state.verb = v;
       rebuild();
     }).tip(v.tip))); }
@@ -380,10 +404,10 @@ final class Expert{
   private String text(){
     var f= "familyId(\""+familyId.getText()+"\")";
     return switch(state.verb){
-      case eradicate -> "eradicateAll("+f+")";
-      case release -> "releaseExtensions("+f+", List.of("+released().stream().map(e -> "extension(\""+e+"\")").collect(Collectors.joining(", "))+"))";
+      case eradicate -> "eradicateAll(\n  "+f+")";
+      case release -> "releaseExtensions(\n  "+f+",\n  List.of("+released().stream().map(e -> "extension(\""+e+"\")").collect(Collectors.joining(", "))+"))";
       case extensions -> "knownExtensions()";
-      case set -> "setExtensions("+f+",\n  "+listed(false)+",\n  "+listed(true)+")";
+      case set -> "setExtensions(\n  "+f+",\n  "+listed(false)+",\n  "+listed(true)+")";
     };
   }
   private String listed(boolean asked){ return "List.of("+state.drafts.stream().filter(d -> d.asked == asked).map(d -> "new Objective(extension(\""+d.extension+"\"), path("+shown(d.opening.map(Opening::command))+"), path("+shown(d.picture)+"))").collect(Collectors.joining(",\n    "))+")"; }

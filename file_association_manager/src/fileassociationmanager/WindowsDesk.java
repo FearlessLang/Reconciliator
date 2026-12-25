@@ -228,6 +228,7 @@ final class WindowsDesk implements Desk{
   }
   @Override public Path ownFolder(){ return local.resolve("FileAssociationManager"); }
   @Override public boolean prefersDark(){ return Windows.number(Windows.user+current+"Themes\\Personalize", "AppsUseLightTheme").equals(Optional.of(0)); }
+  @Override public boolean prefersStill(){ return !Windows.isAnimated(); }
   @Override public void dressed(JFrame frame, boolean dark, Color back, Color ink){
     var title= frame.getTitle();
     var name= title+" "+java.util.UUID.randomUUID();

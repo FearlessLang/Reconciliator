@@ -1,6 +1,7 @@
 package fileassociationmanager;
 
 import java.awt.AlphaComposite;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.EventQueue;
 import java.awt.Graphics2D;
@@ -53,7 +54,36 @@ final class Pic{
     if (stale.remove(size)){ drawn.put(size, at.apply(size)); }
     return drawn.computeIfAbsent(size, at::apply);
   }
-  void forget(){ stale.addAll(drawn.keySet()); }
+  void forget(){
+    stale.addAll(drawn.keySet());
+    tinted = false;
+  }
+  private boolean tinted;
+  private volatile Color tint= new Color(0x8FA3C8);
+  Color tint(Component where){
+    if (!tinted){
+      tinted = true;
+      painters.execute(() -> {
+        tint = averaged(buffered(32));
+        EventQueue.invokeLater(where::repaint);
+      });
+    }
+    return tint;
+  }
+  private static Color averaged(BufferedImage image){
+    var sums= new double[]{0.56, 0.64, 0.78, 1};
+    for (int i= 0; i < 32*32; i += 1){
+      var c= new Color(image.getRGB(i%32, i/32), true);
+      var hsb= Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+      var weight= hsb[1]*hsb[1]*hsb[2]*c.getAlpha()/255;
+      sums[0] += weight*c.getRed()/255;
+      sums[1] += weight*c.getGreen()/255;
+      sums[2] += weight*c.getBlue()/255;
+      sums[3] += weight;
+    }
+    var hsb= Color.RGBtoHSB((int)(255*sums[0]/sums[3]), (int)(255*sums[1]/sums[3]), (int)(255*sums[2]/sums[3]), null);
+    return Color.getHSBColor(hsb[0], Math.min(1, hsb[1]*1.25f), Math.max(0.85f, hsb[2]));
+  }
   private void ask(int size, Component where){
     var first= !waiting.containsKey(size);
     waiting.computeIfAbsent(size, _ -> ConcurrentHashMap.newKeySet()).add(where);
@@ -64,7 +94,8 @@ final class Pic{
     EventQueue.invokeLater(() -> waiting.remove(size).forEach(Component::repaint));
   }
   void paint(Graphics2D g, Component where, double x, double y, double size){ paint(g, where, x, y, size, 1f); }
-  void paint(Graphics2D g, Component where, double x, double y, double size, float alpha){
+  void paint(Graphics2D g, Component where, double x, double y, double size, float alpha){ paint(g, where, x, y, size, alpha, 1); }
+  void paint(Graphics2D g, Component where, double x, double y, double size, float alpha, double turn){
     var zoom= g.getTransform().getScaleX();
     var pixels= (int)Math.round(size*zoom);
     var image= drawn.get(pixels);
@@ -77,10 +108,10 @@ final class Pic{
     h.setComposite(AlphaComposite.SrcOver.derive(alpha));
     h.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
     var place= g.getTransform();
-    var left= Math.round(place.getTranslateX() + x*zoom);
+    var left= Math.round(place.getTranslateX() + x*zoom + pixels*(1 - turn)/2);
     var top= Math.round(place.getTranslateY() + y*zoom);
     h.setTransform(AffineTransform.getTranslateInstance(left, top));
-    h.drawImage(image, 0, 0, pixels, pixels, null);
+    h.drawImage(image, 0, 0, (int)Math.round(pixels*turn), pixels, null);
     h.dispose();
   }
   BufferedImage buffered(int size){

@@ -51,7 +51,12 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
     var name= Stream.of(folder.relativize(file).toString().replaceFirst("[.]svg$", "").split("[/\\\\]")).collect(Collectors.joining("/"));
     return new Picture(name, List.of(name.split("[/_]")), file, words.getOrDefault(name, List.of()), new Pic(s -> document(file).map(d -> drawn(d, s)).orElseThrow()));
   }
-  int score(String word){ return Stream.of(word, word.replaceFirst("(?<=...)s$", ""), word.replaceFirst("(?<=..[hsx])es$", "")).mapToInt(this::exact).max().orElseThrow(); }
+  private record Found(Picture picture, int score){}
+  private static final Map<String,List<Found>> found= new ConcurrentHashMap<>();
+  private static List<Found> found(String word){
+    var forms= Stream.of(word, word.replaceFirst("(?<=...)s$", ""), word.replaceFirst("(?<=..[hsx])es$", "")).distinct().toList();
+    return all.stream().map(p -> new Found(p, forms.stream().mapToInt(p::exact).max().orElseThrow())).filter(f -> f.score() > 0).sorted(Comparator.comparingInt(f -> -f.score())).toList();
+  }
   private int exact(String word){
     if (own.get(own.size() == 1 ? 0 : 1).equals(word)){ return own.size() == 2 ? 100 : 60; }
     if (own.contains(word)){ return 40; }
@@ -62,8 +67,9 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
   static List<Picture> searched(String text){
     var asked= Stream.of(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")).filter(w -> !w.isEmpty()).toList();
     if (asked.isEmpty()){ return all; }
-    var scores= all.stream().collect(Collectors.toMap(Picture::name, p -> asked.stream().mapToInt(p::score).filter(s -> s > 0).map(s -> 1000 + s).sum()));
-    return all.stream().filter(p -> scores.get(p.name()) > 0).sorted(Comparator.comparingInt(p -> -scores.get(p.name()))).toList();
+    var scores= new HashMap<Picture,Integer>();
+    asked.forEach(w -> found(w).forEach(f -> scores.merge(f.picture(), 1000 + f.score(), Integer::sum)));
+    return all.stream().filter(scores::containsKey).sorted(Comparator.comparingInt(p -> -scores.get(p))).toList();
   }
   private static final Map<String,List<Picture>> suggestions= new ConcurrentHashMap<>();
   static List<Picture> suggested(String extension, int size){ return suggestions.computeIfAbsent(extension, Picture::suggested).stream().limit(size).toList(); }
@@ -79,8 +85,8 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
     return res.stream().limit(60).toList();
   }
   private static void added(Set<Picture> res, List<String> words, int least, int rounds){
-    var found= words.stream().map(w -> searched(w).stream().filter(p -> p.score(w) >= least).toList()).toList();
-    for (int i= 0; i < rounds; i += 1){ found.forEach(l -> l.stream().filter(p -> !res.contains(p)).findFirst().ifPresent(res::add)); }
+    var good= words.stream().map(w -> found.computeIfAbsent(w, Picture::found).stream().filter(f -> f.score() >= least).map(Found::picture).toList()).toList();
+    for (int i= 0; i < rounds; i += 1){ good.forEach(l -> l.stream().filter(p -> !res.contains(p)).findFirst().ifPresent(res::add)); }
   }
   static Image shown(Path file, int size){
     return drawing(file).map(d -> d.apply(size)).or(() -> read(file).map(i -> scaled(i, size))).<Image>map(i -> i).orElseGet(() -> named("symbol/question").pic().at(size));

@@ -41,5 +41,6 @@ interface Desk{
   Set<Path> personalFolders();
   Path ownFolder();
   boolean prefersDark();
+  boolean prefersStill();
   void dressed(JFrame frame, boolean dark, Color back, Color ink);
 }

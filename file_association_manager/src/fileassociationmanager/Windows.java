@@ -164,6 +164,13 @@ final class Windows{
     }
   }
   static void remove(String key, String name){ try (var arena= Arena.ofConfined()){ reg(arena, "RegDeleteKeyValueW", key, wide(arena, name)); } }
+  static boolean isAnimated(){
+    try (var arena= Arena.ofConfined()){
+      var res= arena.allocate(ValueLayout.JAVA_INT);
+      call("SystemParametersInfoW", 0x1042, 0, res, 0);
+      return res.get(ValueLayout.JAVA_INT, 0) != 0;
+    }
+  }
   static void typesChanged(){ call("SHChangeNotify", 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL); }
   static Optional<String> text(String key, String name){ return data(key, name, 0x10000006).map(b -> MemorySegment.ofArray(b).getString(0, StandardCharsets.UTF_16LE)); }
   static Optional<byte[]> bytes(String key, String name){ return data(key, name, 0x8); }

@@ -48,8 +48,9 @@ import javax.swing.ListSelectionModel;
     Focus.marked(this, this::lead);
   }
   private java.awt.Rectangle lead(){
-    var at= Math.max(0, getLeadSelectionIndex());
-    return items.isEmpty() ? new java.awt.Rectangle() : getCellBounds(at, at);
+    if (items.isEmpty()){ return new java.awt.Rectangle(); }
+    var at= Math.clamp(getLeadSelectionIndex(), 0, items.size() - 1);
+    return getCellBounds(at, at);
   }
   private final class Stamp extends JComponent{
     T item;
@@ -125,17 +126,23 @@ import javax.swing.ListSelectionModel;
   void top(){ scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1)); }
   void lit(T item){ hot(item == null ? -1 : items.indexOf(item)); }
   void show(List<T> now){
-    var chosen= getSelectedValuesList().stream().map(key).collect(java.util.stream.Collectors.toSet());
+    var chosen= getSelectedValuesList();
     var same= items.equals(now);
     if (same){ repaint(); return; }
     items = List.copyOf(now);
     hot(-1);
+    setValueIsAdjusting(true);
     setModel(new AbstractListModel<T>(){
       private final List<T> all= items;
       @Override public int getSize(){ return all.size(); }
       @Override public T getElementAt(int i){ return all.get(i); }
     });
-    setSelectedIndices(java.util.stream.IntStream.range(0, items.size()).filter(i -> chosen.contains(key.apply(items.get(i)))).toArray());
+    choose(chosen);
+    setValueIsAdjusting(false);
+  }
+  void choose(List<T> wanted){
+    var keys= wanted.stream().map(key).collect(java.util.stream.Collectors.toSet());
+    setSelectedIndices(java.util.stream.IntStream.range(0, items.size()).filter(i -> keys.contains(key.apply(items.get(i)))).toArray());
   }
   List<T> items(){ return items; }
   Listed<T> onChoice(Consumer<List<T>> action){

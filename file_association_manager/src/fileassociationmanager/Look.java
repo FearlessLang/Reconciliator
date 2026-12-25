@@ -2,6 +2,7 @@ package fileassociationmanager;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Container;
 import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
@@ -10,15 +11,20 @@ import java.awt.GraphicsEnvironment;
 import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import javax.swing.text.StyleContext;
 
 final class Look{
-  record Tones(Color top, Color bottom, Color glowCold, Color glowWarm, Color card, Color raised, Color line, Color ink, Color soft, Color faint, Color accent, Color accentDeep, Color onAccent, Color warm, Color warmText, Color good, Color bad, Color shadow){}
-  private static final Tones light= new Tones(c(0xF6F8FE), c(0xE8EDF9), a(0x5B9DFF, 60), a(0xFF9A56, 55), c(0xFFFFFF), c(0xF1F5FD), a(0x1B2A4E, 26), c(0x17223B), c(0x56627D), c(0x66718A), c(0x2F7BF6), c(0x1B57CF), c(0xFFFFFF), c(0xF07A1F), c(0xB8540A), c(0x147A48), c(0xD93A4A), c(0x1B2A4E));
-  private static final Tones night= new Tones(c(0x121829), c(0x0B0F1C), a(0x2F6BDB, 80), a(0x7A4BD8, 45), c(0x1C2438), c(0x263049), a(0xFFFFFF, 26), c(0xEFF3FC), c(0xAAB5CC), c(0x94A0BA), c(0x4C8EFF), c(0x2B64DC), c(0xFFFFFF), c(0xFF9A4D), c(0xFFAE70), c(0x3CCB84), c(0xFF6B78), c(0x000000));
+  record Tones(Color top, Color bottom, Color glowCold, Color glowWarm, Color card, Color raised, Color line, Color ink, Color soft, Color faint, Color accent, Color link, Color idle, Color onAccent, Color warm, Color warmText, Color good, Color bad, Color shadow){}
+  private static final Tones light= new Tones(c(0xE9EFFB), c(0xD8E2F6), a(0x5B9DFF, 60), a(0xFF9A56, 55), c(0xF5F8FE), c(0xFFFFFF), a(0x1B2A4E, 26), c(0x17223B), c(0x4A5570), c(0x5A6680), c(0x2F7BF6), c(0x1B57CF), c(0x8791A6), c(0xFFFFFF), c(0xF07A1F), c(0xB8540A), c(0x147A48), c(0xC42B3C), c(0x1B2A4E));
+  private static final Tones night= new Tones(c(0x121829), c(0x0B0F1C), a(0x2F6BDB, 80), a(0x7A4BD8, 45), c(0x1C2438), c(0x263049), a(0xFFFFFF, 26), c(0xEFF3FC), c(0xB4BED3), c(0x9FAAC3), c(0x4C8EFF), c(0x6FA5FF), c(0x6E7892), c(0xFFFFFF), c(0xFF9A4D), c(0xFFAE70), c(0x3CCB84), c(0xFF6B78), c(0x000000));
+  static final Color strong= c(0x3B78F0);
+  static final Color strongDeep= c(0x1F55CC);
+  static boolean still;
   static final Color onWarm= c(0x2E1500);
   static Tones t= light;
   static boolean dark;
@@ -76,6 +82,21 @@ final class Look{
     g.setPaint(new RadialGradientPaint((float)x, (float)y, (float)r, new float[]{0, 1}, new Color[]{c, a(c, 0)}));
     g.fillRect(0, 0, w, h);
   }
+  static BufferedImage printed(Container c){
+    var zoom= c.getGraphicsConfiguration().getDefaultTransform().getScaleX();
+    return drawn((int)(c.getWidth()*zoom), (int)(c.getHeight()*zoom), g -> {
+      g.scale(zoom, zoom);
+      c.print(g);
+    });
+  }
+  static BufferedImage drawn(int w, int h, Consumer<Graphics2D> painter){
+    var res= new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+    var g= res.createGraphics();
+    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+    painter.accept(g);
+    g.dispose();
+    return res;
+  }
   static void text(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
     g.setFont(f);
     g.setColor(c);
@@ -92,6 +113,16 @@ final class Look{
     g.setColor(c);
     var shown= fitted(g, s, width);
     g.drawString(shown, (float)(x + (width - g.getFontMetrics().getStringBounds(shown, g).getWidth())/2), (float)baseline);
+  }
+  static void middle(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
+    var m= g.getFontMetrics(f);
+    var kept= s.length();
+    var shown= s;
+    while (kept > 0 && m.getStringBounds(shown, g).getWidth() > width){
+      kept -= 1;
+      shown = s.substring(0, kept*2/5)+"\u2026"+s.substring(s.length() - (kept - kept*2/5));
+    }
+    text(g, shown, f, c, x, baseline, width);
   }
   private static String fitted(Graphics2D g, String s, double width){
     var m= g.getFontMetrics();

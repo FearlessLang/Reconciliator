@@ -1,9 +1,15 @@
 package fileassociationmanager;
 
+import java.awt.BasicStroke;
 import java.awt.EventQueue;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -22,6 +28,10 @@ import javax.swing.Timer;
   private Pic carried;
   private Point at;
   private final Timer timer= new Timer(15, _ -> step());
+  private BufferedImage past;
+  private Point source;
+  private long turned;
+  private final Timer turning= new Timer(12, _ -> turn());
   Effects(JFrame frame){
     frame.getLayeredPane().add(this, JLayeredPane.DRAG_LAYER);
     setVisible(false);
@@ -36,9 +46,43 @@ import javax.swing.Timer;
   }
   void drop(){
     carried = null;
-    setVisible(timer.isRunning());
+    seen();
+  }
+  private void seen(){ setVisible(carried != null || timer.isRunning() || turning.isRunning()); }
+  void turned(JComponent button, Runnable change){
+    if (Look.still){ change.run(); return; }
+    var all= getParent();
+    past = Look.printed(all);
+    source = SwingUtilities.convertPoint(button, button.getWidth()/2, button.getHeight()/2, all);
+    change.run();
+    turned = System.nanoTime();
+    setBounds(0, 0, all.getWidth(), all.getHeight());
+    turning.start();
+    seen();
+  }
+  private void turn(){
+    if (System.nanoTime() - turned > 480_000_000L){
+      turning.stop();
+      past = null;
+      seen();
+    }
+    repaint();
+  }
+  private void past(Graphics2D g){
+    var age= Math.min(1, (System.nanoTime() - turned)/4.8e8);
+    var r= (1 - Math.pow(1 - age, 3))*Math.hypot(getWidth(), getHeight());
+    var circle= new Ellipse2D.Double(source.x - r, source.y - r, 2*r, 2*r);
+    var rest= new Area(new Rectangle(getSize()));
+    rest.subtract(new Area(circle));
+    g.setClip(rest);
+    g.drawImage(past, 0, 0, getWidth(), getHeight(), null);
+    g.setClip(null);
+    g.setColor(Look.a(Look.t.accent(), 90));
+    g.setStroke(new BasicStroke(3));
+    g.draw(circle);
   }
   void party(List<Pic> pics, List<Point> from){
+    if (Look.still){ return; }
     Pic.painters.execute(() -> {
       pics.stream().limit(46).forEach(p -> p.at(64));
       EventQueue.invokeLater(() -> flying(pics, from));
@@ -60,18 +104,21 @@ import javax.swing.Timer;
   }
   private void step(){
     var now= System.nanoTime();
-    if (SwingUtilities.getWindowAncestor(this).isFocused()){ seconds += (now - last)/1e9; }
+    var passed= (now - last)/1e9;
     last = now;
+    if (getRootPane().getGlassPane().isVisible() || !SwingUtilities.getWindowAncestor(this).isFocused()){ return; }
+    seconds += passed;
     if (seconds > 2.2){
       timer.stop();
       flakes = List.of();
-      setVisible(carried != null);
+      seen();
     }
     repaint();
   }
   @Override protected void paintComponent(Graphics graphics){
     var g= Look.smooth(graphics);
     var s= seconds;
+    if (turning.isRunning()){ past(g); }
     var place= g.getTransform();
     flakes.forEach(f -> {
       g.setTransform(place);
