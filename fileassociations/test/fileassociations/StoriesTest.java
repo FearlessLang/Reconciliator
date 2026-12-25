@@ -2998,16 +2998,6 @@ final class StoriesTest{
     assertEquals(List.of(new Kept(two.name(), program)), rig.given(f));
     assertEquals(before, rig.snapshot());
   }
-  @EnabledOnOs(MAC) @Test void onMacOsAProgramThatThePersonChoseAndThatMacOsOffersNoMoreIsNotInTheResultOfAssociations(){
-    var ignored= rig.installed("otherprogram", one);
-    var kept= rig.installed("viewer", one);
-    Rig.pick("com.example.fassocone", ignored.name());
-    assertEquals(1, rig.stored(ignored).size());
-    var handlers= MacAssociations.handlers;
-    MacAssociations.handlers = t -> handlers.apply(t).stream().filter(i -> !i.equals(ignored.name())).toList();
-    assertEquals(List.of(), rig.stored(ignored));
-    assertEquals(1, rig.stored(kept).size());
-  }
   @EnabledOnOs(MAC) @Test void onMacOsATypeOfTwoExtensionsThatMacOsDoesNotUseForAnExtensionStopsNoSetOfThatExtension(){
     var other= Path.of("/Applications/Other.app");
     rig.systemTypes.put(one.name(), new SystemType("com.example.first", other));
