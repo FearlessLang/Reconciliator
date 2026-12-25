@@ -941,6 +941,14 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 3)), List.of());
     assertEquals(Util.isWindows() ? List.of("fassoctest fassocone fassoctest") : List.of("fassoctest fassocone "+(Rig.isMac() ? "fassocother" : "fassoctest"), "fassocother fassocone fassocother"), owners());
   }
+  @Test void theAssociationInEffectIsTheFirstAlsoWhenAnotherFamilyIdKeepsTheSameProgram(){
+    rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    var o= rig.objective(two, "editor", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertTrue(rig.associated(familyId, o));
+    assertEquals(List.of(), Rig.inEffect(otherFamilyId));
+    assertEquals(familyId, rig.fa(true).associations().stream().filter(a -> a.extension().equals(two)).findFirst().orElseThrow().familyId());
+  }
   private List<String> owners(){ return rig.fa(true).associations().stream().filter(a -> List.of(familyId, otherFamilyId).contains(a.familyId())).map(a -> a.familyId()+" "+a.extension()+" "+a.owner()).toList(); }
   @Test void theLastSetExtensionsOwnsTheExtension(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
