@@ -518,10 +518,10 @@ final class StoriesTest{
     var before= rig.snapshot();
     var o= rig.objective(one, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of(Kept.of(o)), rig.given(familyId));
+    assertTrue(rig.associated(familyId, o));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     if (Util.isWindows()){ assertEquals(List.of(), rig.given(otherFamilyId)); assertEquals(Optional.empty(), rig.opener(one)); return; }
-    assertEquals(List.of(Kept.of(kept)), rig.given(otherFamilyId));
+    assertTrue(rig.associated(otherFamilyId, kept));
     assertEquals(before, rig.snapshot());
   }
   @Test void settingAgainWhileAnotherFamilyIdHoldsTheExtensionKeepsTheEarlierSetting(){
@@ -1051,10 +1051,11 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    assertEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(Kept.of(o2)), rig.given(familyId));
     assertNotEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
-    assertEquals(Optional.of(o2.program().javaPath()), rig.opener(two));
+    assertTrue(rig.associated(familyId, o2));
   }
   @Test void releasingOneOfTwoExtensionsOfOneProgramAndOnePictureLeavesWhatASetOfTheOtherLeaves(){
     var o1= rig.objective(one, "editor", 1);
@@ -1454,6 +1455,25 @@ final class StoriesTest{
     rig.fa(true).setExtensions(f, List.of(o), List.of());
     rig.fa(true).eradicateAll(f);
     assertEquals(List.of(), rig.fa(true).associations().stream().filter(a -> List.of(a.familyId(), a.owner()).contains(f)).toList());
+  }
+  @Test void aReleaseOrEradicateAllKeepsEachAssociationOfAnotherExtensionAndOfAnotherFamilyId(){
+    var before= rig.snapshot();
+    for (var order : List.of(List.of(familyId, otherFamilyId), List.of(otherFamilyId, familyId))){
+      var last= rig.objective(two, "viewer", 2);
+      rig.fa(true).setExtensions(order.getFirst(), List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1)), List.of());
+      rig.fa(true).setExtensions(order.getLast(), List.of(rig.objective(one, "viewer", 2), last), List.of());
+      var kept= ofTwo();
+      for (var f : order){
+        rig.fa(true).releaseExtensions(f, List.of(one));
+        assertEquals(kept, ofTwo());
+        assertTrue(rig.associated(order.getLast(), last));
+      }
+      rig.fa(true).eradicateAll(order.getFirst());
+      assertEquals(List.of(order.getLast()+" viewer "+order.getLast()), ofTwo());
+      assertTrue(rig.associated(order.getLast(), last));
+      rig.fa(true).eradicateAll(order.getLast());
+      assertEquals(before, rig.snapshot());
+    }
   }
   @Test void onMacOsAnExtensionThatABundleDeclaresInUppercaseLeavesWithTheFamilyIdOfThatBundle(){
     if (!Rig.isMac()){ return; }
