@@ -258,6 +258,26 @@ final class StoriesTest{
     try{ file.run(); return true; }
     catch (CompletionException _){ return false; }
   }
+  @Test void aProgramWhoseNameHoldsTheSignsOfTheTextsOfTheDesk(){
+    var names= Util.isWindows() ? List.of("it's", "a b", "a&b", "a^b", "a;b", "a,0", "#a", "-a", "\u00e9") : List.of("it's", "a b", "a&b", "a\"b", "a\nb", "a\tb", "a$b", "a`b", "a\\b", "a;b", " a", "#a", "-a", "\u00e9");
+    var before= rig.snapshot();
+    for (var name : names){
+      var o= rig.objective(one, name, 1);
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      assertEquals(Rig.kept(o), rig.given(familyId), name);
+      assertEquals(Rig.kept(o), Rig.inEffect(familyId), name);
+      assertEquals(Optional.of(o.program().javaPath()), rig.opener(one), name);
+      if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o), "/tmp/a.fassocone"), name); }
+      if (Rig.isMac()){
+        var log= rig.root.resolve("launched.log");
+        Util.req(List.of(macBundle(o).resolve("Contents/Resources/start").toString(), "/tmp/a.fassocone"));
+        assertEquals(List.of("[/tmp/a.fassocone]"), Util.lines(log), name);
+        Util.ofV(() -> Files.delete(log));
+      }
+      rig.fa(true).releaseExtensions(familyId, List.of(one));
+      assertEquals(before, rig.snapshot(), name);
+    }
+  }
   @Test void aProgramAndAPictureWhosePathsAreNotUnicode(){
     var before= rig.snapshot();
     var program= Util.isWindows() ? rig.root.resolve("programs/ed\uD800itor.exe") : rig.raw("programs/ed%FFitor");
@@ -975,6 +995,17 @@ final class StoriesTest{
     assertNotEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
     assertEquals(Optional.of(o2.program().javaPath()), rig.opener(two));
   }
+  @Test void releasingOneOfTwoExtensionsOfOneProgramAndOnePictureLeavesWhatASetOfTheOtherLeaves(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
+    var expected= rig.snapshot();
+    rig.fa(true).eradicateAll(familyId);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(Rig.kept(o2), Rig.inEffect(familyId));
+    assertEquals(expected, rig.snapshot());
+  }
   @Test void twoProgramsOfOneFamilyIdLeaveWithEradicateAll(){
     var before= rig.snapshot();
     var o1= rig.objective(one, "editor", 1);
@@ -1352,15 +1383,31 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.stored(familyId));
   }
-  @Test void aDeletedBundleOnMacOsIsMadeAgainWithNoQuestion(){
-    if (!Rig.isMac()){ return; }
+  @Test void dataOfTheFamilyIdThatThePersonDeletesIsMadeAgainWithNoQuestion(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(_ -> fail()).setExtensions(familyId, List.of(o), List.of());
-    Util.rmTree(macBundle(o));
+    var set= rig.snapshot();
+    if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\fassoctest.fassocone", "/f"); }
+    if (Rig.isMac()){ Util.rmTree(macBundle(o)); }
+    if (Util.isLinux()){ Util.ofV(() -> Files.delete(rig.entry(familyId, o))); }
     assertEquals(List.of(), Rig.inEffect(familyId));
     rig.fa(_ -> fail()).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(Kept.of(o)), rig.given(familyId));
-    Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", macBundle(o).toString()));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+    if (Rig.isMac()){ Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", macBundle(o).toString())); return; }
+    assertEquals(set, rig.snapshot());
+  }
+  @Test void aSetAfterThePersonChoseAnotherProgramOpensTheExtensionAgain(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    rig.chosen(one, "otherProgram");
+    if (Util.isLinux()){ rig.opened(one, "otherProgram"); }
+    assertNotEquals(Optional.of(o.program().javaPath()), rig.opener(one));
+    assertEquals(List.of(), Rig.inEffect(familyId));
+    rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
+    assertEquals(List.of(List.of(o)), rig.asked);
+    assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
   }
   @Test void theFirstOpeningOfAFileOnWindowsAsksNothing() throws Exception{
     if (!Util.isWindows()){ return; }
