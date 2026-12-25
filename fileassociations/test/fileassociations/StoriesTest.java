@@ -2834,6 +2834,24 @@ final class StoriesTest{
     assertEquals(List.of(new Kept(two.name(), program)), rig.given(f));
     assertEquals(before, rig.snapshot());
   }
+  @Test void onMacOsAnExtensionThatABundleOpensThroughAMoreGeneralTypeIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", two);
+    var info= rig.apps.get(f).resolve("Contents/Info.plist");
+    Util.write(info, Util.of(() -> Files.readString(info)).replaceFirst("(LSItemContentTypes</key><array>)", "$1<string>public.text</string>"));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", rig.apps.get(f).toString()));
+    rig.systemTypes.put(one.name(), new SystemType("com.example.one", Path.of("/Applications/Other.app")));
+    rig.systemTypes.put("", new SystemType("public.text", Path.of("/")));
+    rig.tags.put("public.text", List.of());
+    rig.holders.put(one.name(), rig.apps.get(f));
+    assertEquals(List.of(one.name(), two.name()), rig.given(f).stream().map(Kept::extension).toList());
+    var before= rig.snapshot();
+    assertEquals("NotAble com.example.otherprogram [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).getMessage());
+    assertEquals("NotAble com.example.otherprogram [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(f)).getMessage());
+    assertEquals(before, rig.snapshot());
+    rig.fa(true).releaseExtensions(f, List.of(two));
+    assertEquals(List.of(one.name()), rig.given(f).stream().map(Kept::extension).toList());
+  }
   @Test void onMacOsTheRecordOfABundleWhoseNameHoldsANewLineIsReadWhole(){
     if (!Rig.isMac()){ return; }
     var line= "-".repeat(80)+"\n";

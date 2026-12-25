@@ -78,8 +78,8 @@ final class MacAssociations implements Desk{
     Stream<MemorySegment> documents(){ return elements(value(info, documents)); }
     String identifier(){ return strings(value(info, "CFBundleIdentifier")).findFirst().orElse(""); }
     String name(){ return Util.lower(identifier()); }
-    boolean kept(){ return keeper(path).isPresent(); }
-    Optional<FamilyId> family(){ return keeper(path).or(() -> Optional.of(identifier()).filter(i -> !i.isEmpty()).map(FamilyId::new)); }
+    boolean inFolder(){ return folderFamily(path).isPresent(); }
+    Optional<FamilyId> family(){ return folderFamily(path).or(() -> Optional.of(identifier()).filter(i -> !i.isEmpty()).map(FamilyId::new)); }
     FilePath program(){ return launched(path).orElseGet(() -> executable.apply(this)); }
     FilePath executable(){
       var name= strings(value(info, "CFBundleExecutable")).findFirst().orElseGet(() -> path.getFileName().toString().replaceFirst("[.][^.]*$", ""));
@@ -95,14 +95,14 @@ final class MacAssociations implements Desk{
     Stream<String> claimed(){ return documents().flatMap(this::extensions).distinct(); }
     Stream<String> extensions(){ return Stream.concat(claimed(), own.values().stream().flatMap(List::stream)).distinct(); }
     boolean touched(Predicate<String> gone){ return hidden() || extensions().anyMatch(gone); }
-    boolean leaves(Predicate<String> gone){ return kept() && !hidden() && extensions().allMatch(gone); }
+    boolean leaves(Predicate<String> gone){ return inFolder() && !hidden() && extensions().allMatch(gone); }
     List<Shown> shown(){
       var program= program();
       return documents().flatMap(d -> icon(d).flatMap(i -> extensions(d).map(e -> new Shown(new Kept(e, program), i)))).distinct().toList();
     }
     Stream<ByteBuffer> icon(MemorySegment document){ return strings(value(document, "CFBundleTypeIconFile")).map(n -> ByteBuffer.wrap(Util.content(path.resolve("Contents/Resources").resolve(n)))).filter(ByteBuffer::hasRemaining); }
   }
-  private static Optional<FamilyId> keeper(Path bundle){
+  private static Optional<FamilyId> folderFamily(Path bundle){
     var folder= Optional.of(bundle).map(Path::getParent).map(Path::getParent);
     var hex= folder.map(Path::getFileName).map(n -> Pattern.compile("BundlesFor_((?:[0-9A-F]{2})+)[.]noindex").matcher(n.toString())).filter(Matcher::matches).map(m -> m.group(1));
     return hex.map(h -> new FamilyId(decoded(h))).filter(f -> own(f).equals(folder.get()));
@@ -196,7 +196,7 @@ final class MacAssociations implements Desk{
   }
   private static Stream<Path> undeletable(Path dir){ return Stream.concat(Stream.of(support(), dir.getParent()), Util.tree(dir).stream()).filter(p -> !Util.changeable(p) || Files.isDirectory(p) && !Files.isReadable(p)); }
   private static Stream<Path> locked(Bundle b, Predicate<String> gone){ return b.leaves(gone) ? undeletable(b.path().getParent()) : locked(b); }
-  private static Stream<Bundle> leaving(List<Bundle> bundles, Set<Path> slots, Predicate<String> gone){ return bundles.stream().filter(b -> b.kept() && !slots.contains(b.path().getParent()) && b.touched(gone)); }
+  private static Stream<Bundle> leaving(List<Bundle> bundles, Set<Path> slots, Predicate<String> gone){ return bundles.stream().filter(b -> b.inFolder() && !slots.contains(b.path().getParent()) && b.touched(gone)); }
   public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){
     Predicate<String> set= names(icons.keySet())::contains;
     var bundles= bundles(f, Stream.of()).stream().filter(b -> b.touched(_ -> true)).toList();
@@ -206,7 +206,7 @@ final class MacAssociations implements Desk{
     var folder= Stream.of(own(f)).filter(p -> !Util.changeable(p) || Files.exists(p) && !Files.isReadable(p) || p.getFileName().toString().length() > 255);
     var rewritten= slots.keySet().stream().flatMap(s -> Util.tree(s).stream()).filter(p -> !Files.isReadable(p) || !Util.changeable(p));
     var left= leaving(bundles, slots.keySet(), set).flatMap(b -> locked(b, set));
-    var edited= Stream.concat(bundles.stream().filter(b -> !b.kept()), taken(slots.values()).keySet().stream().filter(MacAssociations::takeable).map(Bundle::new)).flatMap(MacAssociations::locked);
+    var edited= Stream.concat(bundles.stream().filter(b -> !b.inFolder()), taken(slots.values()).keySet().stream().filter(MacAssociations::takeable).map(Bundle::new)).flatMap(MacAssociations::locked);
     var fixed= slots.values().stream().flatMap(os -> os.stream().filter(o -> connected(o, os).anyMatch(t -> !takeable(t.bundle())))).map(o -> o.extension().name());
     return obstacles(Stream.of(folder, rewritten, left, edited), fixed);
   }
@@ -228,15 +228,16 @@ final class MacAssociations implements Desk{
     return res;
   }
   public Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
-    var touched= bundles(f, declared.get().stream().map(SystemType::bundle)).stream().filter(b -> b.touched(gone)).toList();
-    var folder= Stream.of(own(f)).filter(p -> everything && Files.exists(p)).toList();
-    var choices= elements(storedHandlers()).toList();
-    var blocked= shared(f, touched, choices, gone);
-    var settled= touched.isEmpty() && folder.isEmpty() && blocked.isEmpty() && choices.stream().allMatch(staying(f, gone));
-    if (settled && !(everything && recorded.get().stream().anyMatch(p -> lost(f, p)))){ return new Obstacles(List.of(), List.of()); }
+    var stored= bundles(f, declared.get().stream().map(SystemType::bundle));
+    var touched= stored.stream().filter(b -> b.touched(gone)).toList();
     var sealed= sealed(touched, gone);
     if (!sealed.none()){ return sealed; }
-    var edited= touched.stream().filter(b -> !everything || !b.kept()).toList();
+    var folder= Stream.of(own(f)).filter(p -> everything && Files.exists(p)).toList();
+    var choices= elements(storedHandlers()).toList();
+    var blocked= Util.push(shared(f, touched, choices, gone), conforming(f, stored, choices, gone));
+    var settled= touched.isEmpty() && folder.isEmpty() && blocked.isEmpty() && choices.stream().allMatch(staying(f, gone));
+    if (settled && !(everything && recorded.get().stream().anyMatch(p -> lost(f, p)))){ return new Obstacles(List.of(), List.of()); }
+    var edited= touched.stream().filter(b -> !everything || !b.inFolder()).toList();
     var res= obstacles(Stream.of(folder.stream().flatMap(MacAssociations::undeletable), edited.stream().flatMap(b -> locked(b, gone))), blocked.stream());
     if (!res.none()){ return res; }
     edited.forEach(b -> edited(b, gone));
@@ -245,6 +246,16 @@ final class MacAssociations implements Desk{
     reloaded(f);
     refresh.run();
     return res;
+  }
+  private static List<String> conforming(FamilyId f, List<Bundle> stored, List<MemorySegment> choices, Predicate<String> gone){
+    var general= stored.stream().flatMap(Bundle::types).filter(t -> extensionsOf(t).isEmpty()).toList();
+    var all= general.isEmpty() ? List.<SystemType>of() : declared.get();
+    if (all.stream().noneMatch(t -> general.contains(Util.lower(t.type())))){ return List.of(); }
+    var chosen= choices.stream().filter(h -> roles(h).contains(Util.lower(f.name()))).flatMap(MacAssociations::chosenExtensions);
+    var named= Stream.concat(stored.stream().flatMap(Bundle::extensions), chosen).toList();
+    var families= new HashMap<Path,Optional<FamilyId>>();
+    var others= all.stream().flatMap(t -> extensionsOf(t.type()).stream()).distinct().filter(e -> gone.test(e) && !named.contains(e));
+    return others.filter(e -> holder.apply(e).stream().anyMatch(p -> families.computeIfAbsent(p, q -> new Bundle(q).family()).equals(Optional.of(f)))).toList();
   }
   private static List<String> shared(FamilyId f, List<Bundle> touched, List<MemorySegment> choices, Predicate<String> gone){
     var chosen= choices.stream().filter(h -> roles(h).contains(Util.lower(f.name()))).map(MacAssociations::type);
