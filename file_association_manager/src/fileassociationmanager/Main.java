@@ -5,6 +5,8 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Dimension;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -37,7 +39,16 @@ public final class Main{
     });
     model.watchers.add(() -> { refresh(); });
     build();
+    frame.addComponentListener(new ComponentAdapter(){
+      private boolean slim= isSlim();
+      @Override public void componentResized(ComponentEvent e){
+        if (slim == isSlim()){ return; }
+        slim = isSlim();
+        refresh();
+      }
+    });
   }
+  private boolean isSlim(){ return frame.getHeight() < 700; }
   private void working(Graphics2D g, JComponent c){
     if (model.busy == 0){ return; }
     var w= c.getWidth() - 40.0;

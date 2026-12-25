@@ -52,7 +52,7 @@ final class Easy{
   private final Listed<String> wall= new Listed<String>(150, 166, true, true, this::card).filled(146);
   private final Listed<Picture> palette= new Listed<Picture>(66, 66, true, false, Easy::picture).filled(62).tips(Picture::title);
   private final Listed<String> groups= new Listed<String>(21, 28, true, false, this::group).tips(IconPicker::named);
-  private final Ui.Field find= new Ui.Field("", "Find: png, music ...", Pic.of("symbol/search"), _ -> walls());
+  private final Ui.Field find= new Ui.Field("", "png, music, paint ...", Pic.of("symbol/search"), _ -> walls());
   private final Ui.Field pictures= new Ui.Field("", "Find a picture: cat, rocket ...", Pic.of("symbol/search"), _ -> palettes());
   private final javax.swing.JLabel title= Ui.label("", 20, true, Look.t.ink());
   private final javax.swing.JLabel hint= Ui.label("", 13, false, Look.t.soft());
@@ -154,7 +154,7 @@ final class Easy{
     if (!text.isEmpty()){ return "No type of file has this name. Drop one of your files here instead."; }
     return shelf == shelves.get(1) ? "Nothing yet. What you change appears here, and you can put it back." : "This computer has no such files. Switch on the rare types to see them all.";
   }
-  private boolean found(String extension, String text){ return extension.startsWith(text) || text.length() > 1 && (Types.name(extension)+" "+Types.kind(extension).name()).toLowerCase(Locale.ROOT).contains(text); }
+  private boolean found(String extension, String text){ return extension.startsWith(text) || text.length() > 1 && (Types.name(extension)+" "+Types.kind(extension).name()+" "+openingNow(extension).map(o -> model.programName(o.program())).orElse("")).toLowerCase(Locale.ROOT).contains(text); }
   private void palettes(){
     var text= pictures.getText().strip();
     var type= chosen().isEmpty() ? "png" : chosen().getFirst();
@@ -264,7 +264,8 @@ final class Easy{
   private void bench(List<String> types){
     var one= types.getFirst();
     var first= changeOf(one);
-    shop.add(Ui.painted(10, 148, (g, c) -> scene(g, c, types)));
+    var low= frame.getHeight() < 700;
+    shop.add(Ui.painted(10, low ? 104 : 148, (g, c) -> scene(g, c, types)));
     var known= openingNow(one);
     var same= types.stream().map(this::openingNow).distinct().count() == 1;
     var trouble= known.flatMap(Model::trouble);
@@ -296,13 +297,15 @@ final class Easy{
   }
   private void scene(Graphics2D g, JComponent c, List<String> types){
     double w= c.getWidth();
-    sky(g, w, 148);
+    sky(g, w, c.getHeight());
+    if (c.getHeight() < 148){ g.translate(0, -8); }
+    var small= c.getHeight() < 148 ? 60 : 88;
     var one= types.getFirst();
     if (types.size() > 1){
       var shown= types.stream().limit(9).toList();
       var step= Math.min(58, (w - 90)/Math.max(1, shown.size() - 1));
-      for (int i= 0; i < shown.size(); i += 1){ now(shown.get(i)).paint(g, c, (w - step*(shown.size() - 1))/2 - 30 + i*step, 26 + (i%2)*10, 60); }
-      Look.centered(g, types.size()+" types of files", Look.font(16, true), Color.white, 10, 128, w - 20);
+      for (int i= 0; i < shown.size(); i += 1){ now(shown.get(i)).paint(g, c, (w - step*(shown.size() - 1))/2 - 30 + i*step, 20 + (i%2)*8, small == 88 ? 60 : 48); }
+      Look.centered(g, types.size()+" types of files", Look.font(16, true), Color.white, 10, small + 38, w - 20);
       return;
     }
     var change= pending.containsKey(one);
@@ -311,20 +314,20 @@ final class Easy{
       Pic.type(one).paint(g, c, 16, 32, 52, 0.85f);
       Pic.of("symbol/forward").paint(g, c, 78, 46, 26);
     }
-    now(one).paint(g, c, x - 40, 12, 88);
+    now(one).paint(g, c, x - small/2.0, 14, small);
     var name= Optional.ofNullable(model.files.get(one)).map(f -> f.example().getFileName().toString()).filter(n -> n.length() < 22).orElse("example."+one);
-    Look.centered(g, name, Look.font(13, true), Color.white, x - 78, 118, 156);
-    Look.centered(g, Types.name(one), Look.font(11.5, false), new Color(255, 255, 255, 200), x - 78, 135, 156);
+    Look.centered(g, name, Look.font(13, true), Color.white, x - 78, small + 31, 156);
+    Look.centered(g, Types.name(one), Look.font(11.5, false), new Color(255, 255, 255, 200), x - 78, small + 47, 156);
     g.setColor(new Color(255, 255, 255, 235));
     var left= w - 104.0;
-    g.fill(Look.round(left, 16, 92, 116, 10));
-    var small= new Color(0x33415C);
-    for (int i= 0; i < 4; i += 1){
+    g.fill(Look.round(left, 16, 92, small + 28, 10));
+    var ink= new Color(0x33415C);
+    for (int i= 0; i < (small == 88 ? 4 : 3); i += 1){
       var size= i == 0 ? 32 : 16;
       now(one).paint(g, c, left + 8, i == 0 ? 24 : 44 + i*22, size);
       g.setColor(new Color(0xD5DCEA));
       if (i > 0){ g.fill(Look.round(left + 30, 49 + i*22, 50 - i*6, 6, 3)); }
-      else{ Look.text(g, "."+one, Look.font(12, true), small, left + 44, 45, 46); }
+      else{ Look.text(g, "."+one, Look.font(12, true), ink, left + 44, 45, 46); }
     }
   }
   private void own(List<String> types, Path picture){
@@ -367,7 +370,7 @@ final class Easy{
   private void ready(){
     var list= List.copyOf(pending.values());
     var open= list.stream().filter(c -> c.opening().isEmpty()).toList();
-    var text= open.isEmpty() ? (list.size() == 1 ? "1 change is ready" : list.size()+" changes are ready") : "."+open.getFirst().extension()+" needs a program";
+    var text= open.isEmpty() ? (list.size() == 1 ? "1 change ready" : list.size()+" changes ready") : "."+open.getFirst().extension()+" needs a program";
     var faces= Ui.painted(150, 48, (g, c) -> {
       for (int i= Math.min(4, list.size()) - 1; i >= 0; i -= 1){ list.get(i).pic().paint(g, c, i*30, 4, 40); }
     });
@@ -376,7 +379,7 @@ final class Easy{
     if (model.busy > 0){ text = "Working ..."; }
     var inside= Flex.row(12, Flex.sized(faces, 50 + 30*Math.min(3, list.size() - 1), 48), Flex.grow(Ui.label(text, 15, true, Look.t.ink())));
     if (!open.isEmpty()){ inside.add(new Ui.Btn("Choose it", Pic.of("symbol/window"), Ui.Kind.soft, () -> program(open.stream().map(Change::extension).toList()))); }
-    else{ inside.add(new Ui.Btn("Forget "+(list.size() == 1 ? "it" : "them"), null, Ui.Kind.ghost, () -> forget(List.copyOf(pending.keySet())))); }
+    else if (wall.getWidth() > 400){ inside.add(new Ui.Btn("Forget "+(list.size() == 1 ? "it" : "them"), null, Ui.Kind.ghost, () -> forget(List.copyOf(pending.keySet())))); }
     inside.add(go);
     bar.add(Flex.grow(Ui.card(16, 6, Flex.padded(inside, 8, 16, 8, 12))));
   }

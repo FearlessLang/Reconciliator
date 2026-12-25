@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -65,12 +66,15 @@ record Picture(String name, Path file, List<String> words, Pic pic){
     var res= new LinkedHashSet<Picture>();
     var words= Stream.concat(Types.types.containsKey(extension) ? Stream.empty() : Stream.of(extension), Types.words(extension).stream()).toList();
     res.add(named(Types.kind(extension).picture()));
-    for (int least : List.of(40, 12)){
-      for (int i= 0; i < 8; i += 1){
-        for (var w : words){ searched(w).stream().filter(p -> p.score(w) >= least && !res.contains(p)).findFirst().ifPresent(res::add); }
-      }
-    }
+    added(res, words, 40);
+    added(res, words, 12);
+    added(res, Types.other.words(), 40);
     return res.stream().limit(size).toList();
+  }
+  private static void added(Set<Picture> res, List<String> words, int least){
+    for (int i= 0; i < 8; i += 1){
+      for (var w : words){ searched(w).stream().filter(p -> p.score(w) >= least && !res.contains(p)).findFirst().ifPresent(res::add); }
+    }
   }
   static Image shown(Path file, int size){
     if (Types.extension(file).equals("svg")){ return document(file).map(d -> drawn(d, size)).orElseGet(() -> named("symbol/question").pic().buffered(size)); }

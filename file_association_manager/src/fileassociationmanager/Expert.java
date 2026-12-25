@@ -46,8 +46,8 @@ final class Expert{
   private final Listed<Model.Call> calls= new Listed<>(0, 34, false, false, this::call);
   private final Ui.Field search= new Ui.Field("", "Search by extension, program, FamilyId or icon", Pic.of("symbol/search"), _ -> filter());
   private final List<Filter> filters= List.of(
-    new Filter("Everything", _ -> true),
-    new Filter("Opens on a double click", this::isFirst),
+    new Filter("All", _ -> true),
+    new Filter("First choice", this::isFirst),
     new Filter("No program", a -> a.program().isEmpty()),
     new Filter("Made here", a -> a.familyId().equals(Library.mine)));
   private Filter filter= filters.getFirst();
@@ -61,7 +61,6 @@ final class Expert{
   private Verb verb= Verb.set;
   private final JComponent code= Ui.code("");
   private final javax.swing.JLabel trouble= Ui.label(" ", 12.5, false, Look.t.soft());
-  private final javax.swing.JLabel count= Ui.label("", 12.5, false, Look.t.soft());
   private Ui.Btn run;
   Expert(JFrame frame, Stage stage, Model model){
     this.frame = frame;
@@ -82,15 +81,15 @@ final class Expert{
   JPanel view(){
     var left= Flex.padded(Flex.col(8, Ui.label("FamilyIds", 15, true, Look.t.ink()), Flex.grow(Flex.sized(Ui.scroll(families), 10, 10))), 16, 14, 12, 8);
     var head= Flex.row(10, Flex.grow(search), new Ui.Btn("Read again", Pic.of("symbol/refresh"), Ui.Kind.soft, model::refresh));
-    var middle= Flex.padded(Flex.col(10, head, Flex.row(8, Flex.grow(chips), count), Flex.grow(Flex.sized(Ui.scroll(table), 10, 10))), 16, 16, 12, 8);
+    var middle= Flex.padded(Flex.col(10, head, chips, Flex.grow(Flex.sized(Ui.scroll(table), 10, 10))), 16, 16, 12, 8);
     var journal= Flex.padded(Flex.col(6, Ui.label("Calls of this window", 13, true, Look.t.soft()), Flex.grow(Flex.sized(Ui.scroll(calls), 10, 10))), 12, 16, 8, 8);
     var bottom= Flex.row(0, Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, Flex.padded(inspector, 12, 16, 8, 12)), 10, 10))), Flex.tall(Flex.grow(Flex.sized(Ui.card(16, 6, journal), 10, 10))));
     inspect(List.of());
     var right= Flex.padded(command, 16, 16, 14, 16);
     var centre= Flex.tall(Flex.grow(Flex.col(4, Flex.grow(Ui.card(16, 6, middle)), Flex.sized(bottom, 10, 190))));
-    chips();
+    var slim= frame.getWidth() < 1150;
     rebuild();
-    return Flex.padded(Flex.row(4, Flex.tall(Flex.sized(Ui.card(16, 6, left), 240, 10)), centre, Flex.tall(Flex.sized(Ui.card(16, 6, right), 392, 10))), 0, 12, 12, 12);
+    return Flex.padded(Flex.row(4, Flex.tall(Flex.sized(Ui.card(16, 6, left), slim ? 200 : 240, 10)), centre, Flex.tall(Flex.sized(Ui.card(16, 6, right), slim ? 340 : 392, 10))), 0, 12, 12, 12);
   }
   void refresh(){
     if (model.busy > 0){ preview(); return; }
@@ -106,8 +105,7 @@ final class Expert{
     var words= List.of(search.getText().toLowerCase(Locale.ROOT).strip().split("\\s+"));
     var res= model.all.stream().filter(filter.kept()).filter(a -> only.isEmpty() || only.get().equals(a.familyId())).filter(a -> words.stream().allMatch(w -> matches(a, w))).toList();
     table.show(res);
-    count.setText(res.size()+" of "+model.all.size());
-    count.revalidate();
+    chips(res.size());
   }
   private boolean matches(IconAssociation a, String word){
     if (word.startsWith(".")){ return ("."+a.extension()).startsWith(word); }
@@ -141,11 +139,10 @@ final class Expert{
     value.setToolTipText(null);
     inspector.add(Flex.row(8, Flex.sized(Ui.label(name, 11.5, false, Look.t.faint()), 58, 16), Flex.grow(Flex.sized(value, 10, 16))));
   }
-  private void chips(){
+  private void chips(int count){
     chips.removeAll();
-    filters.forEach(f -> chips.add(new Ui.Btn(f.name(), null, f == filter ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
+    filters.forEach(f -> chips.add(new Ui.Btn(f == filter ? f.name()+"  "+count : f.name(), null, f == filter ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
       filter = f;
-      chips();
       filter();
     })));
     chips.revalidate();
@@ -168,8 +165,9 @@ final class Expert{
     marked(g, c);
     var first= isFirst(a);
     var name= a.extension().name();
-    var second= c.w()*0.29;
-    var third= c.w()*0.64;
+    var wide= c.w() > 470;
+    var second= Math.max(150, c.w()*0.29);
+    var third= wide ? c.w()*0.64 : c.w();
     if (first){ Pic.type(name).paint(g, c.where(), 12, 9, 36); }
     Look.text(g, "."+name, Look.font(14, true), first ? Look.t.ink() : Look.t.faint(), 60, 25, second - 66);
     Look.text(g, first ? Types.name(name) : "also possible", Ui.tiny(), first ? Look.t.soft() : Look.t.faint(), 60, 42, second - 66);
@@ -178,6 +176,7 @@ final class Expert{
       Look.text(g, model.programName(p), Look.font(13, false), Look.t.ink(), second + 32, 25, third - second - 40);
       Look.text(g, ""+p, Ui.tiny(), Look.t.faint(), second + 32, 42, third - second - 40);
     }, () -> Look.text(g, "no program", Look.font(13, false), Look.t.faint(), second + 32, 32, third - second - 40));
+    if (!wide){ return; }
     var owner= a.owner().equals(a.familyId()) ? "" : "  declared by "+a.owner();
     Look.text(g, a.familyId()+owner, Look.font(12.5, false), a.familyId().equals(Library.mine) ? Look.t.warm() : Look.t.ink(), third, 25, c.w() - third - 14);
     Look.text(g, a.icon().toString().isEmpty() ? "no icon of its own" : ""+a.icon(), Ui.tiny(), Look.t.faint(), third, 42, c.w() - third - 14);
