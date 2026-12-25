@@ -340,12 +340,11 @@ final class MacAssociations implements Desk{
   }
   private static Path settings(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
   private static byte[] exported(){ return Util.req(List.of("/usr/bin/defaults", "export", launchServices, "-")); }
-  private static MemorySegment storedHandlers(){ return value(parsed(exported()), "LSHandlers"); }
-  private static MemorySegment savedHandlers(){
+  private static MemorySegment storedHandlers(){
     var start= Instant.now();
     var recent= chosenAt.get().stream().filter(t -> start.minusSeconds(20).getEpochSecond() < t).map(t -> t - 978307200).toList();
     awaited(20, () -> seconds("LSHandlerModificationDate</key>\\s*<integer>", exported()).containsAll(recent));
-    return storedHandlers();
+    return value(parsed(exported()), "LSHandlers");
   }
   private static List<Long> seconds(String before, byte[] text){ return Pattern.compile(before+"([0-9]+)").matcher(new String(text, StandardCharsets.UTF_8)).results().map(m -> Long.parseLong(m.group(1))).toList(); }
   private static boolean shaped(MemorySegment handlers){ return handlers.equals(MemorySegment.NULL) || typed(handlers, "CFArrayGetTypeID"); }
@@ -365,7 +364,7 @@ final class MacAssociations implements Desk{
     };
   }
   private static void choose(FamilyId f, Predicate<String> gone, List<Map<String,String>> chosen){
-    var all= elements(savedHandlers()).toList();
+    var all= elements(storedHandlers()).toList();
     var again= chosen.stream().map(c -> c.values().stream().map(Util::lower).collect(Collectors.toSet())).toList();
     var kept= all.stream().filter(staying(f, gone)).filter(h -> !again.contains(Set.copyOf(Util.push(List.of(type(h)), roles(h))))).toList();
     if (chosen.isEmpty() && kept.size() == all.size()){ return; }

@@ -607,6 +607,20 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("bundlesfor"));
   }
+  @EnabledOnOs(MAC) @Test void onMacOsAReleaseReachesAChoiceOfThePersonThatIsNotSavedYet(){
+    var f= rig.installed("otherprogram", two);
+    for (var release : List.<Runnable>of(() -> rig.fa(true).releaseExtensions(f, List.of(one)), () -> rig.fa(true).eradicateAll(f))){
+      var at= Instant.now().getEpochSecond();
+      MacAssociations.chosenAt = () -> List.of(at);
+      var saved= Thread.ofVirtual().start(() -> {
+        java.util.concurrent.locks.LockSupport.parkNanos(1_500_000_000L);
+        Rig.write("-array-add", "<dict><key>LSHandlerContentTag</key><string>fassocone</string><key>LSHandlerContentTagClass</key><string>public.filename-extension</string><key>LSHandlerRoleAll</key><string>"+f+"</string><key>LSHandlerModificationDate</key><integer>"+(at - 978307200L)+"</integer></dict>");
+      });
+      release.run();
+      Util.ofV(() -> { try{ saved.join(); } catch (InterruptedException e){ throw new Error(e); } });
+      assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains(f.toString()));
+    }
+  }
   @EnabledOnOs(MAC) @Test void onMacOsAProgramWhoseIdentifierIsTheFamilyIdAndThatDeclaresNoExtensionStoresNothingUnderThatName(){
     var bundle= rig.root.resolve("apps/caller.app");
     Util.write(bundle.resolve("Contents/Info.plist"), "<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>fassoctest</string></dict></plist>");
