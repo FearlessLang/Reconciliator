@@ -19,8 +19,7 @@ interface Desk{
   List<byte[]> madeIcon(IntFunction<byte[]> drawn);
   Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
-  Obstacles release(FamilyId familyId, Predicate<String> gone);
-  Obstacles eradicate(FamilyId familyId);
+  Obstacles release(FamilyId familyId, Predicate<String> gone, boolean everything);
   Optional<Map<String,String>> opener();
   default <T> T call(Map<String,String> environment, Supplier<T> body){ return body.get(); }
 }

@@ -74,9 +74,9 @@ public record FileAssociations(
   public void releaseExtensions(FamilyId familyId, List<Extension> extensions){
     distinct(extensions);
     var names= extensions.stream().map(Extension::name).toList();
-    locked(() -> able(familyId, desk.release(familyId, names::contains)));
+    locked(() -> able(familyId, desk.release(familyId, names::contains, false)));
   }
-  public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.eradicate(familyId))); }
+  public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.release(familyId, _ -> true, true))); }
   public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(a -> a.extension().name())).toList()); }
   public List<Extension> knownExtensions(){ return associations().stream().map(IconAssociation::extension).distinct().toList(); }
   private static void distinct(List<Extension> extensions){ Util.check(extensions.stream().distinct().count() == extensions.size()); }

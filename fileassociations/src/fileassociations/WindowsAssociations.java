@@ -244,9 +244,7 @@ final class WindowsAssociations implements Desk{
     notifyShell.run();
     return res;
   }
-  public Obstacles release(FamilyId f, Predicate<String> gone){ return release(f, gone, false); }
-  public Obstacles eradicate(FamilyId f){ return release(f, _ -> true, true); }
-  private Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
+  public Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
     var all= refs().toList();
     var refs= all.stream().filter(r -> of(f, r.progId())).toList();
     var leaving= withHidden(Stream.of(refs.stream(), toasted().filter(r -> of(f, r.progId())), keys(f, refs)).flatMap(r -> r).filter(r -> gone.test(r.ext()) || gone.test(ownExt(r))).toList());

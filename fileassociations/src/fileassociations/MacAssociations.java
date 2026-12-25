@@ -230,9 +230,7 @@ final class MacAssociations implements Desk{
     committed(f, icons);
     return res;
   }
-  public Obstacles release(FamilyId f, Predicate<String> gone){ return release(f, gone, false); }
-  public Obstacles eradicate(FamilyId f){ return release(f, _ -> true, true); }
-  private Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
+  public Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
     var touched= touched(f, gone, everything);
     var theirs= storing(f, gone);
     if (theirs.stream().anyMatch(developer)){ return foreign(f, gone); }
