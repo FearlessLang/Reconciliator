@@ -1792,6 +1792,29 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
     assertEquals(Rig.kept(o), rig.stored(familyId));
   }
+  private void notAbleWhile(java.util.function.BiConsumer<Path,Runnable> protection, List<Path> places, List<Runnable> calls){
+    var wrong= new java.util.ArrayList<String>();
+    for (var place : places){
+      for (var call : calls){
+        rig.fa(true).eradicateAll(familyId);
+        rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+        var before= rig.snapshot();
+        protection.accept(place, () -> {
+          try{ call.run(); wrong.add(rig.root.relativize(place)+" done"); }
+          catch (Throwable t){ if (!t.toString().contains("NotAble fassoctest")){ wrong.add(rig.root.relativize(place)+" "+t.getClass().getSimpleName()); } }
+        });
+        if (!before.equals(rig.snapshot())){ wrong.add(rig.root.relativize(place)+" changed"); }
+      }
+    }
+    assertEquals(List.of(), wrong);
+  }
+  private Runnable setAgain(){ return () -> rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "viewer", 2)), List.of()); }
+  @Test void onMacOsOrLinuxDataOfTheFamilyIdThatThePersonCanNotReadIsNotAble(){
+    if (Util.isWindows()){ return; }
+    var mac= List.of(macBundle(rig.objective(one, "editor", 1)).getParent(), Rig.choicesFile());
+    var linux= Stream.of("home/icons/hicolor/16x16/mimetypes", "home/mime/packages", "config/mimeapps.list").map(rig.root::resolve).toList();
+    notAbleWhile(Rig::withClosed, Rig.isMac() ? mac : linux, releases());
+  }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
       var p= Rig.windowsIcons(otherFamilyId).resolve("0000000000000000.ico");

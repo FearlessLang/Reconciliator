@@ -86,7 +86,7 @@ final class MacAssociations implements Desk{
       var places= Stream.of("Contents/MacOS", "WrappedBundle", "").map(d -> path.resolve(d).resolve(name)).toList();
       return FileAssociations.path(places.stream().filter(Files::exists).findFirst().orElse(places.getFirst()));
     }
-    boolean hidden(){ return Files.exists(plist(path)) && !Files.isReadable(plist(path)); }
+    boolean hidden(){ return Stream.of(path, path.resolve("Contents"), plist(path)).anyMatch(MacAssociations::closed); }
     Stream<String> types(){ return documents().flatMap(d -> strings(value(d, "LSItemContentTypes"))).map(Util::lower); }
     List<String> extensions(String type){ return Optional.ofNullable(own.get(Util.lower(type))).orElseGet(() -> extensionsOf(type)); }
     Stream<String> extensions(MemorySegment document){
@@ -119,6 +119,8 @@ final class MacAssociations implements Desk{
   static Path slot(FamilyId f, FilePath program, String iconName){ return own(f).resolve(Util.hash(Util.joined(List.of(program.bytes(), Util.utf8(iconName))))); }
   static Stream<Path> bundlesIn(Path slot){ return Util.entries(slot).stream().filter(p -> p.toString().endsWith(".app")); }
   private static Stream<Path> inside(FamilyId f){ return Util.entries(own(f)).stream().flatMap(MacAssociations::bundlesIn); }
+  private static boolean closed(Path p){ return Files.exists(p) && !Files.isReadable(p); }
+  private static Stream<Path> closed(FamilyId f){ return Stream.concat(Stream.of(own(f)), Util.entries(own(f)).stream()).filter(MacAssociations::closed); }
   private static List<Bundle> bundles(FamilyId f, Stream<Path> declaring){
     return Stream.of(inside(f), apps.apply(f).stream(), declaring).flatMap(p -> p).distinct().map(Bundle::new).filter(b -> b.family().equals(Optional.of(f))).toList();
   }
@@ -203,12 +205,12 @@ final class MacAssociations implements Desk{
     var sealed= sealed(bundles, set);
     if (!sealed.none()){ return sealed; }
     var slots= slots(f, icons);
-    var folder= Stream.of(own(f)).filter(p -> !Util.changeable(p) || Files.exists(p) && !Files.isReadable(p) || p.getFileName().toString().length() > 255 || Util.bytes(p).length > 860);
+    var folder= Stream.of(own(f)).filter(p -> !Util.changeable(p) || p.getFileName().toString().length() > 255 || Util.bytes(p).length > 860);
     var rewritten= slots.keySet().stream().flatMap(s -> Util.tree(s).stream()).filter(p -> !Files.isReadable(p) || !Util.changeable(p));
     var left= leaving(bundles, slots.keySet(), set).flatMap(b -> locked(b, set));
     var edited= Stream.concat(bundles.stream().filter(b -> !b.inFolder()), taken(slots.values()).keySet().stream().filter(MacAssociations::takeable).map(Bundle::new)).flatMap(MacAssociations::locked);
     var fixed= slots.values().stream().flatMap(os -> os.stream().filter(o -> connected(o, os).anyMatch(t -> !takeable(t.bundle())))).map(o -> o.extension().name());
-    return obstacles(Stream.of(folder, rewritten, left, edited), fixed);
+    return obstacles(Stream.of(closed(f), folder, rewritten, left, edited), fixed);
   }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
     var res= obstacles(f, icons);
@@ -235,10 +237,10 @@ final class MacAssociations implements Desk{
     var folder= Stream.of(own(f)).filter(p -> everything && Files.exists(p)).toList();
     var choices= elements(storedHandlers()).toList();
     var blocked= Util.push(shared(f, touched, choices, gone), conforming(f, stored, choices, gone));
-    var settled= touched.isEmpty() && folder.isEmpty() && blocked.isEmpty() && choices.stream().allMatch(staying(f, gone));
+    var settled= touched.isEmpty() && folder.isEmpty() && closed(f).findAny().isEmpty() && blocked.isEmpty() && choices.stream().allMatch(staying(f, gone));
     if (settled && !(everything && recorded.get().stream().anyMatch(p -> lost(f, p)))){ return new Obstacles(List.of(), List.of()); }
     var edited= touched.stream().filter(b -> !everything || !b.inFolder()).toList();
-    var res= obstacles(Stream.of(folder.stream().flatMap(MacAssociations::undeletable), edited.stream().flatMap(b -> locked(b, gone))), blocked.stream());
+    var res= obstacles(Stream.of(closed(f), folder.stream().flatMap(MacAssociations::undeletable), edited.stream().flatMap(b -> locked(b, gone))), blocked.stream());
     if (!res.none()){ return res; }
     edited.forEach(b -> edited(b, gone));
     if (everything || inside(f).findAny().isEmpty()){ Util.rmTree(own(f)); }

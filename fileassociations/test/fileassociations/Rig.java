@@ -264,6 +264,12 @@ final class Rig implements AutoCloseable{
       else{ p.toFile().setReadable(true); }
     }
   }
+  static void withClosed(Path p, Runnable body){
+    var permissions= Util.of(() -> Files.getPosixFilePermissions(p));
+    Util.ofV(() -> Files.setPosixFilePermissions(p, Set.of()));
+    try{ body.run(); }
+    finally{ if (Files.exists(p)){ Util.ofV(() -> Files.setPosixFilePermissions(p, permissions)); } }
+  }
   static void withDeniedDelete(String key, Runnable body){ withDenied(key, "Delete", body); }
   static void withDenied(String key, String rights, Runnable body){
     acl(key, "AddAccessRule", rights);
