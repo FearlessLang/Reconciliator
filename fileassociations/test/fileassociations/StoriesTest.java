@@ -1130,13 +1130,66 @@ final class StoriesTest{
     assertEquals(1, started.size());
     assertEquals(List.of(), Rig.openWith(start));
   }
-  @Test void anotherProgIdThatTheMachineListsForTheExtensionOnWindowsIsNotAble(){
+  private static final String shared= Rig.hkcu+"Classes\\otherProgram.doc";
+  private static final String isHidden= "[###]NoOpenWith[###]";
+  private void machineLists(Extension... es){
+    rig.importReg(Rig.regKey(Rig.machine+"otherProgram.doc\\shell\\open\\command", "", "x")+Util.join(Stream.of(es).map(e -> Rig.regKey(Rig.machine+"."+e.name()+"\\OpenWithProgids", "otherProgram.doc", "")), "", ""));
+  }
+  @Test void onWindowsAProgIdOfTheWholeMachineIsHiddenWhileAnExtensionNeedsIt(){
     if (!Util.isWindows()){ return; }
-    rig.importReg(Rig.regKey(Rig.machine+"fassocother.fassocone\\shell\\open\\command", "", "x")+Rig.regKey(Rig.machine+".fassocone\\OpenWithProgids", "fassocother.fassocone", ""));
+    machineLists(one, two, three);
+    rig.importReg(Rig.regKey(Rig.machine+".fassocone\\OpenWithProgids", "goneProgram.doc", "")+Rig.regKey(Rig.hkcu+"Classes\\.fassocthree", "", ""));
     var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of()));
-    assertEquals(before, rig.snapshot());
-    Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
+    var o= rig.objective(one, "editor", 1);
+    for (var eradicate : List.of(true, false)){
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+      Err.strCmp(isHidden, Rig.reg("query", shared));
+      rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+      if (eradicate){ rig.fa(true).eradicateAll(familyId); }
+      else{ rig.fa(true).releaseExtensions(familyId, List.of(one)); }
+      Err.strCmp(isHidden, Rig.reg("query", shared));
+      rig.fa(true).eradicateAll(otherFamilyId);
+      assertEquals("", Rig.reg("query", shared));
+      assertEquals(before, rig.snapshot());
+    }
+    assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\goneProgram.doc"));
+  }
+  @Test void onWindowsAReleaseKeepsAProgIdHiddenForTheFamilyIdThatTookTheExtension(){
+    if (!Util.isWindows()){ return; }
+    machineLists(one);
+    rig.importReg(Rig.regKey(shared, "FriendlyTypeName", "kept"));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    var o= rig.objective(one, "viewer", 2);
+    rig.fa(true).setExtensions(otherFamilyId, List.of(o), List.of());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    Err.strCmp(isHidden, Rig.reg("query", shared));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(otherFamilyId));
+    rig.fa(true).releaseExtensions(otherFamilyId, List.of(one));
+    Err.strCmp("[###]otherProgram.doc[###]FriendlyTypeName[###]kept[###]", Rig.reg("query", shared));
+    assertFalse(Rig.reg("query", shared).contains("NoOpenWith"));
+  }
+  @Test void onWindowsAProgIdThatTheWholeMachineListsAfterTheSetIsHiddenByTheNextSet(){
+    if (!Util.isWindows()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    machineLists(one);
+    assertEquals(List.of(), Rig.inEffect(familyId));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+    Err.strCmp(isHidden, Rig.reg("query", shared));
+    Rig.reg("delete", shared, "/f");
+    assertEquals(List.of(), Rig.inEffect(familyId));
+    rig.importReg(Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "ProgId", "fassoctest.fassocone")+Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "Hash", "x"));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+  }
+  @Test void onWindowsAProgIdHiddenForAnExtensionThatASetReleasesIsShownAgain(){
+    if (!Util.isWindows()){ return; }
+    bothName("fassoctest.fassocone");
+    machineLists(two);
+    rig.importReg(Rig.regKey(shared, "NoOpenWith", ""));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals("", Rig.reg("query", shared));
   }
   @Test void onWindowsTheFamilyIdOfAProgIdIsTheTextBeforeItsFirstDot(){
     if (!Util.isWindows()){ return; }

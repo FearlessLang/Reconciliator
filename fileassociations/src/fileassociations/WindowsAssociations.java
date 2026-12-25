@@ -38,6 +38,7 @@ final class WindowsAssociations implements Desk{
   private static final String fileExts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\";
   private static final String toasts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ApplicationAssociationToasts";
   private static final String linked= "SystemFileAssociations\\";
+  private static final String hidden= "NoOpenWith";
   private static final int regSz= 1;
   private static final int text= 0x10000006;
   private static final int keyRead= 0x20019;
@@ -59,14 +60,16 @@ final class WindowsAssociations implements Desk{
   private static boolean inEffect(Item i){
     var chosen= choice("."+i.ext()).flatMap(p -> item(i.ext(), osLower(p)));
     var icon= icon(i);
-    return chosen.filter(c -> c.program().equals(i.program()) && Arrays.equals(icon(c), icon) && runs(c)).isPresent() && icon.length > 0 && !confused(i.ext());
+    return chosen.filter(c -> c.program().equals(i.program()) && Arrays.equals(icon(c), icon) && runs(c) && !asks(c)).isPresent() && icon.length > 0 && !confused(i.ext());
   }
+  private static boolean asks(Item i){ return chosen("."+i.ext()).findFirst().isEmpty() && rivals("."+i.ext(), i.progId()).stream().anyMatch(p -> value(merged+p, hidden).isEmpty()); }
   private static boolean confused(String ext){ return Stream.concat(choice("."+ext).stream(), Stream.of(linked+"."+ext)).anyMatch(k -> value(merged+k, "IsShortcut").isPresent()); }
   private static boolean runs(Item i){
     var program= i.program().orElseThrow();
     return (!delegates(program) || delegatorKept(family(i))) && value(command(merged+i.progId()), "").equals(Optional.of(openCommand(family(i), program)));
   }
-  static Optional<String> choice(String ext){ return userChoices(ext).filter(k -> value(k, "Hash").isPresent()).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value(merged+ext, "")); }
+  static Optional<String> choice(String ext){ return chosen(ext).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value(merged+ext, "")); }
+  private static Stream<String> chosen(String ext){ return userChoices(ext).filter(k -> value(k, "Hash").isPresent()); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
   private static List<Item> declared(FamilyId f){ return items(r -> of(f, r.progId())).stream().filter(i -> i.program().isPresent()).toList(); }
   private static List<Item> items(Predicate<Ref> which){
@@ -164,19 +167,28 @@ final class WindowsAssociations implements Desk{
   }
   private static List<Ref> taken(FamilyId f, Map<Objective,List<byte[]>> icons){
     var set= icons.keySet().stream().map(o -> o.extension().name()).toList();
-    return Stream.concat(refs(), toasted()).filter(r -> of(f, r.progId()) && set.contains(ownExt(r)) && !r.ext().equals(ownExt(r))).toList();
+    return withHidden(Stream.concat(refs(), toasted()).filter(r -> of(f, r.progId()) && set.contains(ownExt(r)) && !r.ext().equals(ownExt(r))).toList());
   }
   private static boolean ableToChange(FamilyId f, Objective o){
     var ext= "."+o.extension().name();
     var progId= f.name()+ext;
-    var keys= Stream.of(classes.substring(0, classes.length() - 1), classes+ext, classes+ext+"\\OpenWithProgids", classes+linked+ext, fileExts+ext+"\\OpenWithProgids").allMatch(WindowsAssociations::writable);
+    var own= Stream.of(classes.substring(0, classes.length() - 1), classes+ext, classes+ext+"\\OpenWithProgids", classes+linked+ext, fileExts+ext+"\\OpenWithProgids");
+    var keys= Stream.concat(own, rivals(ext, progId).stream().map(classes::concat)).allMatch(WindowsAssociations::writable);
     var trees= Stream.concat(Stream.of(classes+progId), userChoices(ext)).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
-    var machine= valueNames(machineClasses+ext+"\\OpenWithProgids").stream().filter(n -> !n.isEmpty() && !osLower(n).equals(osLower(progId))).noneMatch(WindowsAssociations::exists) && status(machineClasses+progId, keyRead) != 0;
+    var machine= status(machineClasses+progId, keyRead) == 0;
     var corrupted= value(machineClasses+linked+ext, "IsShortcut").isPresent();
     var fits= o.program().bytes().length <= 512 && progId.length() <= 255;
-    return fits && keys && trees && machine && !corrupted && of(f, progId);
+    return fits && keys && trees && !machine && !corrupted && of(f, progId);
   }
-  private static boolean exists(String progId){ return Stream.of(classes, machineClasses).anyMatch(c -> status(c+progId, keyRead) == 0); }
+  private static List<String> rivals(String ext, String progId){ return valueNames(machineClasses+ext+"\\OpenWithProgids").stream().filter(n -> !osLower(n).equals(osLower(progId)) && exists(n)).toList(); }
+  private static List<Ref> withHidden(List<Ref> leaving){
+    var keys= leaving.stream().map(Ref::key).toList();
+    var staying= extensions(classes).filter(e -> !keys.contains(classes+e));
+    var needed= staying.flatMap(e -> value(classes+e, "").filter(WindowsAssociations::exists).stream().flatMap(p -> rivals(e, p).stream())).map(WindowsAssociations::osLower).collect(Collectors.toSet());
+    var named= leaving.stream().map(Ref::ext).distinct().flatMap(e -> rivals("."+e, "").stream().map(p -> ref(e, p, classes+p, Optional.of(hidden))));
+    return Stream.concat(leaving.stream(), named.filter(r -> !needed.contains(osLower(r.progId())) && value(r.key(), hidden).isPresent())).toList();
+  }
+  private static boolean exists(String progId){ return !progId.isEmpty() && Stream.of(classes, machineClasses).anyMatch(c -> status(c+progId, keyRead) == 0); }
   private static List<Path> ownNotWritable(FamilyId f){ return Stream.of(Stream.of(own(f)), icons(f).stream(), copy(f).stream()).flatMap(s -> s).filter(p -> !Util.changeable(p)).toList(); }
   private static Optional<Path> copy(FamilyId f){ return Optional.of(own(f).resolve(delegator)).filter(Files::exists); }
   private static byte[] delegatorContent(){ return Util.of(() -> { try (var in= WindowsAssociations.class.getResourceAsStream(delegator)){ return in.readAllBytes(); } }); }
@@ -209,6 +221,7 @@ final class WindowsAssociations implements Desk{
       set(classes+progId+"\\shell", "", "open");
       set(classes+progId+"\\shell\\open\\command", "", openCommand(f, o.program()));
       set(classes+e, "", progId);
+      rivals(e, progId).forEach(p -> set(classes+p, hidden, ""));
       Stream.of(classes+e+"\\OpenWithProgids", fileExts+e+"\\OpenWithProgids").forEach(k -> valueNames(k).stream().filter(n -> !osLower(n).equals(osLower(progId))).forEach(n -> deleteValue(k, n)));
       set(classes+e+"\\OpenWithProgids", progId, "");
     }
@@ -221,7 +234,7 @@ final class WindowsAssociations implements Desk{
   private Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){
     var all= refs().toList();
     var refs= all.stream().filter(r -> of(f, r.progId())).toList();
-    var leaving= Stream.of(refs.stream(), toasted().filter(r -> of(f, r.progId())), keys(f, refs)).flatMap(r -> r).filter(r -> gone.test(r.ext()) || gone.test(ownExt(r))).toList();
+    var leaving= withHidden(Stream.of(refs.stream(), toasted().filter(r -> of(f, r.progId())), keys(f, refs)).flatMap(r -> r).filter(r -> gone.test(r.ext()) || gone.test(ownExt(r))).toList());
     var orphans= unused(f, all);
     if (leaving.isEmpty() && (!everything || orphans.isEmpty())){ return new Obstacles(List.of(), List.of()); }
     var res= new Obstacles(ownNotWritable(f), leaving.stream().filter(r -> !ableToRelease(r)).map(Ref::ext).distinct().toList());
