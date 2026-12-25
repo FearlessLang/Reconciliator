@@ -251,13 +251,11 @@ final class MacAssociations implements Desk{
     refresh.run();
   }
   private static List<String> conforming(FamilyId f, List<Bundle> stored, List<MemorySegment> choices, Predicate<String> gone){
-    var general= stored.stream().flatMap(Bundle::types).filter(t -> extensionsOf(t).isEmpty()).toList();
-    var all= general.isEmpty() ? List.<SystemType>of() : declared.get();
-    if (all.stream().noneMatch(t -> general.contains(Util.lower(t.type())))){ return List.of(); }
+    if (stored.stream().flatMap(Bundle::types).noneMatch(t -> extensionsOf(t).isEmpty())){ return List.of(); }
     var chosen= choices.stream().filter(h -> roles(h).contains(Util.lower(f.name()))).flatMap(MacAssociations::chosenExtensions);
     var named= Stream.concat(stored.stream().flatMap(Bundle::extensions), chosen).toList();
     var families= new HashMap<Path,Optional<FamilyId>>();
-    var others= all.stream().flatMap(t -> extensionsOf(t.type()).stream()).distinct().filter(e -> gone.test(e) && !named.contains(e));
+    var others= declared.get().stream().flatMap(t -> extensionsOf(t.type()).stream()).distinct().filter(e -> gone.test(e) && !named.contains(e));
     return others.filter(e -> holder.apply(e).stream().anyMatch(p -> families.computeIfAbsent(p, q -> new Bundle(q).family()).equals(Optional.of(f)))).toList();
   }
   private static List<String> shared(FamilyId f, List<Bundle> touched, List<MemorySegment> choices, Predicate<String> gone){
