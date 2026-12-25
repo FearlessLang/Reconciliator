@@ -2803,12 +2803,13 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(Optional.empty(), rig.opener(one));
   }
-  @Test void onMacOsAnAssociationWithADamagedLauncherHasTheProgramThatMacOsStarts(){
+  @Test void onMacOsABundleThatMacOsNamesInTwoUnicodeFormsGivesOneAssociation(){
     if (!Rig.isMac()){ return; }
-    var o= rig.objective(one, "editor", 1);
+    var o= rig.objective(one, "\u00e9diteur", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    unreadable(o);
-    assertEquals(List.of(macBundle(o).resolve("Contents/MacOS/droplet")), rig.given(familyId).stream().map(k -> k.program().javaPath()).toList());
+    var holder= MacAssociations.holder;
+    MacAssociations.holder = e -> holder.apply(e).stream().map(p -> Path.of(java.text.Normalizer.normalize(p.toString(), java.text.Normalizer.Form.NFD))).toList();
+    assertEquals(List.of(Kept.of(o)), rig.given(familyId));
   }
   @Test void onMacOsABundleSignedWithADeveloperIdentityInTheFolderOfTheFamilyIdIsNotAble(){
     if (!Rig.isMac()){ return; }

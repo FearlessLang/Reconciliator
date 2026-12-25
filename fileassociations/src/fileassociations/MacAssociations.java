@@ -147,6 +147,7 @@ final class MacAssociations implements Desk{
   private static Stream<IconAssociation> associations(String e, List<Bundle> claiming, List<MemorySegment> choices, Function<Path,Bundle> read){
     var opening= opening(e);
     var offered= Stream.concat(opening.stream(), types(e)).distinct().map(t -> Map.entry(t, handlers.apply(t))).toList();
+    var icons= offered.stream().collect(Collectors.toMap(Map.Entry::getKey, o -> new AbstractIcon(o.getKey().type())));
     var ids= offered.stream().limit(opening.size()).allMatch(o -> o.getValue().isEmpty()) ? List.<String>of() : offered.stream().flatMap(o -> o.getValue().stream()).toList();
     var chosen= choices.stream().filter(c -> opening.stream().anyMatch(t -> type(c).equals(Util.lower(t.type())))).flatMap(c -> strings(value(c, "LSHandlerRoleAll"))).map(Util::lower).filter(ids::contains).toList();
     var holders= holder.apply(e);
@@ -154,10 +155,10 @@ final class MacAssociations implements Desk{
     var bundles= Stream.concat(holders.stream(), claiming.stream().map(Bundle::path)).distinct().map(read).toList();
     var kept= order.flatMap(i -> bundles.stream().filter(b -> b.name().equals(i))).flatMap(b -> {
       var type= offered.stream().filter(o -> o.getValue().contains(b.name())).findFirst().map(Map.Entry::getKey).orElse(opening.getFirst());
-      return b.family().map(f -> new IconAssociation(f, e, Optional.of(b.program()), new AbstractIcon(type.type()), read.apply(type.bundle()).family().orElse(f))).stream();
+      return b.family().map(f -> new IconAssociation(f, e, Optional.of(b.program()), icons.get(type), read.apply(type.bundle()).family().orElse(f))).stream();
     }).distinct().toList();
     var owners= Stream.concat(opening.stream().flatMap(t -> read.apply(t.bundle()).family().stream()), kept.stream().map(IconAssociation::owner)).distinct();
-    return Stream.concat(kept.stream(), owners.filter(o -> kept.stream().noneMatch(k -> k.familyId().equals(o))).map(o -> new IconAssociation(o, e, Optional.empty(), new AbstractIcon(opening.getFirst().type()), o)));
+    return Stream.concat(kept.stream(), owners.filter(o -> kept.stream().noneMatch(k -> k.familyId().equals(o))).map(o -> new IconAssociation(o, e, Optional.empty(), icons.get(opening.getFirst()), o)));
   }
   public List<Shown> inEffect(FamilyId f){
     var opened= new HashMap<Path,List<Shown>>();
