@@ -1579,6 +1579,13 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     assertEquals(List.of(), rig.stored(familyId));
   }
+  @Test void aSetThatMovesAnExtensionAndAddsAnotherToItsFormerProgramHolds(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    List.of(o1, o2).forEach(o -> assertTrue(rig.associated(familyId, o)));
+  }
   @Test void dataOfTheFamilyIdThatThePersonDeletesIsMadeAgainWithNoQuestion(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(_ -> fail()).setExtensions(familyId, List.of(o), List.of());
