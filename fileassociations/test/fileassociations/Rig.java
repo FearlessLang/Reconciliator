@@ -67,8 +67,9 @@ final class Rig implements AutoCloseable{
   private final String machineClasses= WindowsAssociations.machineClasses;
   static final String machine= hkcu+"fassocmachine\\Classes\\";
   private final String userHome= System.getProperty("user.home");
-  private final Function<String,Optional<SystemType>> macSystemTypes= MacAssociations.systemTypes;
-  private final Function<String,Optional<SystemType>> macFolderTypes= MacAssociations.folderTypes;
+  private final Function<String,List<SystemType>> macFileTypes= MacAssociations.fileTypes;
+  private final Function<String,List<SystemType>> macFolderTypes= MacAssociations.folderTypes;
+  private final Supplier<List<Long>> macChosenAt= MacAssociations.chosenAt;
   private final Function<String,List<String>> macTags= MacAssociations.tags;
   private final ToIntFunction<Path> macRegister= MacAssociations.register;
   private final Function<String,List<Path>> macHolder= MacAssociations.holder;
@@ -91,9 +92,10 @@ final class Rig implements AutoCloseable{
       Util.ofV(() -> Files.createDirectories(root.resolve("home/Library/Application Support")));
       Util.ofV(() -> Files.createDirectories(root.resolve("apps")));
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
-      MacAssociations.systemTypes = e -> Optional.ofNullable(systemTypes.get(e));
-      MacAssociations.folderTypes = e -> Optional.ofNullable(folderTypes.get(e));
-      MacAssociations.tags = t -> tags.getOrDefault(t, Stream.of(systemTypes, folderTypes).flatMap(m -> m.entrySet().stream()).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
+      MacAssociations.fileTypes = e -> Stream.concat(Stream.ofNullable(systemTypes.get(e)), exported(e, "")).toList();
+      MacAssociations.folderTypes = e -> Stream.concat(Stream.ofNullable(folderTypes.get(e)), exported(e, "-folder")).toList();
+      MacAssociations.tags = t -> tags.getOrDefault(t, Stream.concat(Stream.of(systemTypes, folderTypes).flatMap(m -> m.entrySet().stream()), exported()).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
+      MacAssociations.chosenAt = List::of;
       MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(b); } return 0; };
       MacAssociations.holder = e -> Stream.concat(holder(e).stream(), Optional.ofNullable(folderTypes.get(e)).stream().flatMap(d -> holder(e, List.of(d.type(), MacAssociations.own(familyId, e)+"-folder")).stream())).distinct().toList();
       MacAssociations.reload = List.of("true");
@@ -138,8 +140,9 @@ final class Rig implements AutoCloseable{
     if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; WindowsAssociations.machineClasses = machineClasses; return; }
     if (Rig.isMac()){
       System.setProperty("user.home", userHome);
-      MacAssociations.systemTypes = macSystemTypes;
+      MacAssociations.fileTypes = macFileTypes;
       MacAssociations.folderTypes = macFolderTypes;
+      MacAssociations.chosenAt = macChosenAt;
       MacAssociations.tags = macTags;
       MacAssociations.register = macRegister;
       MacAssociations.holder = macHolder;
@@ -342,8 +345,8 @@ final class Rig implements AutoCloseable{
     var f= new FamilyId("com.example."+program);
     var bundle= root.resolve("apps").resolve(program+".app");
     var exts= Stream.concat(Stream.ofNullable(apps.get(f)).flatMap(b -> MacAssociations.declaredIn(b)), Stream.of(e.name())).distinct().toList();
-    var types= Util.join(exts.stream().map(x -> "<dict><key>UTTypeIdentifier</key><string>com.example."+x+"</string><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>"+x+"</string></array></dict></dict>"), "", "");
-    var claims= Util.join(exts.stream().map(x -> "<string>com.example."+x+"</string>"), "", "");
+    var types= Util.join(exts.stream().map(x -> "<dict><key>UTTypeIdentifier</key>"+MacAssociations.string("com.example."+x)+"<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array>"+MacAssociations.string(x)+"</array></dict></dict>"), "", "");
+    var claims= Util.join(exts.stream().map(x -> MacAssociations.string("com.example."+x)), "", "");
     Util.write(bundle.resolve("Contents/Info.plist"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>"+f.name()+"</string><key>CFBundleExecutable</key><string>"+program+"</string><key>CFBundlePackageType</key><string>APPL</string>"
       +"<key>UTExportedTypeDeclarations</key><array>"+types+"</array><key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Owner</string><key>LSItemContentTypes</key><array>"+claims+"</array></dict></array></dict></plist>\n");
     executable(bundle.resolve("Contents/MacOS").resolve(program));
@@ -351,6 +354,11 @@ final class Rig implements AutoCloseable{
     apps.put(f, bundle);
     return bundle;
   }
+  private Stream<Map.Entry<String,SystemType>> exported(){
+    return known.stream().sorted().flatMap(b -> Pattern.compile("UTTypeIdentifier</key><string>(bundlesfor[.][0-9a-f]+[.]([0-9a-f]+)[^<]*)").matcher(new String(Util.content(b.resolve("Contents/Info.plist")), StandardCharsets.UTF_8)).results()
+      .map(r -> Map.entry(new String(java.util.HexFormat.of().parseHex(r.group(2)), StandardCharsets.UTF_8), new SystemType(r.group(1), b))));
+  }
+  private Stream<SystemType> exported(String e, String end){ return exported().filter(t -> t.getKey().equals(e) && t.getValue().type().matches("[^-]*"+end)).map(Map.Entry::getValue); }
   private static String app(Path bundle){ return bundle.getFileName().toString().replaceFirst("[.]app$", ""); }
   private List<IconAssociation> appAssociations(){
     return apps.entrySet().stream().flatMap(e -> MacAssociations.declaredIn(e.getValue()).distinct().map(x -> new IconAssociation(e.getKey(), x, Optional.of(FileAssociations.path(program(app(e.getValue())))), new AbstractIcon("com.example."+x), e.getKey()))).toList();
@@ -387,10 +395,11 @@ final class Rig implements AutoCloseable{
     assertTrue(ok || args[0].equals("read"), out);
     return ok ? out.strip() : "";
   }
-  static void pick(String type, String program){ defaults("write", domain(), "LSHandlers", "-array-add", "{LSHandlerContentType = \""+type+"\"; LSHandlerRoleAll = \""+program+"\";}"); }
+  static void write(String... value){ defaults(Util.push(List.of("write", domain(), "LSHandlers"), List.of(value)).toArray(String[]::new)); }
+  static void pick(String type, String program){ write("-array-add", "{LSHandlerContentType = \""+type+"\"; LSHandlerRoleAll = \""+program+"\";}"); }
   static void unpick(String program){
     var kept= Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).filter(h -> !h.matches("(?s).*LSHandlerRoleAll = \"?"+Pattern.quote(program)+"\"?;.*")).toList();
-    defaults(Util.push(List.of("write", domain(), "LSHandlers", "-array"), kept).toArray(String[]::new));
+    write(Util.push(List.of("-array"), kept).toArray(String[]::new));
   }
   static Optional<Path> windowsOpener(String extension){ return assoc(extension, 2).flatMap(Util::path); }
   static Optional<String> assoc(String extension, int kind){

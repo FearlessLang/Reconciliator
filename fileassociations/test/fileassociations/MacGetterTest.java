@@ -33,7 +33,7 @@ class MacGetterTest{
   @Test void onMacOsTheProgramThatOpensAFileIsInTheResultOfAssociationsForItsExtension(@TempDir Path tmp){
     if (!Rig.isMac()){ return; }
     var programs= new MacAssociations().associations().stream().filter(a -> a.program().isPresent()).collect(Collectors.groupingBy(a -> a.extension().name(), Collectors.mapping(a -> a.program().get(), Collectors.toSet())));
-    var wrong= programs.keySet().stream().filter(e -> e.matches("[^/ ]+") && FileAssociations.reservedExtensions.stream().noneMatch(r -> r.name().equals(e))).filter(e -> {
+    var wrong= programs.keySet().stream().filter(e -> FileAssociations.reservedExtensions.stream().noneMatch(r -> r.name().equals(e))).filter(e -> {
       var file= tmp.resolve("f."+e);
       Util.write(file, "x");
       var opener= MacAssociations.ptr("LSCopyDefaultApplicationURLForURL", MacAssociations.url(file), 14, MemorySegment.NULL);
