@@ -464,10 +464,10 @@ final class MacAssociations implements Desk{
   }
   @SuppressWarnings("unchecked")
   private static <T> T call(String name, MemoryLayout res, Object... args){ return (T)Util.call(Native.lib, name, res, Stream.of(args).map(MacAssociations::layout).toArray(MemoryLayout[]::new), args); }
-  private static MemorySegment ptr(String name, Object... args){ return call(name, ValueLayout.ADDRESS, args); }
+  static MemorySegment ptr(String name, Object... args){ return call(name, ValueLayout.ADDRESS, args); }
   private static MemorySegment symbol(String name){ return Native.lib.find(name).orElseThrow(); }
   private static MemorySegment cfString(String s){ return ptr("CFStringCreateWithCString", MemorySegment.NULL, Arena.ofAuto().allocateFrom(s), 0x08000100); }
-  private static Path path(MemorySegment url){
+  static Path path(MemorySegment url){
     var buffer= Arena.ofAuto().allocate(4096);
     boolean located= call("CFURLGetFileSystemRepresentation", ValueLayout.JAVA_BOOLEAN, url, true, buffer, 4096L);
     assert located;
@@ -523,8 +523,8 @@ final class MacAssociations implements Desk{
     var declarer= ptr("UTTypeCopyDeclaringBundleURL", type);
     var owner= family(declarer);
     var offered= offeredNatively(e);
-    var kept= Stream.concat(holderNatively(e).stream().filter(h -> !ours(h)), claiming.stream()).distinct()
-      .flatMap(b -> family(url(b)).filter(f -> offered.contains(Util.lower(f.name()))).map(f -> new IconAssociation(f, e, executable(b), icon, owner.orElse(f))).stream()).distinct().toList();
+    var kept= Stream.concat(holderNatively(e).stream().filter(h -> !ours(h)), claiming.stream().filter(b -> family(url(b)).filter(f -> offered.contains(Util.lower(f.name()))).isPresent())).distinct()
+      .flatMap(b -> family(url(b)).map(f -> new IconAssociation(f, e, executable(b), icon, owner.orElse(f))).stream()).distinct().toList();
     var bare= owner.filter(o -> !ours(path(declarer)) && kept.stream().noneMatch(k -> k.familyId().equals(o))).map(o -> new IconAssociation(o, e, Optional.empty(), icon, o));
     return Stream.concat(kept.stream(), bare.stream());
   }
@@ -563,7 +563,7 @@ final class MacAssociations implements Desk{
     Util.of(new ProcessBuilder(lsregister, "-u", bundle.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)::start).onExit().join();
     return 0;
   }
-  private static MemorySegment url(Path bundle){
+  static MemorySegment url(Path bundle){
     var bytes= Util.bytes(bundle);
     return ptr("CFURLCreateFromFileSystemRepresentation", MemorySegment.NULL, Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, bytes), (long)bytes.length, true);
   }
@@ -572,6 +572,13 @@ final class MacAssociations implements Desk{
   }
   private static List<String> offeredNatively(String ext){ return typesOf(ext).flatMap(t -> strings(ptr("LSCopyAllRoleHandlersForContentType", t, 14))).map(Util::lower).toList(); }
   private static List<Path> holderNatively(String ext){
-    return typesOf(ext).map(t -> ptr("LSCopyDefaultApplicationURLForContentType", t, -1, MemorySegment.NULL)).filter(u -> !u.equals(MemorySegment.NULL)).map(MacAssociations::path).distinct().toList();
+    return typesOf(ext).flatMap(t -> Stream.concat(Stream.of(ptr("LSCopyDefaultApplicationURLForContentType", t, 14, MemorySegment.NULL)).filter(u -> !u.equals(MemorySegment.NULL)).map(MacAssociations::path), strings(ptr("LSCopyAllRoleHandlersForContentType", t, 14)).flatMap(i -> apps.apply(new FamilyId(i)).stream())).filter(b -> !byOtherExtension(b, t, ext)).limit(1)).distinct().toList();
+  }
+  private static boolean byOtherExtension(Path bundle, MemorySegment type, String ext){
+    var others= tags.apply(text(type)).stream().map(Util::lower).filter(e -> !e.equals(ext)).toList();
+    if (others.isEmpty() || text(type).equals("public.html")){ return false; }
+    var documents= elements(value(parsed(bundle.resolve("Contents/Info.plist")), "CFBundleDocumentTypes")).toList();
+    var exts= documents.stream().flatMap(d -> strings(value(d, "CFBundleTypeExtensions"))).map(Util::lower).toList();
+    return !exts.contains(ext) && exts.stream().anyMatch(others::contains) && documents.stream().flatMap(d -> strings(value(d, "LSItemContentTypes"))).noneMatch(t -> call("UTTypeConformsTo", ValueLayout.JAVA_BOOLEAN, type, cfString(t)));
   }
 }
