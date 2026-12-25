@@ -57,10 +57,32 @@ final class MacAssociations implements Desk{
   static Predicate<Path> developer= MacAssociations::developerNatively;
   static Supplier<List<Path>> recorded= () -> recordedIn(Util.req(List.of(lsregister, "-dump", "Alias")));
   static Supplier<List<Long>> chosenAt= () -> seconds("mod date:.*POSIX ", Util.req(List.of(lsregister, "-dump", "HandlerPref")));
+  static Consumer<String> forget= id -> Util.ended(Util.of(new ProcessBuilder("/usr/bin/tccutil", "reset", "All", id).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)::start));
   static Runnable reload= () -> ended("/usr/libexec/lsd");
   static Runnable refresh= MacAssociations::refreshNatively;
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
-  private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script \"/usr/bin/open -n -a \" & quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" --args \" & quoted form of POSIX path of f", "end repeat", "end open");
+  private static final String droplet= """
+    use framework "AppKit"
+    use scripting additions
+    on open fs
+      set here to POSIX path of (path to me) & "Contents/Resources/"
+      repeat with f in fs
+        do shell script quoted form of (here & "start") & " " & quoted form of POSIX path of f & " > /dev/null 2>&1 &"
+      end repeat
+      do shell script "/usr/bin/osascript " & quoted form of (here & "Scripts/main.scpt") & " > /dev/null 2>&1 &"
+    end open
+    on run
+      repeat 50 times
+        repeat with p in paragraphs of (do shell script "/usr/bin/pgrep -g 0; true")
+          set a to current application's NSRunningApplication's runningApplicationWithProcessIdentifier:(p as integer)
+          if a is not missing value then
+            if (a's activateWithOptions:2) as boolean then return
+          end if
+        end repeat
+        delay 0.1
+      end repeat
+    end run
+    """;
   private static final String launched= "\"${1%/}\"";
   private static final List<String> signing= List.of("-f", "-s", "-", "--preserve-metadata=entitlements,requirements,flags,runtime");
   private static final String documents= "CFBundleDocumentTypes";
@@ -252,6 +274,7 @@ final class MacAssociations implements Desk{
   }
   private static void released(FamilyId f, List<Bundle> edited, Predicate<String> gone, boolean everything){
     edited.forEach(b -> edited(b, gone));
+    if (everything){ Util.entries(own(f)).forEach(slot -> removed(f, slot)); }
     if (everything || inside(f).findAny().isEmpty()){ Util.rmTree(own(f)); }
     choose(f, gone, List.of());
     reloaded(f);
@@ -287,7 +310,7 @@ final class MacAssociations implements Desk{
     launching(bundle, program);
     var claimed= objectives.stream().flatMap(o -> types.get(o).stream().map(t -> document(t, name, t.startsWith(own(f, o.extension().name())) ? "Owner" : "Alternate")));
     var owned= objectives.stream().flatMap(o -> types.get(o).stream().filter(t -> t.startsWith(own(f, o.extension().name()))).map(t -> declaration(t, name, o.extension().name())));
-    Map.of("CFBundleExecutable", "droplet", "CFBundleIdentifier", identifier(f, slot), "CFBundleIconFile", name, "CFBundlePackageType", "APPL", "CFBundleVersion", "1",
+    Map.of("CFBundleExecutable", "droplet", "CFBundleIdentifier", identifier(f, slot), "CFBundleIconFile", name, "CFBundlePackageType", "APPL", "CFBundleVersion", "1", "LSUIElement", global("kCFBooleanTrue"),
       documents, Stream.concat(claimed, elements(value(info, documents))).toList(), declarations.getFirst(), Stream.concat(owned, elements(value(info, declarations.getFirst()))).toList()).forEach((k, v) -> call("CFDictionarySetValue", null, info, cf(k), cf(v)));
     signed(bundle, info);
     return bundle;
@@ -308,14 +331,18 @@ final class MacAssociations implements Desk{
     Util.write(start, Util.launcher(program, launched));
     Util.ofV(() -> Files.setPosixFilePermissions(start, PosixFilePermissions.fromString("rwx------")));
     var made= bundle.resolve("Contents/droplet.app");
-    Util.req(Stream.concat(Stream.of("/usr/bin/osacompile", "-o", made.toString()), droplet.stream().flatMap(l -> Stream.of("-e", l))).toList());
+    Util.req(List.of("/usr/bin/osacompile", "-o", made.toString(), "-e", droplet));
     Stream.of("MacOS/droplet", "Resources/Scripts/main.scpt", "Resources/droplet.rsrc").forEach(p -> moved(made.resolve("Contents").resolve(p), bundle.resolve("Contents").resolve(p)));
     Util.rmTree(made);
   }
   private static void moved(Path from, Path to){ Util.ofV(() -> Files.move(from, Files.createDirectories(to.getParent()).resolve(to.getFileName()))); }
   private static void edited(Bundle b, Predicate<String> gone){
-    if (b.leaves(gone)){ Util.rmTree(b.path().getParent()); return; }
+    if (b.leaves(gone)){ removed(b.family().orElseThrow(), b.path().getParent()); return; }
     signed(b.path(), without(b.path(), gone));
+  }
+  private static void removed(FamilyId f, Path slot){
+    forget.accept(identifier(f, slot));
+    Util.rmTree(slot);
   }
   private static MemorySegment without(Path bundle, Predicate<String> gone){
     var stored= parsed(Util.content(plist(bundle)));

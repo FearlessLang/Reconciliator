@@ -66,6 +66,7 @@ final class Rig implements AutoCloseable{
   final List<List<String>> started= new ArrayList<>();
   final List<String> refreshed= new ArrayList<>();
   final List<Path> registered= new ArrayList<>();
+  final List<String> forgotten= new ArrayList<>();
   final Set<Path> known= new HashSet<>();
   final Map<String,SystemType> systemTypes= new HashMap<>();
   final Map<String,SystemType> folderTypes= new HashMap<>();
@@ -88,6 +89,7 @@ final class Rig implements AutoCloseable{
   private final ToIntFunction<Path> macRegister= MacAssociations.register;
   private final Function<String,List<Path>> macHolder= MacAssociations.holder;
   private final Runnable reload= MacAssociations.reload;
+  private final Consumer<String> forget= MacAssociations.forget;
   private final Runnable macRefresh= MacAssociations.refresh;
   private final Supplier<List<SystemType>> macDeclared= MacAssociations.declared;
   private final Function<FamilyId,List<Path>> macApps= MacAssociations.apps;
@@ -115,6 +117,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b) && !apps.containsValue(b)){ known.add(Util.of(b::toRealPath)); } return 0; };
       MacAssociations.holder = e -> Stream.concat(holder(e).stream(), Optional.ofNullable(folderTypes.get(e)).stream().flatMap(d -> holder(e, List.of(d.type(), MacAssociations.own(familyId, e)+"-folder")).stream())).distinct().toList();
       MacAssociations.reload = () -> {};
+      MacAssociations.forget = forgotten::add;
       MacAssociations.refresh = () -> refreshed.add("Finder");
       MacAssociations.apps = f -> Stream.concat(sorted(apps.values()), sorted(known)).filter(b -> b.name().equals(Util.lower(f.name()))).map(Bundle::path).toList();
       MacAssociations.handlers = t -> Stream.concat(sorted(apps.values()), sorted(known)).filter(b -> b.types().anyMatch(Util.lower(t.type())::equals)).map(Bundle::name).distinct().toList();
@@ -163,6 +166,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.register = macRegister;
       MacAssociations.holder = macHolder;
       MacAssociations.reload = reload;
+      MacAssociations.forget = forget;
       MacAssociations.refresh = macRefresh;
       MacAssociations.declared = macDeclared;
       MacAssociations.apps = macApps;

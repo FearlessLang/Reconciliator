@@ -1997,7 +1997,7 @@ final class StoriesTest{
       assertEquals(MacAssociations.own(familyId), bundle.getParent().getParent());
       var icon= Util.entries(bundle.resolve("Contents/Resources")).stream().map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".icns")).toList();
       assertEquals(1, icon.size());
-      Err.strCmp("[###]<key>CFBundleIconFile</key><string>"+icon.getFirst()+"</string>[###]", plist(bundle).replaceAll("\\s", ""));
+      Err.strCmp("[###]<key>CFBundleIconFile</key><string>"+icon.getFirst()+"</string>[###]<key>LSUIElement</key><true/>[###]", plist(bundle).replaceAll("\\s", ""));
       assertEquals(List.of("Info.plist", "MacOS", "Resources", "_CodeSignature"), Util.entries(bundle.resolve("Contents")).stream().map(p -> p.getFileName().toString()).toList());
       assertEquals(java.util.Set.of(icon.getFirst(), "Scripts", "droplet.rsrc", "start"), Util.entries(bundle.resolve("Contents/Resources")).stream().map(p -> p.getFileName().toString()).collect(java.util.stream.Collectors.toSet()));
     }
@@ -2872,6 +2872,20 @@ final class StoriesTest{
     var o= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsThePermissionsThatThePersonGaveToABundleLeaveWithThatBundle(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    var o3= rig.objective(three, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2, o3), List.of());
+    var ids= Stream.of(o1, o2).map(o -> new Bundle(macBundle(o)).identifier()).toList();
+    rig.fa(true).releaseExtensions(familyId, List.of(three));
+    assertEquals(List.of(), rig.forgotten);
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(ids.getFirst()), rig.forgotten);
+    Util.write(macBundle(o2).resolve("Contents/Info.plist"), "x");
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(ids, rig.forgotten);
   }
   @EnabledOnOs(MAC) @Test void onMacOsABundleOfTheFamilyIdInAnyShapeIsMadeAgainByASet(){
     var before= rig.snapshot();
