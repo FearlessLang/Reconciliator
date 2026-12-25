@@ -45,10 +45,7 @@ public final class Main{
       working.repaint();
     });
     model.watchers.add(() -> { refresh(); });
-    model.unread = e -> stage.open(Dialogs.told("symbol/face_sad", "This computer does not answer", e instanceof Failed ? e.getMessage() : ""+e, new Ui.Btn("Try again", null, Ui.Kind.primary, () -> {
-      stage.close();
-      model.refresh();
-    })), 500, 0, () -> {});
+    model.unread = e -> stage.open(Dialogs.told("symbol/face_sad", "This computer does not answer", e instanceof Failed ? e.getMessage() : ""+e, new Ui.Btn("Try again", null, Ui.Kind.primary, stage::close)), 500, 0, model::refresh);
     model.resumed = l -> Confirm.open(stage, model, l, false, _ -> {});
     build();
     frame.setBackground(Look.t.top());

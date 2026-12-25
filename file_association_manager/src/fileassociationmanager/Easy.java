@@ -361,7 +361,7 @@ final class Easy{
     }
     var gone= !change && model.gone.contains(extension);
     var name= gone ? "program is gone" : opening.map(model::programName).orElse("no program");
-    var wide= Math.min(c.w() - 44, g.getFontMetrics(Look.font(12, false)).stringWidth(name) + 1);
+    var wide= Math.min(c.w() - 44, g.getFontMetrics(Look.able(Look.font(12, false), name)).stringWidth(name) + 1);
     var x= (c.w() - wide - 20)/2;
     opening.ifPresent(o -> Pic.program(o.program()).paint(g, c.where(), x, 148 - lift, 16));
     Look.text(g, name, Look.font(12, false), gone ? Look.t.bad() : opening.isPresent() ? Look.t.ink() : Look.t.faint(), opening.isPresent() ? x + 20 : x + 10, 160 - lift, wide + 1);

@@ -36,7 +36,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       }
     };
     res.putClientProperty("html.disable", true);
-    res.setFont(Look.font(size, bold));
+    res.setFont(Look.able(Look.font(size, bold), text));
     res.setForeground(color);
     return res;
   }
@@ -49,7 +49,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       }
     };
     res.putClientProperty(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-    res.setFont(Look.font(size, false));
+    res.setFont(Look.able(Look.font(size, false), text));
     res.setForeground(color);
     res.setLineWrap(true);
     res.setWrapStyleWord(true);

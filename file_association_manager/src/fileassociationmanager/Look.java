@@ -12,7 +12,10 @@ import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.Comparator;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -43,6 +46,15 @@ final class Look{
   }
   private static String first(String other, String... families){ return Stream.of(families).filter(here::contains).findFirst().orElse(other); }
   static Font font(double size, boolean bold){ return StyleContext.getDefaultStyleContext().getFont(family, bold ? Font.BOLD : Font.PLAIN, 12).deriveFont((float)size); }
+  private static final Map<Character.UnicodeScript,String> others= new ConcurrentHashMap<>();
+  static Font able(Font f, String s){
+    var at= f.canDisplayUpTo(s);
+    if (at < 0){ return f; }
+    return new Font(others.computeIfAbsent(Character.UnicodeScript.of(s.codePointAt(at)), _ -> other(s)), f.getStyle(), 12).deriveFont(f.getSize2D());
+  }
+  private static String other(String s){
+    return here.stream().filter(n -> new Font(n, Font.PLAIN, 12).canDisplayUpTo(s) < 0).min(Comparator.<String,Boolean>comparing(n -> !n.endsWith(" UI")).thenComparing(n -> n)).orElse(family);
+  }
   static Font code(double size){ return StyleContext.getDefaultStyleContext().getFont(codes, Font.PLAIN, 12).deriveFont((float)size); }
   static Graphics2D smooth(Graphics g){
     var res= (Graphics2D)g.create();
@@ -98,24 +110,24 @@ final class Look{
     return res;
   }
   static void text(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
-    g.setFont(f);
+    g.setFont(able(f, s));
     g.setColor(c);
     var shown= fitted(g, s, width);
     g.drawString(shown, (float)x, (float)baseline);
   }
   static double right(Graphics2D g, String s, Font f, Color c, double end, double baseline){
-    var x= end - g.getFontMetrics(f).getStringBounds(s, g).getWidth();
+    var x= end - g.getFontMetrics(able(f, s)).getStringBounds(s, g).getWidth();
     text(g, s, f, c, x, baseline, 1000);
     return x;
   }
   static void centered(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
-    g.setFont(f);
+    g.setFont(able(f, s));
     g.setColor(c);
     var shown= fitted(g, s, width);
     g.drawString(shown, (float)(x + (width - g.getFontMetrics().getStringBounds(shown, g).getWidth())/2), (float)baseline);
   }
   static void middle(Graphics2D g, String s, Font f, Color c, double x, double baseline, double width){
-    var m= g.getFontMetrics(f);
+    var m= g.getFontMetrics(able(f, s));
     var kept= s.length();
     var shown= s;
     while (kept > 0 && m.getStringBounds(shown, g).getWidth() > width){
