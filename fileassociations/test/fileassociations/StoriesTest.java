@@ -447,13 +447,15 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("fassoctest."));
   }
-  @Test void aProgIdOfTheFamilyIdForTheMachineWithAnExtensionThatIsNotAnExtensionIsNamedByNotAble(){
+  @Test void aProgIdOfTheFamilyIdForTheMachineWithAnExtensionThatIsNotAnExtensionIsNamedByNotAbleAndLeavesWithTheRights(){
     if (!Util.isWindows()){ return; }
-    rig.importReg(Rig.regKey(Rig.machine+"fassoctest.tar.gz\\shell\\open\\command", "", "x"));
-    var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [] [tar.gz]", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
-    assertEquals(before, rig.snapshot());
-    Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
+    var place= Rig.machine+"fassoctest.tar.gz";
+    rig.importReg(Rig.regKey(place+"\\shell\\open\\command", "", "x"));
+    var before= Rig.reg("query", place, "/s");
+    Rig.withDeniedDelete(place, () -> assertEquals("NotAble fassoctest [] [tar.gz]", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage()));
+    assertEquals(before, Rig.reg("query", place, "/s"));
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals("", Rig.reg("query", place));
   }
   @Test void onWindowsAProgIdOfTheFamilyIdWithAnExtensionThatHoldsADotLeavesWithEradicateAll(){
     if (!Util.isWindows()){ return; }
@@ -1305,21 +1307,26 @@ final class StoriesTest{
     assertEquals(Rig.kept(o2), rig.stored(familyId));
     assertNotEquals(Optional.of(o.program().javaPath()), rig.opener(one));
   }
-  @Test void dataOfTheFamilyIdInAPlaceThatOnlyAnAdministratorCanChangeIsNotAble(){
+  @Test void dataOfTheFamilyIdInAPlaceThatOnlyAnAdministratorCanChangeIsNotAbleWithoutTheRights(){
     if (Rig.isMac()){ fail(); }
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
     if (Util.isWindows()){
-      rig.importReg(Rig.regKey(Rig.machine+"fassoctest.fassocone\\shell\\open\\command", "", "\""+o1.program().javaPath()+"\" \"%1\""));
+      var place= Rig.machine+"fassoctest.fassocone";
+      rig.importReg(Rig.regKey(place+"\\shell\\open\\command", "", "\""+o1.program().javaPath()+"\" \"%1\""));
       var before= rig.snapshot();
-      assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
-      assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
-      assertEquals(before, rig.snapshot());
-      rig.fa(true).releaseExtensions(familyId, List.of(two));
-      assertEquals(Rig.kept(o1), rig.stored(familyId));
-      Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
+      Rig.withDeniedDelete(place, () -> {
+        assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
+        assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+        assertEquals(before, rig.snapshot());
+        rig.fa(true).releaseExtensions(familyId, List.of(two));
+        assertEquals(Rig.kept(o1), rig.stored(familyId));
+      });
+      rig.fa(true).releaseExtensions(familyId, List.of(one));
+      assertEquals("", Rig.reg("query", place));
+      assertEquals(List.of(), rig.stored(familyId));
       return;
     }
     var system= rig.root.resolve("sys/mime/packages/fassoctest.xml");
@@ -1761,21 +1768,28 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, both, List.of());
     assertEquals(Set.copyOf(both.stream().map(Kept::of).toList()), Set.copyOf(Rig.inEffect(familyId)));
   }
-  @Test void onWindowsAProgIdThatAnExtensionNamesForTheWholeMachineIsNotAble(){
-    if (!Util.isWindows()){ return; }
-    rig.importReg(Rig.regKey(Rig.machine+".fassoctwo", "", "fassoctest.fassocone"));
-    var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [] [fassoctwo]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
-    assertEquals(before, rig.snapshot());
-    Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
+  private void setNeedsTheRight(String key, String right, String blocked){
+    var o= rig.objective(one, "editor", 1);
+    var before= rig.snapshot()+Rig.reg("query", key, "/s");
+    Rig.withDenied(key, right, () -> assertEquals("NotAble fassoctest [] ["+blocked+"]", refused(rig.fa(true), List.of(), List.of(o))));
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot()+Rig.reg("query", key, "/s"));
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
   }
-  @Test void onWindowsAProgIdThatIsThereForTheWholeMachineIsNotAble(){
+  @Test void onWindowsAProgIdThatAnExtensionNamesForTheWholeMachineLeavesWithTheRights(){
+    if (!Util.isWindows()){ return; }
+    rig.importReg(Rig.regKey(Rig.machine+".fassoctwo", "", "fassoctest.fassocone")+Rig.regKey(Rig.machine+".fassoctwo", "PerceivedType", "text"));
+    setNeedsTheRight(Rig.machine+".fassoctwo", "SetValue", "fassoctwo");
+    var left= Rig.reg("query", Rig.machine+".fassoctwo", "/s");
+    Err.strCmp("[###]PerceivedType[###]", left);
+    assertFalse(left.contains("fassoctest"));
+  }
+  @Test void onWindowsAProgIdThatIsThereForTheWholeMachineLeavesWithTheRights(){
     if (!Util.isWindows()){ return; }
     rig.importReg(Rig.regKey(Rig.machine+"fassoctest.fassocone\\shell\\open\\command", "DelegateExecute", "{00000000-0000-0000-0000-000000000000}"));
-    var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
-    assertEquals(before, rig.snapshot());
-    Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
+    setNeedsTheRight(Rig.machine+"fassoctest.fassocone", "Delete", "fassocone");
+    assertEquals("", Rig.reg("query", Rig.machine+"fassoctest.fassocone"));
   }
   @Test void onWindowsTheKeyOfAProtocolStaysWithEradicateAll(){
     if (!Util.isWindows()){ return; }
@@ -1817,13 +1831,12 @@ final class StoriesTest{
       Rig.reg("delete", linked, "/f");
     }
   }
-  @Test void onWindowsACorruptedExtensionIsNotAble(){
+  @Test void onWindowsACorruptedExtensionIsNotAbleAndIsFixableWithTheRights(){
     if (!Util.isWindows()){ return; }
-    rig.importReg(Rig.regKey(Rig.machine+"SystemFileAssociations\\.fassocone", "IsShortcut", ""));
-    var before= rig.snapshot();
-    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
-    assertEquals(List.of(), rig.asked);
-    assertEquals(before, rig.snapshot());
+    var place= Rig.machine+"SystemFileAssociations\\.fassocone";
+    rig.importReg(Rig.regKey(place, "IsShortcut", ""));
+    setNeedsTheRight(place, "SetValue", "fassocone");
+    assertFalse(Rig.reg("query", place).contains("IsShortcut"));
   }
   @Test void onWindowsALoneDelegatorLeavesWithEradicateAll(){
     if (!Util.isWindows()){ return; }

@@ -172,14 +172,13 @@ final class WindowsAssociations implements Desk{
   private static boolean ableToChange(FamilyId f, Objective o){
     var ext= "."+o.extension().name();
     var progId= f.name()+ext;
-    var own= Stream.of(classes.substring(0, classes.length() - 1), classes+ext, classes+ext+"\\OpenWithProgids", classes+linked+ext, fileExts+ext+"\\OpenWithProgids");
-    var keys= Stream.concat(own, rivals(ext, progId).stream().map(classes::concat)).allMatch(WindowsAssociations::writable);
-    var trees= Stream.concat(Stream.of(classes+progId), userChoices(ext)).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
-    var machine= status(machineClasses+progId, keyRead) == 0;
-    var corrupted= value(machineClasses+linked+ext, "IsShortcut").isPresent();
+    var own= Stream.of(classes.substring(0, classes.length() - 1), classes+ext, classes+ext+"\\OpenWithProgids", fileExts+ext+"\\OpenWithProgids");
+    var keys= Stream.of(own, rivals(ext, progId).stream().map(classes::concat), shortcuts(ext).stream()).flatMap(k -> k).allMatch(WindowsAssociations::writable);
+    var trees= Stream.concat(Stream.of(classes+progId, machineClasses+progId), userChoices(ext)).flatMap(k -> tree(k).stream()).allMatch(WindowsAssociations::deletable);
     var fits= o.program().bytes().length <= 512 && progId.length() <= 255;
-    return fits && keys && trees && !machine && !corrupted && of(f, progId);
+    return fits && keys && trees && of(f, progId);
   }
+  private static List<String> shortcuts(String ext){ return Stream.of(classes, machineClasses).map(r -> r+linked+ext).filter(k -> value(k, "IsShortcut").isPresent()).toList(); }
   private static List<String> rivals(String ext, String progId){ return valueNames(machineClasses+ext+"\\OpenWithProgids").stream().filter(n -> !osLower(n).equals(osLower(progId)) && exists(n)).toList(); }
   private static List<Ref> withHidden(List<Ref> leaving){
     var keys= leaving.stream().map(Ref::key).toList();
@@ -213,8 +212,8 @@ final class WindowsAssociations implements Desk{
       var ico= icons.get(o).getFirst();
       var file= icoFile(f, ico);
       Util.write(file, ico);
-      deleteKey(classes+progId);
-      deleteValue(classes+linked+e, "IsShortcut");
+      Stream.of(classes, machineClasses).forEach(r -> deleteKey(r+progId));
+      shortcuts(e).forEach(k -> deleteValue(k, "IsShortcut"));
       set(classes+progId+"\\DefaultIcon", "", file+",0");
       set(classes+progId+"\\Application", "ApplicationName", o.program().javaPath().toString().replaceFirst("(?s)^.*\\\\", ""));
       set(classes+progId+"\\Application", "ApplicationIcon", file+",0");
@@ -249,7 +248,6 @@ final class WindowsAssociations implements Desk{
     leaving.stream().map(Ref::key).filter(k -> !k.equals(toasts)).forEach(WindowsAssociations::emptied);
   }
   private static boolean ableToRelease(Ref r){
-    if (r.key().startsWith(machineClasses)){ return false; }
     if (r.value().isEmpty()){ return tree(r.key()).stream().allMatch(WindowsAssociations::deletable); }
     return writable(r.key());
   }
