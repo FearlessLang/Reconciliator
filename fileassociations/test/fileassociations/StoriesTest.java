@@ -842,7 +842,7 @@ final class StoriesTest{
     rig.asked.clear();
     Rig.withUnreadable(folder, () -> {
       assertEquals("NotAble fassoctest ["+folder+"] []", refused(rig.fa(true), List.of(), List.of(rig.objective(three, "editor", 1))));
-      assertEquals("NotAble fassoctest ["+folder+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
+      assertEquals("NotAble fassoctest ["+macBundle(o).resolve("Contents/Info.plist")+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one))).getMessage());
       assertEquals("NotAble fassoctest ["+folder+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).eradicateAll(familyId)).getMessage());
     });
     assertEquals(List.of(), rig.asked);
@@ -1276,8 +1276,8 @@ final class StoriesTest{
     Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", rig.apps.get(f).toString()));
     var before= rig.snapshot();
     Rig.withUnreadable(resource, () -> {
-      Err.strCmp("NotAble "+f+" ["+resource+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(f, List.of(rig.objective(one, "otherprogram", 1)), List.of())).getMessage());
-      Err.strCmp("NotAble "+f+" ["+resource+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).getMessage());
+      Err.strCmp("NotAble "+f+" ["+rig.apps.get(f).resolve("Contents/Info.plist")+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(f, List.of(rig.objective(one, "otherprogram", 1)), List.of())).getMessage());
+      Err.strCmp("NotAble "+f+" ["+rig.apps.get(f).resolve("Contents/Info.plist")+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).getMessage());
     });
     assertEquals(before, rig.snapshot());
   }
@@ -1286,8 +1286,8 @@ final class StoriesTest{
     var folder= rig.apps.get(f).resolve("Contents/MacOS");
     var before= rig.snapshot();
     Rig.withUnreadable(folder, () -> {
-      Err.strCmp("NotAble "+f+" ["+folder+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(f, List.of(rig.objective(one, "otherprogram", 1)), List.of())).getMessage());
-      Err.strCmp("NotAble "+f+" ["+folder+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).getMessage());
+      Err.strCmp("NotAble "+f+" ["+rig.apps.get(f).resolve("Contents/Info.plist")+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(f, List.of(rig.objective(one, "otherprogram", 1)), List.of())).getMessage());
+      Err.strCmp("NotAble "+f+" ["+rig.apps.get(f).resolve("Contents/Info.plist")+"] []", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(f, List.of(one))).getMessage());
     });
     assertEquals(before, rig.snapshot());
   }
@@ -1299,7 +1299,7 @@ final class StoriesTest{
     rig.systemTypes.put(one.name(), new SystemType("com.example."+one.name(), rig.apps.get(other)));
     rig.tags.put("com.example."+one.name(), List.of(one.name(), two.name()));
     var before= rig.snapshot();
-    Rig.withUnreadable(resource, () -> Err.strCmp("NotAble fassoctest ["+resource+"] []", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())));
+    Rig.withUnreadable(resource, () -> Err.strCmp("NotAble fassoctest ["+rig.apps.get(other).resolve("Contents/Info.plist")+"] []", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of())));
     assertEquals(before, rig.snapshot());
   }
   @Test void setExtensionsOfAFamilyIdThatAssociationsGivesKeepsItsOtherAssociations(){
@@ -2703,6 +2703,25 @@ final class StoriesTest{
     var o= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsABundleThatMacOsCanNotSignAgainIsNotAble(){
+    var icon= "0000000000000000040000000000000000000000000000000000000000000000";
+    for (var dirt : List.<java.util.function.Consumer<Path>>of(b -> Util.write(b.resolve("Contents/MacOS/helper.sh"), "x"), b -> Util.write(b.resolve("readme.txt"), "x"), b -> Util.req(List.of("/usr/bin/xattr", "-wx", "com.apple.FinderInfo", icon, b.toString())))){
+      var f= rig.installed("otherprogram", one, two);
+      var bundle= rig.apps.get(f);
+      rig.systemTypes.put(one.name(), new SystemType("com.example.fassocone", bundle));
+      rig.tags.put("com.example.fassocone", List.of(one.name(), two.name()));
+      dirt.accept(bundle);
+      var before= rig.snapshot();
+      for (var call : List.<Executable>of(() -> rig.fa(true).releaseExtensions(f, List.of(one, two)), () -> rig.fa(true).eradicateAll(f), () -> rig.fa(true).setExtensions(familyId, List.of(), List.of(rig.objective(one, "editor", 1))))){
+        Err.strCmp("NotAble [###] ["+bundle.resolve("Contents/Info.plist")+"] []", assertThrows(IllegalStateException.class, call).getMessage());
+        assertEquals(before, rig.snapshot());
+      }
+      assertEquals(List.of(), rig.asked);
+      Util.rmTree(bundle);
+      rig.apps.clear();
+      rig.holders.clear();
+    }
   }
   @EnabledOnOs(MAC) @Test void onMacOsAFileOfFinderInTheFolderOfTheFamilyIdLeavesWithTheLastExtension(){
     var before= rig.snapshot();

@@ -62,6 +62,7 @@ final class MacAssociations implements Desk{
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script \"/usr/bin/open -n -a \" & quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" --args \" & quoted form of POSIX path of f", "end repeat", "end open");
   private static final String launched= "\"${1%/}\"";
+  private static final List<String> signing= List.of("-f", "-s", "-", "--preserve-metadata=entitlements,requirements,flags,runtime");
   private static final String documents= "CFBundleDocumentTypes";
   private static final List<String> declarations= List.of("UTExportedTypeDeclarations", "UTImportedTypeDeclarations");
   private static Arena scope= Arena.global();
@@ -168,8 +169,11 @@ final class MacAssociations implements Desk{
       return !holders.isEmpty() && holders.stream().allMatch(p -> opened.computeIfAbsent(p, MacAssociations::opened).contains(s));
     }).toList();
   }
-  private static List<Shown> opened(Path bundle){ return launched(bundle).isEmpty() || signed(bundle) ? new Bundle(bundle).shown() : List.of(); }
-  private static boolean signed(Path bundle){ return Util.of(() -> new ProcessBuilder("/usr/bin/codesign", "--verify", "--strict", bundle.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()).onExit().join().exitValue() == 0; }
+  private static List<Shown> opened(Path bundle){ return launched(bundle).isEmpty() || codesign(List.of("--verify", "--strict"), bundle) ? new Bundle(bundle).shown() : List.of(); }
+  private static boolean codesign(List<String> options, Path bundle){
+    var command= Stream.of(List.of("/usr/bin/codesign"), options, List.of(bundle.toString())).flatMap(List::stream).toList();
+    return Util.of(() -> new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()).onExit().join().exitValue() == 0;
+  }
   private static List<String> names(Collection<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).toList(); }
   private static Map<Path,List<Objective>> slots(FamilyId f, Map<Objective,List<byte[]>> icons){ return icons.keySet().stream().collect(Collectors.groupingBy(o -> slot(f, o.program(), iconName(icons.get(o))), LinkedHashMap::new, Collectors.toList())); }
   private static String iconName(List<byte[]> icon){ return Util.hash(icon.getFirst())+".icns"; }
@@ -193,8 +197,8 @@ final class MacAssociations implements Desk{
   private static Stream<Path> locked(Bundle b){
     var contents= b.path().resolve("Contents");
     var changed= Stream.concat(Stream.of(contents, plist(b.path()), executable.apply(b).javaPath()), Util.tree(contents.resolve("_CodeSignature")).stream());
-    var unreadable= Util.tree(b.path()).stream().filter(p -> !Files.isSymbolicLink(p) && !Files.isReadable(p));
-    return Stream.of(changed.filter(p -> Files.exists(p) && !Util.changeable(p)), unreadable, Stream.of(plist(b.path())).filter(p -> !Files.exists(p))).flatMap(p -> p);
+    var unsigned= Stream.of(plist(b.path())).filter(p -> !Files.isReadable(p) || !codesign(Util.push(signing, List.of("--detached", "/dev/null")), b.path()));
+    return Stream.concat(changed.filter(p -> Files.exists(p) && !Util.changeable(p)), unsigned);
   }
   private static Stream<Path> undeletable(Path dir){ return Stream.concat(Stream.of(support(), dir.getParent()), Util.tree(dir).stream()).filter(p -> !Util.changeable(p) || Files.isDirectory(p) && !Files.isReadable(p)); }
   private static Stream<Path> locked(Bundle b, Predicate<String> gone){ return b.leaves(gone) ? undeletable(b.path().getParent()) : locked(b); }
@@ -333,7 +337,7 @@ final class MacAssociations implements Desk{
   }
   private static void signed(Path bundle, MemorySegment info){
     Util.write(plist(bundle), bytes(ptr("CFPropertyListCreateData", MemorySegment.NULL, info, 200L, 0L, MemorySegment.NULL)));
-    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", "--preserve-metadata=entitlements,requirements,flags,runtime", bundle.toString()));
+    if (!codesign(signing, bundle)){ throw new Error("Broken Environment"); }
   }
   private static Path settings(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
   private static byte[] exported(){ return Util.req(List.of("/usr/bin/defaults", "export", launchServices, "-")); }
