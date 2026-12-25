@@ -3008,6 +3008,16 @@ final class StoriesTest{
     assertEquals(List.of(), rig.stored(ignored));
     assertEquals(1, rig.stored(kept).size());
   }
+  @EnabledOnOs(MAC) @Test void onMacOsATypeOfTwoExtensionsThatMacOsDoesNotUseForAnExtensionStopsNoSetOfThatExtension(){
+    var other= Path.of("/Applications/Other.app");
+    rig.systemTypes.put(one.name(), new SystemType("com.example.first", other));
+    rig.tags.put("com.example.both", List.of(one.name(), two.name()));
+    var types= MacAssociations.fileTypes;
+    MacAssociations.fileTypes = e -> Stream.concat(types.apply(e).stream(), Stream.of(new SystemType("com.example.both", other)).filter(_ -> e.equals(one.name()))).toList();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertTrue(rig.associated(familyId, o));
+  }
   @EnabledOnOs(MAC) @Test void onMacOsAProgramForATypeOfAnExtensionThatMacOsDoesNotUseIsNotInTheResultOfAssociations(){
     var f= rig.installed("otherprogram", one);
     rig.holders.clear();
