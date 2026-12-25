@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,6 +35,7 @@ import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
 
+import fileassociations.MacAssociations.Bundle;
 import fileassociations.MacAssociations.SystemType;
 
 final class Rig implements AutoCloseable{
@@ -83,12 +85,12 @@ final class Rig implements AutoCloseable{
   private final Function<String,List<String>> macTags= MacAssociations.tags;
   private final ToIntFunction<Path> macRegister= MacAssociations.register;
   private final Function<String,List<Path>> macHolder= MacAssociations.holder;
-  private final List<String> reload= MacAssociations.reload;
+  private final Runnable reload= MacAssociations.reload;
   private final Runnable macRefresh= MacAssociations.refresh;
-  private final Supplier<List<IconAssociation>> macForeign= MacAssociations.foreign;
+  private final Supplier<List<SystemType>> macDeclared= MacAssociations.declared;
   private final Function<FamilyId,List<Path>> macApps= MacAssociations.apps;
-  private final Function<String,List<String>> macOffered= MacAssociations.offered;
-  private final Function<Path,Optional<FilePath>> macExecutable= MacAssociations.executable;
+  private final Function<SystemType,List<String>> macHandlers= MacAssociations.handlers;
+  private final Function<Bundle,FilePath> macExecutable= MacAssociations.executable;
   private final Predicate<Path> macDeveloper= MacAssociations.developer;
   private final Supplier<List<Path>> macRecorded= MacAssociations.recorded;
   final Map<FamilyId,Path> apps= new HashMap<>();
@@ -103,18 +105,18 @@ final class Rig implements AutoCloseable{
       Util.ofV(() -> Files.createDirectories(root.resolve("apps")));
       Util.ofV(() -> Files.createDirectories(choicesFile().getParent()));
       FileAssociations.opener = () -> Optional.of(Map.of());
-      MacAssociations.fileTypes = e -> Stream.concat(Stream.ofNullable(systemTypes.get(e)), exported(e, "")).toList();
-      MacAssociations.folderTypes = e -> Stream.concat(Stream.ofNullable(folderTypes.get(e)), exported(e, "-folder")).toList();
-      MacAssociations.tags = t -> tags.getOrDefault(t, Stream.concat(Stream.of(systemTypes, folderTypes).flatMap(m -> m.entrySet().stream()), exported()).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
+      MacAssociations.fileTypes = e -> types(systemTypes, false).filter(t -> t.getKey().equals(e)).map(Map.Entry::getValue).distinct().toList();
+      MacAssociations.folderTypes = e -> types(folderTypes, true).filter(t -> t.getKey().equals(e)).map(Map.Entry::getValue).distinct().toList();
+      MacAssociations.declared = () -> Stream.concat(types(systemTypes, false), types(folderTypes, true)).map(Map.Entry::getValue).distinct().toList();
+      MacAssociations.tags = t -> tags.getOrDefault(t, Stream.concat(types(systemTypes, false), types(folderTypes, true)).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
       MacAssociations.chosenAt = List::of;
       MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(b); } return 0; };
       MacAssociations.holder = e -> Stream.concat(holder(e).stream(), Optional.ofNullable(folderTypes.get(e)).stream().flatMap(d -> holder(e, List.of(d.type(), MacAssociations.own(familyId, e)+"-folder")).stream())).distinct().toList();
-      MacAssociations.reload = List.of("true");
+      MacAssociations.reload = () -> {};
       MacAssociations.refresh = () -> refreshed.add("Finder");
-      MacAssociations.foreign = this::appAssociations;
       MacAssociations.apps = f -> Optional.ofNullable(apps.get(f)).stream().toList();
-      MacAssociations.offered = e -> Stream.concat(apps.entrySet().stream().filter(a -> MacAssociations.declaredIn(a.getValue()).anyMatch(e::equals)).map(a -> a.getKey().name()).sorted(), known.stream().filter(b -> b.startsWith(this.root.resolve("home")) && Files.exists(b)).map(MacAssociations::identifier).sorted()).toList();
-      MacAssociations.executable = b -> Optional.of(FileAssociations.path(program(app(b))));
+      MacAssociations.handlers = t -> Stream.concat(sorted(apps.values()), sorted(known)).filter(b -> b.types().anyMatch(Util.lower(t.type())::equals)).map(Bundle::name).distinct().toList();
+      MacAssociations.executable = b -> apps.containsValue(b.path()) ? FileAssociations.path(program(app(b.path()))) : b.executable();
       MacAssociations.developer = b -> developer.contains(b) || !b.startsWith(this.root);
       MacAssociations.recorded = () -> Stream.concat(known.stream(), apps.values().stream()).distinct().toList();
       MacAssociations.launchServices = choicesFile().toString().replaceFirst("[.]plist$", "");
@@ -160,9 +162,9 @@ final class Rig implements AutoCloseable{
       MacAssociations.holder = macHolder;
       MacAssociations.reload = reload;
       MacAssociations.refresh = macRefresh;
-      MacAssociations.foreign = macForeign;
+      MacAssociations.declared = macDeclared;
       MacAssociations.apps = macApps;
-      MacAssociations.offered = macOffered;
+      MacAssociations.handlers = macHandlers;
       MacAssociations.executable = macExecutable;
       MacAssociations.developer = macDeveloper;
       MacAssociations.recorded = macRecorded;
@@ -286,7 +288,7 @@ final class Rig implements AutoCloseable{
   static List<ProcessHandle> openWith(java.time.Instant since){ return ProcessHandle.allProcesses().filter(p -> Util.named(p.info(), java.util.Set.of("openwith.exe")) && p.info().startInstant().filter(s -> !s.isBefore(since)).isPresent()).toList(); }
   Optional<Path> opener(Extension e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e.name()).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
-    if (Rig.isMac()){ return holder(e.name()).flatMap(b -> Files.exists(b.resolve("Contents/Resources/start")) ? MacAssociations.program(b).map(FilePath::javaPath) : Optional.of(apps.containsValue(b) ? program(app(b)) : b)); }
+    if (Rig.isMac()){ return holder(e.name()).flatMap(b -> Files.exists(b.resolve("Contents/Resources/start")) ? MacAssociations.launched(b).map(FilePath::javaPath) : Optional.of(apps.containsValue(b) ? program(app(b)) : b)); }
     return called(() -> linuxOpener(e));
   }
   private static Optional<Path> linuxOpener(Extension e){
@@ -374,25 +376,24 @@ final class Rig implements AutoCloseable{
   private Path app(String program, Extension e){
     var f= new FamilyId("com.example."+program);
     var bundle= root.resolve("apps").resolve(program+".app");
-    var exts= Stream.concat(Stream.ofNullable(apps.get(f)).flatMap(b -> MacAssociations.declaredIn(b)), Stream.of(e.name())).distinct().toList();
-    var types= Util.join(exts.stream().map(x -> "<dict><key>UTTypeIdentifier</key>"+MacAssociations.string("com.example."+x)+"<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array>"+MacAssociations.string(x)+"</array></dict></dict>"), "", "");
-    var claims= Util.join(exts.stream().map(x -> MacAssociations.string("com.example."+x)), "", "");
-    Util.write(bundle.resolve("Contents/Info.plist"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key>"+MacAssociations.string(f.name())+"<key>CFBundleExecutable</key>"+MacAssociations.string(program)+"<key>CFBundlePackageType</key><string>APPL</string>"
+    var exts= Stream.concat(Stream.ofNullable(apps.get(f)).flatMap(b -> new Bundle(b).extensions()), Stream.of(e.name())).distinct().toList();
+    var types= Util.join(exts.stream().map(x -> "<dict><key>UTTypeIdentifier</key>"+string("com.example."+x)+"<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array>"+string(x)+"</array></dict></dict>"), "", "");
+    var claims= Util.join(exts.stream().map(x -> string("com.example."+x)), "", "");
+    Util.write(bundle.resolve("Contents/Info.plist"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key>"+string(f.name())+"<key>CFBundleExecutable</key>"+string(program)+"<key>CFBundlePackageType</key><string>APPL</string>"
       +"<key>UTExportedTypeDeclarations</key><array>"+types+"</array><key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Owner</string><key>LSItemContentTypes</key><array>"+claims+"</array></dict></array></dict></plist>\n");
     executable(bundle.resolve("Contents/MacOS").resolve(java.text.Normalizer.normalize(program, java.text.Normalizer.Form.NFD)));
     Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
     apps.put(f, bundle);
     return bundle;
   }
-  private Stream<Map.Entry<String,SystemType>> exported(){
-    return known.stream().sorted().flatMap(b -> Pattern.compile("UTTypeIdentifier</key><string>(bundlesfor[.][0-9a-f]+[.]([0-9a-f]+)[^<]*)").matcher(new String(Util.content(b.resolve("Contents/Info.plist")), StandardCharsets.UTF_8)).results()
-      .map(r -> Map.entry(new String(java.util.HexFormat.of().parseHex(r.group(2)), StandardCharsets.UTF_8), new SystemType(r.group(1), b))));
+  private static Stream<Bundle> sorted(Collection<Path> bundles){ return bundles.stream().filter(Files::exists).sorted().map(Bundle::new); }
+  private Stream<Map.Entry<String,SystemType>> types(Map<String,SystemType> stored, boolean folders){
+    var declared= Stream.concat(sorted(known), sorted(apps.values())).flatMap(b -> b.own().entrySet().stream().sorted(Map.Entry.comparingByKey()).flatMap(t -> t.getValue().stream().map(e -> Map.entry(e, new SystemType(t.getKey(), b.path())))));
+    var kept= stored.entrySet().stream().filter(t -> !apps.containsValue(t.getValue().bundle()) || new Bundle(t.getValue().bundle()).own().getOrDefault(Util.lower(t.getValue().type()), List.of()).contains(t.getKey()));
+    return Stream.concat(kept, declared.filter(t -> t.getValue().type().endsWith("-folder") == folders));
   }
-  private Stream<SystemType> exported(String e, String end){ return exported().filter(t -> t.getKey().equals(e) && t.getValue().type().matches("[^-]*"+end)).map(Map.Entry::getValue); }
+  private static String string(String value){ return "<string>"+value.replace("&", "&amp;").replace("<", "&lt;")+"</string>"; }
   private static String app(Path bundle){ return bundle.getFileName().toString().replaceFirst("[.]app$", ""); }
-  private List<IconAssociation> appAssociations(){
-    return apps.entrySet().stream().flatMap(e -> MacAssociations.declaredIn(e.getValue()).distinct().map(x -> new IconAssociation(e.getKey(), x, Optional.of(FileAssociations.path(program(app(e.getValue())))).filter(_ -> new String(Util.content(e.getValue().resolve("Contents/Info.plist")), StandardCharsets.UTF_8).contains("LSItemContentTypes")), new AbstractIcon("com.example."+x), e.getKey()))).toList();
-  }
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name().replaceAll("[^a-z0-9+~_.-]", "0"); }
   String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(MacAssociations.own(familyId, e.name())); }
   Optional<Path> holder(String e){
@@ -407,7 +408,7 @@ final class Rig implements AutoCloseable{
       var role= field(h, "LSHandlerRoleAll");
       if (type.isEmpty() || role.isEmpty() || types.stream().noneMatch(type.get()::equalsIgnoreCase)){ continue; }
       var own= Pattern.compile("bundlesfor[.]([0-9a-f]+)[.]([0-9a-f]{16})").matcher(role.get());
-      var bundle= own.matches() ? MacAssociations.bundleIn(MacAssociations.own(new FamilyId(new String(java.util.HexFormat.of().parseHex(own.group(1)), StandardCharsets.UTF_8))).resolve(own.group(2))) : Optional.<Path>empty();
+      var bundle= own.matches() ? MacAssociations.bundlesIn(MacAssociations.own(new FamilyId(new String(java.util.HexFormat.of().parseHex(own.group(1)), StandardCharsets.UTF_8))).resolve(own.group(2))).findFirst() : Optional.<Path>empty();
       if (bundle.filter(registered::contains).isPresent()){ res = bundle; }
       else if (!own.matches()){ res = Optional.of(Optional.ofNullable(apps.get(new FamilyId(role.get()))).orElse(Path.of("/Applications/"+role.get()+".app"))); }
     }

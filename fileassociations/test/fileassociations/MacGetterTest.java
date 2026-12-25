@@ -11,9 +11,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import fileassociations.MacAssociations.Bundle;
 
 class MacGetterTest{
   @Test void onMacOsTheFamilyIdThatDeclaresAnExtensionIsInTheResultOfAssociationsForThatExtension(){
@@ -31,7 +34,7 @@ class MacGetterTest{
     var programs= new MacAssociations().associations().stream().filter(a -> a.program().isPresent()).collect(Collectors.groupingBy(a -> a.extension().name(), Collectors.mapping(a -> a.program().get(), Collectors.toSet())));
     var alone= programs.entrySet().stream().filter(e -> e.getValue().size() == 1 && Files.exists(e.getValue().iterator().next().javaPath())).toList();
     assertFalse(alone.isEmpty());
-    assertEquals(List.of(), alone.stream().filter(e -> MacAssociations.holder.apply(e.getKey()).stream().flatMap(h -> MacAssociations.program(h).or(() -> MacAssociations.executable.apply(h)).stream()).noneMatch(e.getValue()::contains)).map(e -> e.getKey()).toList());
+    assertEquals(List.of(), alone.stream().filter(e -> MacAssociations.holder.apply(e.getKey()).stream().flatMap(h -> Stream.of(new Bundle(h).program())).noneMatch(e.getValue()::contains)).map(e -> e.getKey()).toList());
   }
   @Test void onMacOsTheProgramThatOpensAFileIsInTheResultOfAssociationsForItsExtension(@TempDir Path tmp){
     if (!Rig.isMac()){ return; }
@@ -40,7 +43,7 @@ class MacGetterTest{
       var file= tmp.resolve("f."+e);
       Util.write(file, "x");
       var opener= MacAssociations.ptr("LSCopyDefaultApplicationURLForURL", MacAssociations.url(file), 14, MemorySegment.NULL);
-      return !opener.equals(MemorySegment.NULL) && MacAssociations.program(MacAssociations.path(opener)).or(() -> MacAssociations.executable.apply(MacAssociations.path(opener))).filter(programs.get(e).getFirst()::equals).isEmpty();
+      return !opener.equals(MemorySegment.NULL) && !new Bundle(MacAssociations.path(opener)).program().equals(programs.get(e).getFirst());
     }).toList();
     assertEquals(List.of(), wrong);
   }
