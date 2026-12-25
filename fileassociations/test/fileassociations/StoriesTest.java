@@ -1696,18 +1696,20 @@ final class StoriesTest{
     finally{ assertTrue(Thread.interrupted()); }
     assertEquals(before, rig.snapshot());
   }
-  @Test void associationsWaitsForTheLock() throws Exception{
+  @Test void eachCallWaitsForTheCallOfAnotherThread() throws Exception{
     var held= new java.util.concurrent.CountDownLatch(1);
     var release= new java.util.concurrent.CountDownLatch(1);
     var holder= new Thread(() -> rig.fa(true).locked(() -> { held.countDown(); try{ return release.await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e){ throw new Error(e); } }));
     holder.start();
     held.await();
-    var reader= new Thread(() -> rig.fa(true).associations());
-    reader.start();
-    reader.join(500);
-    assertTrue(reader.isAlive());
+    var fa= rig.fa(true);
+    var o= rig.objective(one, "editor", 1);
+    var calls= Stream.<Runnable>of(() -> fa.setExtensions(familyId, List.of(o), List.of()), () -> fa.releaseExtensions(familyId, List.of(one)), () -> fa.eradicateAll(familyId), fa::associations, fa::knownExtensions).map(Thread::new).toList();
+    calls.forEach(Thread::start);
+    calls.getLast().join(500);
+    assertEquals(java.util.Collections.nCopies(5, Thread.State.BLOCKED), calls.stream().map(Thread::getState).toList());
     release.countDown();
-    reader.join();
+    for (var c : calls){ c.join(); }
     holder.join();
   }
   @Test void settingWhatHoldsEndsWithDoneAlsoWhereTheDeskCanNotBeWritten(){
