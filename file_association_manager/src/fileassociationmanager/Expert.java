@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -161,7 +162,7 @@ final class Expert{
     marked(g, c);
     f.program().ifPresentOrElse(p -> Pic.program(p).paint(g, c.where(), 10, 11, 24), () -> Pic.of(f.id().isEmpty() ? "symbol/globe" : "symbol/question").paint(g, c.where(), 10, 11, 24));
     var mine= f.id().equals(Optional.of(Library.mine));
-    Look.text(g, mine ? "Made by this program" : f.program().map(model::programName).orElse(f.id().isEmpty() ? "All of them" : "No program"), Look.font(12.5, true), mine ? Look.t.warm() : Look.t.ink(), 42, 20, c.w() - 88);
+    Look.text(g, mine ? "This program" : f.program().map(model::programName).orElse(f.id().isEmpty() ? "All of them" : "No program"), Look.font(12.5, true), mine ? Look.t.warm() : Look.t.ink(), 42, 20, c.w() - 88);
     Look.text(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Look.font(12, false), Look.t.soft(), 42, 35, c.w() - 88);
     Look.text(g, ""+f.count(), Look.font(12, false), Look.t.faint(), c.w() - 40, 27, 36);
   }
@@ -193,10 +194,16 @@ final class Expert{
   private void call(Graphics2D g, Model.Call j, Listed.Cell c){
     marked(g, c);
     Pic.of(j.failure().isEmpty() ? "symbol/ok" : "symbol/error").paint(g, c.where(), 10, 8, 18);
-    Look.text(g, j.time().format(DateTimeFormatter.ofPattern("HH:mm:ss")), Look.code(12), Look.t.faint(), 38, 22, 80);
     var error= j.failure().map(e -> e instanceof Failed f ? f.error : e.getClass().getSimpleName()).orElse(j.millis()+" ms");
-    Look.text(g, error, Look.font(12.5, true), j.failure().isEmpty() ? Look.t.good() : Look.t.bad(), 110, 22, 150);
-    Look.text(g, j.code().replaceAll("\\s+", " "), Look.code(12), Look.t.soft(), 264, 22, c.w() - 276);
+    var side= g.getFontMetrics(Look.font(12.5, true)).stringWidth(error);
+    Look.text(g, error, Look.font(12.5, true), j.failure().isEmpty() ? Look.t.good() : Look.t.bad(), c.w() - side - 12, 22, side + 4);
+    var clock= c.w() > 420 ? j.time().format(DateTimeFormatter.ofPattern("HH:mm:ss"))+"  " : "";
+    Look.text(g, clock+named(j.code()), Look.code(12), Look.t.soft(), 38, 22, c.w() - side - 60);
+  }
+  private static final Pattern extensions= Pattern.compile("(?:extension[(]\"|[\\[ ][.])([^\",\\])]+)");
+  private static String named(String code){
+    var all= extensions.matcher(code).results().map(m -> "."+m.group(1)).collect(Collectors.joining(" "));
+    return code.substring(0, code.indexOf('('))+" "+(all.isEmpty() ? code.replaceFirst("(?s).*?\"([^\"]*)\".*", "$1") : all);
   }
   private void shown(Model.Call j){
     var res= Flex.col(12, Ui.label(j.failure().isEmpty() ? "This call worked" : "This call changed nothing", 20, true, Look.t.ink()));
@@ -281,7 +288,7 @@ final class Expert{
   private List<String> released(){ return Stream.concat(selected().stream(), Stream.of(state.others.split("[\\s,.]+")).filter(e -> !e.isEmpty())).distinct().toList(); }
   private JPanel leaving(){
     var going= state.verb == Verb.eradicate ? owned().stream().map(a -> a.extension().name()).distinct().toList() : selected();
-    var text= state.verb == Verb.eradicate ? "Everything stored under this FamilyId goes away: "+going.size()+" extensions." : "Select rows of this FamilyId in the table, or write extensions here.";
+    var text= state.verb == Verb.eradicate ? "Everything stored under this FamilyId goes away: "+(going.size() == 1 ? "1 extension." : going.size()+" extensions.") : "Select rows of this FamilyId in the table, or write extensions here.";
     var res= Flex.col(8, Ui.words(text, 13, Look.t.soft()));
     if (state.verb == Verb.release){
       res.add(new Ui.Field(state.others, "extensions, such as csv, txt", null, t -> {
@@ -369,7 +376,7 @@ final class Expert{
     Consumer<FileAssociations> action= state.verb == Verb.eradicate ? l -> l.eradicateAll(f) : l -> l.releaseExtensions(f, going);
     if (f.equals(Library.mine)){ go(action); return; }
     var gone= state.verb == Verb.eradicate ? owned().size() : going.size();
-    var text= "The FamilyId "+familyId.getText()+" belongs to another program. This call removes "+gone+" associations of that program, and this window can not bring them back. With the rights of an administrator, the call changes also what every other user of this computer sees.";
+    var text= "The FamilyId "+familyId.getText()+" belongs to another program. This call removes "+(gone == 1 ? "1 association" : gone+" associations")+" of that program, and this window can not bring them back. With the rights of an administrator, the call changes also what every other user of this computer sees.";
     stage.open(Dialogs.told("symbol/warning", "Remove what another program made?", text, new Ui.Btn("Cancel", null, Ui.Kind.soft, stage::close), new Ui.Btn("Remove them", null, Ui.Kind.danger, () -> {
       stage.close();
       go(action);

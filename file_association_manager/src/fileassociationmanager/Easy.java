@@ -513,7 +513,7 @@ final class Easy{
   }
   private void happy(){
     var types= state.done.stream().map(Change::extension).toList();
-    var text= types.size() == 1 ? "Done! Your ."+types.getFirst()+" files changed." : "Done! "+types.size()+" types of files changed.";
+    var text= types.size() == 1 ? "Done with ."+types.getFirst()+"!" : "Done with "+types.size()+" types!";
     var inside= Flex.row(isNarrow() ? 6 : 12, Flex.sized(Ui.painted(40, 40, (g, c) -> Pic.of("symbol/ok").paint(g, c, 0, 0, 40)), 44, 44), Flex.grow(Ui.label(text, 15, true, Look.t.good())));
     var one= types.stream().filter(model.files::containsKey).findFirst().orElse(types.getFirst());
     inside.add(new Ui.Btn("Show me", Pic.of("document/folder_open"), Ui.Kind.soft, () -> Desk.here.shown(example(one))));
