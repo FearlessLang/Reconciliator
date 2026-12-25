@@ -11,12 +11,14 @@ import java.util.Random;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLayeredPane;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 @SuppressWarnings("serial") final class Effects extends JComponent{
   private record Flake(Pic pic, double x, double y, double fast, double up, double size, double spin){}
   private List<Flake> flakes= List.of();
-  private long start;
+  private long last;
+  private double seconds;
   private Pic carried;
   private Point at;
   private final Timer timer= new Timer(15, _ -> step());
@@ -51,13 +53,16 @@ import javax.swing.Timer;
       res.add(new Flake(pics.get(i%pics.size()), at.x, at.y, (r.nextDouble() - 0.5)*getWidth()*0.55, getHeight()*((from.isEmpty() ? 0.85 : 0.35) + 0.75*r.nextDouble()), 24 + r.nextInt(26), (r.nextDouble() - 0.5)*7));
     }
     flakes = res;
-    start = System.nanoTime();
+    last = System.nanoTime();
+    seconds = 0;
     setVisible(true);
     timer.start();
   }
-  private double seconds(){ return (System.nanoTime() - start)/1e9; }
   private void step(){
-    if (seconds() > 2.2){
+    var now= System.nanoTime();
+    if (SwingUtilities.getWindowAncestor(this).isFocused()){ seconds += (now - last)/1e9; }
+    last = now;
+    if (seconds > 2.2){
       timer.stop();
       flakes = List.of();
       setVisible(carried != null);
@@ -66,7 +71,7 @@ import javax.swing.Timer;
   }
   @Override protected void paintComponent(Graphics graphics){
     var g= Look.smooth(graphics);
-    var s= seconds();
+    var s= seconds;
     var place= g.getTransform();
     flakes.forEach(f -> {
       g.setTransform(place);

@@ -33,7 +33,7 @@ final class Confirm{
     this.after = after;
   }
   private void show(){
-    stage.open(view(all.get(at)), 560, 470, this::closed);
+    stage.open(view(all.get(at)), 400, 500, 0, this::closed);
     timer.start();
   }
   private void closed(){
@@ -66,8 +66,8 @@ final class Confirm{
     var program= a.program().orElseThrow().javaPath();
     var count= all.size() == 1 ? "" : "  ("+(at + 1)+" of "+all.size()+")";
     var buttons= Flex.row(10, new Ui.Btn("Not now", null, Ui.Kind.ghost, stage::close), Flex.grow(Ui.space(1, 1)));
-    if (at + 1 < all.size()){ buttons.add(new Ui.Btn("Skip ."+extension, null, Ui.Kind.soft, this::next)); }
-    buttons.add(new Ui.Btn("Open the window of Windows", null, Ui.Kind.primary, () -> Pic.painters.execute(() -> Desk.here.openAsked(model.files.containsKey(extension) ? model.files.get(extension).example() : Desk.here.example(extension)))));
+    if (at + 1 < all.size()){ buttons.add(new Ui.Btn("Skip", null, Ui.Kind.soft, this::next)); }
+    buttons.add(new Ui.Btn("Open that window", null, Ui.Kind.primary, () -> Pic.painters.execute(() -> Desk.here.openAsked(model.files.containsKey(extension) ? model.files.get(extension).example() : Desk.here.example(extension)))));
     var icon= made ? new Pic(s -> Desk.here.iconOf(a, s)) : Pic.program(program);
     var name= made ? program.getFileName()+"" : model.programName(program);
     var text= Ui.words((made ? "Windows still uses something else for these files. Only you can change that, in a window of Windows." : "Windows forgot which program opens these files. Only you can tell it again, in a window of Windows.")+" Do there what you see here:", 14, Look.t.soft());
@@ -78,7 +78,7 @@ final class Confirm{
     var h= c.getHeight() - 12.0;
     var eleven= System.getProperty("os.name").equals("Windows 11");
     Look.card(g, 44, 4, w, h, 12, Look.t.raised(), 6);
-    Look.text(g, eleven ? "Select an app to open this ."+extension+" file" : "How do you want to open this file?", Look.font(15, true), Look.t.ink(), 64, 34, w - 40);
+    Look.text(g, eleven ? "Select an app to open this ."+extension+" file" : "How do you want to open this file?", Look.font(14, true), Look.t.ink(), 64, 34, w - 40);
     g.setColor(Look.a(Look.t.accent(), 40));
     g.fill(Look.round(58, 96, w - 28, 54, 8));
     icon.paint(g, c, 72, 105, 36);
@@ -98,7 +98,7 @@ final class Confirm{
       g.draw(new java.awt.geom.Line2D.Double(68, h - 67, 72, h - 63));
       g.draw(new java.awt.geom.Line2D.Double(72, h - 63, 78, h - 71));
       Look.centered(g, "OK", Look.font(14, false), Color.white, w - 56, h - 23, 86);
-      Look.text(g, "Always use this app to open ."+extension+" files", Look.font(14, false), Look.t.ink(), 92, h - 62, w - 70);
+      Look.text(g, "Always use this app to open ."+extension+" files", Look.font(12.5, false), Look.t.ink(), 92, h - 62, w - 70);
       number(g, "2", 20, h - 67);
       number(g, "3", 20, h - 28);
       return;

@@ -19,6 +19,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -71,9 +72,12 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     b.setFocusPainted(false);
     b.setOpaque(false);
     b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    b.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "pressed");
+    b.getInputMap().put(KeyStroke.getKeyStroke("released ENTER"), "released");
+    Focus.marked(b, () -> new Rectangle(b.getSize()));
   }
   static final class Btn extends JButton{
-    private final Kind kind;
+    final Kind kind;
     private final Pic pic;
     private double heat;
     private final Timer timer= new Timer(15, _ -> step());
@@ -90,8 +94,9 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       getModel().addChangeListener(_ -> timer.start());
       addActionListener(_ -> action.run());
     }
+    @Override public void setEnabled(boolean on){ getModel().setEnabled(on); }
     private void step(){
-      var goal= getModel().isRollover() && isEnabled() ? 1.0 : 0.0;
+      var goal= getModel().isRollover() && getModel().isEnabled() ? 1.0 : 0.0;
       heat += Math.signum(goal - heat)*Math.min(0.14, Math.abs(goal - heat));
       if (heat == goal){ timer.stop(); }
       repaint();
@@ -103,14 +108,14 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     }
     @Override protected void paintComponent(Graphics graphics){
       var g= Look.smooth(graphics);
-      if (!isEnabled()){ g.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.45f)); }
+      if (!getModel().isEnabled()){ g.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.45f)); }
       var pressed= getModel().isArmed() ? 1 : 0;
       double w= getWidth();
       double h= getHeight();
       var strong= kind == Kind.primary || kind == Kind.danger;
       var from= kind == Kind.danger ? Look.t.bad() : Look.t.accent();
       if (strong){
-        if (isEnabled()){ Look.shadow(g, 2, 2, w - 4, h - 4, 9, 4, 60); }
+        if (getModel().isEnabled()){ Look.shadow(g, 2, 2, w - 4, h - 4, 9, 4, 60); }
         g.setPaint(new java.awt.GradientPaint(0, 0, Look.mix(from, Color.white, 0.10 + heat*0.12), 0, (float)h, kind == Kind.danger ? Look.mix(from, Color.black, 0.15) : Look.t.accentDeep()));
         g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
       }
@@ -123,7 +128,8 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
         g.setColor(Look.a(Look.t.accent(), (int)(heat*34)));
         g.fill(Look.round(1, 1 + pressed, w - 2, h - 2, 10));
       }
-      if (isFocusOwner()){ Look.outline(g, 0, 0, w, h + 1, 11, Look.a(Look.t.accent(), 150), 2); }
+      if (Focus.isShown(this) && strong){ Look.outline(g, 4, 4 + pressed, w - 8, h - 8, 7, Look.t.onAccent(), 1.5); }
+      if (Focus.isShown(this) && !strong){ Look.outline(g, 0, 0, w, h + 1, 11, Look.a(Look.t.accent(), 150), 2); }
       g.setFont(getFont());
       var m= g.getFontMetrics();
       var text= m.stringWidth(getText());
@@ -158,7 +164,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       var y= (getHeight() - 22)/2.0;
       g.setColor(Look.mix(Look.a(Look.t.faint(), 120), Look.t.accent(), at));
       g.fill(Look.round(1, y, 40, 22, 11));
-      if (isFocusOwner()){ Look.outline(g, 0, y - 1, 42, 24, 12, Look.a(Look.t.accent(), 150), 2); }
+      if (Focus.isShown(this)){ Look.outline(g, 0, 0, getWidth(), getHeight(), 13, Look.a(Look.t.accent(), 150), 2); }
       g.setColor(Color.white);
       g.fill(new java.awt.geom.Ellipse2D.Double(3 + 18*at, y + 2, 18, 18));
       var m= getFontMetrics(getFont());
@@ -181,6 +187,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       setSelectedTextColor(Look.t.ink());
       setOpaque(false);
       setBorder(BorderFactory.createEmptyBorder(0, pic == null ? 12 : 38, 0, 12));
+      Focus.marked(this, () -> new Rectangle(getSize()));
       getDocument().addDocumentListener(new DocumentListener(){
         @Override public void insertUpdate(DocumentEvent e){ changed.accept(getText()); }
         @Override public void removeUpdate(DocumentEvent e){ changed.accept(getText()); }
@@ -212,9 +219,8 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     }
     @Override protected void paintComponent(Graphics graphics){
       var g= Look.smooth(graphics);
-      if (!isEnabled()){ g.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.45f)); }
-      painter.paint(g, this, isEnabled() && getModel().isRollover());
-      if (isFocusOwner()){ Look.outline(g, 0, 0, getWidth(), getHeight(), 12, Look.a(Look.t.accent(), 150), 2); }
+      painter.paint(g, this, getModel().isRollover());
+      if (Focus.isShown(this)){ Look.outline(g, 0, 0, getWidth(), getHeight(), 12, Look.a(Look.t.accent(), 150), 2); }
       g.dispose();
     }
   }
@@ -288,7 +294,11 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     @Override public boolean getScrollableTracksViewportHeight(){ return false; }
   }
   private static final class Slim extends BasicScrollBarUI{
-    private static JButton none(){ return Flex.sized(new JButton(), 0, 0); }
+    private static JButton none(){
+      var res= Flex.sized(new JButton(), 0, 0);
+      res.setFocusable(false);
+      return res;
+    }
     @Override protected JButton createDecreaseButton(int o){ return none(); }
     @Override protected JButton createIncreaseButton(int o){ return none(); }
     @Override protected void paintTrack(Graphics g, JComponent c, Rectangle r){}

@@ -37,6 +37,7 @@ final class ProgramPicker{
     goodTitle.setText(types.size() == 1 ? "Good for ."+extension : "Good for these files");
     good.onOpen(p -> done.accept(opening(p)), 1);
     list.onOpen(p -> done.accept(opening(p)), 1);
+    search.addActionListener(_ -> Stream.of(good, list).flatMap(l -> l.items().stream()).limit(search.getText().isBlank() ? 0 : 1).forEach(p -> done.accept(opening(p))));
     note.setVisible(false);
     model.watchers.add(watcher);
     refresh();
@@ -76,6 +77,6 @@ final class ProgramPicker{
     Look.text(g, p.name(), Look.font(13.5, true), Look.t.ink(), 64, 30, c.w() - 78);
     var isNow= Optional.ofNullable(model.openings.get(extension)).filter(o -> o.program().equals(p.path())).isPresent();
     var twins= model.programs.stream().filter(q -> q.name().equals(p.name())).count() > 1;
-    Look.text(g, isNow ? "Opens these files now" : twins ? ""+p.path().getParent() : Ranking.reason(p, types), Look.font(12, isNow), isNow ? Look.t.accent() : Ranking.fit(p, types) > 0 ? Look.t.good() : Look.t.soft(), 64, 48, c.w() - 78);
+    Look.text(g, isNow ? "Opens these files now" : twins && !p.clues().contains(Program.Clue.store) ? ""+p.path().getParent() : Ranking.reason(p, types), Look.font(12, isNow), isNow ? Look.t.accent() : Ranking.fit(p, types) > 0 ? Look.t.good() : Look.t.soft(), 64, 48, c.w() - 78);
   }
 }

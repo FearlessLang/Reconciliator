@@ -32,6 +32,7 @@ import com.github.weisj.jsvg.view.ViewBox;
 import fileassociations.FileAssociations;
 
 record Picture(String name, List<String> own, Path file, List<String> words, Pic pic){
+  static{ ImageIO.setUseCache(false); }
   static final Path folder= Path.of(System.getProperty("fileassociationmanager.pictures"));
   static final List<Picture> all= read();
   private static final Map<String,Picture> named= all.stream().collect(Collectors.toMap(Picture::name, p -> p));
@@ -50,18 +51,19 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
     var name= Stream.of(folder.relativize(file).toString().replaceFirst("[.]svg$", "").split("[/\\\\]")).collect(Collectors.joining("/"));
     return new Picture(name, List.of(name.split("[/_]")), file, words.getOrDefault(name, List.of()), new Pic(s -> document(file).map(d -> drawn(d, s)).orElseThrow()));
   }
-  int score(String word){
+  int score(String word){ return Stream.of(word, word.replaceFirst("(?<=...)s$", ""), word.replaceFirst("(?<=..[hsx])es$", "")).mapToInt(this::exact).max().orElseThrow(); }
+  private int exact(String word){
     if (own.get(own.size() == 1 ? 0 : 1).equals(word)){ return own.size() == 2 ? 100 : 60; }
     if (own.contains(word)){ return 40; }
     if (own.stream().anyMatch(o -> o.startsWith(word))){ return 25; }
-    if (words.contains(word)){ return 12; }
+    if (words.contains(word)){ return 22 - Math.min(10, words.indexOf(word)); }
     return words.stream().anyMatch(w -> w.startsWith(word)) ? 5 : 0;
   }
   static List<Picture> searched(String text){
     var asked= Stream.of(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")).filter(w -> !w.isEmpty()).toList();
     if (asked.isEmpty()){ return all; }
-    var scores= all.stream().filter(p -> asked.stream().allMatch(w -> p.score(w) > 0)).collect(Collectors.toMap(p -> p, p -> asked.stream().mapToInt(p::score).sum()));
-    return scores.keySet().stream().sorted(Comparator.comparingInt((Picture p) -> -scores.get(p)).thenComparing(Picture::name)).toList();
+    var scores= all.stream().collect(Collectors.toMap(Picture::name, p -> asked.stream().mapToInt(p::score).filter(s -> s > 0).map(s -> 1000 + s).sum()));
+    return all.stream().filter(p -> scores.get(p.name()) > 0).sorted(Comparator.comparingInt(p -> -scores.get(p.name()))).toList();
   }
   private static final Map<String,List<Picture>> suggestions= new ConcurrentHashMap<>();
   static List<Picture> suggested(String extension, int size){ return suggestions.computeIfAbsent(extension, Picture::suggested).stream().limit(size).toList(); }

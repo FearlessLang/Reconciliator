@@ -9,7 +9,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -47,7 +46,18 @@ final class Expert{
     String others= "";
     Runnable rebuild= () -> {};
   }
-  enum Verb{ set, release, eradicate, extensions }
+  enum Verb{
+    set("Set", "Give extensions a program and a picture"),
+    release("Release", "Give back some extensions of one FamilyId"),
+    eradicate("Eradicate", "Remove everything of one FamilyId"),
+    extensions("Extensions", "All extensions of this computer");
+    final String title;
+    final String tip;
+    Verb(String title, String tip){
+      this.title = title;
+      this.tip = tip;
+    }
+  }
   private final JFrame frame;
   private final Stage stage;
   private final Model model;
@@ -160,7 +170,8 @@ final class Expert{
     if (isSlim()){ inspector.add(Flex.col(0, Ui.label(name, 12, false, Look.t.faint()), value)); return; }
     inspector.add(Flex.row(8, Flex.tall(Flex.col(0, Flex.sized(Ui.label(name, 12, false, Look.t.faint()), 58, 16))), Flex.grow(value)));
   }
-  private void chips(int count){
+  private void chips(int count){ Focus.kept(chips, () -> newChips(count)); }
+  private void newChips(int count){
     chips.removeAll();
     filters.forEach(f -> chips.add(new Ui.Btn(f == filter ? f.name()+"  "+count : f.name(), null, f == filter ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
       filter = f;
@@ -235,17 +246,18 @@ final class Expert{
     state.drafts.add(d);
     rebuild();
   }
-  private void rebuild(){
+  private void rebuild(){ Focus.kept(command, this::newCommand); }
+  private void newCommand(){
     command.removeAll();
     var verbs= Flex.row(4);
-    Map.of(Verb.set, "Set", Verb.release, "Release", Verb.eradicate, "Eradicate", Verb.extensions, "Extensions").entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> verbs.add(Flex.grow(new Ui.Btn(e.getValue(), null, state.verb == e.getKey() ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
-      state.verb = e.getKey();
+    for (var v : Verb.values()){ verbs.add(Flex.grow(new Ui.Btn(v.title, null, state.verb == v ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
+      state.verb = v;
       rebuild();
-    }))));
+    }).tip(v.tip))); }
     command.add(verbs);
     if (state.verb == Verb.extensions){ extensions(); }
     else{
-      command.add(Ui.label("FamilyId", 12.5, true, Look.t.soft()));
+      command.add(Ui.label("FamilyId, the name of one set of associations", 12.5, true, Look.t.soft()));
       command.add(familyId);
       run = new Ui.Btn(state.verb == Verb.set ? "Set these extensions" : state.verb == Verb.release ? "Release these extensions" : "Eradicate this FamilyId", null, state.verb == Verb.set ? Ui.Kind.primary : Ui.Kind.danger, this::run);
       Ui.replaced(room, new Ui.Filling(state.verb == Verb.set ? drafts() : leaving()));
@@ -341,7 +353,7 @@ final class Expert{
   }
   private Optional<String> wrong(){
     try{ family(); }
-    catch (IllegalArgumentException _){ return Optional.of("A new FamilyId has only the letters a to z, and is not dyn or public."); }
+    catch (IllegalArgumentException _){ return Optional.of("Only the letters a to z, and not dyn or public."); }
     if (state.verb == Verb.release && released().isEmpty()){ return Optional.of("There is no extension."); }
     if (state.verb == Verb.release && !released().stream().allMatch(this::isExtension)){ return Optional.of(notExtension); }
     if (state.verb != Verb.set){ return Optional.empty(); }
@@ -349,6 +361,7 @@ final class Expert{
     for (var d : state.drafts){
       if (d.extension.isEmpty()){ return Optional.of("Write an extension, such as csv."); }
       if (!isExtension(d.extension)){ return Optional.of(notExtension); }
+      if (Types.isReserved(d.extension)){ return Optional.of("."+d.extension+" is reserved: no call changes it."); }
       if (d.opening.isEmpty()){ return Optional.of("."+d.extension+" needs a program."); }
       var trouble= Model.trouble(d.opening.get());
       if (trouble.isPresent()){ return trouble; }
@@ -388,8 +401,8 @@ final class Expert{
     Consumer<FileAssociations> action= all ? l -> l.eradicateAll(f) : l -> l.releaseExtensions(f, going);
     if (f.equals(Library.mine)){ go(action); return; }
     var gone= all ? owned().size() : going.size();
-    var text= "The FamilyId "+familyId.getText()+" belongs to another program. This call removes "+(gone == 1 ? "1 association" : gone+" associations")+" of that program, and this window can not bring them back. With the rights of an administrator, the call changes also what every other user of this computer sees.";
-    stage.open(Dialogs.told("symbol/warning", "Remove what another program made?", text, new Ui.Btn("Cancel", null, Ui.Kind.soft, stage::close), new Ui.Btn("Remove them", null, Ui.Kind.danger, () -> {
+    var text= "This call removes "+(gone == 1 ? "1 association" : gone+" associations")+" stored under the FamilyId "+familyId.getText()+". This window can not bring them back, and another program may need them. With the rights of an administrator, the call changes also what every other user of this computer sees.";
+    stage.open(Dialogs.told("symbol/warning", "Remove these associations?", text, new Ui.Btn("Cancel", null, Ui.Kind.soft, stage::close), new Ui.Btn("Remove them", null, Ui.Kind.danger, () -> {
       stage.close();
       go(action);
     })), 520, 270, () -> {});

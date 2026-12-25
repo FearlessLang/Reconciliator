@@ -45,6 +45,11 @@ import javax.swing.ListSelectionModel;
     };
     addMouseListener(mouse);
     addMouseMotionListener(mouse);
+    Focus.marked(this, this::lead);
+  }
+  private java.awt.Rectangle lead(){
+    var at= Math.max(0, getLeadSelectionIndex());
+    return items.isEmpty() ? new java.awt.Rectangle() : getCellBounds(at, at);
   }
   private final class Stamp extends JComponent{
     T item;
@@ -104,8 +109,12 @@ import javax.swing.ListSelectionModel;
   }
   @Override protected void paintComponent(Graphics graphics){
     super.paintComponent(graphics);
-    if (!items.isEmpty() || text.isEmpty()){ return; }
     var g= Look.smooth(graphics);
+    if (Focus.isShown(this) && !items.isEmpty()){
+      var lead= lead();
+      Look.outline(g, lead.x, lead.y, lead.width, lead.height, 12, Look.a(Look.t.accent(), 150), 2);
+    }
+    if (!items.isEmpty() || text.isEmpty()){ return; }
     var size= getHeight() < 220 ? 0 : 96;
     var y= Math.max(16, getHeight()/2.0 - 42 - size/2.0);
     if (size > 0){ Pic.of(picture).paint(g, this, getWidth()/2.0 - 48, y, size); }

@@ -1,1142 +1,1283 @@
-animal/anglerfish deep sea fish sharp teeth glowing lure
-animal/armadillo trotting
-animal/armadillo_curled banded rolled ball
-animal/armadillo_curled_sparkles banded rolled ball sleek
-animal/armadillo_digging soil flying
-animal/armadillo_digging_fossil soil flying ancient
-animal/armadillo_giant huge front claws
-animal/armadillo_giant_walking huge front claws glowing
-animal/armadillo_head_down banded halfway closed like hinged box elegant
-animal/armadillo_orange trotting cheerful
-animal/armadillo_pink_fairy tiny pale white fur
-animal/armadillo_pink_fairy_pale tiny white fur sleek
-animal/armadillo_sniffing standing hind legs air adventurous
-animal/armadillo_standing hind legs sniffing air
-animal/armadillo_uncurling banded halfway closed like hinged box
-animal/armadillo_with_babies mother four identical
-animal/armadillo_with_babies_sunrise mother four identical sunny
-animal/axolotl pink salamander feathery gills
-animal/aye_aye lemur huge eyes big ears long thin finger
-animal/aye_aye_raised_finger lemur huge eyes big ears long thin
-animal/babirusa pig tusks curving through snout
-animal/babirusa_purple pig tusks curving through snout
-animal/bee_pollen curious
-animal/blobfish pink droopy fish big nose
-animal/butterfly proud
-animal/cat_black mysterious
-animal/chameleon majestic
-animal/dinosaur games friendly
-animal/dog_bandana adventurous
-animal/dolphin hector grey white black new zealand round dorsal fin leaping
-animal/dolphin_sparkles hector grey white black new zealand round dorsal fin leaping magical
-animal/eagle haast giant extinct new zealand swooping
-animal/eagle_side haast giant extinct new zealand swooping zesty
-animal/elephant magical
-animal/fantail new zealand bird tail spread wide like fan quiet
-animal/fossil spiral ammonite stone
-animal/fox_sniffing proud
-animal/giraffe_weevil red beetle very long neck
-animal/giraffe_weevil_blue red beetle very long neck
-animal/glowworm glowworms glowing cave larvae new zealand hanging threads light
-animal/glowworm_fern glowworms glowing cave larvae new zealand hanging threads light adventurous
-animal/horse sleipnir grey eight legs
-animal/horseshoe_crab limulus polyphemus above long tail spine cool
-animal/horseshoe_crab_barnacles limulus polyphemus side walking sea floor rugged
-animal/horseshoe_crab_blue_blood limulus polyphemus drop delicate
-animal/horseshoe_crab_buried limulus polyphemus half sand shell tail spine
-animal/horseshoe_crab_buried_green limulus polyphemus half sand shell tail spine humble
-animal/horseshoe_crab_eggs limulus polyphemus green sand
-animal/horseshoe_crab_eggs_beach limulus polyphemus green sand adventurous
-animal/horseshoe_crab_icy limulus polyphemus below legs gills frosty
-animal/horseshoe_crab_molting limulus polyphemus beside empty moulted shell ancient
-animal/horseshoe_crab_overturned limulus polyphemus flipped back using tail spine turn
-animal/horseshoe_crab_overturned_brown limulus polyphemus flipped back using tail spine turn handmade
-animal/horseshoe_crab_pair crabs limulus polyphemus travelling together clinging behind curious
-animal/horseshoe_crab_sleeping limulus polyphemus swimming upside sleepy
-animal/horseshoe_crab_swimming limulus polyphemus upside
-animal/horseshoe_crab_underside limulus polyphemus below legs gills
-animal/horseshoe_crab_walking limulus polyphemus side sea floor
-animal/kakapo looking straight you round owl like face bold
-animal/kakapo_sleeping heavy mossy green flightless night parrot new zealand waddling sleepy
-animal/kea perched head tilted curious quiet
-animal/kea_flying green alpine parrot new zealand taking off orange wings
-animal/kea_flying_front green alpine parrot new zealand taking off orange wings humble
-animal/kereru plump new zealand pigeon green white chest branch curious
-animal/kiwi flightless brown bird new zealand probing ground long beak serene
-animal/kiwi_hatching chick huge egg elegant
-animal/kiwi_sleeping asleep round ball feathers tidy
-animal/kokako grey new zealand bird blue wattles black mask singing
-animal/kokako_branch grey new zealand bird blue wattles black mask singing elegant
-animal/leafy_sea_dragon seahorse relative covered leaf like fins
-animal/mantis_shrimp rainbow coloured club like claws
-animal/moa giant extinct flightless bird new zealand
-animal/moa_snowy giant extinct flightless bird new zealand frosty
-animal/narwhal whale long spiral tusk
-animal/octopus calm
-animal/octopus_ears dumbo pale deep sea ear like fins
-animal/okapi giraffe relative brown body zebra striped legs
-animal/okapi_long_neck giraffe relative brown body zebra striped legs
-animal/orchid_mantis pink white looks like flower
-animal/orchid_mantis_side pink white looks like flower
-animal/owl cozy
-animal/owl_monocle merging number tiles slide together detective paper cut out owls
-animal/owl_morepork ruru also called brown new zealand big yellow eyes festive
-animal/pangolin scaly anteater walking all fours precise
-animal/pangolin_baby_on_back mother carrying tail warm
-animal/pangolin_climbing tree trunk gripping tail nocturnal
-animal/pangolin_curled half unrolled peeking out ball
-animal/pangolin_eating catching ants long sticky tongue energetic
-animal/pangolin_front scales like pine cone
-animal/pangolin_hugging_tree climbing trunk gripping tail
-animal/pangolin_peeking half unrolled out ball retro
-animal/pangolin_sitting front scales like pine cone elegant
-animal/pangolin_sleeping rolled tight ball scales sleek
-animal/pangolin_standing walking upright hind legs balanced tail warm
-animal/pangolin_with_baby mother carrying tail
-animal/penguin_little_blue korora new zealand waddling sturdy
-animal/penguin_little_blue_right korora new zealand waddling
-animal/penguin_yellow_eyed hoiho new zealand standing tall
-animal/penguin_yellow_eyed_side hoiho new zealand standing tall sly
-animal/pigeon racing sport industrious
-animal/pigeon_racing sport
-animal/platypus duck bill beaver tail webbed feet
-animal/platypus_black_bill duck beaver tail webbed feet
-animal/pukeko purple blue new zealand swamp hen red beak stepping long legs ancient
-animal/rabbit whimsical
-animal/saiga antelope drooping nose
-animal/saiga_face antelope drooping nose
-animal/seahorse leafy sea dragon relative covered leaf like fins
-animal/seal new zealand fur resting rock tender
-animal/sheep cloud whose wool fluffy
-animal/shoebill grey stork huge shoe shaped bill
-animal/snail calm
-animal/star_nosed_mole black pink tentacles nose
-animal/star_nosed_mole_side black pink tentacles nose
-animal/takahe big flightless blue green new zealand bird red beak futuristic
-animal/tanuki japanese folklore raccoon dog round big belly straw hat
-animal/tardigrade chubby eight legged water bear
-animal/tardigrade_pink chubby eight legged water bear
-animal/thorny_devil desert lizard covered spikes
-animal/thorny_devil_above desert lizard covered spikes
-animal/tuatara head spiny crest calm old eyes
-animal/tuatara_face head spiny crest calm old eyes dreamy
-animal/tuatara_sunbathing lizard like reptile new zealand spiny crest basking ancient
-animal/tui dark shimmering new zealand songbird white tuft throat singing stormy
-animal/turtle magical
-animal/weta giant spiny insect new zealand long legs antennae
-animal/weta_slim giant spiny insect new zealand long legs antennae delicate
-animal/whale serene
-animal/whale_flying sky swimming through clouds
-device/battery retro
-device/camera_aperture futuristic
-device/camera_hologram futuristic
-device/circuit_board humble
-device/computer desktop
-device/computer_icy desktop frosty
-device/computer_network shared
-device/computer_retro desk old
-device/doorbell_camera expensive
-device/drone glowing
-device/fan futuristic
-device/graphics_card busy
-device/graphics_card_white shared
-device/hard_drive disk infected
-device/hard_drive_virus disk infected
-device/headphones elegant
-device/keyboard sly
-device/laptop sturdy
-device/megaphone_waves sly
-device/memory ram old
-device/memory_card cut corner
-device/microphone fresh
-device/mini_pc local
-device/monitor screen cheap
-device/monitor_cursor cheap screen simple plainly made
-device/mouse quiet
-device/phone rotary old telephone round dial
-device/plug power electrical prongs cord
-device/processor full
-device/processor_lightning microchip charging
-device/projector casting beam light
-device/remote_control polished
-device/robot electric
-device/robot_butler assistant helper answers questions tasks
-device/router serene
-device/satellite playful
-device/satellite_dish overheated
-device/scanner silent
-device/server charging
-device/server_plug charging
-device/smartphone experimental
-device/smartphone_feed stream new posts follow
-device/smartphone_signal mobile
-device/smartwatch electric
-device/speaker loudspeaker
-device/speaker_waves loudspeaker electric
-device/tablet cheap
-device/tv flatscreen magnetic
-device/tv_keyhole old private
-device/tv_magnet flatscreen magnetic
-device/usb_cable tiny
-device/usb_stick dreamy
-device/vinyl_record black coloured label
-device/vr_headset virtual reality
-device/vr_headset_front virtual reality adventurous
-device/walkie_talkie handheld radio stubby antenna
-device/webcam expensive
-device/webcam_flames fast
-device/webcam_streamlined fast
-document/address_book contacts you know how reach
-document/book_page_turning cozy
-document/certificate industrious
-document/checklist tasks list things sleek
-document/contact_cards contacts you know how reach whimsical
-document/diary journal private elegant
-document/file_audio rugged
-document/file_bulging huge
-document/file_code source
-document/file_code_badge source handmade
-document/file_executable program runs
-document/file_executable_icy program runs frosty
-document/file_font_flag adventurous
-document/file_giant huge
-document/file_image_flag heroic
-document/file_offline text
-document/file_video_night dreamy
-document/file_zip archive many files packed compressed
-document/file_zip_squeezed archive many files packed compressed energetic
-document/folder_flying directory lost
-document/folder_open delicate
-document/folder_people shared
-document/folder_shared festive
-document/newspaper news tender
-document/newspaper_globe news
-document/sheet_music composer writing
-document/sheet_music_fountain_pen composer writing fresh
-document/sticky_notes quick gentle
-fantasy/alien games mischievous
-fantasy/basilisk crowned serpent glowing yellow eyes
-fantasy/bear_bee bumble fuzzy stripes tiny wings
-fantasy/beetle_clockwork brass winding key gears
-fantasy/bigfoot sasquatch tall hairy brown ape man
-fantasy/bunyip dark furry swamp beast dog face tusks flippers
-fantasy/bunyip_puddle dark furry swamp beast dog face tusks flippers
-fantasy/candle_smiling living face
-fantasy/cat_octopus octo tentacles legs
-fantasy/cat_snake tatzelwurm face short like body front legs
-fantasy/cat_two_tailed nekomata black forked double tail
-fantasy/cat_winged feathered wings
-fantasy/cauldron games proud
-fantasy/centaur human torso horse body
-fantasy/centaur_archer human torso horse body
-fantasy/cerberus headed dog
-fantasy/chimera lion goat head back snake tail
-fantasy/chimera_calm lion goat head back snake tail
-fantasy/cloud_ninja clicking big object grow empire stealth clouds
-fantasy/cockatrice rooster dragon tail bat wings
-fantasy/crystal_ball playful
-fantasy/cyclops eyed giant
-fantasy/deer_crystal_antlers stag made crystals
-fantasy/devil imp red horned creature bat wings
-fantasy/dragon scaly bat wings horns
-fantasy/dragon_chinese eastern long whiskered serpentine without wings pearl
-fantasy/dragon_chinese_fireball eastern long whiskered serpentine without wings pearl
-fantasy/dragon_hatching hatchling baby breaking out egg
-fantasy/elephant_snake grootslang giant head trunk
-fantasy/elephant_tiger baku dream eater tapir body trunk feet
-fantasy/fairy pixie tiny winged sprite
-fantasy/feathered_serpent green snake covered feathers wings
-fantasy/feathered_serpent_two_wings green snake covered feathers
-fantasy/fire_elemental figure made flames
-fantasy/firebird glowing bird flaming orange gold tail feathers
-fantasy/gargoyle winged stone creature crouching ledge
-fantasy/ghost games quiet
-fantasy/goblin green creature big pointed ears
-fantasy/golem hulking stone figure glowing runes
-fantasy/griffin eagle head wings lion body
-fantasy/guardian_lion shisa okinawan dog curly mane wide grin
-fantasy/hippogriff eagle head wings front legs horse body
-fantasy/hippogriff_standing eagle head wings front legs horse body
-fantasy/hodag green lizard row spikes big grin
-fantasy/horse_fish hippocampus front half tail
-fantasy/horse_fish_swimming hippocampus front half tail
-fantasy/hydra many headed serpent
-fantasy/jackalope rabbit deer antlers
-fantasy/kappa green water imp turtle shell beak filled dish head
-fantasy/kelpie water horse seaweed mane
-fantasy/kelpie_calm_water horse seaweed mane
-fantasy/kitsune fox spirit nine fluffy tails
-fantasy/kitsune_squinting fox spirit nine fluffy tails
-fantasy/koala_fanged drop bear fangs
-fantasy/kraken giant sea monster tentacles
-fantasy/lion_dandelion puff mane
-fantasy/lion_dandelion_face puff mane
-fantasy/loch_ness_monster long necked creature lake
-fantasy/magic_lamp assistant helper answers questions tasks bold
-fantasy/magic_wand white tip sparkles
-fantasy/magician_hat top brave
-fantasy/mandrake root leafy hair screaming face
-fantasy/manticore lion scorpion tail bat wings
-fantasy/manticore_standing lion scorpion tail bat wings
-fantasy/mermaid woman shimmering fish tail
-fantasy/mimic_book monster spell teeth
-fantasy/mimic_chest treasure sharp teeth long tongue
-fantasy/minotaur man head horns bull
-fantasy/money_toad jin chan legged golden sitting coins
-fantasy/monster cute games humble
-fantasy/moon_rabbit white pounding mortar
-fantasy/nian red horned lion beast chinese new year legends
-fantasy/ouroboros serpent biting own tail circle
-fantasy/pegasus white horse feathered wings
-fantasy/phoenix fiery red gold bird
-fantasy/phoenix_chinese fenghuang five coloured plumage long ribbon tail
-fantasy/phoenix_chinese_fan_wing fenghuang five coloured plumage long ribbon tail
-fantasy/pig_flying pink feathered wings
-fantasy/portal magic games elegant
-fantasy/qilin deer like beast dragon scales single horn flaming mane
-fantasy/qilin_bearded deer like beast dragon scales single horn flaming mane
-fantasy/scroll magic games sleek
-fantasy/skull games nocturnal
-fantasy/sleipnir grey horse eight legs
-fantasy/slime jelly blob creature games mischievous
-fantasy/snail_house carrying shell
-fantasy/snake_two_headed amphisbaena head each end body
-fantasy/spellbook spell book games industrious
-fantasy/sphinx lion body human head egyptian headdress
-fantasy/squonk sad wrinkly warty creature crying puddles tears
-fantasy/tengu red faced japanese bird spirit long nose black wings
-fantasy/tengu_smirking red faced japanese bird spirit long nose black wings
-fantasy/tree_bearded walking old face roots legs
-fantasy/tree_smiling walking old face roots legs
-fantasy/troll big grey lumpy creature long nose
-fantasy/trout_furry fur bearing covered thick white
-fantasy/trout_furry_beige fur bearing covered thick white
-fantasy/turtle_island zaratan giant sea trees shell
-fantasy/turtle_teapot shell
-fantasy/turtle_tree tortoise growing shell
-fantasy/turtle_volcano tortoise smoking shell
-fantasy/ufo flying saucer games dreamy
-fantasy/umbrella_monster karakasa obake paper spirit eye long tongue leg
-fantasy/umbrella_monster_cone karakasa obake paper spirit eye long tongue leg
-fantasy/unicorn white horse spiral horn
-fantasy/wizard astrologer watcher stars astrolabe
-fantasy/wizard_blue_robe astrologer watcher stars astrolabe curious
-fantasy/wizard_hat games glowing
-fantasy/wolf_fenrir giant grey broken chain
-fantasy/wolf_fenrir_face giant grey broken chain
-fantasy/wolpertinger horned rabbit duck wings fangs
-fantasy/wolpertinger_crouching horned rabbit duck wings fangs
-fantasy/wyvern legged dragon wings arms barbed tail
-fantasy/wyvern_green legged dragon wings arms barbed tail
-fantasy/yeti white furry snow ape
-food/apple red leaf
-food/banana yellow
-food/birthday_cake lit candles
-food/bread loaf
-food/burger hamburger
-food/carrot orange green top
-food/cheese wedge yellow holes
-food/coffee cup gentle
-food/cupcake frosting cherry
-food/grapes bunch purple
-food/pizza slice
-food/soup_pot recipes cooking magical
-game/air_hockey_fruit word
-game/arcade_machine cabinet games
-game/arcade_machine_icy cabinet games frosty
-game/asteroid_shooter_barn shooting drifting rocks space strategy pixel art farm animals
-game/asteroid_shooter_cow shooting drifting rocks space farm animals
-game/asteroid_shooter_submarine shooting drifting rocks space survival underwater
-game/battle_royale_witch last standing shrinking circle witches
-game/battle_royale_witch_voxel last standing shrinking circle simulation witches
-game/board_game_goblin racing pawns dice exploration neon goblins
-game/board_game_mermaid crafting tools survive night chalk mermaids
-game/boss_fight_ghost big ghosts
-game/boss_fight_ghost_minions big party low poly ghosts
-game/box_pushing_ghost boxes onto targets warehouse ghosts
-game/box_pushing_ghost_cube boxes onto targets warehouse stealth voxel ghosts
-game/box_pushing_snowy boxes onto targets warehouse snow
-game/box_pushing_snowy_house boxes onto targets warehouse life simulation neon snow
-game/brick_breaking_beach_ball bouncing off paddle break bricks toys
-game/brick_breaking_candy ball bouncing off paddle break bricks
-game/brick_breaking_skull ball bouncing off paddle break bricks horror pixel art candy
-game/brick_breaking_toy ball bouncing off paddle break bricks card isometric toys
-game/capture_the_flag_origami capturing team strategy woodcut
-game/car_racing_mushroom laps track roguelike mushrooms
-game/card_battle_temple battling hand cards city builder claymation jungle
-game/card_battle_tiger battling hand cards jungle
-game/catapult_storm launching things towers weather
-game/catapult_storm_pixel launching things towers trivia art weather
-game/chess_cave caves
-game/chess_cave_pixel trivia art caves
-game/chess_pawn board games sly
-game/clicker_crystal pointing clicking through adventure crystals
-game/clicker_crystal_island pointing clicking through adventure shoot voxel crystals
-game/colony_building_cubes room time puzzle voxel music
-game/colony_building_music room time
-game/cooking_knight orders against clock sandbox knights
-game/crowd_rescue_troll guiding little walkers exit trolls
-game/crowd_rescue_troll_chalkboard guiding little walkers exit survival chalk trolls
-game/curling_superhero sliding stones ice towards target superheroes
-game/curling_superhero_stone sliding stones ice towards target puzzle felt superheroes
-game/darts_jellyfish strategy ink sketch
-game/deck_building_balloon card board paper cut out hot air balloons
-game/domino_castle dominoes fairy tales
-game/domino_castle_night dominoes exploration paper cut out fairy tales
-game/dot_connecting_clockwork dots same colour puzzle watercolour
-game/endless_runner_detective running endlessly dodging obstacles claymation steampunk
-game/falling_blocks_dinosaur stack lines dinosaurs
-game/falling_blocks_dinosaur_voxel stack lines city builder isometric dinosaurs
-game/fishing_cactus line bobber desert
-game/fishing_magnifying_glass line bobber detective pixel art desert
-game/gap_flying_raven flapping through gaps wall obstacles ravens
-game/gap_flying_raven_castle flapping through gaps wall obstacles battle royale paper cut out ravens
-game/go_board_firefly placing black white stones grid fireflies
-game/go_board_garden placing black white stones grid farming low poly fireflies
-game/grid_bomber_robot placing bombs walls platformer robots
-game/hidden_object_egypt finding objects busy scene ancient
-game/hidden_object_egypt_eye finding objects busy scene first shooter watercolour ancient
-game/hidden_object_neon shooting targets moving cart flight simulator detectives
-game/invaders_beetle shooting waves descending jungle
-game/invaders_berry shooting waves descending strategy isometric jungle
-game/jigsaw_zombie puzzle zombies
-game/jigsaw_zombie_hat puzzle tycoon paper cut out zombies
-game/joystick_round arcade games lively
-game/kart_racing_diver drifting karts corners underwater
-game/kart_racing_octopus drifting karts corners farming pixel art underwater
-game/ladders_and_slides_castle climbing sliding chutes board adventure low poly castles
-game/lane_battle_farm armies pushing lanes towards base farming stained glass monsters
-game/lane_battle_monster armies pushing lanes towards base monsters
-game/laser_mirror_yeti turning mirrors guide beam yetis
-game/laser_mirror_yeti_plush turning mirrors guide beam simulation felt yetis
-game/light_puzzle_kite switching lights every lamp kites
-game/light_puzzle_kite_grid switching lights every lamp board claymation kites
-game/light_trails_ice_cream must not crash each farming watercolour
-game/light_trails_ice_pop must not crash each cream
-game/match_three_ninja swapping tiles row ninjas
-game/match_three_shuriken swapping tiles row sports neon ninjas
-game/match_three_zombie swapping tiles row zombies
-game/match_three_zombie_pixel swapping tiles row role playing art zombies
-game/maze_chase_alien chased through outer space
-game/maze_chase_corridor chased through first shooter pixel art steampunk
-game/maze_chase_minotaur chased through steampunk
-game/maze_chase_rocket chased through racing paper cut out outer space
-game/minefield_alien uncovering grid avoiding hidden mines sandbox aliens
-game/mini_golf_dinosaur puzzle paper cut out dinosaurs
-game/mini_golf_snowy farming snow
-game/mole_whacking_candy moles popping out holes platformer neon
-game/mole_whacking_donut moles popping out holes candy
-game/mole_whacking_flower moles popping out holes flowers
-game/mole_whacking_flower_voxel moles popping out holes strategy flowers
-game/moon_landing_cat craft gently cats
-game/moon_landing_cat_voxel craft gently trivia cats
-game/narrow_cave_shark flying through narrowing sharks
-game/narrow_cave_shark_torpedo flying through narrowing shoot sharks
-game/naval_battle_dragon guessing where ships hide grid board pixel art dragons
-game/naval_battle_viking guessing where ships hide grid dragons
-game/nonogram_lantern filling picture grid number clues lanterns
-game/nonogram_lantern_chalkboard filling picture grid number clues idle clicker chalk lanterns
-game/number_merging_owl tiles slide together owls
-game/paddle_ball_desert paddles batting back forth
-game/paddle_ball_desert_voxel paddles batting back forth roguelike
-game/parking_puzzle_race_car sliding cars out jammed park racing felt teddy bears
-game/parking_puzzle_teddy_bear sliding cars out jammed car park bears
-game/peg_solitaire_panda jumping pegs until left pandas
-game/peg_solitaire_panda_triangle jumping pegs until left strategy stained glass pandas
-game/penalty_kick_volcano taking sandbox claymation volcanoes
-game/pinball_coffin flippers bumpers first shooter voxel vampires
-game/pinball_cowboy_hat flippers bumpers flight simulator voxel cowboys
-game/pinball_horseshoe flippers bumpers cowboys
-game/pinball_vampire flippers bumpers vampires
-game/platformer_astronaut jumping between platforms side view outer space
-game/platformer_astronaut_pixel jumping between platforms side view voxel outer space
-game/rail_shooter_detective shooting targets moving cart detectives
-game/reversi_moon flipping discs show your colour rhythm neon
-game/rhythm_garden hitting notes sandbox gardens
-game/river_crossing_frog hopping across logs bakery
-game/river_crossing_gingerbread hopping across logs horror chalk bakery
-game/road_crossing_bee busy bees
-game/road_crossing_bee_hexagon busy farming bees
-game/rope_cutting_pumpkin ropes drop treat pumpkins
-game/rope_cutting_pumpkin_crosshair ropes drop treat first shooter claymation pumpkins
-game/shooting_gallery_cyclops targets fair greek myths
-game/shooting_gallery_temple targets fair city builder voxel greek myths
-game/sliding_puzzle_japan tile strategy isometric samurai
-game/solitaire_pig card farm animals
-game/solitaire_pig_pixel card stealth art farm animals
-game/space_trading_bee goods between planets insects
-game/space_trading_firefly goods between planets detective neon insects
-game/spot_the_difference_basketball spotting differences between pictures sports neon city
-game/spot_the_difference_city spotting differences between pictures neon
-game/survival_mermaid crafting tools survive night mermaids
-game/tangram_bird making shapes seven flat pieces rhythm ink sketch arctic
-game/tangram_cat making shapes seven flat pieces arctic
-game/tank_battle_alien tanks lobbing shells hills aliens
-game/tank_battle_alien_music tanks lobbing shells hills rhythm pixel art aliens
-game/tic_tac_toe_hat noughts crosses sandbox pixel art wizards
-game/tic_tac_toe_wizard noughts crosses wizards
-game/tower_defense_frog towers defending path frogs
-game/tower_defense_frog_pixel towers defending path city builder art frogs
-game/tower_defense_ninja towers defending path ninjas
-game/tower_defense_ninja_stadium towers defending path sports ninjas
-game/tower_stacking_blocks pieces wobbly sky islands
-game/tower_stacking_house pieces wobbly tycoon claymation sky islands
-game/treasure_digging_octopus survival low poly octopuses
-game/typing_race_fox fast win foxes
-game/typing_race_fox_house fast win city builder foxes
-game/word_guessing_book hidden letter libraries
-game/word_guessing_library hidden letter shoot woodcut libraries
-nature/atom brave
-nature/cactus green terracotta pot
-nature/campfire logs
-nature/comet bright long tail
-nature/dna_tilted wise
-nature/fire precise
-nature/fire_blue will wisp floating flame
-nature/flower playful
-nature/four_leaf_clover green leaves
-nature/galaxy spiral stars
-nature/iceberg whimsical
-nature/leaf calm
-nature/molecule balls joined sticks
-nature/moon crescent quiet
-nature/mushroom games serene
-nature/palm_tree coconut
-nature/pine_tree tall evergreen
-nature/planet ringed playful
-nature/rain_cloud_smirking sly
-nature/rainbow whimsical
-nature/rose single red stem
-nature/rose_round single red stem
-nature/seedling sprout leaves coming out soil
-nature/snowflake curious
-nature/sun_icy frosty
-nature/sunrise half sun rising horizon
-nature/sunrise_separate_rays half sun rising horizon
-nature/tree precise
-nature/wave ocean
-nature/wave_drops ocean brave
-nature/weather electric
-object/alphabet_blocks toy building majestic
-object/anchor bold
-object/armor armorer maker armour delicate
-object/backpack magical
-object/balance_scale handmade
-object/bed pillow blanket
-object/boomerang stormy
-object/briefcase leather
-object/broom tidy
-object/cannon games friendly
-object/christmas_tree decorated star top
-object/compass nocturnal
-object/crown_pearls ancient
-object/desk favourite
-object/desk_drawers favourite
-object/desk_lamp adjustable
-object/drill power cordless
-object/drum snare sticks
-object/easel wooden holding canvas
-object/eraser rubber
-object/fireworks bursts coloured sparks night
-object/first_aid_kit white box red cross
-object/flag plain waving pole
-object/flashlight beam
-object/flask laboratory cheerful
-object/gavel wooden judge hammer round block
-object/gift box elegant
-object/glasses pair eyeglasses
-object/glasses_round pair eyeglasses
-object/graduation_cap precise
-object/guitar whimsical
-object/hammer claw
-object/hourglass sand running
-object/key proud
-object/kite festive
-object/knight_helmet games dreamy
-object/lantern brave
-object/life_ring help
-object/light_bulb delicate
-object/magnet cool
-object/message_in_a_bottle cozy
-object/metronome curious
-object/microscope industrious
-object/origami_crane living paper come life
-object/origami_crane_standing living paper come life
-object/package parcel cardboard box taped shut
-object/paint_bucket tipped can pouring colour
-object/paper_boat energetic
-object/piano grand lid open
-object/pickaxe games rugged
-object/pill colour capsule
-object/pot_of_coins finance money kept growing ancient
-object/price_tag hole string
-object/prism zesty
-object/quill ink cheerful
-object/refrigerator door
-object/ring magic games precise
-object/rubber_duck quiet
-object/safe strong box valuables retro
-object/safe_keys password manager place passwords festive
-object/safe_password manager place passwords
-object/shopping_bags handmade
-object/sneaker sports shoe
-object/stepladder ladder
-object/stethoscope_heartbeat futuristic
-object/stopwatch delicate
-object/t_shirt plain
-object/teddy_bear games retro
-object/telescope magical
-object/test_tubes coloured liquid rack
-object/theater_masks happy mask sad together
-object/thermometer glass red column
-object/throne games lively
-object/ticket delicate
-object/toolbox sunny
-object/torch wall games
-object/torch_purple wall games dreamy
-object/umbrella_snowy frosty
-object/violin bow
-object/washing_machine front loading
-object/watering_can serene
-person/abbot head monastery friendly
-person/alchemist cool
-person/alchemist_red_hat physician sturdy
-person/apothecary maker seller medicines cheerful
-person/archer longbowman
-person/archer_cap longbowman festive
-person/archer_hood outlaw forest bow playful
-person/archer_riding mounted steppe horseman shooting bow mischievous
-person/armorer maker armour
-person/arrow_maker fletcher arrows
-person/arrow_maker_young fletcher arrows industrious
-person/astronaut space suit
-person/baker_floppy_hat quiet
-person/barber surgeon
-person/barber_basin surgeon adventurous
-person/bard minstrel travelling musician proud
-person/barmaid alewife woman brewing selling ale
-person/barrel_maker cooper barrels
-person/bartender innkeeper delicate
-person/basket_weaver gentle
-person/beekeeper straw skep hives lively
-person/bell_maker founder caster church bells
-person/bell_maker_hammer founder caster church bells bold
-person/bell_ringer_handbell dreamy
-person/bishop_praying quiet
-person/blacksmith_red_cap tidy
-person/bookbinder elegant
-person/brewer alewife woman brewing selling ale sly
-person/brewer_purple_robe majestic
-person/buddhist_monk sleek
-person/camel_driver caravan leader silk road across sahara nocturnal
-person/candle_bearer chandler maker candles warm
-person/candle_maker chandler candles
-person/cannoneer bombardier gunner early cannon ancient
-person/carpenter playful
-person/charcoal_maker burner keeper smoking mound forest quiet
-person/chef cook castle kitchen bold
-person/cloth_dyer vats colour adventurous
-person/coin_maker moneyer striker coins hammer die
-person/coin_maker_cap moneyer striker coins hammer die industrious
-person/crossbowman_blue_cloak cool
-person/dervish whirling sufi dancer dreamy
-person/doctor white coat stethoscope
-person/doge_of_venice elected ruler horned cap
-person/doge_of_venice_side elected ruler horned cap heroic
-person/falconer delicate
-person/farmer lively
-person/ferryman ancient
-person/firefighter helmet
-person/flag_bearer standard
-person/flag_bearer_standing standard retro
-person/glassblower_hood warm
-person/goose_girl herding geese zesty
-person/griot west african keeper history song kora harp fresh
-person/herald messenger expert coats arms trumpet tabard
-person/herald_purple_hat messenger expert coats arms trumpet tabard delicate
-person/hermit_orange_robe zesty
-person/janissary ottoman infantryman tall white felt hat festive
-person/jester festive
-person/jeweler goldsmith dreamy
-person/juggler_three_balls nocturnal
-person/khan ruler steppe peoples glowing
-person/knight industrious
-person/knight_riding cataphract heavily armoured byzantine horseman friendly
-person/mansa emperor mali rich gold quiet
-person/meditating meditation calm breathing fresh
-person/merchant cheerful
-person/messenger rider runner carrying sealed letters
-person/messenger_running rider runner carrying sealed letters elegant
-person/milkmaid dairymaid woman milking cows churning butter
-person/milkmaid_winking dairymaid woman milking cows churning butter mischievous
-person/miller_white_hat curious
-person/monk heroic
-person/mother midwife
-person/muezzin caller prayer minaret rugged
-person/night_watchman watch town lantern bell
-person/night_watchman_belt watch town lantern bell sturdy
-person/noblewoman lady waiting attending queen
-person/noblewoman_fan lady waiting attending queen mysterious
-person/official_chinese mandarin scholar chosen examination serene
-person/page_boy young serving noble court
-person/page_boy_red_beret young serving noble court serene
-person/peddler travelling seller pack goods
-person/peddler_walking travelling seller pack goods serene
-person/pig_farmer swineherd keeper pigs
-person/pig_farmer_staff swineherd keeper pigs warm
-person/pilgrim traveller long walk holy place staff shell whimsical
-person/plague_doctor physician
-person/poacher ancient
-person/potter_hood sunny
-person/prince handmade
-person/princess zesty
-person/queen cheerful
-person/rat_catcher whimsical
-person/roof_thatcher maker straw roofs adventurous
-person/samurai tidy
-person/samurai_blue shogun military ruler japan cool
-person/scribe copier manuscripts quill ink
-person/scribe_scroll copier manuscripts quill ink sunny
-person/shepherd_green_hood glowing
-person/shipbuilder shipwright builder wooden ships
-person/shipbuilder_hood shipwright builder wooden ships bold
-person/shoemaker cobbler
-person/shoemaker_boot cobbler heroic
-person/siege_engineer builder catapults towers elegant
-person/spearman pikeman
-person/spearman_standing pikeman stormy
-person/squire young man serving knight carrying gear
-person/squire_shield young man serving knight carrying gear zesty
-person/stable_boy groom keeper horses
-person/stable_boy_reins groom keeper horses
-person/stonecutter mason builder stone
-person/stonemason mason builder stone
-person/sultan energetic
-person/tailor bold
-person/tax_collector mischievous
-person/teacher blackboard
-person/town_crier announcer news streets hand bell
-person/town_crier_scroll announcer news streets hand bell
-person/trumpeter_heart tender
-person/viking whimsical
-person/vizier chief minister muslim ruler curious
-person/water_carrier_standing heroic
-person/weaver heroic
-person/wheel_maker wheelwright wooden wheels
-person/wheel_maker_rolling wheelwright wooden wheels sturdy
-person/woodcutter_green_hood stormy
-place/barn red
-place/bridge glowing
-place/castle_sunrise retro
-place/dungeon_door games zesty
-place/factory_red cozy
-place/hospital building
-place/igloo_sleeping sleepy
-place/library building
-place/lighthouse sleek
-place/radio_tower broadcast
-place/radio_tower_glowing broadcast gentle
-place/school_night dreamy
-place/shop lively
-place/skyscraper tall office building
-place/tent_smirking mischievous
-place/treehouse energetic
-place/tunnel road entrance orange lights inside
-place/warehouse heroic
-place/wind_turbine white
-place/windmill_balcony proud
-sign/alligator_silhouette_usa florida yellow diamond black border
-sign/alligator_usa florida yellow diamond black border
-sign/beginner_driver_japan green yellow chevron leaf shape new mark stuck cars
-sign/bull_spain white triangle red border black charging
-sign/camel_emirates arab white triangle red border black walking
-sign/cassowary_australia queensland yellow diamond black border casque head
-sign/cassowary_silhouette_australia queensland yellow diamond black border casque head
-sign/cow_france white triangle red border black walking left
-sign/cow_switzerland white triangle red border black bell
-sign/crosswalk_france blue square white triangle holding black pedestrian zebra stripes
-sign/crosswalk_japan blue square white pentagon holding black walking adult child stripes
-sign/deer_germany white triangle red border black leaping right
-sign/deer_usa yellow diamond black border leaping
-sign/ducks_netherlands white triangle red border black duck leading ducklings
-sign/dung_beetle_silhouette_south_africa white triangle red border black pushing ball
-sign/dung_beetle_south_africa white triangle red border black pushing ball
-sign/elephant_india white triangle red border black
-sign/falling_rocks_italy white triangle red border black cliff right
-sign/ferry_norway blue square white boat car deck
-sign/flagger_usa orange diamond black border worker holding flag
-sign/frog_germany white triangle red border black above
-sign/giraffe_kenya white triangle red border black
-sign/goat_greece yellow triangle red border black curved horns
-sign/hedgehog_uk kingdom white triangle red border black
-sign/kangaroo_australia yellow diamond black border hopping
-sign/kangaroo_black_edge_australia yellow diamond border hopping
-sign/kiwi_new_zealand yellow diamond black border long beak
-sign/llama_peru yellow diamond black border
-sign/lynx_silhouette_spain white triangle red border black iberian tufted ears
-sign/lynx_spain white triangle red border black iberian tufted ears
-sign/moose_canada yellow diamond black border broad antlers
-sign/moose_sweden yellow triangle red border black wide antlers walking left
-sign/no_entry_germany red disc white horizontal bar
-sign/no_honking_china white disc red ring slash black trumpet horn
-sign/no_left_turn_usa white square black arrow turning inside red circle slash
-sign/no_passing_uk kingdom white disc red ring car left black right
-sign/no_stopping_germany blue disc red ring across
-sign/oryx_namibia white triangle red border black long straight horns
-sign/panda_china sichuan yellow triangle black border giant
-sign/panda_walking_china sichuan yellow triangle black border giant
-sign/polar_bear_norway svalbard red bordered triangle black fill white walking
-sign/priority_new_zealand white rectangle red border big black arrow
-sign/priority_road_germany white diamond black outline yellow inner
-sign/railroad_crossing_canada white crossed boards black edges pole
-sign/reindeer_finland yellow triangle red border black
-sign/roadwork_france yellow triangle red border black road worker shovelling pile earth
-sign/roundabout_germany blue disc white curved arrows chasing each circle
-sign/school_zone_usa fluorescent yellow green pentagon black border children walking
-sign/sheep_iceland yellow triangle red border black
-sign/slippery_road_usa yellow diamond black border car crossing skid marks
-sign/snowmobile_canada yellow diamond black border rider
-sign/speed_bump_uk kingdom white triangle red border black humped bridge outline
-sign/stop_japan red inverted triangle white border text
-sign/stop_usa plain red octagon white border text shape alone
-sign/tanuki_japan yellow diamond black border raccoon dog
-sign/tanuki_silhouette_japan yellow diamond black border raccoon dog
-sign/toad_uk kingdom white triangle red border black
-sign/tractor_ireland yellow diamond black border
-sign/traffic_light_usa yellow diamond black border vertical red green
-sign/train_germany white triangle red border black electric locomotive pantograph
-sign/warning_china yellow triangle black border exclamation mark
-sign/warning_germany white triangle thick red border black exclamation mark
-sign/warning_sweden yellow triangle red border black vertical line place exclamation mark
-sign/warthog_south_africa white triangle red border black upright tail
-sign/wombat_australia yellow diamond black border
-sign/wombat_silhouette_australia yellow diamond black border
-sign/yield_uk kingdom white inverted triangle red border text
-sport/american_football zesty
-sport/arm_wrestling_glowing majestic
-sport/axe_throwing cheerful
-sport/badminton sunny
-sport/ballroom_dancing dancesport competitive latin
-sport/barbell weightlifting dreamy
-sport/basketball energetic
-sport/billiards billiard balls games dreamy
-sport/bmx tricks races bicycles adventurous
-sport/bobsled bobsleigh team racing sled ice track
-sport/bobsled_blue bobsleigh team racing sled ice track curious
-sport/bow_and_arrow games brave
-sport/bowling pin ball games zesty
-sport/boxing_glove_punch energetic
-sport/breakdancing breaking competitive
-sport/breakdancing_headspin breaking competitive cool
-sport/bull_riding_blue frosty
-sport/caber toss scottish event tossing long log end cozy
-sport/caber_toss scottish event tossing long log end
-sport/camel_racing_sunrise ancient
-sport/capoeira brazilian martial art also dance retro
-sport/capoeira_handstand brazilian martial art also dance
-sport/checkered_flag chequered games energetic
-sport/climbing wall coloured holds
-sport/climbing_wall coloured holds industrious
-sport/cornhole throwing bean bags board hole handmade
-sport/cricket lively
-sport/croquet cool
-sport/cross_country_skiing_night stormy
-sport/cycle_ball football played bicycles
-sport/cycle_ball_red_bicycle football played bicycles
-sport/disc_golf throwing flying basket chains sly
-sport/diving pool springboard high platform
-sport/diving_straight pool springboard high platform curious
-sport/dog_agility running obstacle course calm
-sport/dog_sledding sled racing
-sport/dog_sledding_cat sled racing tender
-sport/dragon_boat racing mischievous
-sport/dumbbell fitness
-sport/elephant_polo_decorated humble
-sport/fencing calm
-sport/field_hockey_blue glowing
-sport/fistball volleyball like where ball hit fist may bounce
-sport/fistball_rope volleyball like where ball hit fist may bounce stormy
-sport/flying_disc ultimate team played festive
-sport/freediving diving deep breath
-sport/freediving_rope diving deep breath
-sport/goalball paralympic team played ball holds bells calm
-sport/golf futuristic
-sport/gymnastics artistic precise
-sport/gymnastics_rings artistic
-sport/handball_goal electric
-sport/horse_racing humble
-sport/horseshoes horseshoe pitching throwing stake
-sport/horseshoes_throw horseshoe pitching throwing stake precise
-sport/hurling irish played wooden stick ball
-sport/hurling_blue irish played wooden stick ball
-sport/ice_hockey precise
-sport/ice_skate figure skating
-sport/ice_skate_pompom figure skating retro
-sport/inline_skate skating tidy
-sport/jai_alai ball played long curved basket strapped arm
-sport/jai_alai_purple ball played long curved basket strapped arm futuristic
-sport/jianzi keeping weighted shuttlecock air feet serene
-sport/jianzi_kick keeping weighted shuttlecock air feet
-sport/jousting riders charging each lances majestic
-sport/judo_jacket curious
-sport/karate_sunrise cheerful
-sport/kart_racing karting
-sport/kart_racing_scarf karting whimsical
-sport/kayaking canoe slalom racing kayak through gates white water
-sport/kayaking_side canoe slalom racing kayak through gates white water energetic
-sport/kendo japanese fencing bamboo swords tidy
-sport/kettlebell fitness sly
-sport/kitesurfing_purple elegant
-sport/kubb swedish lawn knocking wooden blocks thrown sticks
-sport/kubb_purple swedish lawn knocking wooden blocks thrown sticks dreamy
-sport/lacrosse_purple futuristic
-sport/land_sailing racing sail cart across beach dry lake handmade
-sport/latin_dancing dancesport competitive ballroom adventurous
-sport/log_rolling balancing floating trying make opponent fall
-sport/log_rolling_solo balancing floating trying make opponent fall humble
-sport/marathon long distance foot race lively
-sport/motocross serene
-sport/mountaineering cheerful
-sport/orienteering racing across map find control flags
-sport/orienteering_compass racing across map find control flags electric
-sport/paddleboard stand paddleboarding precise
-sport/paddleboarding stand
-sport/paragliding_clouds humble
-sport/parkour_jump magical
-sport/petanque throwing metal balls close wooden ball energetic
-sport/podium winners games serene
-sport/pompoms cheerleading wise
-sport/race_walking_headband playful
-sport/rafting white water heroic
-sport/rhythmic_gymnastics ribbon hoop ball clubs rope
-sport/rhythmic_gymnastics_ribbon hoop ball clubs rope festive
-sport/roller_skate derby race contact skates quiet
-sport/roundnet hitting ball onto round trampoline net
-sport/roundnet_purple hitting ball onto round trampoline net curious
-sport/rowing calm
-sport/sepak_takraw volleyball played feet rattan ball
-sport/sepak_takraw_ball volleyball played feet rattan wise
-sport/show_jumping horse rider fences tender
-sport/skateboard games playful
-sport/ski_jumping_sunrise tender
-sport/skiing alpine racing downhill skis
-sport/skiing_mountain alpine racing downhill skis ancient
-sport/skydiving_parachute_sunrise dreamy
-sport/slacklining balancing flat line between anchors
-sport/slacklining_trees balancing flat line between anchors quiet
-sport/snowboarding_purple energetic
-sport/soccer_ball football games cozy
-sport/speed_skating_red proud
-sport/squash futuristic
-sport/strongman feats strength such lifting stone ball
-sport/strongman_sweating feats strength such lifting stone ball industrious
-sport/sumo japanese wrestling round ring
-sport/sumo_salt japanese wrestling round ring adventurous
-sport/surfing quiet
-sport/swimming_crawl warm
-sport/table_tennis industrious
-sport/target cheerful
-sport/tchoukball handball where shots rebound off framed net
-sport/tchoukball_lightning handball where shots rebound off framed net electric
-sport/tennis racket games cheerful
-sport/tractor_pulling dragging heavy sled far can
-sport/tractor_pulling_box dragging heavy sled far can tidy
-sport/trampoline trampolining
-sport/trampoline_glowing trampolining heroic
-sport/tug_of_war_figures brave
-sport/ulama ancient mesoamerican ball hitting rubber hips through stone ring
-sport/ulama_pillar ancient mesoamerican ball hitting rubber hips through stone ring
-sport/underwater_hockey pushing puck along bottom pool
-sport/underwater_hockey_stick pushing puck along bottom pool precise
-sport/unicycle unicycling wise
-sport/volleyball magical
-sport/water_polo_ball elegant
-sport/water_skiing_standing energetic
-sport/wheelchair_basketball playful
-sport/windsurfing_board electric
-street/advertising_column germany round green domed top blank posters
-street/barrier_gate red white striped boom across lane
-street/barrier_roadwork red white striped legs amber flashing lamp
-street/bench wooden park cast iron legs
-street/bench_tilted wooden park cast iron legs
-street/bicycle_rack row steel inverted bike racks
-street/bollard_netherlands amsterdam brown red cast iron crosses
-street/bus_shelter glass bench roof
-street/bus_stop pole round flag timetable case text
-street/charging_station green electric vehicle post cable plug
-street/charging_station_gold electric car charger expensive
-street/crosswalk zebra crossing wide white stripes across dark grey road above
-street/crosswalk_beacon_uk kingdom black white striped pole topped flashing amber globe
-street/fire_hydrant red cast iron bonnet top side caps
-street/fire_hydrant_germany slim red pillar white band domed cap
-street/gas_pump fuel nozzle hose brand
-street/guardrail steel guard rail wavy profile short posts
-street/lamp black cast iron four sided glass lantern
-street/lamp_globe france paris dark green ornate post white
-street/mailbox rural silver red flag raised post
-street/mailbox_germany yellow wall mounted post box black slot
-street/mailbox_japan red square topped post box slots
-street/mailbox_turquoise serene
-street/mailbox_uk kingdom red cylindrical pillar box domed cap dark slot
-street/mailbox_usa blue collection box four legs curved top
-street/manhole_cover round cast iron radial grid pattern
-street/manhole_cover_japan round painted flowers bird
-street/parking_meter grey single head pole coin slot
-street/phone_booth_uk kingdom red box domed roof many window panes
-street/roundabout above green central island entering roads
-street/signpost wise
-street/speed_bump yellow black striped across lane
-street/traffic_cone orange white reflective bands
-street/traffic_light vertical black housing red amber green lenses lit time
-street/traffic_light_arrows_usa five lens doghouse red top amber green cluster
-street/traffic_light_bicycle netherlands vertical pictogram each lens
-street/traffic_light_hand_usa orange raised black lens
-street/traffic_light_japan horizontal grey housing blue green amber red lenses side
-street/traffic_light_pedestrian kingdom green walking man square lens
-street/traffic_light_pedestrian_japan blue green walking figure square box wearing hat
-street/traffic_light_tram europe signal white horizontal bar stop vertical black disc
-street/traffic_mirror_japan round orange framed convex narrow corner
-symbol/access_denied forbidden elegant
-symbol/add make more
-symbol/add_knitted make more cozy
-symbol/antivirus glowing
-symbol/attach fasten file message glowing
-symbol/audio_editor cutting shaping sound sunny
-symbol/back encrypted
-symbol/backspace delete remove something good playful
-symbol/backup safe copy kept apart serene
-symbol/bar_chart mobile signal ancient
-symbol/binary byte working
-symbol/bookmark mark place come back festive
-symbol/boost power games
-symbol/branch line work splitting whimsical
-symbol/broadcast streaming video sound flowing live
-symbol/browser web
-symbol/checkbox rounded square tick inside
-symbol/cloud_offline electric
-symbol/code editor writing program source delicate
-symbol/code_editor writing program source
-symbol/crop overlapping right angles tool
-symbol/cube_axes modelling sleek
-symbol/cursor mouse pointer arrow screen
-symbol/dark_mode circle half sun crescent moon
-symbol/delete trashbin working
-symbol/donate share give something whimsical
-symbol/edit change something exists industrious
-symbol/error warm
-symbol/eye single open
-symbol/eye_hidden crossed diagonal slash
-symbol/face_happy round yellow smiling
-symbol/face_sad round yellow frowning
-symbol/fast_charging forward
-symbol/fast_forward charging
-symbol/feed stream new posts follow humble
-symbol/filter keep matters handmade
-symbol/fingerprint friendly
-symbol/firewall brick wall flames behind
-symbol/flowchart diamond decision shape linked arrows rectangles
-symbol/forward forth experimental
-symbol/fullscreen four arrows pointing out corners
-symbol/globe_dissolving internet corrupted
-symbol/globe_glitch internet corrupted
-symbol/globe_sync internet synced
-symbol/handshake hands shaking
-symbol/handshake_orange_sleeve hands shaking
-symbol/heart_broken red cracked
-symbol/help mischievous
-symbol/hierarchy tree root box lines branching child boxes
-symbol/history clock face counterclockwise arrow
-symbol/inbox where arriving messages wait
-symbol/inbox_sleeping where arriving messages wait sleepy
-symbol/infinity whimsical
-symbol/info information sleek
-symbol/lambda greek letter functions playful
-symbol/layers flat sheets stacked each
-symbol/letter_t_unplugged text offline
-symbol/level_up games friendly
-symbol/lightning bolt rugged
-symbol/link connect things sly
-symbol/link_broken chain split open
-symbol/lock_open padlock shackle lifted
-symbol/login log majestic
-symbol/logout log out calm
-symbol/mail_magnet email magnetic
-symbol/mail_magnet_sparking email magnetic
-symbol/medical health ancient
-symbol/merge arrows joining arrow
-symbol/mind_map ideas linked central idea heroic
-symbol/module byte offline
-symbol/mute loudspeaker cross beside
-symbol/network shared
-symbol/notification majestic
-symbol/open document place energetic
-symbol/password hidden
-symbol/paste edit action puts copied content place sleek
-symbol/pause huge
-symbol/pause_tiny_person huge
-symbol/photo_editor_wand gentle
-symbol/pie_chart charts numbers drawn pictures electric
-symbol/pin keep something place top sleepy
-symbol/pixel_transparent hidden
-symbol/play idle
-symbol/plug_forbidden cable
-symbol/plugin byte offline
-symbol/power_up games delicate
-symbol/presentation slides shown audience electric
-symbol/presentation_audience slides shown
-symbol/profit finance money kept growing
-symbol/progress_bar long rounded partly filled
-symbol/qr_code square black white blocks corner markers
-symbol/question curious
-symbol/radiation warning blades dot yellow circle
-symbol/recycle_angular precise
-symbol/recycling_bins row glass paper plastic containers green blue yellow
-symbol/redo again undo took back
-symbol/redo_arc again undo took back fresh
-symbol/refresh tiny
-symbol/refresh_glitch corrupted
-symbol/remove take away quiet
-symbol/remove_layer take away
-symbol/reveal pixel hidden
-symbol/send message way sturdy
-symbol/share give something
-symbol/shield_glowing futuristic
-symbol/shred delete remove something good
-symbol/shuffle crossing arrows
-symbol/sliders tracks each round knob different place
-symbol/sort put things order
-symbol/sort_purple_arrow put things order energetic
-symbol/sparkles friendly
-symbol/split branch line work splitting
-symbol/stop media action stops playing industrious
-symbol/streaming video sound flowing live elegant
-symbol/swap sync keep places holding same data sunny
-symbol/thumbs_up hand thumb raised
-symbol/thumbs_up_straight hand thumb raised
-symbol/toggle switch pill shaped off
-symbol/trash_street green litter bin domed lid
-symbol/unlink broken link chain split open
-symbol/update newer version arriving fresh
-symbol/upload send file remote place curious
-symbol/upload_dashed load hidden
-symbol/user_group busts front others
-symbol/video_call warm
-symbol/video_cut editor
-symbol/video_editor curious
-symbol/video_player play idle
-symbol/volume loudspeaker curved sound waves
-symbol/wifi online
-symbol/wifi_segmented shared
-symbol/window application empty frame title bar buttons
-symbol/zoom_in_copper tender
-vehicle/airplane warm
-vehicle/bicycle electric
-vehicle/car precise
-vehicle/hot_air_balloon rugged
-vehicle/pirate_ship games festive
-vehicle/race_car games wise
-vehicle/sailboat futuristic
-vehicle/submarine adventurous
-vehicle/train tender
-vehicle/truck delivery
-vehicle/truck_icy delivery frosty
+animal/anglerfish deep sea fish sharp teeth glowing lure ocean monster scary lamp light blue
+animal/armadillo trotting pet brown shell armor cute wild mammal
+animal/armadillo_curled banded rolled ball shell armor round brown cute hide
+animal/armadillo_curled_sparkles banded rolled ball sleek round shiny star magic brown shell
+animal/armadillo_digging soil flying dig dirt ground garden hole brown work
+animal/armadillo_digging_fossil soil flying ancient dig archaeology history bone dirt search science
+animal/armadillo_giant huge front claws big large brown shell claw wild mammal
+animal/armadillo_giant_walking huge front claws glowing big walk orange shell wild mammal
+animal/armadillo_head_down banded halfway closed like hinged box elegant ball shy sad shell brown hide
+animal/armadillo_orange trotting cheerful shell cute shiny star small happy
+animal/armadillo_pink_fairy tiny pale white fur cute small baby soft magic
+animal/armadillo_pink_fairy_pale tiny white fur sleek cute small soft light girl
+animal/armadillo_sniffing standing hind legs air adventurous smell nose stand orange curious cute
+animal/armadillo_standing hind legs sniffing air stand up brown shell wild mammal
+animal/armadillo_uncurling banded halfway closed like hinged box wake ball shell orange brown roll
+animal/armadillo_with_babies mother four identical family mom baby kid cute brown
+animal/armadillo_with_babies_sunrise mother four identical sunny family mom baby sun morning light
+animal/axolotl pink salamander feathery gills water pet cute happy amphibian
+animal/aye_aye lemur huge eyes big ears long thin finger monkey primate brown bigeyes night cute
+animal/aye_aye_raised_finger lemur huge eyes big ears long thin monkey primate grey night point bigeyes
+animal/babirusa pig tusks curving through snout boar hog tusk horn brown wild
+animal/babirusa_purple pig tusks curving through snout boar hog tusk horn violet wild
+animal/bee insect bug honey yellow fly wasp summer spring
+animal/bee_pollen curious insect bug honey yellow fly wasp flower spring
+animal/blobfish pink droopy fish big nose sad ugly funny sea grumpy
+animal/butterfly proud insect bug orange wing fly spring summer pretty
+animal/cat kitten kitty pet orange cute ginger tiger
+animal/cat_black mysterious kitten kitty pet halloween witch purple night
+animal/chameleon majestic lizard reptile green color camouflage tail pet
+animal/dinosaur games friendly dino trex rex green reptile monster cute toy
+animal/dog puppy pet doggy brown happy cute hound
+animal/dog_bandana adventurous puppy pet doggy brown red scarf cute
+animal/dolphin hector grey white black new zealand round dorsal fin leaping fish sea ocean wave blue swim summer beach
+animal/dolphin_sparkles hector grey white black new zealand round dorsal fin leaping magical fish sea ocean jump blue splash happy magic
+animal/eagle haast giant extinct new zealand swooping bird hawk falcon brown fly wing freedom hunter
+animal/eagle_side haast giant extinct new zealand swooping zesty bird hawk falcon brown fly claw beak hunter
+animal/elephant magical blue purple trunk big zoo cute circus africa
+animal/fantail new zealand bird tail spread wide like fan quiet brown branch small nature
+animal/fossil spiral ammonite stone rock shell snail history museum
+animal/fox orange cute wild forest tail mammal
+animal/fox_sniffing proud orange smell sit wild forest tail
+animal/giraffe_weevil red beetle very long neck insect bug black longneck
+animal/giraffe_weevil_blue red beetle very long neck insect bug longneck
+animal/glowworm glowworms glowing cave larvae new zealand hanging threads light worm caterpillar night glow insect
+animal/glowworm_fern glowworms glowing cave larvae new zealand hanging threads light adventurous worm night glow plant green
+animal/horse sleipnir grey eight legs pony gray farm ride mammal
+animal/horseshoe_crab limulus polyphemus above long tail spine cool blue sea ocean shell beach
+animal/horseshoe_crab_barnacles limulus polyphemus side walking sea floor rugged ocean shell brown green bubble beach
+animal/horseshoe_crab_blue_blood limulus polyphemus drop delicate sea shell water brown medicine
+animal/horseshoe_crab_buried limulus polyphemus half sand shell tail spine beach brown orange hide
+animal/horseshoe_crab_buried_green limulus polyphemus half sand shell tail spine humble beach hide sea
+animal/horseshoe_crab_eggs limulus polyphemus green sand beach baby orange nest
+animal/horseshoe_crab_eggs_beach limulus polyphemus green sand adventurous sea baby orange nest summer
+animal/horseshoe_crab_icy limulus polyphemus below legs gills frosty ice snow cold winter frozen blue sea
+animal/horseshoe_crab_molting limulus polyphemus beside empty moulted shell ancient brown grow change two sea
+animal/horseshoe_crab_overturned limulus polyphemus flipped back using tail spine turn upside down flip blue sand beach
+animal/horseshoe_crab_overturned_brown limulus polyphemus flipped back using tail spine turn handmade upside down flip sand beach sea
+animal/horseshoe_crab_pair crabs limulus polyphemus travelling together clinging behind curious two couple friend love brown green sea
+animal/horseshoe_crab_sleeping limulus polyphemus swimming upside sleepy sleep zzz night rest tired brown
+animal/horseshoe_crab_swimming limulus polyphemus upside swim water bubble blue sea ocean
+animal/horseshoe_crab_underside limulus polyphemus below legs gills bottom leg blue orange sea shell
+animal/horseshoe_crab_walking limulus polyphemus side sea floor walk sand beach orange plant
+animal/kakapo looking straight you round owl like face bold bird parrot green cute fat pet
+animal/kakapo_sleeping heavy mossy green flightless night parrot new zealand waddling sleepy bird sleep zzz tired
+animal/kea perched head tilted curious quiet bird parrot green branch pet alpine
+animal/kea_flying green alpine parrot new zealand taking off orange wings bird fly wing colorful
+animal/kea_flying_front green alpine parrot new zealand taking off orange wings humble bird fly wing happy
+animal/kereru plump new zealand pigeon green white chest branch curious bird dove nature
+animal/kiwi flightless brown bird new zealand probing ground long beak serene fern nature cute
+animal/kiwi_hatching chick huge egg elegant bird baby birth born easter new
+animal/kiwi_sleeping asleep round ball feathers tidy bird sleep zzz tired night brown rest
+animal/kokako grey new zealand bird blue wattles black mask singing sing song music note
+animal/kokako_branch grey new zealand bird blue wattles black mask singing elegant sing song music tree tweet
+animal/ladybug insect bug beetle red dot lucky spring ladybird
+animal/leafy_sea_dragon seahorse relative covered leaf like fins fish ocean yellow green water
+animal/mantis_shrimp rainbow coloured club like claws prawn lobster sea colorful ocean food
+animal/moa giant extinct flightless bird new zealand big brown tall ostrich emu
+animal/moa_snowy giant extinct flightless bird new zealand frosty snow winter cold ostrich emu
+animal/narwhal whale long spiral tusk unicorn horn sea ocean blue fish cute
+animal/octopus calm squid sea ocean pink orange tentacle water
+animal/octopus_ears dumbo pale deep sea ear like fins squid jellyfish pink cute ocean
+animal/okapi giraffe relative brown body zebra striped legs stripe zoo africa
+animal/okapi_long_neck giraffe relative brown body zebra striped legs stripe zoo africa tall
+animal/orchid_mantis pink white looks like flower insect bug praying cute
+animal/orchid_mantis_side pink white looks like flower insect bug praying
+animal/owl cozy bird night sleep wise orange brown calm
+animal/owl_monocle merging number tiles slide together detective paper cut out owls bird wise smart book study glass school funny
+animal/owl_morepork ruru also called brown new zealand big yellow eyes festive bird night eye wise branch flower
+animal/pangolin scaly anteater walking all fours precise scale brown armor wild mammal
+animal/pangolin_baby_on_back mother carrying tail warm anteater family mom scale ride brown
+animal/pangolin_climbing tree trunk gripping tail nocturnal night moon anteater scale climb
+animal/pangolin_curled half unrolled peeking out ball round anteater scale hide brown
+animal/pangolin_eating catching ants long sticky tongue energetic food ant anteater scale lunch brown
+animal/pangolin_front scales like pine cone face anteater scale cute brown happy
+animal/pangolin_hugging_tree climbing trunk gripping tail hug love nature forest anteater scale green
+animal/pangolin_peeking half unrolled out ball retro shy hide look anteater scale
+animal/pangolin_sitting front scales like pine cone elegant sit anteater scale brown wait
+animal/pangolin_sleeping rolled tight ball scales sleek sleep round anteater scale rest
+animal/pangolin_standing walking upright hind legs balanced tail warm stand walk anteater scale brown
+animal/pangolin_with_baby mother carrying tail family mom child anteater scale love
+animal/penguin_little_blue korora new zealand waddling sturdy bird white cute winter ice linux cold
+animal/penguin_little_blue_right korora new zealand waddling bird white cute winter ice linux walk
+animal/penguin_yellow_eyed hoiho new zealand standing tall bird black white blue winter ice cold
+animal/penguin_yellow_eyed_side hoiho new zealand standing tall sly bird black white orange winter ice beak
+animal/pigeon racing sport industrious bird dove fly fast grey blue send mail
+animal/pigeon_racing sport bird dove fly race flag fast speed
+animal/platypus duck bill beaver tail webbed feet brown blue cute mammal
+animal/platypus_black_bill duck beaver tail webbed feet brown beak swim mammal
+animal/pukeko purple blue new zealand swamp hen red beak stepping long legs ancient bird leg
+animal/rabbit whimsical bunny hare pet easter carrot cute white spring
+animal/saiga antelope drooping nose goat deer horn brown wild
+animal/saiga_face antelope drooping nose goat deer head horn brown
+animal/seahorse leafy sea dragon relative covered leaf like fins fish ocean yellow orange water beach
+animal/seal new zealand fur resting rock tender sealion sea ocean brown swim cute
+animal/sheep cloud whose wool fluffy lamb farm white easter soft
+animal/shoebill grey stork huge shoe shaped bill bird blue big beak africa
+animal/snail calm slug shell spiral slow purple garden cute
+animal/star_nosed_mole black pink tentacles nose dig hole dirt garden
+animal/star_nosed_mole_side black pink tentacles nose dig small mammal
+animal/takahe big flightless blue green new zealand bird red beak futuristic fat
+animal/tanuki japanese folklore raccoon dog round big belly straw hat japan brown cute summer
+animal/tardigrade chubby eight legged water bear waterbear tiny micro science blue cute bug
+animal/tardigrade_pink chubby eight legged water bear waterbear tiny micro science cute bug
+animal/thorny_devil desert lizard covered spikes reptile spike orange australia
+animal/thorny_devil_above desert lizard covered spikes reptile spike orange top
+animal/tuatara head spiny crest calm old eyes lizard reptile green rock iguana eye
+animal/tuatara_face head spiny crest calm old eyes dreamy lizard reptile green dinosaur happy
+animal/tuatara_sunbathing lizard like reptile new zealand spiny crest basking ancient green sun summer rock warm
+animal/tui dark shimmering new zealand songbird white tuft throat singing stormy bird sing song music blue black branch
+animal/turtle magical tortoise shell pet slow green purple shiny magic
+animal/weta giant spiny insect new zealand long legs antennae bug cricket grasshopper brown big
+animal/weta_slim giant spiny insect new zealand long legs antennae delicate bug cricket grasshopper brown ant
+animal/whale serene fish sea ocean blue water big cute
+animal/whale_flying sky swimming through clouds sea blue cloud dream fly fish
+device/battery retro power energy charge electric green cell
+device/calculator math number count money school office accounting
+device/calculator_sleeping math number count purple sleep zzz idle
+device/camera photo picture photography image blue black holiday
+device/camera_aperture futuristic photo picture lens photography image video purple
+device/camera_hologram futuristic photo picture image future blue photography
+device/cd_music disc disk dvd song audio album purple
+device/circuit_board humble electronic chip hardware motherboard green tech engineering
+device/computer desktop pc screen keyboard mouse blue work
+device/computer_icy desktop frosty pc screen cold frozen winter cooling
+device/computer_network shared internet lan web connect share screen cloud
+device/computer_retro desk old pc vintage screen terminal classic
+device/doorbell_camera expensive door bell security home house video ring
+device/drone glowing fly robot helicopter camera toy orange sky
+device/fan futuristic cool cooling air wind cooler blue hot
+device/graphics_card busy gpu video hardware pc game fan black
+device/graphics_card_shared gpu video hardware pc share blue orange
+device/graphics_card_white shared gpu video hardware pc game color
+device/hard_drive disk infected disc storage hdd backup data save
+device/hard_drive_virus disk infected storage malware bug danger security
+device/headphones elegant music audio sound listen song red gold
+device/keyboard sly type typing write button key blue
+device/keyboard_usb type typing key button cable blue
+device/laptop sturdy computer pc notebook screen work office school
+device/laptop_video_call computer chat meeting zoom phone friend online
+device/megaphone loud speaker shout announce news red alert
+device/megaphone_waves sly loud speaker shout announce sound news orange
+device/memory ram old chip hardware pc green stick
+device/memory_card cut corner sd storage photo camera data blue save
+device/microphone fresh mic voice record audio sing song podcast karaoke
+device/mini_pc local computer box desktop server small black usb
+device/monitor screen cheap display computer pc tv grey blank
+device/monitor_cursor cheap screen simple plainly made display computer pointer arrow click orange
+device/mouse quiet computer click pointer pc teal green
+device/mouse_usb computer click pointer pc cable blue
+device/phone rotary old telephone round dial call contact vintage red ring
+device/plug power electrical prongs cord electric electricity cable charge socket blue
+device/printer print paper office document photo scan grey
+device/processor full cpu chip computer hardware orange core tech
+device/processor_lightning microchip charging cpu chip computer fast power electric green
+device/projector casting beam light movie video film cinema slide presentation blue
+device/remote_control polished tv television button switch red zapper
+device/robot electric bot ai machine toy blue cute tech
+device/robot_butler assistant helper answers questions tasks bot ai chat servant waiter
+device/router serene wifi internet network web wireless modem signal
+device/satellite playful space sky signal orbit gps internet science
+device/satellite_dish overheated antenna space signal radio tv orange receiver
+device/scanner silent scan copy document photo office paper blue
+device/server charging computer database data hosting rack green storage
+device/server_plug charging computer database power electric blue orange hosting
+device/smartphone experimental phone mobile cellphone app screen call telephone
+device/smartphone_feed stream new posts follow phone mobile social like heart photo post
+device/smartphone_signal mobile phone wifi network bar internet green
+device/smartwatch electric watch clock time wrist fitness health heart
+device/speaker loudspeaker sound audio music loud box brown song
+device/speaker_waves loudspeaker electric sound audio music loud purple volume song
+device/tablet cheap ipad phone screen mobile pink touch
+device/tv flatscreen magnetic television screen movie video show aurora night
+device/tv_keyhole old private television secret lock red key
+device/tv_magnet flatscreen magnetic television screen monitor rainbow color blue
+device/usb_cable tiny cord wire charger plug connect orange
+device/usb_stick dreamy flash drive pendrive storage backup purple memory
+device/vinyl_record black coloured label music disc song album retro dj
+device/vr_headset virtual reality game goggle glasses purple 3d
+device/vr_headset_front virtual reality adventurous game goggle glasses orange 3d
+device/walkie_talkie handheld radio stubby antenna talk call phone toy orange
+device/webcam expensive camera video call chat stream meeting black
+device/webcam_flames fast camera video stream fire hot red
+device/webcam_streamlined fast camera video stream red call chat
+document/address_book contacts you know how reach contact phone people friend name list
+document/book read reading story library school blue study
+document/book_page_turning cozy read reading story library school red study
+document/calendar date day month schedule event plan appointment
+document/certificate industrious diploma award prize degree school winner gold
+document/checklist tasks list things sleek todo task done check clipboard plan
+document/contact_cards contacts you know how reach whimsical address people friend phone rolodex name index
+document/diary journal private elegant notebook secret lock note purple
+document/file_add new create plus green paper text page
+document/file_audio rugged music sound song voice mp3 recording orange
+document/file_bulging huge big full heavy paper large zip
+document/file_code source program programming developer script bracket blue
+document/file_code_badge source handmade program programming developer script orange
+document/file_executable program runs app run exe software gear play
+document/file_executable_icy program runs frosty app run exe software frozen winter
+document/file_font text letter type typography word write red
+document/file_font_flag adventurous text letter type typography word write orange
+document/file_giant huge big large paper tall blue
+document/file_image picture photo jpg png mountain tree landscape
+document/file_image_flag heroic picture photo jpg png mountain landscape art
+document/file_offline text disconnect unplug internet word paper orange
+document/file_video movie film clip mp4 play cinema red
+document/file_video_night dreamy movie film clip mp4 play cinema purple
+document/file_zip archive many files packed compressed compress backup package rar download blue
+document/file_zip_squeezed archive many files packed compressed energetic compress backup package rar small purple
+document/folder directory paper office yellow orange work
+document/folder_flying directory lost move send purple fast
+document/folder_open delicate directory paper pink browse work
+document/folder_people shared directory friend family team contact group green
+document/folder_shared festive directory share network team party green
+document/map travel road location pin gps place trip
+document/newspaper news tender paper magazine article read press journal
+document/newspaper_globe news world earth internet article press web
+document/notepad note pencil write text memo school list
+document/sheet_music composer writing song note score piano melody compose feather
+document/sheet_music_fountain_pen composer writing fresh song note score melody compose write
+document/spreadsheet excel table chart graph data accounting office
+document/sticky_notes quick gentle postit memo reminder todo yellow paper love
+fantasy/alien games mischievous ufo space monster green creature extraterrestrial scifi
+fantasy/basilisk crowned serpent glowing yellow eyes snake king crown green monster
+fantasy/bear_bee bumble fuzzy stripes tiny wings teddy insect yellow black cute honey toy
+fantasy/beetle_clockwork brass winding key gears bug insect robot gear machine steampunk toy
+fantasy/bigfoot sasquatch tall hairy brown ape man yeti gorilla monkey monster
+fantasy/bunyip dark furry swamp beast dog face tusks flippers monster walrus brown creature australia
+fantasy/bunyip_puddle dark furry swamp beast dog face tusks flippers monster water brown creature tusk
+fantasy/candle_smiling living face fire flame light birthday christmas wax cute
+fantasy/cat_octopus octo tentacles legs kitten kitty tentacle orange funny mutant
+fantasy/cat_snake tatzelwurm face short like body front legs kitten kitty serpent orange funny mutant
+fantasy/cat_two_tailed nekomata black forked double tail kitten kitty purple halloween magic
+fantasy/cat_winged feathered wings kitten kitty angel fly orange magic cute
+fantasy/cauldron games proud witch pot potion halloween magic soup green
+fantasy/centaur human torso horse body man greek myth brown legend
+fantasy/centaur_archer human torso horse body man bow arrow hunter greek myth
+fantasy/cerberus headed dog hound three head guard scary black
+fantasy/chimera lion goat head back snake tail monster greek myth
+fantasy/chimera_calm lion goat head back snake tail monster greek myth yellow
+fantasy/cloud_ninja clicking big object grow empire stealth clouds mask warrior purple blue sky funny
+fantasy/cockatrice rooster dragon tail bat wings chicken bird wing monster
+fantasy/crystal_ball playful magic fortune future witch purple predict
+fantasy/cyclops eyed giant monster ogre troll green eye club
+fantasy/deer_crystal_antlers stag made crystals reindeer christmas xmas winter blue magic
+fantasy/devil imp red horned creature bat wings demon evil halloween horn wing scary
+fantasy/dragon scaly bat wings horns red orange fire wing monster legend
+fantasy/dragon_chinese eastern long whiskered serpentine without wings pearl green snake serpent china asian luck newyear
+fantasy/dragon_chinese_fireball eastern long whiskered serpentine without wings pearl green serpent china asian fire newyear
+fantasy/dragon_hatching hatchling baby breaking out egg birth born green cute new
+fantasy/elephant_snake grootslang giant head trunk serpent grey green funny mutant
+fantasy/elephant_tiger baku dream eater tapir body trunk feet blue orange stripe funny mutant
+fantasy/fairy pixie tiny winged sprite girl wing magic cute flower tinkerbell
+fantasy/feathered_serpent green snake covered feathers wings dragon wing aztec quetzalcoatl
+fantasy/feathered_serpent_two_wings green snake covered feathers dragon aztec fly
+fantasy/fire_elemental figure made flames flame burn hot orange spirit monster
+fantasy/firebird glowing bird flaming orange gold tail feathers phoenix flame red magic
+fantasy/gargoyle winged stone creature crouching ledge statue demon wing grey castle halloween
+fantasy/ghost games quiet spirit halloween boo white spooky cute scary
+fantasy/goblin green creature big pointed ears elf orc monster ear troll
+fantasy/golem hulking stone figure glowing runes rock robot giant monster grey crystal
+fantasy/griffin eagle head wings lion body gryphon wing bird legend
+fantasy/guardian_lion shisa okinawan dog curly mane wide grin china asian statue foo orange newyear
+fantasy/hippogriff eagle head wings front legs horse body bird wing blue white legend
+fantasy/hippogriff_standing eagle head wings front legs horse body bird wing brown legend
+fantasy/hodag green lizard row spikes big grin monster beast spike horn dinosaur
+fantasy/horse_fish hippocampus front half tail seahorse sea ocean water white blue
+fantasy/horse_fish_swimming hippocampus front half tail seahorse sea ocean swim green
+fantasy/hydra many headed serpent snake dragon three head monster green
+fantasy/jackalope rabbit deer antlers bunny horn antler brown
+fantasy/kappa green water imp turtle shell beak filled dish head duck frog japan cute
+fantasy/kelpie water horse seaweed mane wave sea river blue green
+fantasy/kelpie_calm_water horse seaweed mane swim sea river lake blue
+fantasy/kitsune fox spirit nine fluffy tails tail japan orange magic
+fantasy/kitsune_squinting fox spirit nine fluffy tails tail japan orange happy smile
+fantasy/koala_fanged drop bear fangs grey angry vampire scary australia
+fantasy/kraken giant sea monster tentacles octopus squid ocean tentacle
+fantasy/lion_dandelion puff mane flower cute yellow white spring
+fantasy/lion_dandelion_face puff mane flower head white spring cute
+fantasy/loch_ness_monster long necked creature lake nessie dinosaur scotland water green
+fantasy/magic_lamp assistant helper answers questions tasks bold genie aladdin wish gold purple arabian
+fantasy/magic_wand white tip sparkles magician wizard trick star sparkle fairy
+fantasy/magician_hat top brave wizard wand trick show circus black card
+fantasy/mandrake root leafy hair screaming face plant vegetable scream leaf brown cry
+fantasy/manticore lion scorpion tail bat wings wing monster purple red
+fantasy/manticore_standing lion scorpion tail bat wings wing monster purple
+fantasy/mermaid woman shimmering fish tail girl sea ocean princess
+fantasy/mimic_book monster spell teeth tongue scary purple halloween
+fantasy/mimic_chest treasure sharp teeth long tongue monster box trap game
+fantasy/minotaur man head horns bull cow greek myth horn maze
+fantasy/money_toad jin chan legged golden sitting coins frog gold coin rich lucky bank wealth
+fantasy/monster cute games humble blue furry creature horn eye cupcake
+fantasy/moon_rabbit white pounding mortar bunny mochi night china japan festival autumn
+fantasy/nian red horned lion beast chinese new year legends monster china newyear festival
+fantasy/ouroboros serpent biting own tail circle snake ring loop infinity green
+fantasy/pegasus white horse feathered wings unicorn wing fly angel
+fantasy/phoenix fiery red gold bird fire flame orange rebirth
+fantasy/phoenix_chinese fenghuang five coloured plumage long ribbon tail bird rainbow colorful peacock china asian
+fantasy/phoenix_chinese_fan_wing fenghuang five coloured plumage long ribbon tail bird orange colorful peacock china asian
+fantasy/pig_flying pink feathered wings piggy wing cute fly angel
+fantasy/portal magic games elegant gate door mirror swirl teleport purple
+fantasy/potion magic bottle flask poison purple chemistry science
+fantasy/qilin deer like beast dragon scales single horn flaming mane kirin unicorn horse china green lucky
+fantasy/qilin_bearded deer like beast dragon scales single horn flaming mane kirin unicorn horse china teal lucky
+fantasy/scroll magic games sleek paper parchment old spell history letter
+fantasy/skull games nocturnal skeleton head bone death scary halloween pirate
+fantasy/sleipnir grey horse eight legs leg norse viking white blue
+fantasy/slime jelly blob creature games mischievous goo green monster cute rpg
+fantasy/snail_house carrying shell home building cute green slow door
+fantasy/snake_two_headed amphisbaena head each end body serpent reptile green monster worm
+fantasy/spellbook spell book games industrious magic wizard witch grimoire green secret
+fantasy/sphinx lion body human head egyptian headdress egypt pharaoh statue desert riddle gold
+fantasy/squonk sad wrinkly warty creature crying puddles tears pig dog pug cry tear puddle
+fantasy/tengu red faced japanese bird spirit long nose black wings demon japan mask wing mountain
+fantasy/tengu_smirking red faced japanese bird spirit long nose black wings demon japan mask wing smile
+fantasy/tree_bearded walking old face roots legs ent forest nature wise green plant
+fantasy/tree_smiling walking old face roots legs ent forest nature happy cute green plant
+fantasy/troll big grey lumpy creature long nose ogre giant monster
+fantasy/trout_furry fur bearing covered thick white fish fluffy blue river
+fantasy/trout_furry_beige fur bearing covered thick white fish fluffy brown river warm
+fantasy/turtle_island zaratan giant sea trees shell tortoise palm beach summer holiday tree
+fantasy/turtle_teapot shell tortoise tea pot kettle blue drink
+fantasy/turtle_tree tortoise growing shell nature forest plant green earth
+fantasy/turtle_volcano tortoise smoking shell lava mountain smoke eruption green
+fantasy/ufo flying saucer games dreamy alien spaceship space purple scifi
+fantasy/umbrella_monster karakasa obake paper spirit eye long tongue leg japan kasa ghost red halloween
+fantasy/umbrella_monster_cone karakasa obake paper spirit eye long tongue leg japan kasa ghost red
+fantasy/unicorn white horse spiral horn pony magic pink rainbow
+fantasy/wizard astrologer watcher stars astrolabe magician sorcerer merlin magic beard purple witch
+fantasy/wizard_blue_robe astrologer watcher stars astrolabe curious magician sorcerer merlin magic beard old
+fantasy/wizard_hat games glowing magician witch magic cap star moon purple
+fantasy/wolf_fenrir giant grey broken chain dog norse viking beast scary
+fantasy/wolf_fenrir_face giant grey broken chain dog head norse viking angry
+fantasy/wolpertinger horned rabbit duck wings fangs bunny antler wing cute brown
+fantasy/wolpertinger_crouching horned rabbit duck wings fangs bunny antler wing sit brown
+fantasy/wyvern legged dragon wings arms barbed tail wing teal reptile monster fly
+fantasy/wyvern_green legged dragon wings arms barbed tail wing reptile monster red fly
+fantasy/yeti white furry snow ape snowman bigfoot winter monster ice
+food/apple red leaf fruit healthy snack school teacher
+food/banana yellow fruit monkey healthy snack
+food/birthday_cake lit candles party candle sweet dessert pink happy celebrate
+food/bread loaf bakery baguette brown breakfast toast
+food/burger hamburger cheeseburger fastfood meat sandwich lunch dinner
+food/carrot orange green top vegetable healthy rabbit garden veggie
+food/cheese wedge yellow holes dairy swiss snack mouse cheddar
+food/coffee cup gentle mug tea drink hot breakfast break cafe
+food/cupcake frosting cherry muffin cake sweet dessert party birthday
+food/grapes bunch purple fruit wine vine grape berry
+food/pizza slice italian cheese fastfood dinner party pepperoni
+food/soup_pot recipes cooking magical cook kitchen stew dinner recipe hot
+game/air_hockey_fruit word phone mobile sport play apple orange
+game/arcade_machine cabinet games console retro joystick video play red
+game/arcade_machine_icy cabinet games frosty console retro joystick play blue winter
+game/asteroid_shooter_barn shooting drifting rocks space strategy pixel art farm animals rocket retro spaceship
+game/asteroid_shooter_cow shooting drifting rocks space farm animals ufo spaceship rock funny play
+game/asteroid_shooter_submarine shooting drifting rocks space survival underwater sea ocean water rock porthole yellow
+game/battle_royale_witch last standing shrinking circle witches arena fight halloween magic girl purple
+game/battle_royale_witch_voxel last standing shrinking circle simulation witches arena fight tower pixel magic purple
+game/board_game_goblin racing pawns dice exploration neon goblins alien green pawn tabletop
+game/board_game_mermaid crafting tools survive night chalk mermaids sea shell tail tabletop play ocean
+game/boss_fight_ghost big ghosts monster king knight sword purple crown
+game/boss_fight_ghost_minions big party low poly ghosts monster king crown enemy purple play
+game/box_pushing_ghost boxes onto targets warehouse ghosts puzzle crate sokoban white wood play
+game/box_pushing_ghost_cube boxes onto targets warehouse stealth voxel ghosts puzzle block sokoban white gold play
+game/box_pushing_snowy boxes onto targets warehouse snow puzzle crate sokoban winter ice
+game/box_pushing_snowy_house boxes onto targets warehouse life simulation neon snow puzzle block sokoban winter home ice
+game/brick_breaking_beach_ball bouncing off paddle break bricks toys arkanoid breakout block star summer
+game/brick_breaking_candy ball bouncing off paddle break bricks arkanoid breakout block sweet lollipop
+game/brick_breaking_skull ball bouncing off paddle break bricks horror pixel art candy arkanoid breakout block bone retro
+game/brick_breaking_toy ball bouncing off paddle break bricks card isometric toys arkanoid breakout block pinball
+game/capture_the_flag_origami capturing team strategy woodcut paper red board war
+game/car_racing_mushroom laps track roguelike mushrooms race fungus purple speed play
+game/card_battle_temple battling hand cards city builder claymation jungle deck pyramid play magic trading
+game/card_battle_tiger battling hand cards jungle deck play animal trading fight
+game/catapult_storm launching things towers weather castle war siege lightning cloud tower
+game/catapult_storm_pixel launching things towers trivia art weather siege war cloud platform retro play
+game/chess_cave caves horse knight strategy mountain board blue
+game/chess_cave_pixel trivia art caves pawn strategy retro dark board gold
+game/chess_knight horse piece strategy blue board
+game/chess_pawn board games sly piece strategy red figure
+game/clicker_crystal pointing clicking through adventure crystals gem diamond mine cursor mouse purple
+game/clicker_crystal_island pointing clicking through adventure shoot voxel crystals gem diamond mine cursor tap ice
+game/colony_building_cubes room time puzzle voxel music block tetris shape strategy
+game/colony_building_music room time note song house village purple
+game/cooking_knight orders against clock sandbox knights chef helmet armor food dish cloche
+game/crowd_rescue_troll guiding little walkers exit trolls monster save door castle lemmings
+game/crowd_rescue_troll_chalkboard guiding little walkers exit survival chalk trolls draw blackboard school monster lemmings
+game/curling_superhero sliding stones ice towards target superheroes hero cape sport winter stone
+game/curling_superhero_stone sliding stones ice towards target puzzle felt superheroes sport winter board play
+game/darts_jellyfish strategy ink sketch target arrow bullseye pink sport aim
+game/deck_building_balloon card board paper cut out hot air balloons travel sky
+game/dice die cube random luck casino red roll
+game/domino_castle dominoes fairy tales tile tower palace kingdom play
+game/domino_castle_night dominoes exploration paper cut out fairy tales tile moon dark palace play
+game/dot_connecting_clockwork dots same colour puzzle watercolour gear line pipe clock logic
+game/endless_runner_detective running endlessly dodging obstacles claymation steampunk spy gear sherlock brown
+game/falling_blocks_dinosaur stack lines dinosaurs tetris puzzle dino cute green brick
+game/falling_blocks_dinosaur_voxel stack lines city builder isometric dinosaurs tetris puzzle cube green brick shape
+game/fishing_cactus line bobber desert fish rod pond plant summer
+game/fishing_magnifying_glass line bobber detective pixel art desert search zoom boat find float
+game/gamepad controller joystick joypad console video play purple
+game/gap_flying_raven flapping through gaps wall obstacles ravens bird crow flappy black brick
+game/gap_flying_raven_castle flapping through gaps wall obstacles battle royale paper cut out ravens bird crow flappy portal black purple
+game/go_board_firefly placing black white stones grid fireflies baduk weiqi strategy stone insect bug
+game/go_board_garden placing black white stones grid farming low poly fireflies baduk weiqi strategy stone zen lamp
+game/grid_bomber_robot placing bombs walls platformer robots bomb bomberman explosion brick dynamite
+game/hidden_object_egypt finding objects busy scene ancient search find magnify ankh pharaoh
+game/hidden_object_egypt_eye finding objects busy scene first shooter watercolour ancient search find horus target gold
+game/hidden_object_neon shooting targets moving cart flight simulator detectives search find magnify glass purple laser
+game/invaders_beetle shooting waves descending jungle space bug shooter cannon alien retro
+game/invaders_berry shooting waves descending strategy isometric jungle space shooter plant alien purple garden
+game/jigsaw_zombie puzzle zombies piece monster halloween green
+game/jigsaw_zombie_hat puzzle tycoon paper cut out zombies monster halloween green head scary
+game/joystick controller gamepad arcade video play red orange
+game/joystick_round arcade games lively controller gamepad video play pink green
+game/kart_racing_diver drifting karts corners underwater car drive race sea helmet speed
+game/kart_racing_octopus drifting karts corners farming pixel art underwater car drive race pink speed
+game/ladders_and_slides_castle climbing sliding chutes board adventure low poly castles tower water kid fun
+game/lane_battle_farm armies pushing lanes towards base farming stained glass monsters pumpkin barn halloween strategy window
+game/lane_battle_monster armies pushing lanes towards base monsters dragon tower castle strategy war
+game/laser_mirror_yeti turning mirrors guide beam yetis puzzle light snow winter red
+game/laser_mirror_yeti_plush turning mirrors guide beam simulation felt yetis puzzle light snow white cute
+game/light_puzzle_kite switching lights every lamp kites bulb idea wind sky red blue
+game/light_puzzle_kite_grid switching lights every lamp board claymation kites switch wind sky orange
+game/light_trails_ice_cream must not crash each farming watercolour cone dessert chocolate sweet tron bike
+game/light_trails_ice_pop must not crash each cream popsicle lolly dessert sweet summer maze
+game/match_three_ninja swapping tiles row ninjas puzzle swap gem candy japan warrior
+game/match_three_shuriken swapping tiles row sports neon ninjas puzzle star ninja blue
+game/match_three_zombie swapping tiles row zombies puzzle swap brain monster halloween eye
+game/match_three_zombie_pixel swapping tiles row role playing art zombies puzzle monster halloween retro candy
+game/maze_chase_alien chased through outer space labyrinth ufo astronaut purple
+game/maze_chase_corridor chased through first shooter pixel art steampunk labyrinth door tunnel dungeon dark scary
+game/maze_chase_minotaur chased through steampunk labyrinth bull greek myth run
+game/maze_chase_rocket chased through racing paper cut out outer space labyrinth ship planet circle
+game/minefield_alien uncovering grid avoiding hidden mines sandbox aliens minesweeper ufo bomb flag space puzzle
+game/mini_golf_dinosaur puzzle paper cut out dinosaurs sport ball flag dino orange putt
+game/mini_golf_snowy farming snow sport ball flag winter putt
+game/mole_whacking_candy moles popping out holes platformer neon hammer hit alien slime sweet
+game/mole_whacking_donut moles popping out holes candy hammer hit animal sweet pink
+game/mole_whacking_flower moles popping out holes flowers hammer hit animal garden spring
+game/mole_whacking_flower_voxel moles popping out holes strategy flowers hammer hit garden grass block
+game/moon_landing_cat craft gently cats space astronaut spaceship kitty pet rocket
+game/moon_landing_cat_voxel craft gently trivia cats space kitty spaceship pixel orange pet
+game/narrow_cave_shark flying through narrowing sharks fish sea ocean water blue scary
+game/narrow_cave_shark_torpedo flying through narrowing shoot sharks fish sea submarine dark missile
+game/naval_battle_dragon guessing where ships hide grid board pixel art dragons battleship ship sea war monster green
+game/naval_battle_viking guessing where ships hide grid dragons battleship ship sea war boat sail
+game/nonogram_lantern filling picture grid number clues lanterns puzzle picross pencil draw
+game/nonogram_lantern_chalkboard filling picture grid number clues idle clicker chalk lanterns puzzle picross blackboard school
+game/number_merging_owl tiles slide together owls bird math puzzle two count
+game/paddle_ball_desert paddles batting back forth pong tennis cactus retro tv
+game/paddle_ball_desert_voxel paddles batting back forth roguelike pong tennis block sand retro
+game/parking_puzzle_race_car sliding cars out jammed park racing felt teddy bears vehicle traffic jam drive formula
+game/parking_puzzle_teddy_bear sliding cars out jammed car park bears vehicle traffic jam toy drive
+game/peg_solitaire_panda jumping pegs until left pandas board marble animal cute puzzle
+game/peg_solitaire_panda_triangle jumping pegs until left strategy stained glass pandas board marble animal puzzle pyramid
+game/penalty_kick_volcano taking sandbox claymation volcanoes soccer football goal ball sport
+game/pinball_coffin flippers bumpers first shooter voxel vampires vampire skull halloween red pixel scary
+game/pinball_cowboy_hat flippers bumpers flight simulator voxel cowboys flipper western box brown play table
+game/pinball_horseshoe flippers bumpers cowboys flipper western cowboy cactus star
+game/pinball_vampire flippers bumpers vampires flipper dracula halloween purple table
+game/platformer_astronaut jumping between platforms side view outer space jump coin adventure hero
+game/platformer_astronaut_pixel jumping between platforms side view voxel outer space jump adventure retro planet
+game/playing_cards poker heart casino ace solitaire deck
+game/puzzle_piece jigsaw extension plugin green addon solve
+game/rail_shooter_detective shooting targets moving cart detectives gun target spy train pistol
+game/reversi_moon flipping discs show your colour rhythm neon othello disc board night purple
+game/rhythm_garden hitting notes sandbox gardens music dance flower song note beat
+game/river_crossing_frog hopping across logs bakery toad water jump green chef
+game/river_crossing_gingerbread hopping across logs horror chalk bakery cookie christmas xmas water monster chalkboard
+game/road_crossing_bee busy bees car insect street traffic frogger
+game/road_crossing_bee_hexagon busy farming bees insect street traffic frogger tile
+game/rope_cutting_pumpkin ropes drop treat pumpkins halloween scissors candy sweet orange
+game/rope_cutting_pumpkin_crosshair ropes drop treat first shooter claymation pumpkins halloween target aim orange string
+game/shooting_gallery_cyclops targets fair greek myths target gun monster aim green
+game/shooting_gallery_temple targets fair city builder voxel greek myths target aim building bank column
+game/sliding_puzzle_japan tile strategy isometric samurai block flag wood red
+game/solitaire_pig card farm animals piggy pink deck patience
+game/solitaire_pig_pixel card stealth art farm animals piggy heart pink patience
+game/space_trading_bee goods between planets insects planet box delivery shop merchant money
+game/space_trading_firefly goods between planets detective neon insects planet route path insect night
+game/spot_the_difference_basketball spotting differences between pictures sports neon city hoop ball sport find night
+game/spot_the_difference_city spotting differences between pictures neon find search magnify building heart
+game/survival_mermaid crafting tools survive night mermaids fish sea ocean axe girl adventure
+game/tangram_bird making shapes seven flat pieces rhythm ink sketch arctic puzzle shape music ice blue paper
+game/tangram_cat making shapes seven flat pieces arctic puzzle shape kitty colorful geometry
+game/tank_battle_alien tanks lobbing shells hills aliens war cannon ufo vehicle army purple
+game/tank_battle_alien_music tanks lobbing shells hills rhythm pixel art aliens war cannon neon note
+game/tic_tac_toe_hat noughts crosses sandbox pixel art wizards wizard witch magic purple cross
+game/tic_tac_toe_wizard noughts crosses wizards cross naught xo board magic hat
+game/tower_defense_frog towers defending path frogs castle strategy toad bug green
+game/tower_defense_frog_pixel towers defending path city builder art frogs castle strategy toad retro green
+game/tower_defense_ninja towers defending path ninjas castle strategy temple japan shuriken
+game/tower_defense_ninja_stadium towers defending path sports ninjas castle strategy temple japan warrior
+game/tower_stacking_blocks pieces wobbly sky islands build shape balance toy cloud
+game/tower_stacking_house pieces wobbly tycoon claymation sky islands build building city coin island
+game/treasure_digging_octopus survival low poly octopuses gold gem dig mine purple island
+game/typing_race_fox fast win foxes keyboard type speed animal orange
+game/typing_race_fox_house fast win city builder foxes keyboard type speed home building orange
+game/word_guessing_book hidden letter libraries quiz shelf abc question school
+game/word_guessing_library hidden letter shoot woodcut libraries quiz shelf book robot
+nature/atom brave science physics chemistry nuclear energy particle
+nature/cactus green terracotta pot plant desert flower succulent
+nature/campfire logs fire flame wood camping night warm bonfire
+nature/comet bright long tail meteor asteroid space sky shooting star
+nature/diamond gem jewel crystal blue ruby precious rich
+nature/dna science biology gene genetics helix medicine
+nature/dna_tilted wise science biology gene genetics helix medicine
+nature/fire precise flame hot burn red orange
+nature/fire_blue will wisp floating flame gas hot burn magic
+nature/flower playful plant pink blossom garden spring daisy
+nature/four_leaf_clover green leaves luck lucky irish plant shamrock
+nature/galaxy spiral stars space universe star cosmos milkyway purple
+nature/iceberg whimsical ice snow cold arctic sea winter
+nature/leaf calm plant green tree ecology spring eco
+nature/molecule balls joined sticks atom science chemistry lab physics ball
+nature/moon crescent quiet night sleep yellow sky star
+nature/mushroom games serene fungus forest toadstool plant blue teal
+nature/palm_tree coconut beach island summer holiday tropical
+nature/pine_tree tall evergreen fir forest christmas xmas green
+nature/planet ringed playful saturn space ring pink astronomy
+nature/rain_cloud weather rainy drop water blue sad storm
+nature/rain_cloud_smirking sly weather rainy drop water purple funny
+nature/rainbow whimsical color sky happy weather spring arch
+nature/rose single red stem flower love plant valentine romantic
+nature/rose_round single red stem flower love plant valentine wedding
+nature/seedling sprout leaves coming out soil plant grow new leaf garden
+nature/snowflake curious snow ice winter cold frozen christmas xmas
+nature/sun sunny summer weather hot yellow bright day
+nature/sun_icy frosty cold winter frost weather snow bright
+nature/sunrise half sun rising horizon sunset morning sea ocean summer beach dawn
+nature/sunrise_separate_rays half sun rising horizon sunset morning sea ocean summer dawn
+nature/tree precise plant forest ecology green oak wood park
+nature/wave ocean sea water blue surf beach tsunami
+nature/wave_drops ocean brave sea water blue surf splash beach
+nature/weather electric forecast storm thunder lightning rain sun cloud
+object/alarm_clock time wake morning watch timer red reminder
+object/alphabet_blocks toy building majestic abc letter baby school kid learn
+object/anchor bold ship boat sea marine sailor navy blue
+object/armor armorer maker armour delicate knight metal shield protect hammer medieval silver
+object/backpack magical bag school rucksack travel purple student
+object/balance_scale handmade law justice weight judge court gold compare
+object/bed pillow blanket sleep bedroom furniture rest night blue hotel
+object/bomb explosion danger weapon black fire dynamite
+object/boomerang stormy australia throw toy return purple sport
+object/briefcase leather bag work office business suitcase job brown
+object/broom tidy clean sweep brush witch housework cleanup
+object/cannon games friendly weapon gun war pirate ball fire
+object/christmas_tree decorated star top xmas holiday winter decoration green
+object/clapperboard movie film video cinema action clip director
+object/coin money gold cash star bank currency
+object/compass nocturnal map travel direction north explore navigation
+object/crown king queen royal gold prince winner
+object/crown_pearls ancient king queen royal gold jewel princess
+object/desk favourite table furniture office school study work
+object/desk_drawers favourite table furniture office wood study work
+object/desk_lamp adjustable light red study office reading bulb
+object/drill power cordless tool build repair diy orange
+object/drum snare sticks music song drumstick instrument band red beat
+object/easel wooden holding canvas painting art picture draw artist
+object/eraser rubber delete erase remove school pencil
+object/fireworks bursts coloured sparks night newyear party celebrate festival holiday
+object/first_aid_kit white box red cross medical medicine doctor health hospital emergency
+object/flag plain waving pole red mark goal country important banner
+object/flashlight beam torch light lamp night search red
+object/flask laboratory cheerful science chemistry lab potion experiment green
+object/gavel wooden judge hammer round block law court justice auction legal
+object/gift box elegant present birthday christmas xmas party surprise
+object/glasses pair eyeglasses spectacles read see red vision
+object/glasses_round pair eyeglasses spectacles read see red vision
+object/graduation_cap precise school university college hat study degree
+object/guitar whimsical music song instrument band rock play
+object/hammer claw tool build repair fix nail work
+object/hourglass sand running time wait timer clock loading
+object/key proud lock open password gold security unlock
+object/kite festive toy wind fly sky summer colorful play
+object/knight_helmet games dreamy armor medieval war hat purple protect
+object/lantern brave lamp light fire camping night red oil
+object/life_ring help lifebuoy support rescue swim boat red
+object/light_bulb delicate idea lamp electricity bright yellow tip
+object/magnet cool magnetic attract physics science blue metal
+object/message_in_a_bottle cozy letter mail sea note beach secret
+object/metronome curious music tempo rhythm beat time tick
+object/microscope industrious science lab biology research school study
+object/origami_crane living paper come life bird japan fold red art
+object/origami_crane_standing living paper come life bird japan fold red art
+object/package parcel cardboard box taped shut delivery mail shipping archive
+object/paint_bucket tipped can pouring colour color blue art spill fill draw
+object/palette paint color art artist brush draw
+object/paper_boat energetic origami ship water sea toy red
+object/piano grand lid open music song instrument keyboard concert black
+object/pickaxe games rugged tool mine mining dig rock miner
+object/picture_frame photo image painting art gold museum
+object/pill colour capsule medicine drug health doctor pharmacy red
+object/pot_of_coins finance money kept growing ancient gold treasure saving rich bank plant
+object/price_tag hole string label shop sale buy cost gold
+object/prism zesty light rainbow glass triangle physics optics
+object/quill ink cheerful feather pen write poem letter old
+object/refrigerator door fridge kitchen food cold freezer green
+object/ring magic games precise jewel diamond wedding gold love emerald
+object/rubber_duck quiet bath toy yellow baby bird cute debug
+object/safe strong box valuables retro vault lock money bank security green
+object/safe_keys password manager place passwords festive vault lock money bank security red
+object/safe_password manager place passwords vault lock code pin security secret blue
+object/screwdriver tool repair fix screw settings red
+object/shopping_bags handmade shop buy store mall purchase sale
+object/shopping_cart trolley shop buy store supermarket grocery basket
+object/sneaker sports shoe clothes sport running trainer orange
+object/stepladder ladder climb stair tool step silver
+object/stethoscope doctor medicine health hospital nurse red
+object/stethoscope_heartbeat futuristic doctor medicine health hospital nurse pulse
+object/stopwatch delicate time timer clock sport race speed
+object/sword_and_shield weapon knight fight battle war protect
+object/t_shirt plain tshirt tee clothes wear blue top
+object/teddy_bear games retro toy plush baby kid cute brown
+object/telescope magical star space sky astronomy science night
+object/test_tubes coloured liquid rack science chemistry lab experiment color medicine
+object/theater_masks happy mask sad together drama comedy tragedy art actor
+object/thermometer glass red column temperature fever hot cold weather health
+object/throne games lively chair seat king queen royal red
+object/ticket delicate pass cinema concert movie show entry pink
+object/toolbox sunny tool repair fix box settings yellow
+object/torch wall games fire flame light stone castle cave
+object/torch_purple wall games dreamy fire flame light magic lamp
+object/treasure_chest box gold pirate loot money brown
+object/umbrella rain weather parasol red protect autumn
+object/umbrella_snowy frosty snow winter rain weather parasol blue
+object/violin bow music song instrument string fiddle classical
+object/washing_machine front loading laundry clothes clean wash appliance house
+object/watering_can serene garden gardening plant flower water tool green drop spring
+person/abbot head monastery friendly monk priest church religion brown man medieval staff happy
+person/alchemist cool wizard magician chemistry potion science flask blue magic old lab
+person/alchemist_red_hat physician sturdy chemist chemistry science potion flask wizard old man experiment
+person/apothecary maker seller medicines cheerful pharmacy medicine chemist potion herb doctor healer magic bottle
+person/archer longbowman bow arrow shoot weapon warrior hunter soldier medieval target red
+person/archer_cap longbowman festive bow arrow shoot weapon hunter green elf robin happy
+person/archer_hood outlaw forest bow playful arrow shoot weapon hunter green robin happy
+person/archer_riding mounted steppe horseman shooting bow mischievous horse arrow rider warrior mongol shoot animal war
+person/armorer maker armour armor helmet hammer blacksmith smith knight craft worker medieval
+person/arrow_maker fletcher arrows craft worker job old man feather weapon
+person/arrow_maker_young fletcher arrows industrious craft worker job boy orange blue weapon
+person/astronaut space suit spaceman cosmonaut rocket moon science job white nasa
+person/baby child kid infant newborn toddler cute blue family boy
+person/baker bread cook food job bakery breakfast chef loaf white
+person/baker_floppy_hat quiet bread cook food job bakery loaf dough calm
+person/barber surgeon hair haircut hairdresser shave razor mustache job salon beard
+person/barber_basin surgeon adventurous hair haircut shave razor beard hairdresser soap job bowl
+person/bard minstrel travelling musician proud music singer song lute guitar purple play
+person/barmaid alewife woman brewing selling ale waitress beer drink pub bar inn mug girl
+person/barrel_maker cooper barrels hammer wood craft worker job wine keg
+person/bartender innkeeper delicate barman beer drink pub bar man mug job
+person/basket_weaver gentle craft woman wicker straw worker job handmade
+person/beekeeper straw skep hives lively bee honey hive farmer insect summer yellow job apiary
+person/bell_maker founder caster church bells foundry metal craft worker job gold pour melt
+person/bell_maker_hammer founder caster church bells bold metal craft worker job gold foundry
+person/bell_ringer ring rope church alarm sound notification gold job
+person/bell_ringer_handbell dreamy ring sound alarm notification reminder christmas purple chime
+person/bishop priest church religion pope christian purple gold staff old
+person/bishop_praying quiet priest church religion pope christian pray prayer purple
+person/blacksmith smith anvil hammer metal forge iron craft worker job strong
+person/blacksmith_red_cap tidy smith hammer metal forge iron craft worker job beard
+person/bookbinder elegant book binding library craft worker job needle red reading
+person/bookbinder_green_hat book binding library craft needle job old red study
+person/brewer alewife woman brewing selling ale sly beer drink barrel wheat pub mug job
+person/brewer_purple_robe majestic beer drink man ale pub mug beard job
+person/buddhist_monk sleek religion pray prayer meditation zen calm orange peace buddha
+person/camel_driver caravan leader silk road across sahara nocturnal desert night moon travel lantern merchant animal
+person/candle_bearer chandler maker candles warm light flame fire hood orange calm night church
+person/candle_maker chandler candles light flame fire craft worker job wax blue
+person/cannoneer bombardier gunner early cannon ancient gun weapon war soldier army shoot fire artillery
+person/carpenter playful wood hammer tool builder worker job ruler construction happy
+person/charcoal_maker burner keeper smoking mound forest quiet coal fire smoke wood worker job burn
+person/chef cook castle kitchen bold cooking food restaurant job spoon recipe mustache
+person/cloth_dyer vats colour adventurous dye color paint fabric textile laundry wash worker job bucket
+person/coin_maker moneyer striker coins hammer die money gold mint bank craft job
+person/coin_maker_cap moneyer striker coins hammer die industrious money gold mint bank craft job boy
+person/crossbowman crossbow soldier weapon arrow warrior army shoot helmet medieval
+person/crossbowman_blue_cloak cool crossbow soldier weapon arrow warrior army shoot helmet medieval
+person/dervish whirling sufi dancer dreamy dance dancing spin whirl religion purple white
+person/doctor white coat stethoscope medicine health hospital nurse medic job man
+person/doge_of_venice elected ruler horned cap king duke italy old crown red gold leader noble
+person/doge_of_venice_side elected ruler horned cap heroic king duke italy old profile red gold leader noble
+person/falconer delicate falcon bird hawk eagle hunter green hood pet animal
+person/farmer lively farm agriculture pitchfork straw hay worker job countryside happy
+person/ferryman ancient boat river water lake transport lantern dark purple death scary
+person/firefighter helmet fireman fire rescue emergency hero job red safety
+person/fisherman fish fishing sea catch old beard sailor job blue
+person/fisherman_rod fish fishing pole hook river lake hobby job blue
+person/flag_bearer standard banner knight soldier army medieval helmet red war
+person/flag_bearer_standing standard retro banner soldier guard army medieval red helmet war
+person/glassblower glass craft fire hot orange worker job artist
+person/glassblower_hood warm glass craft fire hot orange worker job artist brown
+person/goose_girl herding geese zesty duck bird farm child blonde animal feather duckling
+person/griot west african keeper history song kora harp fresh music musician singer africa storyteller instrument
+person/herald messenger expert coats arms trumpet tabard announce announcement music news flag medieval red blue
+person/herald_purple_hat messenger expert coats arms trumpet tabard delicate announce announcement music news flag medieval fanfare
+person/hermit old wizard lantern beard green alone wise sage staff
+person/hermit_orange_robe zesty old wizard lantern beard alone wise sage staff light
+person/innkeeper key beer hotel inn pub tavern host drink job
+person/janissary ottoman infantryman tall white felt hat festive soldier turkey guard gun rifle warrior army turban
+person/jester festive clown joker fool funny fun hat bells circus party
+person/jeweler goldsmith dreamy jewelry ring gem gold diamond treasure shop purple craft
+person/juggler jester clown circus ball juggling fun show colorful funny
+person/juggler_three_balls nocturnal ball juggling circus magic show fun entertainer blue
+person/khan ruler steppe peoples glowing mongol emperor king leader warrior asia gold red
+person/king crown royal ruler monarch leader gold beard red
+person/knight industrious warrior soldier sword shield armor helmet medieval hero fight
+person/knight_riding cataphract heavily armoured byzantine horseman friendly horse rider warrior soldier armor cavalry medieval tournament
+person/leather_worker tanner craft hide axe job skin brown green
+person/leather_worker_red_cap tanner craft hide job skin brown tool
+person/mansa emperor mali rich gold quiet king africa crown ruler royal
+person/meditating meditation calm breathing fresh yoga zen relax peace mind green mindfulness
+person/merchant cheerful trader seller shop money coin bag business rich happy
+person/messenger rider runner carrying sealed letters mail email letter envelope post postman mailman delivery send
+person/messenger_running rider runner carrying sealed letters elegant mail letter envelope post run fast delivery send courier urgent
+person/milkmaid dairymaid woman milking cows churning butter milk dairy farm girl bucket blonde cream job
+person/milkmaid_winking dairymaid woman milking cows churning butter mischievous milk dairy farm girl bucket wink happy
+person/miller flour wheat grain sack bag mill worker job blue
+person/miller_white_hat curious flour wheat grain sack bag mill worker job surprised
+person/monk heroic priest religion brown hood robe church staff pray medieval
+person/mother midwife mom mum baby child family love parent woman infant
+person/muezzin caller prayer minaret rugged pray islam mosque religion call voice muslim
+person/night_watchman watch town lantern bell guard security lamp police patrol light
+person/night_watchman_belt watch town lantern bell sturdy guard security lamp police patrol
+person/noblewoman lady waiting attending queen princess crown royal woman blue rich medieval
+person/noblewoman_fan lady waiting attending queen mysterious duchess purple woman veil rich elegant medieval
+person/nun sister religion church christian catholic cross woman pray
+person/official_chinese mandarin scholar chosen examination serene china government officer magistrate asia red clerk judge
+person/page_boy young serving noble court servant crown child royal squire medieval blue cushion
+person/page_boy_red_beret young serving noble court serene servant child youth medieval squire squires yellow blue calm
+person/peddler travelling seller pack goods trader backpack travel hiker merchant bag pot camping
+person/peddler_walking travelling seller pack goods serene trader backpack travel hike walk merchant journey bag
+person/pig_farmer swineherd keeper pigs piglet farm animal pink swine boy happy
+person/pig_farmer_staff swineherd keeper pigs warm piglet farm animal pink swine herd worker orange
+person/pilgrim traveller long walk holy place staff shell whimsical traveler travel journey walking religion hat blue
+person/plague_doctor physician mask bird beak medicine disease scary halloween black
+person/poacher ancient hunter bow rabbit hare hunting thief forest hood green
+person/potter pottery clay vase pot ceramic craft art worker job
+person/potter_hood sunny pottery clay vase pot ceramic craft art sun orange
+person/prince handmade crown royal king boy young blue gold ruler
+person/princess zesty crown royal queen girl young green redhead cute
+person/queen cheerful crown royal woman ruler monarch purple happy redhead princess
+person/rat_catcher whimsical mouse pest hunter job funny flag medieval trap
+person/roof_thatcher maker straw roofs adventurous house home builder construction repair ladder worker job
+person/samurai tidy japan warrior armor sword katana helmet fighter red ninja
+person/samurai_blue shogun military ruler japan cool warrior armor helmet fighter horns dark
+person/scribe copier manuscripts quill ink writer write writing feather pen book monk letter
+person/scribe_scroll copier manuscripts quill ink sunny writer write writing feather pen paper document note
+person/shepherd sheep lamb farm animal staff jesus religion blue
+person/shepherd_green_hood glowing sheep lamb farm animal staff flock religion
+person/shipbuilder shipwright builder wooden ships boat ship wood hammer craft worker job carpenter sail
+person/shipbuilder_hood shipwright builder wooden ships bold boat ship wood hammer craft worker job carpenter orange
+person/shoemaker cobbler shoe boot hammer repair craft worker job old
+person/shoemaker_boot cobbler heroic shoe hammer repair craft worker job red
+person/siege_engineer builder catapults towers elegant catapult trebuchet war weapon build inventor military plan
+person/spearman pikeman spear soldier warrior guard army weapon helmet medieval armor
+person/spearman_standing pikeman stormy spear soldier warrior guard army weapon helmet flag armor
+person/squire young man serving knight carrying gear helmet lance youth servant medieval green boy
+person/squire_shield young man serving knight carrying gear zesty flag spear youth boy medieval orange
+person/stable_boy groom keeper horses horse farm animal riding care blue happy
+person/stable_boy_reins groom keeper horses horse farm animal riding care green hood
+person/stonecutter mason builder stone rock hammer chisel sculptor worker job
+person/stonemason mason builder stone rock brick trowel construction wall worker job
+person/sultan energetic king ruler emperor turban sword ottoman red royal
+person/tailor bold sewing sew scissors needle clothes fashion craft worker job
+person/tax_collector mischievous money coin gold bag bank payment bill rich
+person/teacher blackboard school class classroom lesson education math study man
+person/town_crier announcer news streets hand bell announce announcement notification shout alert red
+person/town_crier_scroll announcer news streets hand bell announce announcement notification message document alert
+person/trumpeter trumpet music musician horn herald fanfare flag blue
+person/trumpeter_heart tender trumpet music musician horn love valentine fanfare flag
+person/viking whimsical warrior helmet horns shield beard norse pirate fighter red
+person/vizier chief minister muslim ruler curious advisor turban sultan wise red royal
+person/water_carrier bucket pail worker job carry boy happy
+person/water_carrier_standing heroic bucket pail worker job carry green woman
+person/weaver heroic loom weave fabric cloth textile thread craft woman job
+person/wheel_maker wheelwright wooden wheels wood hammer craft worker job cart
+person/wheel_maker_rolling wheelwright wooden wheels sturdy wood craft worker job cart green
+person/woodcutter lumberjack axe wood tree forest worker job beard red
+person/woodcutter_green_hood stormy lumberjack axe wood tree forest worker job beard
+place/barn red farm house building shed stable countryside storage
+place/bridge glowing river road golden gate water travel architecture map red
+place/castle palace fortress tower kingdom fairytale princess building house medieval
+place/castle_sunrise retro palace fortress tower kingdom sun sunset flag blue building
+place/dungeon_door games zesty gate entrance prison jail lock secret medieval wooden security
+place/factory industry building smoke plant chimney work manufacturing pollution blue
+place/factory_red cozy industry building smoke plant chimney work manufacturing pollution
+place/hospital building doctor health medical medicine clinic cross emergency
+place/igloo ice snow house home winter cold eskimo arctic blue
+place/igloo_sleeping sleepy ice snow house home winter cold night sleep zzz
+place/library building book reading study museum school bank column
+place/lighthouse sleek sea beach ocean light tower coast beacon sailor red building
+place/radio_tower broadcast antenna signal wifi internet network phone red
+place/radio_tower_glowing broadcast gentle antenna signal wifi internet network phone blue pink
+place/school building class classroom education study student bell clock house
+place/school_night dreamy building class education moon evening church clock purple house
+place/shop lively store market building business buy shopping sell awning green
+place/skyscraper tall office building city work company business blue apartment
+place/tent camp camping outdoor holiday summer sleep travel orange house
+place/tent_smirking mischievous camp camping outdoor scary funny face smile orange halloween
+place/treehouse energetic tree house home play child wood forest green ladder
+place/tunnel road entrance orange lights inside underground highway mountain travel car drive green dark
+place/warehouse heroic storage building box crate package delivery archive backup factory
+place/wind_turbine white energy power electricity windmill green ecology environment
+place/windmill mill wind farm flour holland dutch building brown blue
+place/windmill_balcony proud mill wind farm flour holland dutch building red
+sign/alligator_silhouette_usa florida yellow diamond black border crocodile reptile animal road traffic warning america
+sign/alligator_usa florida yellow diamond black border crocodile reptile animal road traffic warning america scary
+sign/beginner_driver_japan green yellow chevron leaf shape new mark stuck cars student learner car shoshinsha badge
+sign/bull_spain white triangle red border black charging cow ox animal road traffic warning
+sign/camel_emirates arab white triangle red border black walking desert animal road traffic warning dubai
+sign/cassowary_australia queensland yellow diamond black border casque head bird animal road traffic warning emu
+sign/cassowary_silhouette_australia queensland yellow diamond black border casque head bird animal road traffic warning emu
+sign/cow_france white triangle red border black walking left animal cattle farm road traffic warning
+sign/cow_switzerland white triangle red border black bell animal cattle farm swiss road traffic warning
+sign/crosswalk_france blue square white triangle holding black pedestrian zebra stripes crossing walk road traffic person street
+sign/crosswalk_japan blue square white pentagon holding black walking adult child stripes pedestrian crossing walk road traffic school street
+sign/deer_germany white triangle red border black leaping right animal stag reindeer road traffic warning jump
+sign/deer_usa yellow diamond black border leaping animal stag reindeer road traffic warning jump america
+sign/ducks_netherlands white triangle red border black duck leading ducklings duckling bird animal road traffic warning holland
+sign/dung_beetle_silhouette_south_africa white triangle red border black pushing ball insect bug animal road traffic warning
+sign/dung_beetle_south_africa white triangle red border black pushing ball insect bug scarab road traffic warning
+sign/elephant_india white triangle red border black animal road traffic warning wildlife
+sign/falling_rocks_italy white triangle red border black cliff right stone landslide mountain danger road traffic warning
+sign/ferry_norway blue square white boat car deck ship sea water transport road traffic travel
+sign/flagger_usa orange diamond black border worker holding flag construction roadwork man road traffic warning
+sign/frog_germany white triangle red border black above toad animal road traffic warning
+sign/giraffe_kenya white triangle red border black animal safari africa road traffic warning
+sign/goat_greece yellow triangle red border black curved horns animal ram ibex road traffic warning
+sign/hedgehog_uk kingdom white triangle red border black animal porcupine england britain road traffic warning
+sign/kangaroo_australia yellow diamond black border hopping animal road traffic warning jump wildlife
+sign/kangaroo_black_edge_australia yellow diamond border hopping animal road traffic warning jump
+sign/kiwi_new_zealand yellow diamond black border long beak bird animal road traffic warning
+sign/llama_peru yellow diamond black border alpaca animal road traffic warning white
+sign/lynx_silhouette_spain white triangle red border black iberian tufted ears cat wildcat animal road traffic warning
+sign/lynx_spain white triangle red border black iberian tufted ears cat wildcat bobcat animal road traffic warning
+sign/moose_canada yellow diamond black border broad antlers elk deer animal road traffic warning
+sign/moose_sweden yellow triangle red border black wide antlers walking left elk deer animal road traffic warning
+sign/no_entry_germany red disc white horizontal bar stop forbidden block road traffic circle ban denied
+sign/no_honking_china white disc red ring slash black trumpet horn noise quiet silent mute forbidden road traffic ban
+sign/no_left_turn_usa white square black arrow turning inside red circle slash forbidden road traffic direction ban
+sign/no_passing_uk kingdom white disc red ring car left black right overtaking forbidden road traffic circle ban
+sign/no_stopping_germany blue disc red ring across parking forbidden cross road traffic circle ban
+sign/oryx_namibia white triangle red border black long straight horns antelope animal africa road traffic warning
+sign/panda_china sichuan yellow triangle black border giant bear animal cute road traffic warning
+sign/panda_walking_china sichuan yellow triangle black border giant bear animal cute road traffic warning
+sign/polar_bear_norway svalbard red bordered triangle black fill white walking animal arctic snow road traffic warning
+sign/priority_new_zealand white rectangle red border big black arrow up down give way road traffic direction
+sign/priority_road_germany white diamond black outline yellow inner traffic main right way
+sign/railroad_crossing_canada white crossed boards black edges pole train railway level cross road traffic warning red
+sign/reindeer_finland yellow triangle red border black deer animal christmas xmas road traffic warning
+sign/roadwork_france yellow triangle red border black road worker shovelling pile earth construction digging shovel man traffic warning
+sign/roundabout_germany blue disc white curved arrows chasing each circle arrow round turn refresh sync road traffic
+sign/school_zone_usa fluorescent yellow green pentagon black border children walking child pedestrian crossing walk kid road traffic warning
+sign/sheep_iceland yellow triangle red border black lamb animal farm road traffic warning
+sign/slippery_road_usa yellow diamond black border car crossing skid marks ice rain slide traffic warning
+sign/snowmobile_canada yellow diamond black border rider snow winter vehicle sled road traffic warning
+sign/speed_bump_uk kingdom white triangle red border black humped bridge outline hump hill slow road traffic warning
+sign/stop_japan red inverted triangle white border text road traffic yield halt forbidden
+sign/stop_usa plain red octagon white border text shape alone road traffic halt forbidden end
+sign/tanuki_japan yellow diamond black border raccoon dog animal road traffic warning
+sign/tanuki_silhouette_japan yellow diamond black border raccoon dog animal road traffic warning white
+sign/toad_uk kingdom white triangle red border black frog animal road traffic warning amphibian
+sign/tractor_ireland yellow diamond black border farm vehicle agriculture road traffic warning
+sign/traffic_light_usa yellow diamond black border vertical red green semaphore stoplight signal road warning
+sign/train_germany white triangle red border black electric locomotive pantograph tram railway rail vehicle road traffic warning
+sign/warning_china yellow triangle black border exclamation mark danger alert caution error attention
+sign/warning_germany white triangle thick red border black exclamation mark danger alert caution error attention
+sign/warning_sweden yellow triangle red border black vertical line place exclamation mark danger alert caution attention
+sign/warthog_south_africa white triangle red border black upright tail pig boar animal road traffic warning
+sign/wombat_australia yellow diamond black border animal marsupial cute road traffic warning
+sign/wombat_silhouette_australia yellow diamond black border animal marsupial road traffic warning white
+sign/yield_uk kingdom white inverted triangle red border text give way road traffic
+sport/american_football zesty ball rugby game team usa brown superbowl
+sport/arm_wrestling hand strength fight contest strong muscle competition game
+sport/arm_wrestling_glowing majestic hand strength contest strong muscle competition friend deal
+sport/axe_throwing cheerful target game hatchet weapon aim wood goal
+sport/badminton sunny racket shuttlecock birdie game play orange summer
+sport/ballroom_dancing dancesport competitive latin dance dancer couple waltz music party wedding love
+sport/barbell weightlifting dreamy weight gym fitness exercise strong muscle pink training
+sport/baseball ball bat game team usa softball
+sport/basketball energetic ball game team orange hoop nba play
+sport/billiards billiard balls games dreamy pool snooker ball game eight table play
+sport/bmx tricks races bicycles adventurous bike bicycle cycle ride stunt race orange wheel
+sport/bobsled bobsleigh team racing sled ice track sleigh snow winter olympic race red
+sport/bobsled_blue bobsleigh team racing sled ice track curious sleigh snow winter olympic race fast
+sport/bow_and_arrow games brave archery shoot weapon target hunt aim cupid
+sport/bowling pin ball games zesty game strike play green fun
+sport/boxing_glove box fight punch hit red ring
+sport/boxing_glove_punch energetic box fight hit red fast hand
+sport/breakdancing breaking competitive dance dancer hiphop music boy street fun
+sport/breakdancing_headspin breaking competitive cool dance dancer hiphop music spin street head
+sport/bull_riding rodeo cowboy cow animal hat western brown
+sport/bull_riding_blue frosty rodeo cowboy cow animal hat western purple
+sport/caber toss scottish event tossing long log end cozy wood throw scotland highland pole thistle game
+sport/caber_toss scottish event tossing long log end wood throw scotland highland kilt man strong
+sport/camel_racing race animal desert jockey rider arab fast
+sport/camel_racing_sunrise ancient race animal desert jockey rider arab sunset sun
+sport/capoeira brazilian martial art also dance retro brazil fight kick music berimbau
+sport/capoeira_handstand brazilian martial art also dance brazil kick acrobatic man yellow
+sport/checkered_flag chequered games energetic race finish car win start motor black white formula
+sport/cheerleading cheer dance girl pompom party happy team support red
+sport/climbing wall coloured holds climber rock boulder girl rope mountain gym grip
+sport/climbing_wall coloured holds industrious boulder rock grip hold gym blue colorful
+sport/cornhole throwing bean bags board hole handmade bag toss throw game party summer
+sport/cricket lively bat ball wicket game team england india green
+sport/croquet cool mallet ball hoop game garden lawn wood green
+sport/cross_country_skiing ski skier snow winter nordic cold blue
+sport/cross_country_skiing_night stormy ski skier snow winter nordic moon dark
+sport/cycle_ball football played bicycles bike bicycle soccer game man
+sport/cycle_ball_red_bicycle football played bicycles bike soccer game man blue
+sport/disc_golf throwing flying basket chains sly frisbee throw game park chain yellow
+sport/diving pool springboard high platform dive diver swim water jump board girl
+sport/diving_straight pool springboard high platform curious dive diver swim water jump board splash
+sport/dog_agility running obstacle course calm puppy pet animal jump training hurdle show
+sport/dog_sledding sled racing husky snow winter animal pet christmas race cold
+sport/dog_sledding_cat sled racing tender husky snow winter pet kitten cute love animal
+sport/dragon_boat racing mischievous race rowing paddle water team china festival green red
+sport/dumbbell fitness weight gym exercise strong muscle training health red
+sport/elephant_polo animal mallet ball game rider india gray
+sport/elephant_polo_decorated humble animal mallet ball game rider india asia festival
+sport/fencing calm sword foil mask duel fight blade epee white
+sport/fencing_crossed_foils sword mask duel fight blade epee red
+sport/field_hockey stick ball game team grass orange
+sport/field_hockey_blue glowing stick ball game team red
+sport/fishing fish rod hook angling reel hobby lake holiday green
+sport/fistball volleyball like where ball hit fist may bounce hand punch game
+sport/fistball_rope volleyball like where ball hit fist may bounce stormy hand net game
+sport/flying_disc ultimate team played festive frisbee throw toy game park beach summer pink
+sport/freediving diving deep breath dive diver swim fin flipper sea ocean underwater water blue
+sport/freediving_rope diving deep breath dive diver swim fin sea ocean underwater water blue
+sport/goalball paralympic team played ball holds bells calm blind game bell mask blue
+sport/golf futuristic ball hole flag club game green grass
+sport/gymnastics artistic precise gymnast balance beam girl acrobatic olympic exercise
+sport/gymnastics_rings artistic gymnast man strong olympic exercise red acrobatic
+sport/handball ball hand throw team game blue yellow
+sport/handball_goal electric ball hand throw net team game blue
+sport/horse_racing humble race jockey rider animal gallop bet derby brown
+sport/horseshoes horseshoe pitching throwing stake throw game luck lucky horse metal ring
+sport/horseshoes_throw horseshoe pitching throwing stake precise game luck lucky horse metal toss pit
+sport/hurling irish played wooden stick ball bat ireland game hurley green
+sport/hurling_blue irish played wooden stick ball bat ireland game hurley
+sport/ice_hockey precise stick puck goal net winter game team red
+sport/ice_skate figure skating shoe boot winter rink white christmas
+sport/ice_skate_pompom figure skating retro shoe boot winter rink cute christmas
+sport/inline_skate skating tidy rollerblade roller shoe wheel street blue green
+sport/jai_alai ball played long curved basket strapped arm pelota basque glove spain game brown
+sport/jai_alai_purple ball played long curved basket strapped arm futuristic pelota basque glove spain game
+sport/jianzi keeping weighted shuttlecock air feet serene feather kick game china toy colorful
+sport/jianzi_kick keeping weighted shuttlecock air feet feather foot shoe sneaker game china toy
+sport/jousting riders charging each lances majestic knight lance sword shield medieval tournament duel fight
+sport/judo martial art fight wrestling throw japan combat karate
+sport/judo_jacket curious kimono gi uniform clothes martial art black belt blue karate
+sport/karate martial art fight kick japan black belt white man
+sport/karate_sunrise cheerful martial art fight kick japan sun orange
+sport/kart_racing karting car race gokart drive motor helmet red speed
+sport/kart_racing_scarf karting whimsical car race gokart drive motor helmet blue fast
+sport/kayaking canoe slalom racing kayak through gates white water boat paddle river rapids red
+sport/kayaking_side canoe slalom racing kayak through gates white water energetic boat paddle river rapids blue
+sport/kendo japanese fencing bamboo swords tidy sword japan martial art fight mask armor stick blue
+sport/kettlebell fitness sly weight gym exercise strong purple face funny training
+sport/kitesurfing surf kite sea wave beach summer wind board water
+sport/kitesurfing_purple elegant surf kite sea wave beach summer wind board water
+sport/kubb swedish lawn knocking wooden blocks thrown sticks wood block throw game garden crown king viking
+sport/kubb_purple swedish lawn knocking wooden blocks thrown sticks dreamy wood block throw game garden party
+sport/lacrosse stick net ball game team blue
+sport/lacrosse_purple futuristic stick net ball game team blue
+sport/land_sailing racing sail cart across beach dry lake handmade boat wind car yacht vehicle red blue
+sport/latin_dancing dancesport competitive ballroom adventurous dance dancer couple salsa tango samba party music red
+sport/log_rolling balancing floating trying make opponent fall wood river water balance lumberjack game friend fun
+sport/log_rolling_solo balancing floating trying make opponent fall humble wood river water balance lumberjack game man red
+sport/marathon long distance foot race lively run runner running finish athlete winner jog
+sport/motocross serene motorbike motorcycle dirt bike race jump moto green
+sport/mountaineering cheerful mountain climb climbing hike snow rope flag peak adventure
+sport/orienteering racing across map find control flags flag hiking navigation travel outdoor route forest
+sport/orienteering_compass racing across map find control flags electric flag hiking navigation travel outdoor route direction
+sport/paddleboard stand paddleboarding precise sup board paddle surf sea water beach summer orange
+sport/paddleboarding stand sup board paddle surf sea water beach summer girl
+sport/paragliding parachute fly sky glider air adventure orange
+sport/paragliding_clouds humble parachute fly sky glider air adventure cloud
+sport/parkour jump run freerunning acrobatic boy street wall
+sport/parkour_jump magical run freerunning acrobatic box leap orange purple
+sport/petanque throwing metal balls close wooden ball energetic boules bocce game france throw summer
+sport/podium winners games serene winner first second third rank victory award ranking blue
+sport/pompoms cheerleading wise cheerleader cheer party celebrate decoration yellow purple dance
+sport/race_walking walk walker running athlete exercise man green
+sport/race_walking_headband playful walk walker running athlete exercise fast orange
+sport/rafting white water heroic raft boat river rapids wave adventure red
+sport/rhythmic_gymnastics ribbon hoop ball clubs rope gymnast dance girl ballet pink olympic
+sport/rhythmic_gymnastics_ribbon hoop ball clubs rope festive gymnast dance pink purple bow olympic
+sport/roller_skate derby race contact skates quiet skating shoe boot wheel helmet retro purple disco
+sport/roundnet hitting ball onto round trampoline net spikeball game yellow green
+sport/roundnet_purple hitting ball onto round trampoline net curious spikeball game bounce orange
+sport/rowing calm boat oar paddle canoe water river lake race
+sport/rugby_ball oval game team football white
+sport/sepak_takraw volleyball played feet rattan ball kick game asia thailand acrobatic
+sport/sepak_takraw_ball volleyball played feet rattan wise kick net game asia thailand foot
+sport/show_jumping horse rider fences tender riding equestrian jump animal race hurdle
+sport/skateboard games playful skate skater board wheel street toy boy purple
+sport/ski_jumping skier snow winter jump fly olympic blue
+sport/ski_jumping_sunrise tender skier snow winter jump fly olympic pink
+sport/skiing alpine racing downhill skis ski skier snow winter holiday cold fast red
+sport/skiing_mountain alpine racing downhill skis ancient ski skier snow winter holiday slope
+sport/skydiving parachute jump sky fly cloud air adventure extreme
+sport/skydiving_parachute_sunrise dreamy jump sky fly air adventure sunset purple pink
+sport/slacklining balancing flat line between anchors balance rope tightrope walk boy park
+sport/slacklining_trees balancing flat line between anchors quiet balance rope tightrope walk tree forest park bird
+sport/snowboarding snow winter board mountain holiday jump cold purple
+sport/snowboarding_purple energetic snow winter board mountain holiday jump orange
+sport/soccer_ball football games cozy game team goal world cup white black
+sport/speed_skating ice skate winter race fast blue olympic
+sport/speed_skating_red proud ice skate winter race fast olympic
+sport/squash futuristic racket racquet ball game gym black
+sport/strongman feats strength such lifting stone ball strong muscle rock lift power man beard gym
+sport/strongman_sweating feats strength such lifting stone ball industrious strong muscle rock lift power man heavy tired
+sport/sumo japanese wrestling round ring japan wrestler fight man big
+sport/sumo_salt japanese wrestling round ring adventurous japan wrestler fight man ritual throw
+sport/surfing quiet surf wave sea ocean beach summer board sunset holiday
+sport/swimming swim swimmer pool water goggles summer butterfly man
+sport/swimming_crawl warm swim swimmer pool water sea summer sun freestyle
+sport/table_tennis industrious pingpong ping pong paddle bat ball game red
+sport/target cheerful dart bullseye arrow aim goal archery game red
+sport/tchoukball handball where shots rebound off framed net ball frame game team red orange
+sport/tchoukball_lightning handball where shots rebound off framed net electric ball frame game team yellow blue fast
+sport/tennis racket games cheerful racquet ball game match court red
+sport/tractor_pulling dragging heavy sled far can farm vehicle race weight smoke red machine
+sport/tractor_pulling_box dragging heavy sled far can tidy farm vehicle race weight red machine toy
+sport/trampoline trampolining jump bounce girl gymnastics play fun happy
+sport/trampoline_glowing trampolining heroic jump bounce gymnast gymnastics play fun happy
+sport/trophy cup winner win prize award champion gold victory star
+sport/tug_of_war rope pull team game fight contest friend
+sport/tug_of_war_figures brave rope pull team game contest blue orange
+sport/ulama ancient mesoamerican ball hitting rubber hips through stone ring hoop mexico aztec maya game
+sport/ulama_pillar ancient mesoamerican ball hitting rubber hips through stone ring hoop mexico aztec maya game
+sport/underwater_hockey pushing puck along bottom pool diver dive swim snorkel stick blue
+sport/underwater_hockey_stick pushing puck along bottom pool precise water swim dive game blue
+sport/unicycle unicycling wise wheel circus bike balance cycle one purple
+sport/volleyball magical ball net game team beach summer purple
+sport/water_polo swim swimmer pool ball game team cap blue
+sport/water_polo_ball elegant swim pool game yellow blue float
+sport/water_skiing ski sea lake summer beach boat girl fun
+sport/water_skiing_standing energetic ski sea lake summer beach boat red
+sport/weightlifting weight barbell gym fitness strong muscle lift man olympic
+sport/wheelchair_basketball playful disabled paralympic ball game man accessibility hoop
+sport/windsurfing surf sail wind sea beach summer board wave
+sport/windsurfing_board electric surf sail wind sea beach summer pink boat
+street/advertising_column germany round green domed top blank posters poster ad advertisement billboard city sign news
+street/barrier_gate red white striped boom across lane toll parking road security block entrance access border
+street/barrier_roadwork red white striped legs amber flashing lamp block road construction closed stop warning light
+street/bench wooden park cast iron legs seat chair sit garden wood furniture rest
+street/bench_tilted wooden park cast iron legs seat chair sit garden wood furniture brown
+street/bicycle_rack row steel inverted bike racks parking cycle stand red city metal
+street/bollard_netherlands amsterdam brown red cast iron crosses post pole holland road block
+street/bus_shelter glass bench roof stop station transport wait travel
+street/bus_stop pole round flag timetable case text station transport sign schedule travel city wait
+street/charging_station green electric vehicle post cable plug car charger power energy battery ev
+street/charging_station_gold electric car charger expensive power energy battery plug yellow ev
+street/crosswalk zebra crossing wide white stripes across dark grey road above pedestrian walk stripe
+street/crosswalk_beacon_uk kingdom black white striped pole topped flashing amber globe pedestrian crossing light lamp belisha orange
+street/fire_hydrant red cast iron bonnet top side caps water firefighter fireman city emergency pipe
+street/fire_hydrant_germany slim red pillar white band domed cap water firefighter fireman city emergency pipe
+street/gas_pump fuel nozzle hose brand petrol station car oil gasoline diesel energy red
+street/guardrail steel guard rail wavy profile short posts road barrier highway safety metal crash fence gray
+street/lamp black cast iron four sided glass lantern light streetlight night city old pole
+street/lamp_globe france paris dark green ornate post white light lantern streetlight night city old pole
+street/mailbox rural silver red flag raised post mail email letter inbox message postbox gray
+street/mailbox_germany yellow wall mounted post box black slot mail email letter postbox inbox message
+street/mailbox_japan red square topped post box slots mail email letter postbox inbox message
+street/mailbox_turquoise serene mail email letter post postbox blue inbox cute
+street/mailbox_uk kingdom red cylindrical pillar box domed cap dark slot mail letter post postbox england london
+street/mailbox_usa blue collection box four legs curved top mail email letter post postbox america inbox
+street/manhole_cover round cast iron radial grid pattern drain sewer metal road lid gray
+street/manhole_cover_japan round painted flowers bird drain sewer lid flower sakura blue
+street/parking_meter grey single head pole coin slot car park money pay fee time gray
+street/phone_booth_uk kingdom red box domed roof many window panes telephone call london england old
+street/roundabout above green central island entering roads road circle traffic map direction circular travel
+street/signpost wise direction sign arrow way guide travel map wood crossroad
+street/speed_bump yellow black striped across lane road hump slow traffic gray
+street/traffic_cone orange white reflective bands road construction roadwork warning safety vlc block
+street/traffic_light vertical black housing red amber green lenses lit time semaphore stoplight signal road go yellow
+street/traffic_light_arrows_usa five lens doghouse red top amber green cluster semaphore stoplight signal road direction turn yellow
+street/traffic_light_bicycle netherlands vertical pictogram each lens bike cycle semaphore stoplight signal road black
+street/traffic_light_hand_usa orange raised black lens stop wait pedestrian signal crossing yellow halt
+street/traffic_light_japan horizontal grey housing blue green amber red lenses side semaphore stoplight signal road yellow
+street/traffic_light_pedestrian kingdom green walking man square lens walk signal crossing go black
+street/traffic_light_pedestrian_japan blue green walking figure square box wearing hat walk man signal crossing go
+street/traffic_light_tram europe signal white horizontal bar stop vertical black disc semaphore railway train rail
+street/traffic_mirror_japan round orange framed convex narrow corner road safety curve reflection
+symbol/access_denied forbidden elegant stop block entry rope barrier security private red
+symbol/add make more plus new create insert green cross positive
+symbol/add_knitted make more cozy plus new create wool yarn knitting craft green cross
+symbol/antivirus glowing virus security protection shield malware safe defender germ blue
+symbol/attach fasten file message glowing attachment paperclip clip mail email office gold
+symbol/audio_editor cutting shaping sound sunny music song wave record recording cut mp3 podcast
+symbol/back encrypted arrow left previous return undo key gold yellow
+symbol/backspace delete remove something good playful erase keyboard cancel cross red clear
+symbol/backup safe copy kept apart serene restore save archive recovery safety history blue
+symbol/bar_chart mobile signal ancient graph statistics data report spreadsheet excel growth gold diagram
+symbol/binary byte working code number zero one data program computer bin green
+symbol/bookmark mark place come back festive favorite save book ribbon red reading tag
+symbol/boost power games lightning fast speed energy upgrade turbo purple yellow
+symbol/branch line work splitting whimsical git version tree fork code program repository blue orange
+symbol/broadcast streaming video sound flowing live stream radio play podcast signal red orange
+symbol/browser web internet website page html world globe window orange
+symbol/chat message talk conversation comment bubble speech forum blue orange
+symbol/checkbox rounded square tick inside check done ok yes task todo green blue
+symbol/cloud_offline electric disconnect internet network unplug error server connection blue
+symbol/cloud_upload arrow up backup internet storage send server drive blue
+symbol/code editor writing program source delicate programming developer script text file purple
+symbol/code_editor writing program source programming developer script pencil write ide
+symbol/copy duplicate document file page paper text clipboard blue
+symbol/crop overlapping right angles tool image photo picture resize trim edit cut blue orange
+symbol/cube_axes modelling sleek 3d model design cad blender geometry box arrow gray
+symbol/cursor mouse pointer arrow screen click select computer blue white
+symbol/cut scissors trim snip clip edit paper red tool
+symbol/dark_mode circle half sun crescent moon night day theme light display settings
+symbol/database data storage server sql table record backup blue
+symbol/delete trashbin working trash bin remove erase garbage rubbish can purple
+symbol/donate share give something whimsical donation charity love gift support money hand
+symbol/download arrow down save get install internet file green
+symbol/edit change something exists industrious write pencil document text note word form signature
+symbol/error warm wrong cross cancel fail failure bug problem red stop
+symbol/eye single open view see look watch visible show preview blue
+symbol/eye_hidden crossed diagonal slash invisible hide private privacy secret blind password red
+symbol/face_happy round yellow smiling smile smiley emoji joy glad fun good
+symbol/face_sad round yellow frowning unhappy emoji smiley cry frown bad upset
+symbol/fast_charging forward battery power energy electric phone lightning speed green
+symbol/fast_forward charging skip next video music play speed green arrow
+symbol/feed stream new posts follow humble news social post timeline message blog list rss
+symbol/filter keep matters handmade funnel sort search data select sieve green
+symbol/fingerprint friendly security password identity login biometric privacy detective rainbow
+symbol/firewall brick wall flames behind security protection fire internet network orange
+symbol/flowchart diamond decision shape linked arrows rectangles diagram chart process plan algorithm tree question
+symbol/forbidden no ban block stop denied prohibited red circle
+symbol/forward forth experimental arrow next right go continue send green
+symbol/fullscreen four arrows pointing out corners expand maximize enlarge arrow resize screen blue
+symbol/globe world earth planet internet web travel map geography blue
+symbol/globe_dissolving internet corrupted world earth web network pixel loading purple blue
+symbol/globe_glitch internet corrupted world earth network error broken problem blue
+symbol/globe_sync internet synced world earth refresh update reload translate green blue
+symbol/handshake hands shaking deal agreement contract partner friend business meeting cooperation
+symbol/handshake_orange_sleeve hands shaking deal agreement contract partner friend business meeting blue
+symbol/heart love like favorite valentine romance red health
+symbol/heart_broken red cracked love sad breakup divorce unhappy dislike
+symbol/help mischievous question support faq assistance lifebuoy rescue mark red
+symbol/hierarchy tree root box lines branching child boxes organization chart diagram structure folder team boss
+symbol/history clock face counterclockwise arrow time past undo restore recent watch green
+symbol/home house building start main page family roof door
+symbol/inbox where arriving messages wait mail email letter message tray receive box orange
+symbol/inbox_sleeping where arriving messages wait sleepy mail email letter message tray quiet snooze night purple
+symbol/infinity whimsical forever endless loop unlimited math eternal rainbow
+symbol/info information sleek about details help letter i blue circle
+symbol/lambda greek letter functions playful function math code programming science purple
+symbol/layers flat sheets stacked each stack level design photoshop sheet orange green blue
+symbol/letter_t_unplugged text offline font type plug cable disconnect electric gray
+symbol/level_up games friendly upgrade rank game progress win star arrow promotion achievement
+symbol/lightning bolt rugged flash thunder electric power energy storm fast yellow
+symbol/link connect things sly chain url hyperlink web address join shortcut
+symbol/link_broken chain split open disconnect error unlink dead url break red
+symbol/lock padlock security password private secret safe closed gold
+symbol/lock_open padlock shackle lifted unlock security password access red
+symbol/login log majestic signin enter entrance door arrow access account red
+symbol/logout log out calm signout exit leave door arrow quit goodbye blue
+symbol/mail email letter envelope message post send contact blue
+symbol/mail_magnet email magnetic letter envelope message attract marketing collect red blue
+symbol/mail_magnet_sparking email magnetic letter envelope message attract marketing collect red
+symbol/medical health ancient doctor hospital medicine snake pharmacy asclepius staff gold
+symbol/merge arrows joining arrow join combine unite git branch code yellow green
+symbol/mind_map ideas linked central idea heroic brainstorm diagram plan thinking note concept study
+symbol/module byte offline block cube package component part library code purple pink
+symbol/mute loudspeaker cross beside silent sound off speaker quiet volume audio red blue
+symbol/network shared internet computer connection globe web server lan online
+symbol/notification majestic bell alert alarm reminder message new ring gold
+symbol/ok check tick yes done correct success accept green
+symbol/open document place energetic door enter entrance exit light start welcome blue
+symbol/password hidden secret security login lock key code dots purple
+symbol/paste edit action puts copied content place sleek clipboard copy document note text paper office orange
+symbol/pause huge stop wait break video music player blue
+symbol/pause_tiny_person huge stop wait break video music player blue man
+symbol/photo_editor image picture paint brush art drawing edit design
+symbol/photo_editor_wand gentle image picture magic filter retouch art edit design
+symbol/pie_chart charts numbers drawn pictures electric graph statistics data report spreadsheet excel slides diagram percent
+symbol/pin keep something place top sleepy pushpin tack pinned note map location mark sleep purple
+symbol/pixel_transparent hidden square grid color image transparency mosaic puzzle colorful
+symbol/play idle start video movie music player green night moon
+symbol/plug_forbidden cable unplug no electric power disconnect ban red
+symbol/plugin byte offline extension addon plug binary code program software blue orange
+symbol/power on off button switch start shutdown energy green
+symbol/power_up games delicate upgrade boost arrow level energy game purple gold
+symbol/presentation slides shown audience electric powerpoint chart board meeting school office report projector
+symbol/presentation_audience slides shown powerpoint meeting class lecture people team school office
+symbol/profit finance money kept growing coin growth arrow bank business rich chart
+symbol/progress_bar long rounded partly filled loading load wait percent status download green
+symbol/qr_code square black white blocks corner markers barcode scan link ticket phone
+symbol/question curious help ask faq unknown mark doubt why purple
+symbol/radiation warning blades dot yellow circle nuclear radioactive danger toxic atomic black
+symbol/recycle environment ecology eco green arrow reuse trash nature
+symbol/recycle_angular precise environment ecology eco green arrow reuse trash nature
+symbol/recycling_bins row glass paper plastic containers green blue yellow trash garbage waste can rubbish environment eco
+symbol/redo again undo took back arrow forward repeat next green right
+symbol/redo_arc again undo took back fresh arrow forward repeat next green turn
+symbol/refresh tiny reload update sync restart rotate arrow retry orange
+symbol/refresh_glitch corrupted reload update sync restart arrow error broken blue
+symbol/remove take away quiet minus delete subtract stop less cancel red circle
+symbol/remove_layer take away minus delete stack subtract erase photoshop red blue
+symbol/reveal pixel hidden peel show unhide page corner sticker open preview blue
+symbol/save floppy disk diskette file store keep blue
+symbol/save_retro floppy disk diskette file store old vintage computer black
+symbol/search find magnifier magnifying glass lens zoom look blue
+symbol/send message way sturdy paper plane airplane mail email submit share orange
+symbol/settings gear cog options preferences configuration tool engine gray
+symbol/share give something send people friend document file network social collaborate
+symbol/shield security protection safe defense antivirus guard badge blue gold
+symbol/shield_glowing futuristic security protection safe defense antivirus guard magic purple blue
+symbol/shred delete remove something good shredder destroy paper document erase trash red
+symbol/shuffle crossing arrows random mix arrow music playlist cross orange blue
+symbol/sliders tracks each round knob different place settings control adjust options equalizer mixer filter preferences
+symbol/sort put things order list arrow down ascending arrange blue
+symbol/sort_purple_arrow put things order energetic list down arrange stack bar colorful
+symbol/sparkles friendly magic shine glitter new clean star gold ai
+symbol/split branch line work splitting arrow fork separate divide choice road green
+symbol/star favorite rating best award christmas gold yellow
+symbol/stop media action stops playing industrious button square end halt video music player red
+symbol/streaming video sound flowing live elegant stream music play movie film online purple
+symbol/swap sync keep places holding same data sunny exchange switch arrow convert replace transfer yellow blue
+symbol/sync refresh reload update arrow cloud synchronize rotate green blue
+symbol/terminal console command code shell prompt program script computer black
+symbol/thumbs_up hand thumb raised like good ok yes great approve happy
+symbol/thumbs_up_straight hand thumb raised like good ok yes great approve blue
+symbol/toggle switch pill shaped off on button settings option enable green
+symbol/trash bin delete garbage rubbish waste can remove recycle blue
+symbol/trash_street green litter bin domed lid delete garbage rubbish waste can dustbin
+symbol/undo arrow back return revert cancel previous left blue
+symbol/unlink broken link chain split open disconnect detach remove break
+symbol/update newer version arriving fresh upgrade refresh download arrow new sync green
+symbol/upload send file remote place curious arrow up share export internet orange
+symbol/upload_dashed load hidden arrow up send export file drive internet blue
+symbol/user person account profile people man avatar contact blue
+symbol/user_group busts front others team people friend family members contact account community
+symbol/video_call warm camera phone meeting chat conference webcam zoom orange
+symbol/video_cut editor movie film clip trim edit scissors montage
+symbol/video_editor curious movie film clip edit timeline montage cut purple
+symbol/video_player play idle movie film watch media youtube tv black
+symbol/volume loudspeaker curved sound waves speaker audio loud music noise blue orange
+symbol/warning alert danger caution exclamation attention error important yellow triangle
+symbol/wifi online internet wireless network signal connection web green
+symbol/wifi_segmented shared internet wireless network signal connection web colorful
+symbol/wifi_shared internet wireless network hotspot share people family blue
+symbol/window application empty frame title bar buttons program app screen computer desktop browser blue
+symbol/zoom_in search magnifier magnifying glass plus enlarge lens find
+symbol/zoom_in_copper tender search magnifier magnifying glass plus enlarge lens find brown
+vehicle/airplane warm plane aeroplane aircraft jet fly flight travel holiday airport white
+vehicle/airplane_blue plane aeroplane aircraft jet fly flight travel holiday airport
+vehicle/bicycle electric bike cycle wheel ride sport transport blue purple
+vehicle/car precise auto automobile red drive transport taxi toy
+vehicle/hot_air_balloon rugged fly flight sky travel adventure basket red yellow
+vehicle/pirate_ship games festive boat sea ocean sail skull flag adventure treasure brown
+vehicle/race_car games wise auto formula speed sport drive vintage green toy
+vehicle/rocket space spaceship launch fly startup science fast red white
+vehicle/sailboat futuristic boat ship sail sea ocean yacht summer holiday wind
+vehicle/submarine adventurous boat ship underwater sea ocean dive periscope yellow toy
+vehicle/train tender locomotive railway rail steam engine travel toy pink
+vehicle/truck delivery lorry van box package transport shipping green
+vehicle/truck_icy delivery frosty lorry van ice frozen snow winter cold blue fridge

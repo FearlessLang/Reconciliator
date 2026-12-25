@@ -26,6 +26,7 @@ public final class Main{
   private boolean isExpert;
   private final JComponent working= Ui.painted(10, 4, this::working);
   private final Timer timer= new Timer(16, _ -> working.repaint());
+  private final Timer growing= new Timer(200, _ -> grown());
   private final Expert.State expertState= new Expert.State();
   private final Easy.State easyState= new Easy.State();
   Expert expert;
@@ -50,14 +51,20 @@ public final class Main{
     model.resumed = l -> Confirm.open(stage, model, l, false, _ -> {});
     build();
     frame.setBackground(Look.t.top());
+    growing.setRepeats(false);
     frame.addComponentListener(new ComponentAdapter(){
       private int shape= shape();
       @Override public void componentResized(ComponentEvent e){
+        growing.restart();
         if (shape == shape()){ return; }
         shape = shape();
         build();
       }
     });
+  }
+  private void grown(){
+    var least= frame.getMinimumSize();
+    if (frame.getWidth() < least.width || frame.getHeight() < least.height){ frame.setSize(Math.max(frame.getWidth(), least.width), Math.max(frame.getHeight(), least.height)); }
   }
   private void closing(){
     stage.end();
@@ -94,7 +101,8 @@ public final class Main{
     isExpert = on;
     build();
   }
-  void build(){
+  void build(){ Focus.kept(frame.getRootPane(), this::newView); }
+  private void newView(){
     UIManager.put("ToolTip.background", Look.t.ink());
     UIManager.put("ToolTip.foreground", Look.t.card());
     UIManager.put("ToolTip.font", Look.font(12, false));
@@ -132,6 +140,7 @@ public final class Main{
     stage.open(Flex.padded(body, 22, 24, 20, 24), 720, 460, () -> {});
   }
   public static void main(String[] args){
+    Focus.watch();
     Thread.setDefaultUncaughtExceptionHandler((_, e) -> EventQueue.invokeLater(() -> shocked(e)));
     EventQueue.invokeLater(() -> {
       Look.dark(Desk.here.prefersDark());

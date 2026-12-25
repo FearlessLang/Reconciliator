@@ -24,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -79,7 +80,20 @@ class ManagerTest{
     assertEquals("animal/cat", Picture.searched(" Cat ").getFirst().name());
     assertEquals("vehicle/rocket", Picture.searched("rocket").getFirst().name());
     assertEquals(Picture.all, Picture.searched("  "));
-    assertEquals(List.of(), Picture.searched("cat zzzz"));
+    assertEquals(List.of(), Picture.searched("zzzz"));
+    assertEquals(Picture.searched("cat"), Picture.searched("cat zzzz"));
+    assertEquals("vehicle/car", Picture.searched("red car").getFirst().name());
+    for (var w : List.of("dogs dog", "boxes box", "glasses glass", "cars car")){ assertTrue(Picture.searched(w.split(" ")[0]).containsAll(Picture.searched(w.split(" ")[1])), w); }
+    for (var w : List.of("xmas", "excel", "house", "home", "birthday", "love", "money", "music", "photo", "video", "red", "cute", "scary", "school", "holiday")){ assertTrue(Picture.searched(w).size() > 2, w); }
+  }
+  @Test void everyGroupStartsWithItsFacesAndMixesItsPictures(){
+    for (var g : IconPicker.groups.stream().filter(g -> !g.equals("suggested")).toList()){
+      var all= IconPicker.of(g, "");
+      assertEquals(IconPicker.faces(g), all.stream().limit(IconPicker.faces(g).size()).map(Picture::name).toList());
+      assertEquals(all.size(), Set.copyOf(all).size());
+      if (!g.equals("all")){ assertEquals(Picture.all.stream().filter(p -> p.group().equals(g)).collect(Collectors.toSet()), Set.copyOf(all)); }
+    }
+    assertTrue(IconPicker.of("animal", "").stream().limit(20).filter(p -> p.name().contains("armadillo")).count() < 2);
   }
   @Test void everyDressDrawsEverySize(){
     for (var d : Dress.values()){ for (int s : new int[]{16, 20, 27, 28, 32, 48, 256}){ assertTrue(painted(Pic.dressed(Picture.named("animal/cat").file(), d, "fassoclongname").buffered(s)) > s*s/8, d+" "+s); } }

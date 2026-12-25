@@ -208,7 +208,7 @@ final class WindowsDesk implements Desk{
       if (l.matches("[01].+")){ Windows.write(places.get(l.charAt(0) - '0')+"\\OpenWithProgids", name, ""); }
     }
     var used= places.getLast()+"\\OpenWithList";
-    Windows.names(used).stream().filter(n -> Windows.text(used, n).equals(Optional.of("file_opener.exe"))).forEach(n -> {
+    Windows.names(used).stream().filter(n -> Windows.text(used, n).equals(Optional.of("file_association_opener.exe"))).forEach(n -> {
       Windows.remove(used, n);
       var left= Windows.text(used, "MRUList").orElse("").replace(n, "");
       if (left.isEmpty()){ Windows.remove(used, "MRUList"); }
@@ -283,7 +283,7 @@ final class WindowsDesk implements Desk{
     return res;
   }
   private boolean useful(Found f){
-    if (trouble(f.path).isPresent() || Set.of("file_opener", "file_association_manager", "iexplore").contains(Types.base(f.path))){ return false; }
+    if (trouble(f.path).isPresent() || Set.of("file_association_opener", "file_association_manager", "iexplore").contains(Types.base(f.path))){ return false; }
     var opens= f.claims.stream().filter(c -> !Types.isReserved(c)).toList();
     if (f.path.startsWith(system)){ return opens.stream().anyMatch(Types.types::containsKey); }
     if (!opens.isEmpty()){ return true; }

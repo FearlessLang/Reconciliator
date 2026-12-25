@@ -9,8 +9,8 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 record Opening(Path program, Optional<String> through){
-  static Optional<Path> opener(){ return Optional.ofNullable(System.getProperty("jpackage.app-path")).map(p -> Path.of(p)).map(p -> p.resolveSibling(p.getFileName().toString().replace("file_association_manager", "file_opener"))); }
-  static boolean isOpener(Path program){ return Types.base(program).equals("file_opener"); }
+  static Optional<Path> opener(){ return Optional.ofNullable(System.getProperty("jpackage.app-path")).map(p -> Path.of(p)).map(p -> p.resolveSibling(p.getFileName().toString().replace("file_association_manager", "file_association_opener"))); }
+  static boolean isOpener(Path program){ return Types.base(program).equals("file_association_opener"); }
   static Optional<Opening> of(List<String> lines){
     if (lines.isEmpty()){ return Optional.empty(); }
     var program= Path.of(lines.getFirst());

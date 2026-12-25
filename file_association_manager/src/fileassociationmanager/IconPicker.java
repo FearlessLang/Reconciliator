@@ -2,8 +2,15 @@ package fileassociationmanager;
 
 import java.awt.Graphics2D;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.swing.JPanel;
@@ -30,9 +37,15 @@ final class IconPicker{
   static final List<String> groups= table.stream().map(List::getFirst).toList();
   static List<String> faces(String group){ return List.of(table.get(groups.indexOf(group)).get(2).split(" ")); }
   static String named(String group){ return table.get(groups.indexOf(group)).get(1); }
-  static List<Picture> of(String group, String extension){
-    return group.equals("all") ? Picture.all : group.equals("suggested") ? Picture.suggested(extension, 60) : Picture.all.stream().filter(p -> p.group().equals(group)).toList();
+  private static final Map<String,List<Picture>> sets= groups.stream().collect(Collectors.toMap(g -> g, IconPicker::set));
+  private static List<Picture> set(String group){
+    var res= new ArrayList<>(Picture.all.stream().filter(p -> group.equals("all") || p.group().equals(group)).toList());
+    Collections.shuffle(res, new Random(1));
+    var seen= new HashMap<String,Integer>();
+    var turn= res.stream().collect(Collectors.toMap(Picture::name, p -> seen.merge(p.own().get(p.own().size() == 1 ? 0 : 1), 1, Integer::sum)));
+    return Stream.concat(faces(group).stream().map(Picture::named), res.stream().sorted(Comparator.comparingInt(p -> turn.get(p.name())))).distinct().toList();
   }
+  static List<Picture> of(String group, String extension){ return group.equals("suggested") ? Picture.suggested(extension, 60) : sets.get(group); }
   private final Consumer<Path> done;
   private final String extension;
   private final Listed<Picture> grid= new Listed<Picture>(96, 104, true, false, IconPicker::cell).filled(92);
@@ -45,6 +58,7 @@ final class IconPicker{
     this.done = done;
     grid.blank("symbol/search", nothing);
     grid.onOpen(p -> done.accept(p.file()), 1);
+    search.addActionListener(_ -> grid.items().stream().limit(search.getText().isBlank() ? 0 : 1).forEach(p -> done.accept(p.file())));
     menu.show(groups);
     menu.setSelectedIndex(0);
     menu.onChoice(l -> {
@@ -63,6 +77,8 @@ final class IconPicker{
   }
   private void refresh(){
     var text= search.getText().strip();
+    if (!text.isEmpty()){ menu.clearSelection(); }
+    else if (menu.isSelectionEmpty()){ menu.setSelectedIndex(groups.indexOf(chosen)); }
     grid.show(!text.isEmpty() ? Picture.searched(text) : of(chosen, extension));
     grid.top();
   }
