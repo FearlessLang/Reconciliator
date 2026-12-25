@@ -31,13 +31,18 @@ import fileassociations.Objective;
 final class Expert{
   private record Family(Optional<FamilyId> id, int count, Optional<Path> program){}
   private record Filter(String name, Predicate<IconAssociation> kept){}
-  private static final class Draft{
+  static final class Draft{
     String extension= "";
     Optional<Path> program= Optional.empty();
     Optional<Path> picture= Optional.empty();
     boolean asked= true;
   }
-  private enum Verb{ set, release, eradicate, extensions }
+  static final class State{
+    final List<Draft> drafts= new ArrayList<>(List.of(new Draft()));
+    String familyId= Library.mine.name();
+    Verb verb= Verb.set;
+  }
+  enum Verb{ set, release, eradicate, extensions }
   private final JFrame frame;
   private final Stage stage;
   private final Model model;
@@ -55,14 +60,18 @@ final class Expert{
   private final JPanel chips= Flex.row(8);
   private final JPanel command= Flex.col(12);
   private final JPanel inspector= Flex.col(5);
-  private final Ui.Field familyId= new Ui.Field(Library.mine.name(), "FamilyId", Pic.of("symbol/user_group"), _ -> preview());
-  private final List<Draft> drafts= new ArrayList<>(List.of(new Draft()));
+  private final State state;
+  private final Ui.Field familyId;
   private final Set<String> released= new LinkedHashSet<>();
-  private Verb verb= Verb.set;
   private final JComponent code= Ui.code("");
   private final javax.swing.JLabel trouble= Ui.label(" ", 12.5, false, Look.t.soft());
   private Ui.Btn run;
-  Expert(JFrame frame, Stage stage, Model model){
+  Expert(JFrame frame, Stage stage, Model model, State state){
+    this.state = state;
+    familyId = new Ui.Field(state.familyId, "FamilyId", Pic.of("symbol/user_group"), t -> {
+      state.familyId = t;
+      preview();
+    });
     this.frame = frame;
     this.stage = stage;
     this.model = model;
@@ -73,7 +82,7 @@ final class Expert{
     });
     table.onChoice(l -> {
       inspect(l);
-      if (verb != Verb.set){ rebuild(); }
+      if (state.verb != Verb.set){ rebuild(); }
     });
     table.onOpen(this::taken, 2);
     calls.onOpen(this::shown, 1);
@@ -200,28 +209,28 @@ final class Expert{
     stage.open(Flex.padded(res, 22, 24, 20, 24), 680, 420, () -> {});
   }
   private void taken(IconAssociation a){
-    verb = Verb.set;
+    state.verb = Verb.set;
     var d= new Draft();
     d.extension = a.extension().name();
     d.program = a.program().map(p -> Desk.here.pickable(p.javaPath()));
-    drafts.removeIf(x -> x.extension.isEmpty() || x.extension.equals(d.extension));
-    drafts.add(d);
+    state.drafts.removeIf(x -> x.extension.isEmpty() || x.extension.equals(d.extension));
+    state.drafts.add(d);
     rebuild();
   }
   private void rebuild(){
     command.removeAll();
     var verbs= Flex.row(4);
-    Map.of(Verb.set, "Set", Verb.release, "Release", Verb.eradicate, "Eradicate", Verb.extensions, "Extensions").entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> verbs.add(Flex.grow(new Ui.Btn(e.getValue(), null, verb == e.getKey() ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
-      verb = e.getKey();
+    Map.of(Verb.set, "Set", Verb.release, "Release", Verb.eradicate, "Eradicate", Verb.extensions, "Extensions").entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> verbs.add(Flex.grow(new Ui.Btn(e.getValue(), null, state.verb == e.getKey() ? Ui.Kind.primary : Ui.Kind.ghost, () -> {
+      state.verb = e.getKey();
       rebuild();
     }))));
     command.add(verbs);
-    if (verb == Verb.extensions){ extensions(); }
+    if (state.verb == Verb.extensions){ extensions(); }
     else{
       command.add(Ui.label("FamilyId", 12.5, true, Look.t.soft()));
       command.add(familyId);
-      run = new Ui.Btn(verb == Verb.set ? "Set these extensions" : verb == Verb.release ? "Release these extensions" : "Eradicate this FamilyId", null, verb == Verb.set ? Ui.Kind.primary : Ui.Kind.danger, this::run);
-      command.add(Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(verb == Verb.set ? drafts() : leaving())), 10, 10)));
+      run = new Ui.Btn(state.verb == Verb.set ? "Set these extensions" : state.verb == Verb.release ? "Release these extensions" : "Eradicate this FamilyId", null, state.verb == Verb.set ? Ui.Kind.primary : Ui.Kind.danger, this::run);
+      command.add(Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(state.verb == Verb.set ? drafts() : leaving())), 10, 10)));
       command.add(Ui.label("The call", 12.5, true, Look.t.soft()));
       command.add(Flex.sized(Ui.scroll(new Ui.Filling(code)), 10, 96));
       command.add(trouble);
@@ -233,9 +242,9 @@ final class Expert{
   }
   private JPanel drafts(){
     var res= Flex.col(8);
-    drafts.forEach(d -> res.add(draft(d)));
+    state.drafts.forEach(d -> res.add(draft(d)));
     res.add(new Ui.Btn("One more extension", Pic.of("symbol/add"), Ui.Kind.soft, () -> {
-      drafts.add(new Draft());
+      state.drafts.add(new Draft());
       rebuild();
     }));
     return Flex.padded(res, 0, 0, 0, 8);
@@ -246,7 +255,7 @@ final class Expert{
       preview();
     });
     var gone= new Ui.Btn("", Pic.of("symbol/remove"), Ui.Kind.ghost, () -> {
-      drafts.remove(d);
+      state.drafts.remove(d);
       rebuild();
     });
     var program= new Ui.Btn(d.program.map(model::programName).orElse("Choose a program"), d.program.map(Pic::program).orElse(Pic.of("symbol/window")), Ui.Kind.soft, () -> pickProgram(d));
@@ -269,8 +278,8 @@ final class Expert{
     var chosen= table.getSelectedValuesList().stream().filter(a -> a.familyId().name().equals(familyId.getText())).map(a -> a.extension().name()).distinct().toList();
     released.clear();
     released.addAll(chosen);
-    var going= verb == Verb.eradicate ? owned().stream().map(a -> a.extension().name()).distinct().toList() : List.copyOf(released);
-    var text= verb == Verb.eradicate ? "Everything stored under this FamilyId goes away: "+going.size()+" extensions." : going.isEmpty() ? "Select rows of this FamilyId in the table. Their extensions are released." : going.size()+" extensions are released.";
+    var going= state.verb == Verb.eradicate ? owned().stream().map(a -> a.extension().name()).distinct().toList() : List.copyOf(released);
+    var text= state.verb == Verb.eradicate ? "Everything stored under this FamilyId goes away: "+going.size()+" extensions." : going.isEmpty() ? "Select rows of this FamilyId in the table. Their extensions are released." : going.size()+" extensions are released.";
     var res= Flex.col(8, Ui.words(text, 13, Look.t.soft()));
     going.forEach(e -> res.add(type(e)));
     return Flex.padded(res, 0, 0, 0, 8);
@@ -303,16 +312,16 @@ final class Expert{
   private Optional<String> wrong(){
     try{ family(); }
     catch (IllegalArgumentException _){ return Optional.of("A new FamilyId has only the letters a to z, and is not dyn or public."); }
-    if (verb == Verb.release && released.isEmpty()){ return Optional.of("No extension is selected."); }
-    if (verb != Verb.set){ return Optional.empty(); }
-    if (drafts.isEmpty()){ return Optional.of("There is no extension."); }
-    for (var d : drafts){
+    if (state.verb == Verb.release && released.isEmpty()){ return Optional.of("No extension is selected."); }
+    if (state.verb != Verb.set){ return Optional.empty(); }
+    if (state.drafts.isEmpty()){ return Optional.of("There is no extension."); }
+    for (var d : state.drafts){
       try{ model.extension(d.extension); }
       catch (IllegalArgumentException _){ return Optional.of("A new extension has only the characters a to z and 0 to 9."); }
       if (d.program.isEmpty()){ return Optional.of("."+d.extension+" needs a program."); }
       if (d.picture.isEmpty()){ return Optional.of("."+d.extension+" needs a picture."); }
     }
-    return drafts.stream().map(d -> d.extension).distinct().count() == drafts.size() ? Optional.empty() : Optional.of("One extension is there twice.");
+    return state.drafts.stream().map(d -> d.extension).distinct().count() == state.drafts.size() ? Optional.empty() : Optional.of("One extension is there twice.");
   }
   private void preview(){
     if (run == null){ return; }
@@ -323,22 +332,22 @@ final class Expert{
   }
   private String text(){
     var f= "familyId(\""+familyId.getText()+"\")";
-    return switch(verb){
+    return switch(state.verb){
       case eradicate -> "eradicateAll("+f+")";
       case release -> "releaseExtensions("+f+", List.of("+released.stream().map(e -> "extension(\""+e+"\")").collect(Collectors.joining(", "))+"))";
       case extensions -> "knownExtensions()";
       case set -> "setExtensions("+f+",\n  "+listed(false)+",\n  "+listed(true)+")";
     };
   }
-  private String listed(boolean asked){ return "List.of("+drafts.stream().filter(d -> d.asked == asked).map(d -> "new Objective(extension(\""+d.extension+"\"), path("+shown(d.program)+"), path("+shown(d.picture)+"))").collect(Collectors.joining(",\n    "))+")"; }
+  private String listed(boolean asked){ return "List.of("+state.drafts.stream().filter(d -> d.asked == asked).map(d -> "new Objective(extension(\""+d.extension+"\"), path("+shown(d.program)+"), path("+shown(d.picture)+"))").collect(Collectors.joining(",\n    "))+")"; }
   private static String shown(Optional<Path> path){ return path.map(Path::toString).orElse("..."); }
-  private List<Objective> objectives(boolean asked){ return drafts.stream().filter(d -> d.asked == asked).map(d -> Library.objective(model.extension(d.extension), d.program.orElseThrow(), d.picture.orElseThrow())).toList(); }
+  private List<Objective> objectives(boolean asked){ return state.drafts.stream().filter(d -> d.asked == asked).map(d -> Library.objective(model.extension(d.extension), d.program.orElseThrow(), d.picture.orElseThrow())).toList(); }
   private Consumer<FileAssociations> action(){
     var f= family();
-    var silent= verb == Verb.set ? objectives(false) : List.<Objective>of();
-    var asked= verb == Verb.set ? objectives(true) : List.<Objective>of();
+    var silent= state.verb == Verb.set ? objectives(false) : List.<Objective>of();
+    var asked= state.verb == Verb.set ? objectives(true) : List.<Objective>of();
     var going= released.stream().map(model::extension).toList();
-    return switch(verb){
+    return switch(state.verb){
       case eradicate -> l -> l.eradicateAll(f);
       case release -> l -> l.releaseExtensions(f, going);
       case set -> l -> l.setExtensions(f, silent, asked);
@@ -347,8 +356,8 @@ final class Expert{
   }
   private void run(){
     var action= action();
-    if (verb == Verb.set || familyId.getText().equals(Library.mine.name())){ go(action); return; }
-    var gone= verb == Verb.eradicate ? owned().size() : released.size();
+    if (state.verb == Verb.set || familyId.getText().equals(Library.mine.name())){ go(action); return; }
+    var gone= state.verb == Verb.eradicate ? owned().size() : released.size();
     var text= "The FamilyId "+familyId.getText()+" belongs to another program. This call removes "+gone+" associations of that program, and this window can not bring them back. With the rights of an administrator, the call changes also what every other user of this computer sees.";
     stage.open(Dialogs.warning("Remove what another program made?", text, "Remove them", () -> {
       stage.close();
@@ -358,9 +367,9 @@ final class Expert{
   private void go(Consumer<FileAssociations> action){
     model.ask = o -> Dialogs.asked(stage, model, o);
     model.run(text(), action, failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), () -> {
-      if (verb == Verb.set){
-        drafts.clear();
-        drafts.add(new Draft());
+      if (state.verb == Verb.set){
+        state.drafts.clear();
+        state.drafts.add(new Draft());
         rebuild();
       }
     }));

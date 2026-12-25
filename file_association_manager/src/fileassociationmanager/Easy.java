@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,14 +40,22 @@ import fileassociations.Extension;
 import fileassociations.FileAssociations;
 
 final class Easy{
+  static final class State{
+    final Map<String,Change> pending= new LinkedHashMap<>();
+    final List<String> dropped= new ArrayList<>();
+    int shelf;
+    boolean rare;
+    boolean locked;
+    boolean asking= true;
+    List<String> done= List.of();
+  }
   private record Shelf(String name, String picture, Supplier<List<String>> types){}
   private static final List<String> common= List.of("jpg", "png", "gif", "txt", "mp3", "mp4", "zip", "csv", "md", "epub", "svg", "wav", "mkv", "json", "xml", "py", "java", "stl", "ttf", "ini", "log", "webp", "psd", "rar");
   private final JFrame frame;
   private final Stage stage;
   private final Effects effects;
   private final Model model;
-  private final Map<String,Change> pending= new LinkedHashMap<>();
-  private final List<String> dropped= new ArrayList<>();
+  private final State state;
   private final List<Shelf> shelves= new ArrayList<>();
   private final Listed<Shelf> menu= new Listed<>(0, 40, false, false, this::shelf);
   private final Listed<String> wall= new Listed<String>(150, 166, true, true, this::card).filled(146);
@@ -62,11 +71,8 @@ final class Easy{
   private Shelf shelf;
   private String group= "suggested";
   private Map<Shelf,Integer> counts= Map.of();
-  private boolean rare;
-  private boolean locked;
-  private boolean asking= true;
-  private List<String> done= List.of();
-  Easy(JFrame frame, Stage stage, Effects effects, Model model){
+  Easy(JFrame frame, Stage stage, Effects effects, Model model, State state){
+    this.state = state;
     this.frame = frame;
     this.stage = stage;
     this.effects = effects;
@@ -74,12 +80,13 @@ final class Easy{
     shelves.add(new Shelf("For you", "symbol/heart", this::mostUsed));
     shelves.add(new Shelf("My changes", "symbol/sparkles", Before::extensions));
     Types.kinds.forEach(k -> shelves.add(new Shelf(k.name(), k.picture(), () -> ofKind(k))));
-    shelf = shelves.getFirst();
+    shelf = shelves.get(state.shelf);
     menu.show(shelves);
-    menu.setSelectedIndex(0);
+    menu.setSelectedIndex(state.shelf);
     menu.onChoice(l -> {
       if (l.isEmpty()){ return; }
       shelf = l.getFirst();
+      state.shelf = shelves.indexOf(shelf);
       wall.clearSelection();
       find.setText("");
       walls();
@@ -100,13 +107,13 @@ final class Easy{
     palette.addMouseMotionListener(carrying);
   }
   JPanel view(){
-    var options= Flex.col(4, new Ui.Switch("Rare types too", rare, on -> {
-      rare = on;
+    var options= Flex.col(4, new Ui.Switch("Rare types too", state.rare, on -> {
+      state.rare = on;
       walls();
-    }), new Ui.Switch("Locked types too", locked, on -> {
-      locked = on;
+    }), new Ui.Switch("Locked types too", state.locked, on -> {
+      state.locked = on;
       walls();
-    }), new Ui.Switch("Ask me once more", asking, on -> asking = on));
+    }), new Ui.Switch("Ask me once more", state.asking, on -> state.asking = on));
     var left= Flex.padded(Flex.col(8, find, Flex.grow(Flex.sized(Ui.scroll(menu), 10, 10)), options), 12, 10, 12, 10);
     var head= Flex.row(12, Flex.grow(Flex.sized(Flex.col(1, title, hint), 10, 46)), headButtons);
     var middle= Flex.padded(Flex.col(8, head, Flex.grow(Flex.sized(Ui.scroll(wall), 10, 10))), 14, 18, 8, 8);
@@ -126,17 +133,17 @@ final class Easy{
   }
   private boolean isReserved(String extension){ return FileAssociations.reservedExtensions.stream().map(Extension::name).anyMatch(extension::equals); }
   private boolean isShown(String extension){
-    if (isReserved(extension)){ return locked; }
-    return rare || Types.types.containsKey(extension) && model.byExtension.containsKey(extension) || model.files.containsKey(extension) || pending.containsKey(extension) || dropped.contains(extension);
+    if (isReserved(extension)){ return state.locked; }
+    return state.rare || Types.types.containsKey(extension) && model.byExtension.containsKey(extension) || model.files.containsKey(extension) || state.pending.containsKey(extension) || state.dropped.contains(extension);
   }
   private List<String> mostUsed(){
     var found= model.files.entrySet().stream().filter(e -> Types.types.containsKey(e.getKey()) || e.getValue().count() > 2 && !e.getKey().isEmpty()).sorted(Comparator.comparingInt(e -> -e.getValue().count())).map(Map.Entry::getKey);
-    return Stream.of(dropped.stream(), found, common.stream(), pending.keySet().stream()).flatMap(s -> s).distinct().filter(e -> !isReserved(e) || locked).limit(rare ? 200 : 40).toList();
+    return Stream.of(state.dropped.stream(), found, common.stream(), state.pending.keySet().stream()).flatMap(s -> s).distinct().filter(e -> !isReserved(e) || state.locked).limit(state.rare ? 200 : 40).toList();
   }
   private List<String> ofKind(Types.Kind kind){
     return everything().filter(e -> Types.kind(e) == kind).filter(this::isShown).toList();
   }
-  private Stream<String> everything(){ return Stream.of(Types.types.keySet().stream(), model.byExtension.keySet().stream().sorted(), model.files.keySet().stream().filter(e -> !e.isEmpty()).sorted(), dropped.stream()).flatMap(s -> s).distinct(); }
+  private Stream<String> everything(){ return Stream.of(Types.types.keySet().stream(), model.byExtension.keySet().stream().sorted(), model.files.keySet().stream().filter(e -> !e.isEmpty()).sorted(), state.dropped.stream()).flatMap(s -> s).distinct(); }
   private void walls(){
     var text= find.getText().strip().toLowerCase(Locale.ROOT).replaceFirst("^[.]", "");
     var list= new ArrayList<>(text.isEmpty() ? shelf.types().get() : everything().filter(e -> found(e, text)).sorted(Comparator.comparing((String e) -> !e.startsWith(text)).thenComparing(e -> !isShown(e))).limit(120).toList());
@@ -147,7 +154,10 @@ final class Easy{
     hint.setText(list.isEmpty() ? empty(text) : previews ? "Big icons can show the content of a file. Lists show your picture." : "Click a card, or drag a picture on it.");
     headButtons.removeAll();
     if (text.isEmpty() && shelf == shelves.get(1) && !list.isEmpty()){ headButtons.add(new Ui.Btn("Put everything back", Pic.of("symbol/undo"), Ui.Kind.soft, () -> putBack(list))); }
-    else if (!list.isEmpty()){ headButtons.add(new Ui.Btn("Select all", null, Ui.Kind.ghost, () -> wall.setSelectionInterval(0, list.size() - 1))); }
+    else if (!list.isEmpty()){
+      headButtons.add(new Ui.Btn("Select all", null, Ui.Kind.ghost, () -> wall.setSelectionInterval(0, list.size() - 1)));
+      headButtons.add(new Ui.Btn("Dress all", Pic.of("object/theater_masks"), Ui.Kind.soft, () -> themes(list.stream().filter(e -> !isReserved(e)).toList())));
+    }
     headButtons.revalidate();
   }
   private String empty(String text){
@@ -163,16 +173,16 @@ final class Easy{
     groups.repaint();
   }
   private List<String> chosen(){ return wall.getSelectedValuesList().stream().filter(e -> !isReserved(e)).toList(); }
-  private Change changeOf(String extension){ return pending.getOrDefault(extension, new Change(extension, kept(extension).or(() -> suggested(extension)), Optional.empty(), Dress.plain)); }
+  private Change changeOf(String extension){ return state.pending.getOrDefault(extension, new Change(extension, kept(extension).or(() -> suggested(extension)), Optional.empty(), Dress.plain)); }
   private Optional<Opening> kept(String extension){ return Optional.ofNullable(model.openings.get(extension)).filter(o -> Model.trouble(o).isEmpty()); }
   private Optional<Opening> suggested(String extension){ return Ranking.best(model.programs, extension).stream().findFirst().map(p -> new Opening(p.path(), Optional.empty())); }
   private void change(List<String> extensions, UnaryOperator<Change> how){
-    done = List.of();
-    extensions.forEach(e -> pending.put(e, how.apply(changeOf(e))));
+    state.done = List.of();
+    extensions.forEach(e -> state.pending.put(e, how.apply(changeOf(e))));
     refresh();
   }
-  private Pic now(String extension){ return pending.containsKey(extension) ? pending.get(extension).pic() : Pic.type(extension); }
-  private Optional<Opening> openingNow(String extension){ return pending.containsKey(extension) ? pending.get(extension).opening() : Optional.ofNullable(model.openings.get(extension)); }
+  private Pic now(String extension){ return state.pending.containsKey(extension) ? state.pending.get(extension).pic() : Pic.type(extension); }
+  private Optional<Opening> openingNow(String extension){ return state.pending.containsKey(extension) ? state.pending.get(extension).opening() : Optional.ofNullable(model.openings.get(extension)); }
   private void shelf(Graphics2D g, Shelf s, Listed.Cell c){
     Expert.marked(g, c);
     Pic.of(s.picture()).paint(g, c.where(), 10, 8, 24);
@@ -181,7 +191,7 @@ final class Easy{
     if (count > 0){ Look.text(g, ""+count, Look.font(11.5, false), Look.t.faint(), c.w() - 36, 25, 30); }
   }
   private void card(Graphics2D g, String extension, Listed.Cell c){
-    var change= pending.containsKey(extension);
+    var change= state.pending.containsKey(extension);
     var reserved= isReserved(extension);
     var lift= c.hot() ? 2 : 0;
     var side= change ? Look.t.warm() : Look.t.accent();
@@ -289,7 +299,7 @@ final class Easy{
     shop.add(groups);
     shop.add(Flex.grow(Flex.sized(Ui.scroll(palette), 10, 10)));
     var last= Flex.row(6, Flex.grow(new Ui.Btn("My own picture", Pic.of("document/folder_open"), Ui.Kind.ghost, () -> Desk.here.chosenPicture(frame).ifPresent(p -> own(types, p)))));
-    if (types.stream().anyMatch(pending::containsKey)){ last.add(Flex.grow(new Ui.Btn("Forget this", Pic.of("symbol/remove"), Ui.Kind.ghost, () -> forget(types)))); }
+    if (types.stream().anyMatch(state.pending::containsKey)){ last.add(Flex.grow(new Ui.Btn("Forget this", Pic.of("symbol/remove"), Ui.Kind.ghost, () -> forget(types)))); }
     else if (types.stream().allMatch(t -> Before.of(t).isPresent())){ last.add(Flex.grow(new Ui.Btn("Put it back", Pic.of("symbol/undo"), Ui.Kind.ghost, () -> putBack(types)))); }
     else if (types.size() == 1 && model.files.containsKey(one)){ last.add(Flex.grow(new Ui.Btn("Open one", Pic.of("symbol/play"), Ui.Kind.ghost, () -> Desk.here.open(model.files.get(one).example())))); }
     shop.add(last);
@@ -308,7 +318,7 @@ final class Easy{
       Look.centered(g, types.size()+" types of files", Look.font(16, true), Color.white, 10, small + 38, w - 20);
       return;
     }
-    var change= pending.containsKey(one);
+    var change= state.pending.containsKey(one);
     var x= change ? w - 194 : (w - 104)/2;
     if (change){
       Pic.type(one).paint(g, c, 16, 32, 52, 0.85f);
@@ -345,66 +355,94 @@ final class Easy{
     }).view(stage::close), 760, 620, () -> {});
   }
   private void surprise(List<String> types){
-    var from= new ArrayList<>(palette.items().size() < 2 ? Picture.all : palette.items());
+    if (types.size() > 1 && group.equals("suggested") && pictures.getText().isEmpty()){ themed(types, "suggested"); return; }
+    spread(types, palette.items().size() < 2 ? Picture.all : palette.items());
+  }
+  private void spread(List<String> types, List<Picture> pictures){
+    var from= new ArrayList<>(pictures);
     Collections.shuffle(from);
-    done = List.of();
-    for (int i= 0; i < types.size(); i += 1){
-      var own= group.equals("suggested") && pictures.getText().isEmpty() && types.size() > 1;
-      var suggested= own ? Picture.suggested(types.get(i), 8) : from;
-      var picture= own ? suggested.get((int)(Math.random()*suggested.size())) : from.get(i%from.size());
-      pending.put(types.get(i), changeOf(types.get(i)).pictured(picture.file()));
+    state.done = List.of();
+    for (int i= 0; i < types.size(); i += 1){ state.pending.put(types.get(i), changeOf(types.get(i)).pictured(from.get(i%from.size()).file())); }
+    refresh();
+  }
+  private void themed(List<String> types, String theme){
+    if (!theme.equals("suggested")){ spread(types, IconPicker.of(theme, "")); return; }
+    var used= new HashSet<Picture>();
+    state.done = List.of();
+    for (var t : types){
+      var all= new ArrayList<>(Picture.suggested(t, 8));
+      Collections.shuffle(all);
+      var picture= all.stream().filter(used::add).findFirst().orElse(all.getFirst());
+      state.pending.put(t, changeOf(t).pictured(picture.file()));
     }
     refresh();
   }
+  private void themes(List<String> types){
+    var themes= new Listed<String>(230, 118, true, false, (g, name, c) -> {
+      Look.card(g, 5, 5, c.w() - 10, c.h() - 10, 14, c.hot() ? Look.mix(Look.t.card(), Look.t.accent(), 0.12) : Look.t.raised(), c.hot() ? 5 : 2);
+      var some= IconPicker.of(name, types.getFirst());
+      var step= (c.w() - 40)/4;
+      for (int i= 0; i < 4; i += 1){ some.get(name.equals("suggested") ? i : (i*some.size()/4 + 3)%some.size()).pic().paint(g, c.where(), 20 + i*step + (step - 44)/2, 18 + i%2*7, 44); }
+      Look.centered(g, name.equals("suggested") ? "What fits best" : name.equals("all") ? "A wild mix" : IconPicker.named(name), Look.font(14, true), Look.t.ink(), 10, 96, c.w() - 20);
+    }).filled(200);
+    themes.show(IconPicker.groups);
+    themes.onOpen(t -> {
+      stage.close();
+      themed(types, t);
+    }, 1);
+    var head= Flex.row(12, Flex.grow(Flex.col(2, Ui.label("Dress all", 20, true, Look.t.ink()), Ui.label(types.size()+" types of files get new pictures. Nothing is real until you say so.", 13, false, Look.t.soft()))), new Ui.Btn("Cancel", null, Ui.Kind.ghost, stage::close));
+    stage.open(Flex.padded(Flex.col(12, head, Flex.grow(Flex.sized(Ui.scroll(themes), 10, 10))), 22, 24, 20, 24), 760, 620, () -> {});
+  }
   private void forget(List<String> types){
-    types.forEach(pending::remove);
+    types.forEach(state.pending::remove);
     refresh();
   }
   private void bar(){
     bar.removeAll();
-    if (!pending.isEmpty()){ ready(); }
-    else if (!done.isEmpty()){ happy(); }
+    if (!state.pending.isEmpty()){ ready(); }
+    else if (!state.done.isEmpty()){ happy(); }
     bar.revalidate();
     bar.repaint();
   }
   private void ready(){
-    var list= List.copyOf(pending.values());
+    var list= List.copyOf(state.pending.values());
     var open= list.stream().filter(c -> c.opening().isEmpty()).toList();
     var text= open.isEmpty() ? (list.size() == 1 ? "1 change ready" : list.size()+" changes ready") : "."+open.getFirst().extension()+" needs a program";
-    var faces= Ui.painted(150, 48, (g, c) -> {
-      for (int i= Math.min(4, list.size()) - 1; i >= 0; i -= 1){ list.get(i).pic().paint(g, c, i*30, 4, 40); }
+    var shown= (open.isEmpty() ? list : open.subList(0, 1)).stream().limit(4).toList();
+    var faces= Ui.painted(50 + 30*(shown.size() - 1), 48, (g, c) -> {
+      for (int i= shown.size() - 1; i >= 0; i -= 1){ shown.get(i).pic().paint(g, c, i*30, 4, 40); }
     });
     var go= new Ui.Btn("Make it real", Pic.of("symbol/sparkles"), Ui.Kind.primary, () -> make(list));
     go.setEnabled(open.isEmpty() && model.busy == 0);
     if (model.busy > 0){ text = "Working ..."; }
-    var inside= Flex.row(12, Flex.sized(faces, 50 + 30*Math.min(3, list.size() - 1), 48), Flex.grow(Ui.label(text, 15, true, Look.t.ink())));
+    var inside= Flex.row(12, faces, Flex.grow(Ui.label(text, 15, true, Look.t.ink())));
     if (!open.isEmpty()){ inside.add(new Ui.Btn("Choose it", Pic.of("symbol/window"), Ui.Kind.soft, () -> program(open.stream().map(Change::extension).toList()))); }
-    else if (wall.getWidth() > 400){ inside.add(new Ui.Btn("Forget "+(list.size() == 1 ? "it" : "them"), null, Ui.Kind.ghost, () -> forget(List.copyOf(pending.keySet())))); }
+    else if (wall.getWidth() > 400){ inside.add(new Ui.Btn("Forget "+(list.size() == 1 ? "it" : "them"), null, Ui.Kind.ghost, () -> forget(List.copyOf(state.pending.keySet())))); }
     inside.add(go);
     bar.add(Flex.grow(Ui.card(16, 6, Flex.padded(inside, 8, 16, 8, 12))));
   }
   private void happy(){
-    var text= done.size() == 1 ? "Done! Your ."+done.getFirst()+" files changed." : "Done! "+done.size()+" types of files changed.";
-    var types= done;
+    var text= state.done.size() == 1 ? "Done! Your ."+state.done.getFirst()+" files changed." : "Done! "+state.done.size()+" types of files changed.";
+    var types= state.done;
     var inside= Flex.row(12, Flex.sized(Ui.painted(40, 40, (g, c) -> Pic.of("symbol/ok").paint(g, c, 0, 0, 40)), 44, 44), Flex.grow(Ui.label(text, 15, true, Look.t.good())), new Ui.Btn("Put back", Pic.of("symbol/undo"), Ui.Kind.soft, () -> putBack(types)), new Ui.Btn("Good", null, Ui.Kind.primary, () -> {
-      done = List.of();
+      state.done = List.of();
       bar();
     }));
     bar.add(Flex.grow(Ui.card(16, 6, Flex.padded(inside, 8, 16, 8, 12))));
   }
   private void make(List<Change> list){
     model.ask = o -> Dialogs.asked(stage, model, o);
-    model.make(list, asking, failure -> {
+    model.make(list, state.asking, failure -> {
       if (failure.isPresent()){ sad(failure.get()); return; }
-      list.forEach(c -> pending.remove(c.extension()));
-      done = list.stream().map(Change::extension).toList();
+      list.forEach(c -> state.pending.remove(c.extension()));
+      state.done = list.stream().map(Change::extension).toList();
       refresh();
       effects.party(list.stream().map(c -> now(c.extension())).toList());
     });
   }
   private void putBack(List<String> types){
     model.putBack(types, failure -> {
-      done = List.of();
+      state.done = List.of();
       if (failure.isPresent()){ sad(failure.get()); }
       refresh();
     });
@@ -421,8 +459,8 @@ final class Easy{
     var types= files.stream().filter(Files::isRegularFile).map(Types::extension).filter(e -> e.matches("[a-z0-9]+")).distinct().toList();
     if (types.isEmpty()){ return; }
     types.forEach(t -> {
-      dropped.remove(t);
-      dropped.addFirst(t);
+      state.dropped.remove(t);
+      state.dropped.addFirst(t);
     });
     menu.setSelectedIndex(0);
     find.setText("");

@@ -1,5 +1,6 @@
 package fileassociationmanager;
 
+import java.awt.Color;
 import java.awt.FileDialog;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
@@ -161,11 +162,13 @@ final class WindowsDesk implements Desk{
   }
   @Override public Path ownFolder(){ return local.resolve("FileAssociationManager"); }
   @Override public boolean prefersDark(){ return Windows.number(Windows.user+current+"Themes\\Personalize", "AppsUseLightTheme").equals(Optional.of(0)); }
-  @Override public void dressed(JFrame frame, boolean dark){
+  @Override public void dressed(JFrame frame, boolean dark, Color back, Color ink){
     var title= frame.getTitle();
     var name= title+" "+java.util.UUID.randomUUID();
     frame.setTitle(name);
     Windows.title(name, 20, dark ? 1 : 0);
+    Windows.title(name, 35, back.getBlue() << 16 | back.getGreen() << 8 | back.getRed());
+    Windows.title(name, 36, ink.getBlue() << 16 | ink.getGreen() << 8 | ink.getRed());
     frame.setTitle(title);
   }
   private static final class Found{

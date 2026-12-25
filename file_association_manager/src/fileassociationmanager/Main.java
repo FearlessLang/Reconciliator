@@ -26,6 +26,8 @@ public final class Main{
   private boolean isExpert;
   private final JComponent working= Ui.painted(10, 4, this::working);
   private final Timer timer= new Timer(16, _ -> working.repaint());
+  private final Expert.State expertState= new Expert.State();
+  private final Easy.State easyState= new Easy.State();
   Expert expert;
   Easy easy;
   Main(){
@@ -39,6 +41,7 @@ public final class Main{
     });
     model.watchers.add(() -> { refresh(); });
     build();
+    frame.setBackground(Look.t.top());
     frame.addComponentListener(new ComponentAdapter(){
       private boolean slim= isSlim();
       @Override public void componentResized(ComponentEvent e){
@@ -59,6 +62,7 @@ public final class Main{
     g.clip(Look.round(20, 0, w, 3, 1.5));
     g.fill(Look.round(20 + w*(1.3*at - 0.3), 0, w*0.3, 3, 1.5));
   }
+  private void dressed(){ Desk.here.dressed(frame, Look.dark, Look.t.top(), Look.t.soft()); }
   void refresh(){
     if (isExpert){ expert.refresh(); return; }
     easy.refresh();
@@ -72,12 +76,13 @@ public final class Main{
     UIManager.put("ToolTip.foreground", Look.t.card());
     UIManager.put("ToolTip.font", Look.font(12, false));
     UIManager.put("ToolTip.border", BorderFactory.createEmptyBorder(4, 8, 5, 8));
-    expert = new Expert(frame, stage, model);
-    easy = new Easy(frame, stage, effects, model);
+    expert = new Expert(frame, stage, model, expertState);
+    easy = new Easy(frame, stage, effects, model, easyState);
     var title= Ui.label("File Association Manager", 21, true, Look.t.ink());
     var head= Flex.padded(Flex.row(14, Ui.painted(40, 40, (g, c) -> Pic.of("fearless").paint(g, c, 0, 0, 40)), Flex.grow(title), Ui.card(13, 0, Flex.padded(Flex.row(2, new Ui.Btn("Easy", Pic.of("symbol/heart"), isExpert ? Ui.Kind.ghost : Ui.Kind.primary, () -> expert(false)), new Ui.Btn("Expert", Pic.of("symbol/settings"), isExpert ? Ui.Kind.primary : Ui.Kind.ghost, () -> expert(true))), 2, 2, 2, 2)), new Ui.Btn("", Pic.of("symbol/dark_mode"), Ui.Kind.ghost, () -> {
       Look.dark(!Look.dark);
       build();
+      dressed();
     })), 14, 20, 8, 20);
     frame.setContentPane(back(Flex.col(0, head, working, Flex.grow(isExpert ? expert.view() : easy.view()))));
     if (!model.all.isEmpty()){ refresh(); }
@@ -111,7 +116,7 @@ public final class Main{
       m.frame.setSize(Math.min(1400, room.width*24/25), Math.min(900, room.height*24/25));
       m.frame.setLocationRelativeTo(null);
       m.frame.setVisible(true);
-      Desk.here.dressed(m.frame, Look.dark);
+      m.dressed();
       m.model.refresh();
       m.model.look();
     });

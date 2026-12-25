@@ -69,6 +69,8 @@ final class Look{
     g.fillRect(0, 0, w, h);
     glow(g, w*0.06, -h*0.05, Math.max(w, h)*0.55, t.glowCold(), w, h);
     glow(g, w*0.98, h*0.02, Math.max(w, h)*0.42, t.glowWarm(), w, h);
+    g.setPaint(new GradientPaint(0, 0, t.top(), 0, 110, a(t.top(), 0)));
+    g.fillRect(0, 0, w, 110);
   }
   private static void glow(Graphics2D g, double x, double y, double r, Color c, int w, int h){
     g.setPaint(new RadialGradientPaint((float)x, (float)y, (float)r, new float[]{0, 1}, new Color[]{c, a(c, 0)}));
