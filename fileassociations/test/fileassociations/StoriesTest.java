@@ -287,8 +287,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     if (Util.isWindows()){ Err.strCmp("[###]\""+o.program().javaPath()+"\" \"%1\"[###]", Rig.reg("query", Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", "/ve")); return; }
     if (Rig.isMac()){
-      var bundle= rig.registered.getLast();
-      assertEquals("#!/bin/sh\nexec '"+o.program().javaPath()+"' \"${1%/}\"\n", Util.of(() -> Files.readString(bundle.resolve("Contents/Resources/start"))));
+      for (var clicked : List.of("/tmp/x y.fassocone", "/tmp/x y.fassocone/")){ assertEquals(List.of("[/tmp/x y.fassocone]"), started(o, clicked)); }
       return;
     }
     assertEquals(List.of("[/tmp/x y.fassocone]"), rig.launched(rig.entry(familyId, o), "/tmp/x y.fassocone"));
@@ -304,6 +303,13 @@ final class StoriesTest{
     assertEquals(Optional.of("\""+copy+"\" \""+o.program().base16()+"\" \"%1\""), WindowsAssociations.value(Rig.hkcu+"Classes\\fassoctest.fassocone\\shell\\open\\command", ""));
     assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
   }
+  private List<String> started(Objective o, String clicked){
+    var log= rig.root.resolve("launched.log");
+    Util.req(List.of(macBundle(o).resolve("Contents/Resources/start").toString(), clicked));
+    var res= Util.lines(log);
+    Util.ofV(() -> Files.delete(log));
+    return res;
+  }
   private static boolean made(Runnable file){
     try{ file.run(); return true; }
     catch (CompletionException _){ return false; }
@@ -318,12 +324,7 @@ final class StoriesTest{
       assertEquals(Rig.kept(o), Rig.inEffect(familyId), name);
       assertEquals(Optional.of(o.program().javaPath()), rig.opener(one), name);
       if (Util.isLinux()){ assertEquals(List.of("[/tmp/a.fassocone]"), rig.launched(rig.entry(familyId, o), "/tmp/a.fassocone"), name); }
-      if (Rig.isMac()){
-        var log= rig.root.resolve("launched.log");
-        Util.req(List.of(macBundle(o).resolve("Contents/Resources/start").toString(), "/tmp/a.fassocone"));
-        assertEquals(List.of("[/tmp/a.fassocone]"), Util.lines(log), name);
-        Util.ofV(() -> Files.delete(log));
-      }
+      if (Rig.isMac()){ assertEquals(List.of("[/tmp/a.fassocone]"), started(o, "/tmp/a.fassocone"), name); }
       rig.fa(true).releaseExtensions(familyId, List.of(one));
       assertEquals(before, rig.snapshot(), name);
     }
