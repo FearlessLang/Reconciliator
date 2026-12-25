@@ -1020,7 +1020,7 @@ final class StoriesTest{
   @Test void aSetReadsEachPictureOnce(){
     var o= Rig.objective(one, rig.program("editor"), rig.svg(0x123456));
     var read= new CopyOnWriteArrayList<Path>();
-    withSvg(p -> { read.add(p); return Rig.svg(p); }).setExtensions(familyId, List.of(o), List.of());
+    withSvg(p -> { read.add(p); return Rig.svg(p); }).setExtensions(familyId, List.of(o), List.of(new Objective(two, o.program(), o.picture())));
     assertEquals(List.of(o.picture().javaPath()), read);
   }
   private FileAssociations withSvg(Function<Path,Optional<FileAssociations.Svg>> svg){

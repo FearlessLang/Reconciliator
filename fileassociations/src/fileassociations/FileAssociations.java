@@ -4,6 +4,7 @@ import java.awt.GraphicsEnvironment;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,8 +62,9 @@ public record FileAssociations(
   }
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
+    var icons= new HashMap<FilePath,List<byte[]>>();
     var res= new LinkedHashMap<Objective,List<byte[]>>();
-    objectives.forEach(o -> res.put(o, desk.madeIcon(Images.drawn(svg, o.picture().javaPath(), wrong -> noPicture.of(familyId, o, wrong)))));
+    objectives.forEach(o -> res.put(o, icons.computeIfAbsent(o.picture(), p -> desk.madeIcon(Images.drawn(svg, p.javaPath(), wrong -> noPicture.of(familyId, o, wrong))))));
     return res;
   }
   private Desk.Obstacles able(FamilyId familyId, Desk.Obstacles obstacles){
