@@ -89,7 +89,7 @@ final class LinuxData{
   }
   record Item(Kept kept, String type, String icon, Path entry){}
   record Offer(String id, int level, int weight){
-    Offer above(){ return new Offer(id, level + 1, weight); }
+    Offer above(){ return new Offer(id, onKde5() ? 1 : level + 1, weight); }
     Offer with(Offer o){ return new Offer(id, level, Math.max(weight, o.weight)); }
   }
 
@@ -339,6 +339,7 @@ final class LinuxData{
   private static Stream<Glob> built(Path mime){ return Util.lines(mime.resolve("globs2")).stream().flatMap(Glob::built); }
   static List<Glob> allGlobs(){ return mimeDirs().stream().flatMap(LinuxData::built).toList(); }
   private static boolean onKde(){ return LinuxAssociations.variables.containsKey("KDE_SESSION_VERSION"); }
+  private static boolean onKde5(){ return "5".equals(LinuxAssociations.variables.get("KDE_SESSION_VERSION")); }
   static Optional<String> winner(List<Glob> matching){
     var types= matching.stream().map(Glob::type).distinct().toList();
     if (types.size() == 1){ return Optional.of(types.getFirst()); }
@@ -550,7 +551,7 @@ MimeType=%s
   private List<Offer> offersOnKde(String type){
     var res= new LinkedHashMap<String,Offer>();
     var removed= new HashSet<String>();
-    appDirs().stream().flatMap(d -> offering(d, type)).forEach(id -> res.put(id, new Offer(id, 0, 1)));
+    appDirs().stream().flatMap(d -> offering(d, type)).forEach(id -> res.put(id, new Offer(id, 0, onKde5() ? preference(ids().get(id)) : 1)));
     var weight= 1000;
     for (var f : choiceFiles().reversed()){
       var w= weight;
@@ -561,6 +562,10 @@ MimeType=%s
     }
     parents(type).stream().flatMap(p -> offers(p).stream()).filter(o -> !removed.contains(o.id())).forEach(o -> res.merge(o.id(), o.above(), Offer::with));
     return res.values().stream().sorted(Comparator.comparingInt(Offer::level).thenComparing(Comparator.comparingInt(Offer::weight).reversed())).toList();
+  }
+  private int preference(Path entry){
+    var number= Pattern.compile("InitialPreference[ \\t]*=[ \\t]*([0-9]{1,3})[ \\t]*");
+    return lines(entry).stream().map(number::matcher).filter(Matcher::matches).findFirst().map(m -> Integer.parseInt(m.group(1))).orElse(1);
   }
   private void weighed(Map<String,Offer> res, Choice chosen, int weight){
     var known= chosen.values().stream().filter(ids()::containsKey).toList();

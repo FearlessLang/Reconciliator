@@ -1061,6 +1061,20 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
       assertEquals(before, rig.snapshot());
     }
   }
+  @Test void onKde5EveryParentTypeCountsTheSameAndAnEntryHasItsOwnPreference(){
+    children("text/x-child", "text/x-parent", "text/x-other");
+    Util.write(rig.root.resolve("config/mimeapps.list"), "[Default Applications]\ntext/x-parent=x-other.desktop\n");
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertEquals("[fassocone x-other, fassocthree x-child, fassoctwo x-child, tar.fassocone x-other]", openers());
+    rig.variables.put("KDE_SESSION_VERSION", "5");
+    assertEquals("[fassocone x-other, fassocthree x-other, fassoctwo x-child, tar.fassocone x-other]", openers());
+    Util.write(rig.root.resolve("config/mimeapps.list"), "");
+    var entry= rig.root.resolve("sys/applications/x-parent.desktop");
+    Util.write(entry, read(entry)+"InitialPreference=7\n");
+    assertEquals("[fassocone x-parent, fassocthree x-parent, fassoctwo x-child, tar.fassocone x-parent]", openers());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertEquals("[fassocone x-parent, fassocthree x-child, fassoctwo x-child, tar.fassocone x-parent]", openers());
+  }
   @Test void aProgramRemovedFromATypeDoesNotOpenItThroughAParentType(){
     twoParents();
     Util.write(rig.root.resolve("config/mimeapps.list"), "[Removed Associations]\ntext/x-both=x-first.desktop;\n");
