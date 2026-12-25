@@ -39,8 +39,8 @@ public final class Main{
   static final FamilyId familyId= FileAssociations.familyId("csvexample");
   @SuppressWarnings("serial") static final class CanNotOpen extends RuntimeException{ CanNotOpen(Record error){ super(error.toString()); } }
   record NotAble(String familyId, List<Path> notWritable, List<String> blocked){}
-  record ReservedExtension(String familyId, Objective objective){}
-  record NoPicture(String familyId, Objective objective, FileAssociations.Wrong wrong){}
+  record ReservedExtension(String familyId, String extension){}
+  record NoPicture(String familyId, String extension, Path picture, FileAssociations.Wrong wrong){}
   record NoScreen(){}
   record NoOpener(){}
   private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
@@ -100,8 +100,8 @@ public final class Main{
     return new FileAssociations(
       (_, _) -> new CancellationException(),
       (f, notWritable, blocked) -> new CanNotOpen(new NotAble(f.name(), notWritable, blocked)),
-      (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
-      (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
+      (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o.extension().name())),
+      (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o.extension().name(), o.picture().javaPath(), wrong)),
       () -> new CanNotOpen(new NoScreen()),
       () -> new CanNotOpen(new NoOpener()),
       Icons::svg, Main::allowed);
