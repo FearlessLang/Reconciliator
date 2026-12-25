@@ -1505,6 +1505,41 @@ final class StoriesTest{
     });
     assertEquals(before, rig.snapshot());
   }
+  @Test void aCallChangesOnlyTheDeskMetadata(){
+    var o= rig.objective(one, "editor", 1);
+    var svg= Rig.objective(two, rig.program("viewer"), rig.svg(2));
+    if (Rig.isMac()){ rig.installed("otherprogram", three); }
+    var desk= Stream.of("home", "config", "etc", "sys").map(rig.root::resolve).toList();
+    Supplier<List<String>> files= () -> Util.tree(rig.root).stream().filter(p -> desk.stream().noneMatch(p::startsWith)).map(p -> Files.isDirectory(p) ? p.toString() : p+" "+Util.hash(Util.content(p))+" "+Util.of(() -> Files.getLastModifiedTime(p))).toList();
+    var before= files.get();
+    for (var call : List.<Runnable>of(() -> rig.fa(true).setExtensions(familyId, List.of(o), List.of(svg)), () -> rig.fa(true).releaseExtensions(familyId, List.of(one)), () -> rig.fa(true).eradicateAll(familyId))){
+      call.run();
+      assertEquals(before, files.get());
+    }
+  }
+  @Test void eachFileOfTheFamilyIdThatThePersonDeletesIsMadeAgain(){
+    if (Util.isWindows()){ return; }
+    var before= rig.snapshot();
+    var o= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var places= Rig.isMac() ? List.of(MacAssociations.own(familyId)) : List.of(rig.root.resolve("home"), rig.root.resolve("config"));
+    Supplier<List<Path>> files= () -> places.stream().flatMap(p -> Util.tree(p).stream()).filter(p -> !Files.isDirectory(p)).toList();
+    var all= files.get();
+    assertTrue(all.size() > 5);
+    for (var file : all){
+      Util.ofV(() -> Files.delete(file));
+      rig.fa(_ -> fail()).setExtensions(familyId, List.of(o), List.of());
+      assertTrue(rig.associated(familyId, o), file.toString());
+      if (Rig.isMac()){ assertEquals(all, files.get()); }
+    }
+    if (Rig.isMac()){
+      Rig.defaults("delete", Rig.domain(), "LSHandlers");
+      rig.fa(_ -> fail()).setExtensions(familyId, List.of(o), List.of());
+      assertTrue(rig.associated(familyId, o));
+    }
+    rig.fa(true).eradicateAll(familyId);
+    assertEquals(before, rig.snapshot());
+  }
   @Test void onMacOsEradicateAllOfAForgedFamilyIdReachesABundleWithThatIdentifier(){
     if (!Rig.isMac()){ return; }
     var bundle= rig.apps.get(rig.installed("otherprogram", two));
