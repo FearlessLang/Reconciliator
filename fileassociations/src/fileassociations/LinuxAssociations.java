@@ -283,7 +283,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     return List.copyOf(res.values());
   }
   private static Stream<IconAssociation> ordered(List<Map.Entry<String,IconAssociation>> same, List<Glob> globs, Map<String,List<FilePath>> programs){
-    var e= same.getFirst().getValue().extension();
+    var e= same.getFirst().getValue().extension().name();
     var types= globs.stream().filter(g -> g.matches(e)).sorted(Comparator.comparingInt(Glob::weight).reversed()).map(Glob::type).distinct().toList();
     Comparator<Map.Entry<String,IconAssociation>> byType= Comparator.comparingInt(a -> rank(types, a.getKey()));
     var byProgram= byType.thenComparingInt(a -> a.getValue().program().map(p -> rank(programs.getOrDefault(a.getKey(), List.of()), p)).orElse(Integer.MAX_VALUE));
@@ -477,13 +477,13 @@ flock 9; latest && rm "$queue"; flock -u 9
     var theirs= holds(g);
     return others(f).stream().filter(x -> !theirs.test(x.type())).toList();
   }
-  private static Glob moved(FamilyId f, IconAssociation a){ return new Glob(weight(a.extension(), outside(f, a.familyId())), typeOf(a.familyId(), a.extension()), "."+a.extension(), true); }
+  private static Glob moved(FamilyId f, IconAssociation a){ return new Glob(weight(a.extension().name(), outside(f, a.familyId())), typeOf(a.familyId(), a.extension().name()), "."+a.extension(), true); }
   private static Map<Path,byte[]> evicted(FamilyId f, List<IconAssociation> users, Map<Path,byte[]> edits){
     var res= new LinkedHashMap<>(edits);
     var defaults= new ArrayList<String>();
     for (var a : users){
       var g= a.familyId();
-      var e= a.extension();
+      var e= a.extension().name();
       var type= typeOf(g, e);
       var old= a.icon().toString();
       var iconName= g.name()+"_"+e+"_"+Util.hash(iconContent(sizes.getLast(), old));

@@ -93,7 +93,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.folderTypes = e -> Optional.ofNullable(folderTypes.get(e));
       MacAssociations.tags = t -> tags.getOrDefault(t, Stream.of(systemTypes, folderTypes).flatMap(m -> m.entrySet().stream()).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
       MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(b); } return 0; };
-      MacAssociations.holder = e -> Stream.concat(holder(e).stream(), Optional.ofNullable(folderTypes.get(e)).stream().flatMap(d -> holder(e, List.of(d.type(), MacAssociations.id(familyId)+"."+e+"-folder")).stream())).distinct().toList();
+      MacAssociations.holder = e -> Stream.concat(holder(e).stream(), Optional.ofNullable(folderTypes.get(e)).stream().flatMap(d -> holder(e, List.of(d.type(), MacAssociations.own(familyId, e)+"-folder")).stream())).distinct().toList();
       MacAssociations.reload = List.of("true");
       MacAssociations.refresh = () -> refreshed.add("Finder");
       MacAssociations.foreign = this::appAssociations;
@@ -152,7 +152,7 @@ final class Rig implements AutoCloseable{
   static List<Kept> sorted(List<Kept> kept){ return kept.stream().sorted(Comparator.comparing(Kept::extension)).toList(); }
   static List<Kept> kept(Objective... objectives){ return Stream.of(objectives).map(Kept::of).toList(); }
   List<Kept> given(FamilyId f){ return fa(true).associations().stream().filter(a -> a.familyId().equals(f)).map(Rig::kept).toList(); }
-  static Kept kept(IconAssociation a){ return new Kept(a.extension(), a.program().orElseThrow()); }
+  static Kept kept(IconAssociation a){ return new Kept(a.extension().name(), a.program().orElseThrow()); }
   boolean shows(FamilyId f, Objective o){
     var icon= ByteBuffer.wrap(Util.joined(FileAssociations.desk.madeIcon(fa(true), o.picture().javaPath()).orElseThrow()));
     return called(() -> FileAssociations.desk.inEffect(f)).stream().anyMatch(s -> s.kept().equals(Kept.of(o)) && s.icon().equals(icon));
@@ -340,10 +340,10 @@ final class Rig implements AutoCloseable{
     return apps.entrySet().stream().flatMap(e -> MacAssociations.declaredIn(e.getValue()).distinct().map(x -> new IconAssociation(e.getKey(), x, Optional.of(FileAssociations.path(program(app(e.getValue())))), new AbstractIcon("com.example."+x), e.getKey()))).toList();
   }
   static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name(); }
-  String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(MacAssociations.id(familyId)+"."+e.name()); }
+  String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(MacAssociations.own(familyId, e.name())); }
   Optional<Path> holder(String e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }
-    var types= Stream.of(Stream.concat(Stream.of(familyId, otherFamilyId), apps.keySet().stream()).map(f -> MacAssociations.id(f)+"."+e), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).flatMap(t -> t).toList();
+    var types= Stream.of(Stream.concat(Stream.of(familyId, otherFamilyId), apps.keySet().stream()).map(f -> MacAssociations.own(f, e)), Optional.ofNullable(systemTypes.get(e)).stream().map(SystemType::type)).flatMap(t -> t).toList();
     return holder(e, types);
   }
   private Optional<Path> holder(String e, List<String> types){

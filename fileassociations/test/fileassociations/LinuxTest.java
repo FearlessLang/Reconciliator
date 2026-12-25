@@ -1669,7 +1669,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     var list= rig.root.resolve("config/mimeapps.list");
     Util.write(list, "[Added Associations]\ntext/x-fassocone=otherprogram.desktop;viewer.desktop;\n");
     var given= rig.fa(true).associations();
-    assertEquals(List.of("fassocone", "fassocthree", "fassoctwo"), given.stream().map(IconAssociation::extension).toList());
+    assertEquals(List.of("fassocone", "fassocthree", "fassoctwo"), given.stream().map(a -> a.extension().name()).toList());
     var f= given.getFirst().familyId();
     assertEquals("otherprogram.desktop", f.name());
     assertEquals("NotAble otherprogram.desktop [] [fassoctwo]", refused(() -> rig.fa(true).releaseExtensions(f, List.of(two))));
@@ -1857,9 +1857,9 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     LinuxAssociations.sizes.forEach(s -> Util.write(rig.root.resolve("sys/icons/hicolor/"+s+"x"+s+"/mimetypes/text-x-person.png"), Rig.png(3, s)));
     var program= FileAssociations.path(rig.program("otherprogram"));
     Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+program.javaPath()+"\" %f\nMimeType=text/x-person;\n");
-    assertEquals(List.of("otherprogram.desktop fassoctwo person "+program, "person fassoctwo person none"), owned(a -> a.extension().equals(two.name())));
+    assertEquals(List.of("otherprogram.desktop fassoctwo person "+program, "person fassoctwo person none"), owned(a -> a.extension().equals(two)));
     rig.fa(true).eradicateAll(given("person"));
-    assertEquals(List.of("otherprogram.desktop fassoctwo otherprogram.desktop "+program), owned(a -> a.extension().equals(two.name())));
+    assertEquals(List.of("otherprogram.desktop fassoctwo otherprogram.desktop "+program), owned(a -> a.extension().equals(two)));
     var icon= "otherprogram.desktop_fassoctwo_"+Util.hash(Rig.png(3, 256));
     LinuxAssociations.sizes.forEach(s -> assertArrayEquals(Rig.png(3, s), Util.content(home("icons/hicolor/"+s+"x"+s+"/mimetypes/"+icon+".png"))));
   }
@@ -1904,13 +1904,13 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
   @Test void aNameThatOwnsAnExtensionAndStartsNoProgramOwnsItAgainAfterASetAndARelease(){
     declared(home("mime/packages/person.xml"), "text/x-person", two);
     var before= rig.snapshot();
-    assertEquals(List.of("person fassoctwo person none"), owned(a -> a.extension().equals(two.name())));
+    assertEquals(List.of("person fassoctwo person none"), owned(a -> a.extension().equals(two)));
     var o= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals(List.of("fassoctest fassoctwo fassoctest "+o.program(), "person fassoctwo person none"), owned(a -> a.extension().equals(two.name())));
+    assertEquals(List.of("fassoctest fassoctwo fassoctest "+o.program(), "person fassoctwo person none"), owned(a -> a.extension().equals(two)));
     assertEquals(Optional.of(o.program().javaPath()), rig.opener(two));
     rig.fa(true).releaseExtensions(familyId, List.of(two));
-    assertEquals(List.of("person fassoctwo person none"), owned(a -> a.extension().equals(two.name())));
+    assertEquals(List.of("person fassoctwo person none"), owned(a -> a.extension().equals(two)));
     assertEquals(before, rig.snapshot());
   }
   @Test void aNameThatOnlyStoresAPatternWorksLikeAnyFamilyId(){
@@ -1934,7 +1934,7 @@ MimeType=application/x-fassoctest.fassocone;application/x-fassoctest.fassoctwo;
     Util.write(globs, read(globs)+"50:text/x-shared:*.fassoctwo\n");
     var program= rig.program("sharedviewer");
     Util.write(rig.root.resolve("sys/applications/sharedviewer.desktop"), "[Desktop Entry]\nType=Application\nName=s\nExec=\""+program+"\" %f\nMimeType=text/x-shared;\n");
-    assertEquals(List.of("sharedviewer.desktop fassoctwo shared "+FileAssociations.path(program), "shared fassoctwo shared none"), owned(a -> a.extension().equals(two.name())));
+    assertEquals(List.of("sharedviewer.desktop fassoctwo shared "+FileAssociations.path(program), "shared fassoctwo shared none"), owned(a -> a.extension().equals(two)));
     var before= rig.snapshot();
     assertEquals("NotAble shared ["+system+"] []", refused(() -> rig.fa(true).releaseExtensions(given("shared"), List.of(two))));
     rig.fa(true).releaseExtensions(given("shared"), List.of(one));

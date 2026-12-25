@@ -354,14 +354,14 @@ final class StoriesTest{
   @Test void anAssociationThatTheDeskMetadataGainsByOtherMeansIsInTheResultOfAssociations(){
     rig.opened(one, "otherProgram");
     var program= FileAssociations.path(rig.program("otherProgram"));
-    assertTrue(rig.fa(_ -> fail()).associations().stream().anyMatch(a -> a.extension().equals(one.name()) && a.program().equals(Optional.of(program))));
-    assertTrue(rig.fa(_ -> fail()).knownExtensions().contains(one.name()));
+    assertTrue(rig.fa(_ -> fail()).associations().stream().anyMatch(a -> a.extension().equals(one) && a.program().equals(Optional.of(program))));
+    assertTrue(rig.fa(_ -> fail()).knownExtensions().contains(one));
   }
   @Test void knownExtensionsHoldsEachExtensionOfAssociationsOnce(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 2)), List.of());
     var fa= rig.fa(_ -> fail());
     assertEquals(fa.associations().stream().map(IconAssociation::extension).distinct().toList(), fa.knownExtensions());
-    assertTrue(fa.knownExtensions().containsAll(List.of(one.name(), two.name())));
+    assertTrue(fa.knownExtensions().containsAll(List.of(one, two)));
   }
   @Test void anotherProgramThatOpensTheExtensionOpensItAgainAfterTheRelease(){
     rig.opened(one, "otherProgram");
@@ -551,7 +551,7 @@ final class StoriesTest{
   }
   private void claimedByHand(Path bundle, String extension){
     var file= bundle.resolve("Contents/Info.plist");
-    var type= "<string>bundlesfor.666173736f6374657374."+extension+"</string>";
+    var type= "<string>"+MacAssociations.own(familyId, extension.replace("&amp;", "&"))+"</string>";
     var document= "<dict><key>CFBundleTypeIconFile</key><string>0123456789abcdef.icns</string><key>LSItemContentTypes</key><array>"+type+"</array></dict>\n";
     var exported= "<dict><key>UTTypeIdentifier</key>"+type+"<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>"+extension+"</string></array></dict></dict>\n";
     var text= Util.of(() -> Files.readString(file));
@@ -677,7 +677,7 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(List.of(two.name(), "a&\u00e9"), MacAssociations.claims(macBundle(o1)).stream().map(MacAssociations.Claim::extension).toList());
     var plist= macBundle(o1).resolve("Contents/Info.plist");
-    Err.strCmp("[###]bundlesfor.666173736f6374657374.a&amp;\u00e9[###]", Util.of(() -> Files.readString(plist)));
+    Err.strCmp("[###]<string>a&amp;\u00e9</string>[###]", Util.of(() -> Files.readString(plist)));
     assertEquals(0, Util.of(new ProcessBuilder("plutil", "-lint", plist.toString())::start).onExit().join().exitValue());
   }
   private void declaredOnlyByInfoPlist(String plist){
@@ -944,7 +944,7 @@ final class StoriesTest{
     var before= plist(bundle);
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    var all= rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).map(a -> List.of(a.familyId(), a.program(), a.owner())).toList();
+    var all= rig.fa(true).associations().stream().filter(a -> a.extension().equals(one)).map(a -> List.of(a.familyId(), a.program(), a.owner())).toList();
     assertEquals(List.of(List.of(familyId, Optional.of(o.program()), other), List.of(other, Optional.of(FileAssociations.path(rig.program("otherprogram"))), other)), all);
     assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
     assertEquals(before, plist(bundle));
@@ -1095,6 +1095,25 @@ final class StoriesTest{
     rig.fa(true).setExtensions(f, List.of(o1), List.of());
     assertEquals(List.of(Kept.of(o1), kept.getFirst()), Rig.sorted(rig.given(f)));
     assertEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
+  }
+  @Test void onMacOsAnExtensionThatAssociationsGivesWorksLikeAnyExtension(){
+    if (!Rig.isMac()){ return; }
+    for (var name : List.of("c++", "ht~", "key-tef", "json_crash", "a.b", "\u00e9 x")){
+      assertThrows(IllegalArgumentException.class, () -> FileAssociations.extension(name));
+      var bundle= rig.apps.get(rig.installed("otherprogram", new Extension(name), two));
+      var e= rig.fa(true).associations().stream().map(IconAssociation::extension).filter(x -> x.name().equals(name)).findFirst().orElseThrow();
+      var o= rig.objective(e, "editor", 1);
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      assertEquals(Rig.kept(o), rig.given(familyId));
+      assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+      rig.fa(true).releaseExtensions(familyId, List.of(e));
+      assertEquals(List.of(), rig.given(familyId));
+      assertFalse(Files.exists(MacAssociations.own(familyId)));
+      assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("bundlesfor"));
+      assertTrue(Files.exists(bundle));
+      rig.apps.clear();
+      Util.rmTree(bundle);
+    }
   }
   @Test void onMacOsAFamilyIdThatAssociationsGivesTakesAnyProgram(){
     if (!Rig.isMac()){ return; }
@@ -1582,7 +1601,7 @@ final class StoriesTest{
     assertEquals(1, rig.given(familyId).size());
     MacAssociations.offered = _ -> List.of();
     assertEquals(List.of(), rig.given(familyId));
-    assertFalse(rig.fa(true).knownExtensions().contains(one.name()));
+    assertFalse(rig.fa(true).knownExtensions().contains(one));
   }
   @Test void aDeletedProgramStaysInTheResultOfAssociations(){
     var o= rig.objective(one, "editor", 1);
@@ -1782,7 +1801,7 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
   }
-  private Optional<Path> programOf(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath); }
+  private Optional<Path> programOf(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one)).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath); }
   private Optional<Path> programOf(String value){
     rig.importReg("\r\n["+Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command]\r\n"+value+"\r\n");
     return programOf();
@@ -1831,7 +1850,7 @@ final class StoriesTest{
     if (!Util.isWindows()){ return; }
     var progId= "FASSOC\u0130.fassocone";
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\"+progId+"\\shell\\open\\command", "", "\""+rig.program("editor")+"\" \"%1\"")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", progId));
-    var f= rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).map(IconAssociation::familyId).findFirst().orElseThrow();
+    var f= rig.fa(true).associations().stream().filter(a -> a.extension().equals(one)).map(IconAssociation::familyId).findFirst().orElseThrow();
     assertEquals("fassoc\u0130", f.name());
     rig.fa(true).eradicateAll(f);
     assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\"+progId));

@@ -30,6 +30,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
@@ -77,8 +78,8 @@ final class MacAssociations implements Desk{
   }
   private static FamilyId owner(FamilyId f, Item i){ return exports(f, i.type(), i.kept().extension()) ? f : theirTypes(i.kept().extension()).findFirst().flatMap(d -> family(url(d.bundle()))).orElse(f); }
   private static Obstacles foreign(FamilyId f, Predicate<String> gone){
-    var held= foreign.get().stream().filter(a -> a.familyId().equals(f) && gone.test(a.extension())).toList();
-    return new Obstacles(held.stream().flatMap(a -> a.program().stream()).map(FilePath::javaPath).distinct().toList(), held.stream().map(IconAssociation::extension).toList());
+    var held= foreign.get().stream().filter(a -> a.familyId().equals(f) && gone.test(a.extension().name())).toList();
+    return new Obstacles(held.stream().flatMap(a -> a.program().stream()).map(FilePath::javaPath).distinct().toList(), held.stream().map(a -> a.extension().name()).toList());
   }
   private static boolean holds(Map.Entry<Path,Item> held){
     var i= held.getValue();
@@ -105,6 +106,7 @@ final class MacAssociations implements Desk{
   private static List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
   private static Path support(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support"); }
   static String id(FamilyId f){ return "bundlesfor."+HexFormat.of().formatHex(f.name().getBytes(StandardCharsets.UTF_8)); }
+  static String own(FamilyId f, String ext){ return id(f)+"."+ext.chars().mapToObj(c -> (char)c).map(c -> "abcdefghijklmnopqrstuvwxyz0123456789".indexOf(c) >= 0 ? ""+c : "-%04x".formatted((int)c)).collect(Collectors.joining()); }
   static Path own(FamilyId f){ return support().resolve("BundlesFor_"+HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8))+".noindex"); }
   private static List<Path> folders(){ return Util.entries(support()).stream().filter(MacAssociations::folder).toList(); }
   private static boolean folder(Path p){ return support().equals(p.getParent()) && p.getFileName().toString().matches("BundlesFor_(?:[0-9A-F]{2})+[.]noindex"); }
@@ -288,7 +290,7 @@ final class MacAssociations implements Desk{
     return own || tagged || everything && roles(all, i).anyMatch(r -> starterOf(f, r)) || type.filter(t -> releasedType(f, gone, t)).isPresent();
   }
   private static Stream<Item> fresh(FamilyId f, Objective o, byte[] icns){
-    var own= id(f)+"."+o.extension().name();
+    var own= own(f, o.extension().name());
     Predicate<SystemType> replaced= d -> ours(d.bundle()) || takeable(d);
     var file= systemTypes.apply(o.extension().name()).filter(replaced.negate()).map(SystemType::type).orElse(own);
     var folder= folderTypes.apply(o.extension().name()).map(d -> replaced.test(d) ? own+"-folder" : d.type());
@@ -347,7 +349,7 @@ final class MacAssociations implements Desk{
     var exported= Util.join(claims.stream().filter(c -> exports(f, c.type(), c.extension())).map(c -> exported(c.type(), c.extension(), c.iconName())), "", "");
     Util.write(bundle.resolve("Contents/Info.plist"), plist(identifier(bundle), icons.getFirst(), documents, exported));
   }
-  private static boolean exports(FamilyId f, String type, String extension){ return ofFile(type).equalsIgnoreCase(id(f)+"."+extension); }
+  private static boolean exports(FamilyId f, String type, String extension){ return ofFile(type).equalsIgnoreCase(own(f, extension)); }
   private static String ofFile(String type){ return type.replaceFirst("-folder$", ""); }
   private static Path preferences(){ return Path.of(System.getProperty("user.home"), "Library", "Preferences").resolve(launchServices+".plist"); }
   private static boolean handlersShaped(MemorySegment all){ return all.equals(MemorySegment.NULL) || typed(all, "CFArrayGetTypeID"); }
@@ -411,7 +413,10 @@ final class MacAssociations implements Desk{
     return !named.isEmpty() && (named.stream().anyMatch(emptied::contains) || typeIn(all, i, types));
   }
   private static boolean releasedType(FamilyId f, Predicate<String> gone, String type){ return ownType(f, gone, type) || tags.apply(type).stream().map(Util::lower).anyMatch(gone); }
-  private static boolean ownType(FamilyId f, Predicate<String> gone, String type){ return ofFile(type).matches(Pattern.quote(id(f))+"[.][a-z0-9]+") && gone.test(ofFile(type).substring(id(f).length() + 1)); }
+  private static boolean ownType(FamilyId f, Predicate<String> gone, String type){
+    var ext= ofFile(type);
+    return ext.startsWith(id(f)+".") && gone.test(Pattern.compile("-([0-9a-f]{4})").matcher(ext.substring(id(f).length() + 1)).replaceAll(m -> Matcher.quoteReplacement(""+(char)Integer.parseInt(m.group(1), 16))));
+  }
   private static boolean roleOf(FamilyId f, String role){ return role.equalsIgnoreCase(f.name()) || starterOf(f, role); }
   private static boolean starterOf(FamilyId f, String role){ return role.matches("(?i)"+Pattern.quote(id(f))+"[.][0-9a-f]{16}"); }
   private static long count(MemorySegment array){ return call("CFArrayGetCount", ValueLayout.JAVA_LONG, array); }

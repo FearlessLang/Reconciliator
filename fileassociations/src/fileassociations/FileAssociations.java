@@ -41,6 +41,11 @@ public record FileAssociations(
     Util.check(res.made());
     return res;
   }
+  public static Extension extension(String name){
+    var res= new Extension(name);
+    Util.check(res.made());
+    return res;
+  }
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);
     distinct(all.stream().map(Objective::extension).toList());
@@ -80,8 +85,8 @@ public record FileAssociations(
     locked(() -> able(familyId, desk.release(familyId, names::contains)));
   }
   public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.eradicate(familyId))); }
-  public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(IconAssociation::extension)).toList()); }
-  public List<String> knownExtensions(){ return associations().stream().map(IconAssociation::extension).distinct().toList(); }
+  public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(a -> a.extension().name())).toList()); }
+  public List<Extension> knownExtensions(){ return associations().stream().map(IconAssociation::extension).distinct().toList(); }
   private static void distinct(List<Extension> extensions){ Util.check(extensions.stream().distinct().count() == extensions.size()); }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
