@@ -20,8 +20,8 @@ final class Dialogs{
   }
   private static void asked(Graphics2D g, JComponent c, Model model, Objective o){
     var extension= o.extension().name();
-    var program= model.asking.get(extension).program();
-    var before= java.util.Optional.ofNullable(model.openings.get(extension)).map(Opening::program);
+    var program= model.asking.get(extension);
+    var before= java.util.Optional.ofNullable(model.openings.get(extension));
     var same= before.equals(java.util.Optional.of(program));
     Pic.type(extension).paint(g, c, 6, 8, 40);
     Pic.of("symbol/forward").paint(g, c, 56, 18, 20);
@@ -39,7 +39,7 @@ final class Dialogs{
         stage.close();
       }));
       var body= Flex.col(14, Ui.label("Change how these files look and open?", 19, true, Look.t.ink()), Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(list)), 10, 10)), buttons);
-      stage.open(Flex.padded(body, 24, 24, 20, 24), 520, Math.min(560, 170 + 64*objectives.size()), () -> answer.complete(false));
+      stage.open(Flex.padded(body, 24, 24, 20, 24), 520, Math.min(560, 106 + 64*objectives.size() + 34), () -> answer.complete(false));
     });
     return answer.join();
   }

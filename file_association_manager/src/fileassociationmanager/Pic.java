@@ -49,7 +49,10 @@ final class Pic{
   private final Set<Integer> stale= ConcurrentHashMap.newKeySet();
   private final Map<Integer,Set<Component>> waiting= new ConcurrentHashMap<>();
   Pic(IntFunction<? extends Image> at){ this.at = at; }
-  Image at(int size){ return drawn.computeIfAbsent(size, at::apply); }
+  Image at(int size){
+    if (stale.remove(size)){ drawn.put(size, at.apply(size)); }
+    return drawn.computeIfAbsent(size, at::apply);
+  }
   void forget(){ stale.addAll(drawn.keySet()); }
   private void ask(int size, Component where){
     var first= !waiting.containsKey(size);
@@ -57,7 +60,6 @@ final class Pic{
     if (first){ painters.execute(() -> ready(size)); }
   }
   private void ready(int size){
-    if (stale.remove(size)){ drawn.put(size, at.apply(size)); }
     at(size);
     EventQueue.invokeLater(() -> waiting.remove(size).forEach(Component::repaint));
   }

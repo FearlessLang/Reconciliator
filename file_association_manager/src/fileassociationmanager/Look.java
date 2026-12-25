@@ -22,7 +22,7 @@ final class Look{
   static Tones t= light;
   static boolean dark;
   private static final Set<String> here= Set.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
-  private static final String family= first(Font.SANS_SERIF, "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Inter", "Cantarell", "Ubuntu", "Noto Sans", "DejaVu Sans");
+  private static final String family= first(Font.SANS_SERIF, "Segoe UI", "SF Pro Text", "Helvetica Neue", "Inter", "Cantarell", "Ubuntu", "Noto Sans", "DejaVu Sans");
   private static final String codes= first(Font.MONOSPACED, "Cascadia Mono", "Consolas", "SF Mono", "Menlo", "Ubuntu Mono", "Noto Sans Mono", "DejaVu Sans Mono");
   static void dark(boolean on){
     dark = on;
@@ -36,7 +36,7 @@ final class Look{
   }
   private static String first(String other, String... families){ return Stream.of(families).filter(here::contains).findFirst().orElse(other); }
   static Font font(double size, boolean bold){ return StyleContext.getDefaultStyleContext().getFont(family, bold ? Font.BOLD : Font.PLAIN, 12).deriveFont((float)size); }
-  static Font code(double size){ return new Font(codes, Font.PLAIN, 12).deriveFont((float)size); }
+  static Font code(double size){ return StyleContext.getDefaultStyleContext().getFont(codes, Font.PLAIN, 12).deriveFont((float)size); }
   static Graphics2D smooth(Graphics g){
     var res= (Graphics2D)g.create();
     res.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

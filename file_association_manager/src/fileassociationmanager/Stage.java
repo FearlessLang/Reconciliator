@@ -34,8 +34,10 @@ import javax.swing.Timer;
     if (sheets.isEmpty()){ before = getRootPane().getParent() instanceof JFrame f ? f.getFocusOwner() : null; }
     sheets.forEach(s -> s.body().setVisible(false));
     var body= Ui.card(20, 14, content);
-    sheets.add(new Sheet(body, w + 28, h + 28, closed));
     add(body);
+    body.setSize(w + 28, 2000);
+    body.validate();
+    sheets.add(new Sheet(body, w + 28, h == 0 ? body.getPreferredSize().height : h + 28, closed));
     shown = 0;
     setVisible(true);
     timer.start();

@@ -31,7 +31,17 @@ final class Photo{
     how.setSourceRegion(new java.awt.Rectangle((reader.getWidth(0) - side)/2, (reader.getHeight(0) - side)/2, side, side));
     how.setSourceSubsampling(Math.max(1, side/512), Math.max(1, side/512), 0, 0);
     var res= reader.read(0, how);
-    return reader.getFormatName().equals("JPEG") ? turned(res, turn(reader)) : res;
+    return reader.getFormatName().equals("JPEG") ? rounded(turned(res, turn(reader))) : res;
+  }
+  private static BufferedImage rounded(BufferedImage image){
+    var side= image.getWidth();
+    var res= new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
+    var g= Look.smooth(res.getGraphics());
+    g.fill(Look.round(0, 0, side, side, side*0.14));
+    g.setComposite(java.awt.AlphaComposite.SrcIn);
+    g.drawImage(image, 0, 0, null);
+    g.dispose();
+    return res;
   }
   private static int turn(ImageReader reader){
     try{ return turn(reader.getImageMetadata(0)); }

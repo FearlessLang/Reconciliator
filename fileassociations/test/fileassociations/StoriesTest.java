@@ -512,6 +512,18 @@ final class StoriesTest{
     rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(Rig.fileExts+".fassocone\\UserChoiceLatest\\ProgId", "ProgId", "fassoctest.fassocone"));
     assertEquals(List.of(), Rig.inEffect(familyId));
   }
+  @Test void onWindowsAUserChoiceOfTheFamilyIdStaysWithTheNextSet(){
+    if (!Util.isWindows()){ return; }
+    var choice= Rig.fileExts+".fassocone\\UserChoice";
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    rig.importReg(Rig.regKey(choice, "ProgId", "fassoctest.fassocone")+Rig.regKey(choice, "Hash", "x"));
+    var o= rig.objective(one, "editor", 2);
+    var before= Rig.reg("query", choice);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertNotEquals("", before);
+    assertEquals(before, Rig.reg("query", choice));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+  }
   @Test void onWindowsADefaultOfTheExtensionThatIsNotTextIsReplaced(){
     if (!Util.isWindows()){ return; }
     Rig.reg("add", Rig.hkcu+"Classes\\.fassocone", "/ve", "/t", "REG_DWORD", "/d", "1", "/f");

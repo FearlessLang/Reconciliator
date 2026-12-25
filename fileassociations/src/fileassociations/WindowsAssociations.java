@@ -225,7 +225,7 @@ final class WindowsAssociations implements Desk{
     for (var o : icons.keySet()){
       var e= "."+o.extension().name();
       var progId= f.name()+e;
-      userChoices(e).forEach(WindowsAssociations::deleteKey);
+      userChoices(e).filter(k -> value(k, "Hash").isEmpty() || !progIdIn(k).equals(Optional.of(progId))).forEach(WindowsAssociations::deleteKey);
       var ico= icons.get(o).getFirst();
       var file= icoFile(f, ico);
       Util.write(file, ico);

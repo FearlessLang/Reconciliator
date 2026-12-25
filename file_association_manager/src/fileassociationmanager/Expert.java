@@ -162,7 +162,7 @@ final class Expert{
     f.program().ifPresentOrElse(p -> Pic.program(p).paint(g, c.where(), 10, 11, 24), () -> Pic.of(f.id().isEmpty() ? "symbol/globe" : "symbol/question").paint(g, c.where(), 10, 11, 24));
     var mine= f.id().equals(Optional.of(Library.mine));
     Look.text(g, mine ? "Made by this program" : f.program().map(model::programName).orElse(f.id().isEmpty() ? "All of them" : "No program"), Look.font(12.5, true), mine ? Look.t.warm() : Look.t.ink(), 42, 20, c.w() - 88);
-    Look.text(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Ui.tiny(), Look.t.soft(), 42, 35, c.w() - 88);
+    Look.text(g, f.id().map(FamilyId::name).orElse("every FamilyId"), Look.font(12, false), Look.t.soft(), 42, 35, c.w() - 88);
     Look.text(g, ""+f.count(), Look.font(12, false), Look.t.faint(), c.w() - 40, 27, 36);
   }
   static void marked(Graphics2D g, Listed.Cell c){
@@ -179,16 +179,16 @@ final class Expert{
     var third= wide ? c.w()*0.64 : c.w();
     if (first){ Pic.type(name).paint(g, c.where(), 12, 9, 36); }
     Look.text(g, "."+name, Look.font(14, true), first ? Look.t.ink() : Look.t.faint(), 60, 25, second - 66);
-    Look.text(g, first ? Types.name(name) : "also possible", Ui.tiny(), first ? Look.t.soft() : Look.t.faint(), 60, 42, second - 66);
+    Look.text(g, first ? Types.name(name) : "also possible", Look.font(12, false), first ? Look.t.soft() : Look.t.faint(), 60, 42, second - 66);
     a.program().map(p -> p.javaPath()).ifPresentOrElse(p -> {
       Pic.program(p).paint(g, c.where(), second, 15, 24);
       Look.text(g, model.programName(p), Look.font(13, false), Look.t.ink(), second + 32, 25, third - second - 40);
-      Look.text(g, ""+p, Ui.tiny(), Look.t.faint(), second + 32, 42, third - second - 40);
+      Look.text(g, ""+p, Look.font(12, false), Look.t.faint(), second + 32, 42, third - second - 40);
     }, () -> Look.text(g, "no program", Look.font(13, false), Look.t.faint(), second + 32, 32, third - second - 40));
     if (!wide){ return; }
     var owner= a.owner().equals(a.familyId()) ? "" : "  declared by "+a.owner();
     Look.text(g, a.familyId()+owner, Look.font(12.5, false), a.familyId().equals(Library.mine) ? Look.t.warm() : Look.t.ink(), third, 25, c.w() - third - 14);
-    Look.text(g, a.icon().toString().isEmpty() ? "no icon of its own" : ""+a.icon(), Ui.tiny(), Look.t.faint(), third, 42, c.w() - third - 14);
+    Look.text(g, a.icon().toString().isEmpty() ? "no icon of its own" : ""+a.icon(), Look.font(12, false), Look.t.faint(), third, 42, c.w() - third - 14);
   }
   private void call(Graphics2D g, Model.Call j, Listed.Cell c){
     marked(g, c);
@@ -258,7 +258,7 @@ final class Expert{
       state.drafts.remove(d);
       rebuild();
     });
-    var program= new Ui.Btn(d.opening.map(o -> model.programName(o.program())).orElse("Choose a program"), d.opening.map(o -> Pic.program(o.program())).orElse(Pic.of("symbol/window")), Ui.Kind.soft, () -> pickProgram(d));
+    var program= new Ui.Btn(d.opening.map(model::programName).orElse("Choose a program"), d.opening.map(o -> Pic.program(o.program())).orElse(Pic.of("symbol/window")), Ui.Kind.soft, () -> pickProgram(d));
     var picture= new Ui.Btn(d.picture.map(p -> p.getFileName().toString()).orElse("Choose a picture"), d.picture.map(Pic::file).orElse(Pic.of("document/file_image")), Ui.Kind.soft, () -> pickPicture(d));
     var asked= new Ui.Switch("Ask the person first", d.asked, on -> {
       d.asked = on;
@@ -266,7 +266,10 @@ final class Expert{
     });
     return Ui.card(12, 0, Flex.padded(Flex.col(8, Flex.row(6, Flex.grow(extension), gone), program, picture, asked), 10, 10, 10, 10));
   }
-  private void pickProgram(Draft d){ stage.open(new ProgramPicker(frame, model, d.extension, o -> picked(() -> d.opening = Optional.of(o))).view(stage::close), 760, 620, () -> {}); }
+  private void pickProgram(Draft d){
+    var picker= new ProgramPicker(frame, model, d.extension.isEmpty() ? List.of() : List.of(d.extension), o -> picked(() -> d.opening = Optional.of(o)));
+    stage.open(picker.view(stage::close), 760, 620, () -> model.watchers.remove(picker.watcher));
+  }
   private void pickPicture(Draft d){ stage.open(new IconPicker(frame, d.extension, p -> picked(() -> d.picture = Optional.of(p))).view(stage::close), 860, 640, () -> {}); }
   private void picked(Runnable change){
     change.run();
@@ -359,7 +362,7 @@ final class Expert{
     var f= family();
     if (state.verb == Verb.set){
       model.ask = o -> Dialogs.asked(stage, model, o);
-      model.set(text(), f, changes(false), changes(true), failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), this::empty));
+      model.set(text(), f, changes(false), changes(true), failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), () -> wasSet(f)));
       return;
     }
     var going= released().stream().map(model::extension).toList();
@@ -373,6 +376,11 @@ final class Expert{
     })), 520, 270, () -> {});
   }
   private void go(Consumer<FileAssociations> action){ model.run(text(), action, failure -> failure.ifPresent(_ -> shown(model.journal.getFirst()))); }
+  private void wasSet(FamilyId f){
+    var waiting= model.waiting(f).stream().filter(e -> state.drafts.stream().anyMatch(d -> d.extension.equals(e))).toList();
+    empty();
+    if (!waiting.isEmpty()){ new Confirm(stage, model, f, waiting, _ -> {}); }
+  }
   private void empty(){
     state.drafts.clear();
     state.drafts.add(new Draft());

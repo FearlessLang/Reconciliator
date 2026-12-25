@@ -31,6 +31,7 @@ import javax.swing.ListSelectionModel;
     setFixedCellHeight(h);
     if (w > 0){ setFixedCellWidth(w); }
     if (wrapped){
+      putClientProperty("List.isFileList", true);
       setLayoutOrientation(HORIZONTAL_WRAP);
       setVisibleRowCount(-1);
     }

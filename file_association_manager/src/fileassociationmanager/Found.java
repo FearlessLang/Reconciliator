@@ -16,8 +16,7 @@ record Found(int count, Path example){
   private static final Set<String> skipped= Set.of("node_modules", "target", "build", "out", "bin", "appdata", "library");
   static Map<String,Found> files(){
     var res= new HashMap<String,Found>();
-    var end= System.nanoTime() + 4_000_000_000L;
-    Desk.here.personalFolders().forEach(f -> walk(f, res, end));
+    Desk.here.personalFolders().forEach(f -> walk(f, res, System.nanoTime() + 2_000_000_000L));
     return Map.copyOf(res);
   }
   private static boolean isSkipped(String name){ return name.startsWith(".") || skipped.contains(name); }
@@ -28,7 +27,7 @@ record Found(int count, Path example){
           return System.nanoTime() > end ? FileVisitResult.TERMINATE : !d.equals(folder) && isSkipped(d.getFileName().toString().toLowerCase(Locale.ROOT)) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
         }
         @Override public FileVisitResult visitFile(Path f, BasicFileAttributes a){
-          if (a.isRegularFile() && Types.extension(f).matches("[a-z0-9]+") && !f.toFile().isHidden()){ res.merge(Types.extension(f), new Found(1, f), (x, _) -> new Found(x.count() + 1, x.example())); }
+          if (!a.isDirectory() && Types.extension(f).matches("[a-z0-9]+") && !f.toFile().isHidden()){ res.merge(Types.extension(f), new Found(1, f), (x, _) -> new Found(x.count() + 1, x.example())); }
           return FileVisitResult.CONTINUE;
         }
         @Override public FileVisitResult visitFileFailed(Path f, IOException e){ return FileVisitResult.CONTINUE; }

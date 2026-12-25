@@ -64,13 +64,15 @@ final class Flex implements LayoutManager{
     var parts= shown(c);
     var sizes= parts.stream().map(p -> wanted(p, w)).toList();
     var used= sizes.stream().mapToInt(d -> across ? d.width : d.height).sum() + gap*Math.max(0, parts.size() - 1);
-    var growing= parts.stream().filter(p -> is(p, "grow")).count();
+    var growing= (int)parts.stream().filter(p -> is(p, "grow")).count();
     var spare= (across ? w : h) - used;
+    var given= 0;
     var at= across ? in.left : in.top;
     for (int i= 0; i < parts.size(); i += 1){
       var p= parts.get(i);
       var d= sizes.get(i);
-      var extra= is(p, "grow") ? (int)(spare/growing) : 0;
+      var extra= is(p, "grow") ? spare/growing + (given < Math.abs(spare%growing) ? Integer.signum(spare) : 0) : 0;
+      if (is(p, "grow")){ given += 1; }
       if (across){
         var high= is(p, "tall") ? h : Math.min(h, d.height);
         p.setBounds(at, in.top + (h - high)/2, Math.max(0, d.width + extra), high);

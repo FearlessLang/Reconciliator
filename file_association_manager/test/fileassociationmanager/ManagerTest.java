@@ -1,6 +1,10 @@
 package fileassociationmanager;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -77,9 +81,46 @@ class ManagerTest{
     var all= List.of(other, similar, known, viewer);
     assertEquals(List.of(viewer, known, similar), Ranking.best(all, "png"));
     assertEquals(List.of(other), Ranking.others(all, "png"));
-    assertEquals("Says that it opens .png", Ranking.reason(viewer, "png"));
+    assertEquals("Made for .png files", Ranking.reason(viewer, "png"));
     assertEquals("Good with pictures", Ranking.reason(similar, "png"));
     assertEquals("You use it often", Ranking.reason(other, "png"));
+  }
+  @Test void versionsInTheNameOfAProgramAreKnown(){
+    for (var n : List.of("gimp-2.10.exe", "gimp-3.exe", "gimp.exe", "krita4.exe", "photoshop.exe")){ assertEquals(50, Ranking.fit(program(n, Set.of(), 0), "xcf"), n); }
+    for (var n : List.of("gimpel.exe", "wpsupdate.exe", "etcher.exe", "gim.exe")){ assertEquals(0, Ranking.fit(program(n, Set.of(), 0), "xcf") + Ranking.fit(program(n, Set.of(), 0), "xlsx"), n); }
+    assertEquals(50, Ranking.fit(program("notepad.exe", Set.of(), 0), "csv"));
+    assertEquals(0, Ranking.fit(program("notepad.exe", Set.of(), 0), "xlsx"));
+  }
+  @Test void everyWordOfATypeFindsAPicture(){
+    Types.kinds.forEach(k -> k.words().forEach(w -> assertFalse(Picture.searched(w).isEmpty(), k.name()+" "+w)));
+    Types.types.values().forEach(t -> t.words().forEach(w -> assertFalse(Picture.searched(w).isEmpty(), t.extension()+" "+w)));
+  }
+  @Test void everyPictureNamedInTheCodeExists() throws IOException{
+    var name= java.util.regex.Pattern.compile("\"((?:"+String.join("|", IconPicker.groups)+")/[a-z0-9_]+)\"");
+    try (var files= Files.list(Path.of("file_association_manager", "src", "fileassociationmanager"))){
+      var all= files.filter(f -> Types.extension(f).equals("java")).flatMap(f -> name.matcher(text(f)).results()).map(m -> m.group(1)).distinct().toList();
+      assertTrue(all.size() > 30);
+      all.forEach(n -> assertNotNull(Picture.named(n), n));
+    }
+  }
+  private static String text(Path file){
+    try{ return Files.readString(file); }
+    catch (IOException e){ throw new java.io.UncheckedIOException(e); }
+  }
+  @Test void aDressIsDrawnAgainForEachSize(){
+    var change= new Change("csv", Optional.empty(), Optional.of(Picture.named("animal/cat").file()), Dress.label);
+    var file= change.opened(new Opening(Path.of("program").toAbsolutePath(), Optional.empty())).objective(fileassociations.FileAssociations.extension("csv")).picture().javaPath();
+    assertEquals(Optional.of(change), Change.read(file));
+    for (int s : new int[]{16, 32, 256}){ assertArrayEquals(Picture.png(change.pic().buffered(s)), Picture.svg(file).orElseThrow().png().apply(s)); }
+  }
+  @Test void aForgottenPictureIsDrawnAgain(){
+    var count= new java.util.concurrent.atomic.AtomicInteger();
+    var pic= new Pic(s -> new BufferedImage(s, s + count.incrementAndGet(), BufferedImage.TYPE_INT_ARGB));
+    assertEquals(17, pic.at(16).getHeight(null));
+    assertEquals(17, pic.at(16).getHeight(null));
+    pic.forget();
+    assertEquals(18, pic.at(16).getHeight(null));
+    assertEquals(18, pic.at(16).getHeight(null));
   }
   private Path image(String name, int w, int h) throws IOException{
     var res= dir.resolve(name);
@@ -122,7 +163,7 @@ class ManagerTest{
   }
   @Test void everyPictureOfThePersonBecomesSquare() throws IOException{
     var good= image("good.png", 40, 40);
-    assertEquals(good, Library.squared(good));
+    assertNotEquals(good, Library.squared(good));
     for (var p : List.of(photo(1), image("wide.png", 90, 30), Files.copy(photo(6), dir.resolve("named.png")), Files.writeString(dir.resolve("wide.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='90' height='30'><rect width='90' height='30'/></svg>"))){ Library.checked(Library.squared(p)); }
     assertThrows(Failed.class, () -> Library.squared(Files.writeString(dir.resolve("broken.jpg"), "broken")));
   }

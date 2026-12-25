@@ -33,8 +33,9 @@ public final class Main{
   Main(){
     frame.setIconImages(IntStream.of(16, 20, 24, 32, 40, 48, 64, 128, 256).mapToObj(s -> Pic.of("fearless").at(s)).toList());
     frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-    frame.addWindowListener(new java.awt.event.WindowAdapter(){ @Override public void windowClosing(java.awt.event.WindowEvent e){ end(); } });
-    frame.setMinimumSize(new Dimension(1000, 620));
+    frame.addWindowListener(new java.awt.event.WindowAdapter(){ @Override public void windowClosing(java.awt.event.WindowEvent e){ closing(); } });
+    var room= java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+    frame.setMinimumSize(new Dimension(Math.min(900, room.width), Math.min(560, room.height)));
     model.watchers.add(() -> {
       if (model.busy > 0){ timer.start(); }
       else{ timer.stop(); }
@@ -44,13 +45,19 @@ public final class Main{
     build();
     frame.setBackground(Look.t.top());
     frame.addComponentListener(new ComponentAdapter(){
-      private boolean slim= isSlim();
+      private int shape= shape();
       @Override public void componentResized(ComponentEvent e){
-        if (slim == isSlim()){ return; }
-        slim = isSlim();
-        refresh();
+        if (shape == shape()){ return; }
+        shape = shape();
+        build();
       }
     });
+  }
+  private void closing(){
+    if (!easy.isUnfinished()){ end(); return; }
+    if (stage.isVisible()){ return; }
+    var go= new Ui.Btn("Close and forget them", null, Ui.Kind.soft, this::end);
+    stage.open(Dialogs.told("symbol/warning", "Some changes are not real yet", "You dressed some files, but you did not press \"Make it real\". These changes get lost when this window closes.", go, new Ui.Btn("Stay here", null, Ui.Kind.primary, stage::close)), 500, 0, () -> {});
   }
   private void end(){
     frame.setVisible(false);
@@ -60,7 +67,7 @@ public final class Main{
       System.exit(0);
     }).start();
   }
-  private boolean isSlim(){ return frame.getHeight() < 700; }
+  private int shape(){ return (frame.getHeight() < 700 ? 0 : frame.getHeight() < 800 ? 1 : 2) + (frame.getWidth() < 1120 ? 0 : frame.getWidth() < 1150 ? 3 : 6); }
   private void working(Graphics2D g, JComponent c){
     if (model.busy == 0){ return; }
     var w= c.getWidth() - 40.0;
@@ -92,7 +99,7 @@ public final class Main{
       Look.dark(!Look.dark);
       build();
       dressed();
-    })), 14, 20, 8, 20);
+    }).tip(Look.dark ? "Light colours" : "Dark colours")), 14, 20, 8, 20);
     frame.setContentPane(back(Flex.col(0, head, working, Flex.grow(isExpert ? expert.view() : easy.view()))));
     if (!model.all.isEmpty()){ refresh(); }
     frame.revalidate();
@@ -112,6 +119,7 @@ public final class Main{
     e.printStackTrace();
     var frame= (JFrame)java.awt.Frame.getFrames()[0];
     var stage= (Stage)frame.getGlassPane();
+    if (stage.isVisible()){ return; }
     var trace= Stream.concat(Stream.of(""+e), Stream.of(e.getStackTrace()).map(s -> "  "+s)).collect(Collectors.joining("\n"));
     var body= Flex.col(12, Ui.label("Something unexpected happened", 20, true, Look.t.ink()), Ui.words("This is a mistake of this program, not of you. This text helps the people who can correct it.", 14, Look.t.soft()), Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(Ui.code(trace))), 10, 10)), Flex.hug(new Ui.Btn("Close", null, Ui.Kind.primary, stage::close)));
     stage.open(Flex.padded(body, 22, 24, 20, 24), 720, 460, () -> {});
@@ -127,6 +135,7 @@ public final class Main{
       m.frame.setVisible(true);
       m.dressed();
       m.model.refresh();
+      Pic.painters.execute(Change::tidy);
     });
   }
 }

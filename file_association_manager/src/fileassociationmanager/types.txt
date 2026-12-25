@@ -1,4 +1,4 @@
-[Pictures|document/file_image|picture photo camera image painting rainbow|photos mspaint gimp krita paintdotnet photoshop irfanview i_view64 i_view32 xnview xnviewmp imageglass jpegview affinityphoto photo nomacs]
+[Pictures|document/file_image|picture photo camera image easel rainbow|photos mspaint gimp krita paintdotnet photoshop irfanview i_view64 i_view32 xnview xnviewmp imageglass jpegview affinityphoto affinity photo nomacs fsviewer honeyview qimgv darktable rawtherapee]
 png PNG picture
 jpg JPEG photo|camera
 jpeg JPEG photo|camera
@@ -25,7 +25,8 @@ nef Nikon raw photo|camera
 arw Sony raw photo|camera
 orf Olympus raw photo|camera
 rw2 Panasonic raw photo|camera
-[Drawings|symbol/photo_editor|painting pencil brush palette|inkscape illustrator affinitydesigner designer photoshop gimp krita figma coreldraw libreoffice draw]
+jxr Compressed photo
+[Drawings|symbol/photo_editor|easel paint palette quill|inkscape illustrator affinitydesigner affinity designer photoshop gimp krita figma coreldrw sdraw visio drawio]
 svg Drawing that scales|crop
 psd Photoshop picture
 xcf GIMP picture
@@ -40,9 +41,10 @@ sketch Sketch drawing
 fig Figma drawing
 xd Adobe XD design
 odg Office drawing
+vsd Visio diagram|flowchart
 vsdx Visio diagram|flowchart
 drawio Diagram|flowchart
-[Music|document/file_audio|music speaker headphones vinyl microphone|vlc wmplayer foobar2000 winamp musicbee aimp audacity itunes spotify mpc-hc64 mediamonkey]
+[Music|document/file_audio|music speaker headphones vinyl microphone|vlc wmplayer foobar2000 winamp musicbee aimp audacity itunes mpc-hc mpc-be mediamonkey strawberry musescore4 fl64]
 mp3 MP3 music
 wav Sound recording|microphone
 flac Music without loss|vinyl
@@ -57,9 +59,12 @@ midi MIDI notes|sheet
 m3u Playlist|checklist
 m3u8 Playlist|checklist
 pls Playlist|checklist
+amr Phone sound|smartphone
+m4b Spoken book|book
+cue Order of the songs|checklist
 aup3 Audacity project|audio
 flp FL Studio project|audio
-[Videos|document/file_video|video film television projector|vlc wmplayer mpc-hc64 mpc-be64 mpv potplayermini64 kmplayer smplayer kodi resolve premiere shotcut kdenlive]
+[Videos|document/file_video|video clapperboard tv projector|vlc wmplayer mpc-hc mpc-be mpv potplayermini kmplayer smplayer kodi resolve shotcut kdenlive avidemux losslesscut]
 mp4 MP4 video
 mkv Matroska video
 avi AVI video
@@ -72,26 +77,32 @@ mpg MPEG video
 mpeg MPEG video
 3gp Phone video|smartphone
 ts Television stream|tv
+m2ts Camera video|camera
+mts Camera video|camera
 vob DVD video|cd
 srt Subtitles|chat
 sub Subtitles|chat
 vtt Subtitles|chat
-[Documents|document/notepad|book page writing notebook scroll|winword notepad notepad++ soffice swriter sublime_text code sumatrapdf acrobat acrord32 foxitpdfreader pdfxedit]
-txt Plain text|notepad
+[Documents|document/notepad|book page writing scroll quill|winword wordpad soffice swriter wps sumatrapdf acrobat acrord32 foxitpdfreader pdfxedit]
 rtf Text with styles
 odt Office text
-md Markdown notes|sticky
-markdown Markdown notes|sticky
-tex LaTeX article|certificate
-bib Bibliography|library
-log Diary of a program|history
 pdf PDF document
 doc Word document
 docx Word document
 wpd WordPerfect document
 pages Apple document
+pub Publisher page|newspaper
+indd InDesign page|newspaper
+one OneNote notes|sticky
 xps Printed document|printer
-[Books|document/book|book library reading owl|calibre ebook-viewer sumatrapdf kindle thorium cdisplayex yacreader]
+[Text|document/sticky_notes|sticky writing page scroll book quill|notepad notepad++ code sublime_text typora texstudio texworks obsidian vscodium]
+txt Plain text|notepad
+md Markdown notes|sticky
+markdown Markdown notes|sticky
+tex LaTeX article|certificate
+bib Bibliography|library
+log Diary of a program|history
+[Books|document/book|book library glasses owl|calibre ebook-viewer sumatrapdf kindle thorium cdisplayex yacreader]
 epub Electronic book
 mobi Kindle book
 azw3 Kindle book
@@ -100,19 +111,22 @@ djvu Scanned book|scanner
 cbz Comic|superhero
 cbr Comic|superhero
 chm Help book|help
-[Tables|document/spreadsheet|chart database calculator coin scale spreadsheet binary briefcase crystal server profit|excel scalc soffice notepad notepad++ dbeaver sqlitebrowser dbvis tableau code]
-csv Table with commas
-tsv Table with tabs
+[Tables|document/spreadsheet|chart calculator coin scale spreadsheet briefcase profit crystal|excel scalc soffice et tableau]
+csv Table with commas||notepad notepad++ code
+tsv Table with tabs||notepad notepad++ code
 ods Office table
 xls Excel table
 xlsx Excel table
 xlsm Excel table with macros
+[Data|symbol/binary|binary code server crystal cube folder sliders|notepad notepad++ code sublime_text vscodium]
 json JSON data|code
 jsonl JSON data|code
 xml XML data|code
 yaml YAML settings|sliders
 yml YAML settings|sliders
 toml TOML settings|sliders
+dat Data of a program|binary
+[Databases|symbol/database|database server treasure safe crystal chart|dbeaver sqlitebrowser dbvis tableau msaccess]
 sql Database questions|database
 db Database|database
 sqlite Database|database
@@ -120,13 +134,12 @@ sqlite3 Database|database
 mdb Access database|database
 accdb Access database|database
 parquet Column data|database
-dat Data of a program|binary
-[Slides|symbol/presentation|presentation projector audience|powerpnt simpress soffice]
+[Slides|symbol/presentation|presentation projector audience|powerpnt simpress soffice wpp]
 odp Office slides
 ppt PowerPoint slides
 pptx PowerPoint slides
 key Apple slides
-[Programming|document/file_code|code terminal robot processor lambda|code devenv notepad sublime_text notepad++ idea64 pycharm64 webstorm64 clion64 eclipse rider64 vim gvim emacs atom zed cursor studio64 rstudio]
+[Programming|document/file_code|code terminal robot processor lambda|code devenv notepad sublime_text notepad++ idea pycharm webstorm clion eclipse rider gvim emacs atom zed cursor windsurf vscodium studio64 rstudio thonny spyder geany]
 fear Fearless program|lambda
 java Java program|coffee
 class Compiled Java|coffee
@@ -143,7 +156,7 @@ cs C# program
 fs F# program
 go Go program
 rs Rust program|crab
-rb Ruby program|gem
+rb Ruby program|ring
 php PHP program|elephant
 pl Perl program|camel
 lua Lua program|moon
@@ -165,20 +178,21 @@ ps1 PowerShell program|terminal
 bat Windows commands|terminal
 cmd Windows commands|terminal
 sh Shell commands|terminal
-[Web|symbol/browser|globe browser link spider|chrome msedge firefox brave opera vivaldi iexplore notepad]
-html Web page
-htm Web page
-mhtml Saved web page
-css Look of web pages|painting
-scss Look of web pages|painting
-less Look of web pages|painting
+css Look of web pages|palette
+scss Look of web pages|palette
+less Look of web pages|palette
 js Web program|code
 jsx Web program|code
 tsx Web program|code
 vue Web program|code
+[Web|symbol/browser|globe browser link wifi|chrome msedge firefox brave opera vivaldi]
+html Web page
+htm Web page
+mhtml Saved web page
 url Web address|link
+[Downloads|symbol/download|download arrow package box|qbittorrent utorrent bittorrent transmission-qt deluge]
 torrent Shared download|download
-[Archives|document/file_zip|zip box chest treasure backpack|7zfm winrar peazip bandizip explorer nanazip]
+[Archives|document/file_zip|zip box chest treasure backpack|7zfm winrar winzip peazip bandizip nanazip]
 zip ZIP archive
 7z 7-Zip archive
 rar RAR archive
@@ -191,7 +205,7 @@ zst Zstandard archive
 cab Windows archive
 iso Disc image|cd
 img Disc image|cd
-[3D models|symbol/cube_axes|cube robot printer hammer|blender freecad prusa-slicer cura orca-slicer bambu-studio solidworks autocad acad fusion360 openscad meshlab]
+[3D models|symbol/cube_axes|cube robot printer hammer|blender freecad prusa-slicer ultimaker-cura orca-slicer bambu-studio sldworks acad fusion360 openscad meshlab sketchup chitubox crealityprint]
 stl 3D model to print
 obj 3D model
 3mf 3D model to print
@@ -201,20 +215,24 @@ fbx 3D scene
 gltf 3D scene
 glb 3D scene
 dae 3D scene
+skp SketchUp model|house
+ply 3D scan
+3ds 3D scene
 step Machine part|settings
 stp Machine part|settings
 dwg AutoCAD drawing
 dxf Technical drawing
 fcstd FreeCAD part
 scad OpenSCAD program|code
-[Fonts|document/file_font|letter font calligraphy|fontview fontforge birdfont]
+[Fonts|document/file_font|letter font quill|fontview fontforge birdfont]
 ttf TrueType font
 otf OpenType font
 ttc Font collection
 fon Windows font
 woff Web font|globe
 woff2 Web font|globe
-[Games|game/gamepad|game joystick controller dice chess|retroarch dolphin pcsx2 mgba snes9x mednafen scummvm steam]
+[Games|game/gamepad|game joystick gamepad dice chess|retroarch dolphin pcsx2 mgba snes9x mednafen scummvm]
+apk Android program|smartphone
 sav Saved game|save
 pgn Chess games|chess
 nes NES game
@@ -225,7 +243,12 @@ n64 Nintendo 64 game
 nds Nintendo DS game
 pak Pieces of a game|jigsaw
 unity Unity scene
-[Mail|symbol/mail|mail envelope mailbox people calendar|outlook olk thunderbird wab]
+[Maps|symbol/pin|map globe compass pin flag|googleearth qgis]
+gpx Path of a walk|sneaker
+kml Places on a map
+kmz Places on a map
+geojson Places on a map
+[Mail|symbol/mail|mail mailbox people calendar|outlook olk thunderbird wab]
 eml Mail message
 msg Outlook message
 mbox Mailbox|mailbox
@@ -239,7 +262,7 @@ pfx Certificate with key|certificate
 kdbx Password safe|password
 gpg Locked file
 asc Signature|certificate
-[System|symbol/settings|gear settings wrench computer|notepad++ notepad regedit]
+[System|symbol/settings|gear settings screwdriver computer|notepad++ notepad regedit]
 ini Settings of a program|sliders
 cfg Settings of a program|sliders
 conf Settings of a program|sliders

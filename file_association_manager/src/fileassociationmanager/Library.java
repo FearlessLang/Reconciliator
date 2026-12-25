@@ -20,7 +20,7 @@ final class Library{
   static FileAssociations asking(Predicate<List<Objective>> ask){
     return new FileAssociations(
       (_, asked) -> new Failed("Refused", "You said no, so nothing changed.", asked.stream().map(Library::shown).toList()),
-      (f, notWritable, blocked) -> new Failed("NotAble", "The desktop does not allow this change for "+f+". Nothing changed.", Stream.concat(blocked.stream().map(e -> "blocked: ."+e), notWritable.stream().map(p -> "not writable: "+p)).toList()),
+      (f, notWritable, blocked) -> new Failed("NotAble", "This computer does not allow this change for "+(blocked.isEmpty() ? f.name() : blocked.stream().map(e -> "."+e).collect(java.util.stream.Collectors.joining(", ")))+". Nothing changed.", Stream.concat(blocked.stream().map(e -> "blocked: ."+e), notWritable.stream().map(p -> "not writable: "+p)).toList()),
       (_, o) -> new Failed("ReservedExtension", "The files ."+o.extension()+" are reserved: they start programs, or they are documents that belong to a program of your choice. Nothing changed.", List.of(shown(o))),
       (_, o, wrong) -> new Failed("NoPicture", because(wrong)+" Nothing changed.", List.of(shown(o))),
       () -> new Failed("NoScreen", "There is no screen.", List.of()),
@@ -41,15 +41,10 @@ final class Library{
     catch (IOException _){ return false; }
   }
   static Path squared(Path picture){
-    try{
-      checked(picture);
-      return picture;
-    }
-    catch (Failed _){}
     var kind= Types.extension(picture);
-    if (kind.equals("svg")){ return Change.stored(Picture.png(Picture.drawn(Picture.document(picture).orElseThrow(Library::undecodable), 256))); }
-    if (List.of("ico", "exe").contains(kind)){ return Change.stored(Picture.png(new Pic(s -> Desk.here.programIcon(picture, s)).buffered(256))); }
-    return Change.stored(Picture.png(Photo.read(picture).map(i -> Picture.scaled(i, 256)).orElseThrow(Library::undecodable)));
+    if (kind.equals("svg")){ return Change.stored(Picture.png(Picture.drawn(Picture.document(picture).orElseThrow(Library::undecodable), 1024)), ".png"); }
+    if (List.of("ico", "exe").contains(kind)){ return Change.stored(Picture.png(new Pic(s -> Desk.here.programIcon(picture, s)).buffered(256)), ".png"); }
+    return Change.stored(Picture.png(Photo.read(picture).orElseThrow(Library::undecodable)), ".png");
   }
   private static Failed undecodable(){ return new Failed("NoPicture", "This picture can not be read. The formats that work are PNG, JPG, GIF, BMP, ICO and SVG.", List.of()); }
   static void checked(Path picture){

@@ -35,12 +35,18 @@ final class Windows{
     try{ return handle.invokeWithArguments(args); }
     catch (Throwable e){ throw new AssertionError(e); }
   }
-  @SuppressWarnings("restricted") static String commandLine(){ return ((MemorySegment)called(ValueLayout.ADDRESS, "GetCommandLineW")).reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE); }
-  static Optional<String> progId(String dotted){
+  @SuppressWarnings("restricted") static String lastArgument(){
+    try (var arena= Arena.ofConfined()){
+      var count= arena.allocate(ValueLayout.JAVA_INT);
+      var all= ((MemorySegment)called(ValueLayout.ADDRESS, "CommandLineToArgvW", called(ValueLayout.ADDRESS, "GetCommandLineW"), count)).reinterpret(Long.MAX_VALUE);
+      return all.getAtIndex(ValueLayout.ADDRESS, count.get(ValueLayout.JAVA_INT, 0) - 1).reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE);
+    }
+  }
+  static Optional<String> asked(int what, String about){
     try (var arena= Arena.ofConfined()){
       var res= arena.allocate(2L*nameMax);
       var size= arena.allocateFrom(ValueLayout.JAVA_INT, nameMax);
-      return call("AssocQueryStringW", 0, 20, wide(arena, dotted), MemorySegment.NULL, res, size) == 0 ? Optional.of(res.getString(0, StandardCharsets.UTF_16LE)) : Optional.empty();
+      return call("AssocQueryStringW", 0, what, wide(arena, about), MemorySegment.NULL, res, size) == 0 ? Optional.of(res.getString(0, StandardCharsets.UTF_16LE)) : Optional.empty();
     }
   }
   static boolean has(String key){
@@ -50,14 +56,16 @@ final class Windows{
       return call("RegCloseKey", opened.get(ValueLayout.ADDRESS, 0)) == 0;
     }
   }
-  static void open(Path file, String verb, String through){
+  static void open(String file, String through){ open(file, null, through, through == null ? 0x100 : 0x101); }
+  static void openAsked(Path file){ open(file.toString(), "openas", null, 0x10C); }
+  private static void open(String file, String verb, String through, int how){
     try (var arena= Arena.ofConfined()){
       call("CoInitializeEx", MemorySegment.NULL, 2);
       var info= arena.allocate(112, 8);
       info.set(ValueLayout.JAVA_INT, 0, 112);
-      info.set(ValueLayout.JAVA_INT, 4, through == null ? 0x100 : 0x101);
+      info.set(ValueLayout.JAVA_INT, 4, how);
       info.set(ValueLayout.ADDRESS, 16, verb == null ? MemorySegment.NULL : wide(arena, verb));
-      info.set(ValueLayout.ADDRESS, 24, wide(arena, file.toString()));
+      info.set(ValueLayout.ADDRESS, 24, wide(arena, file));
       info.set(ValueLayout.JAVA_INT, 48, 1);
       info.set(ValueLayout.ADDRESS, 72, through == null ? MemorySegment.NULL : wide(arena, through));
       call("ShellExecuteExW", info);
@@ -87,7 +95,7 @@ final class Windows{
       return List.copyOf(res);
     }
   }
-  static Optional<String> text(String key, String name){ return data(key, name, 0x6).map(b -> MemorySegment.ofArray(b).getString(0, StandardCharsets.UTF_16LE)); }
+  static Optional<String> text(String key, String name){ return data(key, name, 0x10000006).map(b -> MemorySegment.ofArray(b).getString(0, StandardCharsets.UTF_16LE)); }
   static Optional<byte[]> bytes(String key, String name){ return data(key, name, 0x8); }
   static Optional<Integer> number(String key, String name){ return data(key, name, 0x10).map(b -> MemorySegment.ofArray(b).get(ValueLayout.JAVA_INT_UNALIGNED, 0)); }
   private static Optional<byte[]> data(String key, String name, int kinds){

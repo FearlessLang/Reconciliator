@@ -13,7 +13,7 @@ final class IconPicker{
   static final List<String> groups= Stream.concat(Stream.of("suggested", "all"), Picture.all.stream().map(Picture::group).distinct().filter(g -> !g.equals("fearless"))).toList();
   private static final List<String> faces= List.of("symbol/sparkles", "symbol/star", "animal/cat", "device/laptop", "document/book", "fantasy/dragon", "food/pizza", "game/gamepad", "nature/rainbow", "object/teddy_bear", "person/princess", "place/castle", "sign/stop_usa", "sport/basketball", "street/traffic_light", "symbol/heart", "vehicle/rocket");
   static String face(String group){ return faces.get(groups.indexOf(group)); }
-  static String named(String group){ return Character.toUpperCase(group.charAt(0))+group.substring(1); }
+  static String named(String group){ return List.of("What fits best", "A wild mix", "Animals", "Devices", "Documents", "Fantasy", "Food", "Games", "Nature", "Things", "People", "Places", "Signs", "Sports", "Streets", "Symbols", "Vehicles").get(groups.indexOf(group)); }
   static List<Picture> of(String group, String extension){
     return group.equals("all") ? Picture.all : group.equals("suggested") ? Picture.suggested(extension, 60) : Picture.all.stream().filter(p -> p.group().equals(group)).toList();
   }

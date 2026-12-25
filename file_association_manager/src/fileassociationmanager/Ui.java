@@ -48,6 +48,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
         s.dispose();
       }
     };
+    res.putClientProperty(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
     res.setFont(Look.font(size, false));
     res.setForeground(color);
     res.setLineWrap(true);
@@ -70,6 +71,10 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     private final Pic pic;
     private double heat;
     private final Timer timer= new Timer(15, _ -> step());
+    Btn tip(String text){
+      setToolTipText(text);
+      return this;
+    }
     Btn(String text, Pic pic, Kind kind, Runnable action){
       super(text);
       this.kind = kind;
@@ -99,7 +104,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       if (!isEnabled()){ g.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.45f)); }
       var pressed= getModel().isArmed() ? 1 : 0;
       double w= getWidth();
-      double h= getHeight() - 2;
+      double h= getHeight();
       var strong= kind == Kind.primary || kind == Kind.danger;
       var from= kind == Kind.danger ? Look.t.bad() : Look.t.accent();
       if (strong){
@@ -170,6 +175,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       super(text);
       this.hint = hint;
       this.pic = pic;
+      putClientProperty(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
       setFont(Look.font(14, false));
       setForeground(Look.t.ink());
       setCaretColor(Look.t.accent());
@@ -280,5 +286,4 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
     }
     @Override protected Dimension getMinimumThumbSize(){ return new Dimension(8, 40); }
   }
-  static Font tiny(){ return Look.font(12, false); }
 }

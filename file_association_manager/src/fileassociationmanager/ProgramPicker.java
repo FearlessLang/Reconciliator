@@ -17,6 +17,7 @@ import javax.swing.JTextArea;
 final class ProgramPicker{
   private final JFrame frame;
   private final Model model;
+  private final List<String> types;
   private final String extension;
   private final Consumer<Opening> done;
   private final List<Opening> through;
@@ -27,23 +28,26 @@ final class ProgramPicker{
   private final JPanel lists= Flex.col(6, goodTitle, good, title, list);
   private final Ui.Field search= new Ui.Field("", "Search the programs of this computer", Pic.of("symbol/search"), _ -> refresh());
   private final JTextArea note= Ui.words("", 13, Look.t.bad());
-  ProgramPicker(JFrame frame, Model model, String extension, Consumer<Opening> done){
+  final Runnable watcher= this::refresh;
+  ProgramPicker(JFrame frame, Model model, List<String> types, Consumer<Opening> done){
     this.frame = frame;
     this.model = model;
-    this.extension = extension;
+    this.types = types;
+    extension = types.isEmpty() ? "" : types.getFirst();
     this.done = done;
     var seen= new HashSet<Path>();
     through = model.byExtension.getOrDefault(extension, List.of()).stream().flatMap(a -> Model.opening(a).stream()).filter(o -> o.through().isPresent() && Model.trouble(o).isEmpty() && seen.add(o.program())).toList();
-    goodTitle.setText(extension.isEmpty() ? "Good for these files" : "Good for ."+extension);
+    goodTitle.setText(types.size() == 1 ? "Good for ."+extension : "Good for these files");
     good.onOpen(p -> done.accept(opening(p)), 1);
     list.onOpen(p -> done.accept(opening(p)), 1);
     note.setVisible(false);
+    model.watchers.add(watcher);
     refresh();
   }
   JPanel view(Runnable cancel){
     var file= new Ui.Btn("Find it myself", Pic.of("document/folder_open"), Ui.Kind.soft, () -> Desk.here.chosenProgram(frame).ifPresent(this::taken));
     var top= Flex.row(12, Flex.grow(search), file, new Ui.Btn("Cancel", null, Ui.Kind.ghost, cancel));
-    return Flex.padded(Flex.col(14, Ui.label("Which program opens "+(extension.isEmpty() ? "these files" : "."+extension+" files")+"?", 20, true, Look.t.ink()), top, note, Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(lists)), 10, 10))), 22, 24, 20, 24);
+    return Flex.padded(Flex.col(14, Ui.label("Which program opens "+(types.size() == 1 ? "."+extension+" files" : types.isEmpty() ? "these files" : "these "+types.size()+" types")+"?", 20, true, Look.t.ink()), top, note, Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(lists)), 10, 10))), 22, 24, 20, 24);
   }
   private void taken(Path file){
     var program= Desk.here.pickable(file);
@@ -56,9 +60,13 @@ final class ProgramPicker{
   private Opening opening(Program p){ return through.stream().filter(o -> o.program().equals(p.path())).findFirst().orElseGet(() -> new Opening(p.path(), Optional.empty())); }
   private void refresh(){
     var text= search.getText().strip().toLowerCase(Locale.ROOT);
-    var store= through.stream().map(o -> new Program(o.program(), model.programName(o.program()), Set.of(Program.Clue.store), Set.of(extension), 0));
+    var store= through.stream().map(o -> new Program(o.program(), model.programName(o), Set.of(Program.Clue.store), Set.of(extension), 0));
     good.show(Stream.concat(store, Ranking.best(model.programs, extension).stream()).filter(p -> isFound(p, text)).toList());
     list.show(Ranking.others(model.programs, extension).stream().filter(p -> isFound(p, text)).toList());
+    var none= good.items().isEmpty() && list.items().isEmpty();
+    list.blank(model.programs.isEmpty() ? "symbol/hierarchy" : "symbol/search", model.programs.isEmpty() ? "Looking for your programs ...\nThis takes a few seconds." : "No program has this name\nThe button \"Find it myself\" opens your folders.");
+    Flex.sized(list, 10, none ? 260 : 0);
+    if (!none){ list.setPreferredSize(null); }
     goodTitle.setVisible(!good.items().isEmpty());
     title.setVisible(!list.items().isEmpty());
     lists.revalidate();

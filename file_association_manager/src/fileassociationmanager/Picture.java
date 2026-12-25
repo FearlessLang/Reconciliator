@@ -30,7 +30,7 @@ import com.github.weisj.jsvg.view.ViewBox;
 
 import fileassociations.FileAssociations;
 
-record Picture(String name, Path file, List<String> words, Pic pic){
+record Picture(String name, List<String> own, Path file, List<String> words, Pic pic){
   static final Path folder= Path.of(System.getProperty("fileassociationmanager.pictures"));
   static final List<Picture> all= read();
   private static final Map<String,Picture> named= all.stream().collect(Collectors.toMap(Picture::name, p -> p));
@@ -47,13 +47,12 @@ record Picture(String name, Path file, List<String> words, Pic pic){
   }
   private static Picture of(Path file, Map<String,List<String>> words){
     var name= Stream.of(folder.relativize(file).toString().replaceFirst("[.]svg$", "").split("[/\\\\]")).collect(Collectors.joining("/"));
-    return new Picture(name, file, words.getOrDefault(name, List.of()), new Pic(s -> document(file).map(d -> drawn(d, s)).orElseThrow()));
+    return new Picture(name, List.of(name.split("[/_]")), file, words.getOrDefault(name, List.of()), new Pic(s -> document(file).map(d -> drawn(d, s)).orElseThrow()));
   }
   int score(String word){
-    var own= name.split("[/_]");
-    if (own[own.length == 1 ? 0 : 1].equals(word)){ return own.length == 2 ? 100 : 60; }
-    if (Stream.of(own).anyMatch(word::equals)){ return 40; }
-    if (Stream.of(own).anyMatch(o -> o.startsWith(word))){ return 25; }
+    if (own.get(own.size() == 1 ? 0 : 1).equals(word)){ return own.size() == 2 ? 100 : 60; }
+    if (own.contains(word)){ return 40; }
+    if (own.stream().anyMatch(o -> o.startsWith(word))){ return 25; }
     if (words.contains(word)){ return 12; }
     return words.stream().anyMatch(w -> w.startsWith(word)) ? 5 : 0;
   }
@@ -77,14 +76,17 @@ record Picture(String name, Path file, List<String> words, Pic pic){
     return res.stream().limit(60).toList();
   }
   private static void added(Set<Picture> res, List<String> words, int least, int rounds){
-    for (int i= 0; i < rounds; i += 1){
-      for (var w : words){ searched(w).stream().filter(p -> p.score(w) >= least && !res.contains(p)).findFirst().ifPresent(res::add); }
-    }
+    var found= words.stream().map(w -> searched(w).stream().filter(p -> p.score(w) >= least).toList()).toList();
+    for (int i= 0; i < rounds; i += 1){ found.forEach(l -> l.stream().filter(p -> !res.contains(p)).findFirst().ifPresent(res::add)); }
   }
   static Image shown(Path file, int size){
-    if (Types.extension(file).equals("svg")){ return document(file).map(d -> drawn(d, size)).orElseGet(() -> named("symbol/question").pic().buffered(size)); }
-    try{ return Optional.ofNullable(ImageIO.read(file.toFile())).map(i -> scaled(i, size)).orElseGet(() -> named("symbol/question").pic().buffered(size)); }
-    catch (IOException _){ return named("symbol/question").pic().at(size); }
+    try{
+      var res= svg(file).map(s -> s.png().apply(size));
+      var image= res.isPresent() ? ImageIO.read(new java.io.ByteArrayInputStream(res.get())) : ImageIO.read(file.toFile());
+      if (image != null){ return scaled(image, size); }
+    }
+    catch (IOException _){}
+    return named("symbol/question").pic().at(size);
   }
   static BufferedImage scaled(Image image, int size){
     var res= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
@@ -106,7 +108,10 @@ record Picture(String name, Path file, List<String> words, Pic pic){
     g.dispose();
     return res;
   }
-  static Optional<FileAssociations.Svg> svg(Path file){ return document(file).map(d -> new FileAssociations.Svg(d.size().width, d.size().height, s -> png(drawn(d, s)))); }
+  static Optional<FileAssociations.Svg> svg(Path file){
+    if (Types.extension(file).equals("dress")){ return Change.read(file).map(c -> new FileAssociations.Svg(1, 1, s -> png(c.pic().buffered(s)))); }
+    if (!Types.extension(file).equals("svg")){ return Optional.empty(); }
+    return document(file).map(d -> new FileAssociations.Svg(d.size().width, d.size().height, s -> png(drawn(d, s)))); }
   static byte[] png(BufferedImage image){
     var out= new ByteArrayOutputStream();
     try{ ImageIO.write(image, "png", out); }
