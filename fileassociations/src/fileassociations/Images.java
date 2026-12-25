@@ -4,7 +4,6 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -49,10 +48,7 @@ final class Images{
       header.put((byte)sizes.get(i).intValue()).put((byte)sizes.get(i).intValue()).put((byte)0).put((byte)0).putShort((short)1).putShort((short)32).putInt(png.length).putInt(offset);
       offset += png.length;
     }
-    var out= new ByteArrayOutputStream();
-    out.writeBytes(header.array());
-    pngs.get().forEach(out::writeBytes);
-    return Optional.of(out.toByteArray());
+    return Optional.of(Util.joined(Util.push(List.of(header.array()), pngs.get())));
   }
   static Optional<byte[]> icns(FileAssociations fa, Path picture){
     var sizes= icnsTypes.stream().map(Map.Entry::getValue).distinct().toList();
@@ -70,8 +66,18 @@ final class Images{
   private static boolean isPng(Path picture){ return Arrays.equals(Arrays.copyOf(Util.content(picture), 8), HexFormat.of().parseHex("89504e470d0a1a0a")); }
   private static Optional<BufferedImage> read(Path picture){
     var png= ImageIO.getImageReadersByFormatName("png").next();
-    try (var in= Files.newInputStream(picture); var s= new MemoryCacheImageInputStream(in)){ png.setInput(s); return Optional.of(png.read(0)); }
-    catch (IOException _){ return Optional.empty(); }
+    try (var in= Files.newInputStream(picture); var s= new MemoryCacheImageInputStream(in)){ png.setInput(s); return Optional.of(colored(png.read(0))); }
+    catch (IOException | IllegalArgumentException _){ return Optional.empty(); }
+  }
+  private static BufferedImage colored(BufferedImage img){
+    var raster= img.getRaster();
+    if (raster.getNumBands() != 2){ return img; }
+    var shift= raster.getSampleModel().getSampleSize(0) - 8;
+    var res= new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+    for (var y= 0; y < img.getHeight(); y += 1){
+      for (var x= 0; x < img.getWidth(); x += 1){ res.setRGB(x, y, raster.getSample(x, y, 1) >> shift << 24 | (raster.getSample(x, y, 0) >> shift)*0x010101); }
+    }
+    return res;
   }
   private static BufferedImage scaled(BufferedImage img, int size){
     var res= img;
@@ -88,8 +94,7 @@ final class Images{
   }
   private static byte[] png(BufferedImage img){
     var out= new ByteArrayOutputStream();
-    try (var s= new MemoryCacheImageOutputStream(out)){ var written= ImageIO.write(img, "png", s); assert written; }
-    catch (IOException e){ throw new UncheckedIOException(e); }
+    Util.ofV(() -> { try (var s= new MemoryCacheImageOutputStream(out)){ var written= ImageIO.write(img, "png", s); assert written; } });
     return out.toByteArray();
   }
 }

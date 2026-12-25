@@ -6,7 +6,7 @@ import java.util.HexFormat;
 
 public final class FilePath{
   private final byte[] bytes;
-  FilePath(byte[] bytes){ this.bytes = bytes.clone(); }
+  FilePath(byte[] bytes){ this.bytes = bytes; }
   public byte[] bytes(){ return bytes.clone(); }
   public String base16(){ return "Base16:"+HexFormat.of().withUpperCase().formatHex(bytes); }
   public Path javaPath(){ return Util.path(bytes).orElseThrow(); }

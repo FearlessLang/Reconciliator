@@ -11,6 +11,7 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.SymbolLookup;
 import java.net.URI;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -68,15 +69,13 @@ final class Util{
     return Optional.of(Path.of(URI.create("file://"+join(raw, "", ""))));
   }
   static byte[] windowsBytes(String s){
-    var res= new byte[2*s.length()];
-    for (var i= 0; i < s.length(); i += 1){ res[2*i] = (byte)s.charAt(i); res[2*i+1] = (byte)(s.charAt(i) >> 8); }
-    return res;
+    var res= ByteBuffer.allocate(2*s.length()).order(ByteOrder.LITTLE_ENDIAN);
+    res.asCharBuffer().put(s);
+    return res.array();
   }
   static String windowsString(byte[] b){
     assert b.length % 2 == 0;
-    var res= new StringBuilder();
-    for (var i= 0; i + 1 < b.length; i += 2){ res.append((char)((b[i] & 0xff) | (b[i+1] & 0xff) << 8)); }
-    return res.toString();
+    return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asCharBuffer().toString();
   }
   static byte[] joined(List<byte[]> parts){
     var out= new ByteArrayOutputStream();
@@ -119,16 +118,14 @@ final class Util{
     var target= Files.exists(file) ? of(file::toRealPath) : file;
     ofV(() -> Files.createDirectories(target.getParent()));
     if (isWindows()){
-      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
-      catch (IOException e){ throw new UncheckedIOException(e); }
+      ofV(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); } });
       return;
     }
     var next= of(() -> Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made))));
     ofV(() -> Files.write(next, content));
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
     ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target)));
-    try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
+    ofV(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } });
   }
   static boolean changeable(Path p){
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }

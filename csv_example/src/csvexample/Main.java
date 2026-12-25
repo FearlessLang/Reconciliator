@@ -6,6 +6,13 @@ import java.awt.Window;
 import java.awt.EventQueue;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SymbolLookup;
+import java.lang.foreign.ValueLayout;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -17,6 +24,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
@@ -57,8 +65,20 @@ public final class Main{
     try{ register(); }
     catch (CanNotOpen e){ answer(wrapped(e.getMessage()), JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION); }
     catch (CancellationException _){}
-    var file= Optional.of(args).filter(a -> a.length == 1).map(a -> Path.of(a[0]).toAbsolutePath());
+    var file= Optional.of(typed(args)).filter(a -> a.size() == 1).map(a -> Path.of(a.getFirst()).toAbsolutePath());
     EventQueue.invokeLater(() -> new Editor(file));
+  }
+  @SuppressWarnings("restricted")
+  private static List<String> typed(String[] args){
+    if (!System.getProperty("os.name").startsWith("Windows")){ return List.of(args); }
+    try (var arena= Arena.ofConfined()){
+      var line= Linker.nativeLinker().downcallHandle(SymbolLookup.libraryLookup("kernel32", arena).find("GetCommandLineW").orElseThrow(), FunctionDescriptor.of(ValueLayout.ADDRESS));
+      var split= Linker.nativeLinker().downcallHandle(SymbolLookup.libraryLookup("shell32", arena).find("CommandLineToArgvW").orElseThrow(), FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+      var size= arena.allocate(ValueLayout.JAVA_INT);
+      var words= ((MemorySegment)split.invokeExact((MemorySegment)line.invokeExact(), size)).reinterpret(Long.MAX_VALUE);
+      return IntStream.range(1, size.get(ValueLayout.JAVA_INT, 0)).mapToObj(i -> words.getAtIndex(ValueLayout.ADDRESS, i).reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE)).toList();
+    }
+    catch (Throwable e){ throw new AssertionError(e); }
   }
   static JScrollPane wrapped(String text){
     var res= new JTextArea(text, 8, 60);
@@ -94,6 +114,7 @@ public final class Main{
     var pane= new JOptionPane(message, type, options);
     var dialog= new JDialog((Window)null, "CSV Example", Dialog.ModalityType.APPLICATION_MODAL);
     pane.addPropertyChangeListener(JOptionPane.VALUE_PROPERTY, _ -> dialog.dispose());
+    dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
     dialog.setContentPane(pane);
     dialog.setIconImage(icon());
     dialog.pack();
