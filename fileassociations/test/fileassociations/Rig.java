@@ -406,7 +406,8 @@ final class Rig implements AutoCloseable{
     for (var h : Pattern.compile("\\{[^}]*\\}").matcher(defaults("read", domain(), "LSHandlers")).results().map(r -> r.group()).toList()){
       var type= field(h, "LSHandlerContentType");
       var role= field(h, "LSHandlerRoleAll");
-      if (type.isEmpty() || role.isEmpty() || types.stream().noneMatch(type.get()::equalsIgnoreCase)){ continue; }
+      var named= type.filter(t -> types.stream().anyMatch(t::equalsIgnoreCase)).isPresent() || field(h, "LSHandlerContentTag").equals(Optional.of(e));
+      if (role.isEmpty() || !named){ continue; }
       var own= Pattern.compile("bundlesfor[.]([0-9a-f]+)[.]([0-9a-f]{16})").matcher(role.get());
       var bundle= own.matches() ? MacAssociations.bundlesIn(MacAssociations.own(new FamilyId(new String(java.util.HexFormat.of().parseHex(own.group(1)), StandardCharsets.UTF_8))).resolve(own.group(2))).findFirst().map(b -> Util.of(b::toRealPath)) : Optional.<Path>empty();
       if (bundle.filter(registered::contains).isPresent()){ res = bundle; }

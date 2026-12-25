@@ -2823,6 +2823,17 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
     rig.developer.clear();
   }
+  @Test void onMacOsAnExtensionThatOnlyAChoiceOfThePersonNamesIsInTheResultOfAssociations(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", two);
+    var before= rig.snapshot();
+    var program= FileAssociations.path(rig.program("otherprogram"));
+    Rig.write("-array-add", "<dict><key>LSHandlerContentTag</key><string>fassocone</string><key>LSHandlerContentTagClass</key><string>public.filename-extension</string><key>LSHandlerRoleAll</key><string>"+f+"</string></dict>");
+    assertEquals(List.of(new Kept(one.name(), program), new Kept(two.name(), program)), Rig.sorted(rig.given(f)));
+    rig.fa(true).releaseExtensions(f, List.of(one));
+    assertEquals(List.of(new Kept(two.name(), program)), rig.given(f));
+    assertEquals(before, rig.snapshot());
+  }
   @Test void onMacOsTheRecordOfABundleWhoseNameHoldsANewLineIsReadWhole(){
     if (!Rig.isMac()){ return; }
     var line= "-".repeat(80)+"\n";

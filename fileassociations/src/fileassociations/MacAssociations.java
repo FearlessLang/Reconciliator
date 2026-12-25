@@ -140,8 +140,8 @@ final class MacAssociations implements Desk{
   public List<IconAssociation> associations(){
     var read= new HashMap<Path,Bundle>();
     var claims= recorded.get().stream().distinct().map(p -> read.computeIfAbsent(p, Bundle::new)).flatMap(b -> b.claimed().map(e -> Map.entry(e, b))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
-    var known= Stream.concat(declared.get().stream().flatMap(t -> tags.apply(t.type()).stream()), claims.keySet().stream());
     var choices= elements(storedHandlers()).toList();
+    var known= Stream.of(declared.get().stream().flatMap(t -> tags.apply(t.type()).stream()), claims.keySet().stream(), choices.stream().flatMap(MacAssociations::chosenExtensions)).flatMap(e -> e);
     return known.distinct().filter(MacAssociations::recognized).flatMap(e -> associations(e, claims.getOrDefault(e, List.of()), choices, p -> read.computeIfAbsent(p, Bundle::new))).toList();
   }
   private static Stream<IconAssociation> associations(String e, List<Bundle> claiming, List<MemorySegment> choices, Function<Path,Bundle> read){
@@ -335,14 +335,17 @@ final class MacAssociations implements Desk{
   private static boolean shaped(MemorySegment handlers){ return handlers.equals(MemorySegment.NULL) || typed(handlers, "CFArrayGetTypeID"); }
   private static String type(MemorySegment handler){ return strings(value(handler, "LSHandlerContentType")).findFirst().map(Util::lower).orElse(""); }
   private static List<String> roles(MemorySegment handler){ return Stream.of("LSHandlerRoleAll", "LSHandlerRoleViewer", "LSHandlerRoleEditor", "LSHandlerRoleShell").flatMap(k -> strings(value(handler, k))).map(Util::lower).distinct().toList(); }
+  private static Stream<String> chosenExtensions(MemorySegment handler){
+    var tag= strings(value(handler, "LSHandlerContentTagClass")).filter("public.filename-extension"::equals).flatMap(_ -> strings(value(handler, "LSHandlerContentTag"))).map(Util::lower);
+    return Stream.concat(tag, extensionsOf(type(handler)).stream());
+  }
   private static Predicate<MemorySegment> staying(FamilyId f, Predicate<String> gone){
     var own= id(f)+".";
     var claimed= inside(f).map(Bundle::new).flatMap(b -> b.types().flatMap(t -> Stream.of(List.of(t), List.of(t, b.name())))).collect(Collectors.toSet());
     return h -> {
       var roles= roles(h).stream().filter(r -> r.startsWith(own)).toList();
       if (!roles.isEmpty() || type(h).startsWith(own)){ return claimed.contains(Util.push(List.of(type(h)), roles)); }
-      var tag= strings(value(h, "LSHandlerContentTagClass")).filter("public.filename-extension"::equals).flatMap(_ -> strings(value(h, "LSHandlerContentTag"))).map(Util::lower);
-      return !roles(h).contains(Util.lower(f.name())) || !allGone(Stream.concat(tag, extensionsOf(type(h)).stream()), gone);
+      return !roles(h).contains(Util.lower(f.name())) || !allGone(chosenExtensions(h), gone);
     };
   }
   private static void choose(FamilyId f, Predicate<String> gone, List<Map<String,String>> chosen){
