@@ -171,9 +171,9 @@ final class WindowsDesk implements Desk{
     try{
       var folder= Files.createDirectories(ownFolder().resolve("example"));
       entries(folder).forEach(p -> p.toFile().delete());
-      var res= Files.write(folder.resolve("example."+extension), new byte[0]);
-      if (!ImageIO.write(image, extension, res.toFile()) && Types.kind(extension).name().equals("Pictures")){ ImageIO.write(image, "png", res.toFile()); }
-      return res;
+      var res= folder.resolve("example."+extension);
+      var isDrawn= ImageIO.write(image, extension, res.toFile()) || Types.kind(extension).name().equals("Pictures") && ImageIO.write(image, "png", res.toFile());
+      return isDrawn ? res : Files.write(folder.resolve("empty."+extension), new byte[0]);
     }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
