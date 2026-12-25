@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
@@ -751,8 +752,11 @@ final class StoriesTest{
     var notified= rig.refreshed.size();
     rig.fa(true).releaseExtensions(familyId, List.of(two));
     assertEquals(notified, rig.refreshed.size());
-    Err.strCmp("[###]fassoctest.fassoctwo[###]", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+    assertEquals("", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+    assertEquals(List.of("fassocfour", "fassocone", "fassocthree"), Rig.inEffect(familyId).stream().map(Kept::extension).toList());
+    rig.importReg(Rig.regKey(Rig.fileExts+".fassocone\\UserChoice", "ProgId", "fassoctest.fassoctwo"));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(), Rig.inEffect(familyId));
     assertEquals(List.of("", ""), Stream.of("UserChoice", "UserChoiceLatest").map(k -> Rig.reg("query", Rig.fileExts+".fassocone\\"+k)).toList());
     Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocthree", "/s"));
     Err.strCmp("[###]OpenWithProgids[###]", Rig.reg("query", Rig.hkcu+"Classes\\.fassocfour", "/s"));
@@ -1671,15 +1675,46 @@ final class StoriesTest{
     assertEquals("", Rig.reg("query", nested+"exe")+Rig.reg("query", nested+two.name()));
     assertFalse(Files.exists(Rig.windowsIcons(f)));
   }
-  @Test void onWindowsAReleaseKeepsAProgIdThatAnotherExtensionNames(){
+  private void bothName(String progId){
+    var command= Rig.regKey(Rig.hkcu+"Classes\\"+progId+"\\shell\\open\\command", "", "\""+rig.program("viewer")+"\" \"%1\"");
+    rig.importReg(command+Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", progId)+Rig.regKey(Rig.hkcu+"Classes\\.fassoctwo", "", progId)+Rig.regKey(Rig.hkcu+"Classes\\.fassoctwo\\OpenWithProgids", progId, "")+Rig.regKey(Rig.toasts, progId+"_.fassoctwo", "x"));
+  }
+  @Test void onWindowsAReleaseRemovesTheProgIdOfItsExtensionAndEachExtensionThatNamesThatProgId(){
     if (!Util.isWindows()){ return; }
-    var shared= Rig.hkcu+"Classes\\otherProgram.fassocone";
-    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(Rig.hkcu+"Classes\\.fassoctwo", "", "otherProgram.fassocone")+Rig.regKey(shared+"\\shell\\open\\command", "", "\""+rig.program("viewer")+"\" \"%1\""));
-    var f= familyOfOne();
-    rig.fa(true).releaseExtensions(f, List.of(one));
-    assertEquals(List.of(two.name()), rig.given(f).stream().map(Kept::extension).toList());
-    rig.fa(true).eradicateAll(f);
-    assertEquals("", Rig.reg("query", shared));
+    var before= rig.snapshot();
+    bothName("fassoctest.fassocone");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void onWindowsAReleaseKeepsAProgIdOfNoExtensionThatAnotherExtensionNames(){
+    if (!Util.isWindows()){ return; }
+    bothName("fassoctest.document");
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(List.of(two.name()), rig.given(familyId).stream().map(Kept::extension).toList());
+  }
+  @Test void onWindowsSetExtensionsTakesItsProgIdFromAnotherExtensionThatNamesIt(){
+    if (!Util.isWindows()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    var clean= rig.snapshot();
+    rig.fa(true).eradicateAll(familyId);
+    bothName("FassocTest.FassocOne");
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+    assertEquals(clean, rig.snapshot());
+    rig.fa(true).eradicateAll(familyId);
+    bothName("fassoctest.fassocone");
+    var both= List.of(o, rig.objective(two, "viewer", 2));
+    rig.fa(true).setExtensions(familyId, both, List.of());
+    assertEquals(Set.copyOf(both.stream().map(Kept::of).toList()), Set.copyOf(Rig.inEffect(familyId)));
+  }
+  @Test void onWindowsAProgIdThatAnExtensionNamesForTheWholeMachineIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    rig.importReg(Rig.regKey(Rig.machine+".fassoctwo", "", "fassoctest.fassocone"));
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassoctwo]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
+    assertEquals(before, rig.snapshot());
+    Rig.reg("delete", Rig.hkcu+"fassocmachine", "/f");
   }
   @Test void onWindowsAProgIdThatIsThereForTheWholeMachineIsNotAble(){
     if (!Util.isWindows()){ return; }
