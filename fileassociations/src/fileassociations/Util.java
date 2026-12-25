@@ -142,11 +142,11 @@ final class Util{
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }
     return Stream.iterate(Files.exists(p) ? p : p.getParent(), Objects::nonNull, Path::getParent).filter(f -> Files.exists(f, LinkOption.NOFOLLOW_LINKS)).findFirst().filter(Files::isWritable).isPresent();
   }
-  private static final Map<String,MethodHandle> handles= new ConcurrentHashMap<>();
+  private static final Map<Map.Entry<String,FunctionDescriptor>,MethodHandle> handles= new ConcurrentHashMap<>();
   @SuppressWarnings("restricted")
   static Object call(SymbolLookup lib, String function, MemoryLayout res, MemoryLayout[] layouts, Object... args){
     var type= res == null ? FunctionDescriptor.ofVoid(layouts) : FunctionDescriptor.of(res, layouts);
-    var handle= handles.computeIfAbsent(function+type, _ -> Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type));
+    var handle= handles.computeIfAbsent(Map.entry(function, type), _ -> Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type));
     try{ return handle.invokeWithArguments(args); }
     catch (Throwable e){ throw new AssertionError(e); }
   }
