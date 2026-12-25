@@ -2557,6 +2557,11 @@ final class StoriesTest{
     }
     assertEquals(List.of(), wrong);
   }
+  @EnabledOnOs(WINDOWS) @Test void onWindowsTheGetterFollowsTheCurrentVersionOfAProgIdAsWindowsDoes(){
+    var viewer= rig.program("viewer");
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+Rig.regKey(Rig.hkcu+"Classes\\otherProgram.fassocone\\CurVer", "", "fassocother.fassocone")+opens(Rig.hkcu+"Classes\\fassocother.fassocone", "open", viewer));
+    assertEquals(Rig.windowsOpener(".fassocone"), programOf());
+  }
   @EnabledOnOs(WINDOWS) @Test void onWindowsTheProgramOfAProgIdIsTheProgramOfItsDefaultVerb(){
     var editor= rig.program("editor");
     var viewer= rig.program("viewer");
