@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
@@ -69,7 +70,7 @@ final class MacAssociations implements Desk{
     try (var own= Arena.ofConfined()){ scope = own; return body.get(); }
     finally{ scope = outer; }
   }
-  public Optional<Map<String,String>> opener(){ return running("finder").findFirst().map(_ -> Map.of()); }
+  public Optional<Map<String,String>> opener(){ return awaited(10, () -> running("finder").findAny().isPresent()) ? Optional.of(Map.of()) : Optional.empty(); }
   public List<byte[]> madeIcon(IntFunction<byte[]> drawn){ return List.of(Images.icns(drawn)); }
   record Bundle(Path path, MemorySegment info, Map<String,List<String>> own){
     Bundle(Path path){ this(path, ptr("CFBundleCopyInfoDictionaryInDirectory", url(path))); }
@@ -326,7 +327,7 @@ final class MacAssociations implements Desk{
   private static MemorySegment savedHandlers(){
     var start= Instant.now();
     var recent= chosenAt.get().stream().filter(t -> start.minusSeconds(20).getEpochSecond() < t).map(t -> t - 978307200).toList();
-    while (!seconds("LSHandlerModificationDate</key>\\s*<integer>", exported()).containsAll(recent) && Instant.now().isBefore(start.plusSeconds(20))){ LockSupport.parkNanos(100_000_000L); }
+    awaited(20, () -> seconds("LSHandlerModificationDate</key>\\s*<integer>", exported()).containsAll(recent));
     return storedHandlers();
   }
   private static List<Long> seconds(String before, byte[] text){ return Pattern.compile(before+"([0-9]+)").matcher(new String(text, StandardCharsets.UTF_8)).results().map(m -> Long.parseLong(m.group(1))).toList(); }
@@ -373,7 +374,15 @@ final class MacAssociations implements Desk{
   private static void ended(String name){
     var old= running(name).toList();
     old.forEach(ProcessHandle::destroy);
-    while (old.stream().anyMatch(ProcessHandle::isAlive)){ LockSupport.parkNanos(10_000_000L); }
+    awaited(20, () -> old.stream().noneMatch(ProcessHandle::isAlive));
+  }
+  static boolean awaited(int seconds, BooleanSupplier done){
+    var end= Instant.now().plusSeconds(seconds);
+    while (!done.getAsBoolean()){
+      if (Instant.now().isAfter(end)){ return false; }
+      LockSupport.parkNanos(10_000_000L);
+    }
+    return true;
   }
   private static final class Native{ static final SymbolLookup lib= Util.library("/System/Library/Frameworks/AppKit.framework/AppKit"); }
   private static MemoryLayout layout(Object arg){
@@ -450,7 +459,7 @@ final class MacAssociations implements Desk{
     var unset= ptr("CFPreferencesCopyValue", cf("NSQuitAlwaysKeepsWindows"), cf("com.apple.finder"), global("kCFPreferencesCurrentUser"), global("kCFPreferencesAnyHost")).equals(MemorySegment.NULL);
     if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", global("kCFBooleanTrue")); }
     ended("finder");
-    while (running("finder").findAny().isEmpty()){ LockSupport.parkNanos(100_000_000L); }
+    awaited(20, () -> running("finder").findAny().isPresent());
     if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", MemorySegment.NULL); }
   }
   private static boolean recognized(String e){ return !e.isEmpty() && !e.equals("*") && text(sent(cf("x."+e), "pathExtension")).equals(e); }
