@@ -162,6 +162,13 @@ final class ImagesTest{
     Util.ofV(() -> ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), "gif", gif.toFile()));
     assertEquals("neitherSvgNorPng", wrong(gif));
   }
+  @Test void anSvgPictureWithNoSizeIsUndecodable(){
+    var picture= rig.svg(1);
+    for (var size : List.of(Double.NaN, 0.0, -1.0)){
+      var svg= new FileAssociations.Svg(size, size, _ -> new byte[0]);
+      assertEquals("undecodable", assertThrows(IllegalStateException.class, () -> Images.drawn(_ -> Optional.of(svg), picture, w -> new IllegalStateException(w.name()))).getMessage());
+    }
+  }
   @Test void aPictureInTheFormatPngIsMadeIntoAnIconWhateverItsName(){
     var picture= tmp.resolve("logo");
     Util.write(picture, Rig.png(0xff0000, 64));

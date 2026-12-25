@@ -27,6 +27,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -315,7 +317,7 @@ final class StoriesTest{
   }
   private void editedByHand(Objective o1, Objective o2){
     var stored= Rig.isMac() ? macBundle(o1).resolve("Contents/Resources/start") : rig.entry(familyId, o1);
-    java.util.function.Function<Objective,String> named= o -> Rig.isMac() ? o.program().javaPath().toString() : java.util.HexFormat.of().formatHex(o.program().bytes());
+    Function<Objective,String> named= o -> Rig.isMac() ? o.program().javaPath().toString() : java.util.HexFormat.of().formatHex(o.program().bytes());
     var text= Util.of(() -> Files.readString(stored)).replace(named.apply(o1), named.apply(o2));
     var last= text.strip().lines().reduce((a, b) -> b).orElseThrow();
     Util.write(stored, text+last+"\n");
@@ -1018,9 +1020,21 @@ final class StoriesTest{
   @Test void aSetReadsEachPictureOnce(){
     var o= Rig.objective(one, rig.program("editor"), rig.svg(0x123456));
     var read= new CopyOnWriteArrayList<Path>();
-    var fa= rig.fa(true);
-    new FileAssociations(fa.refused(), fa.notAble(), fa.reservedExtension(), fa.noPicture(), fa.noScreen(), fa.noOpener(), p -> { read.add(p); return Rig.svg(p); }, fa.ask()).setExtensions(familyId, List.of(o), List.of());
+    withSvg(p -> { read.add(p); return Rig.svg(p); }).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(o.picture().javaPath()), read);
+  }
+  private FileAssociations withSvg(Function<Path,Optional<FileAssociations.Svg>> svg){
+    var fa= rig.fa(true);
+    return new FileAssociations(fa.refused(), fa.notAble(), fa.reservedExtension(), fa.noPicture(), fa.noScreen(), fa.noOpener(), svg, fa.ask());
+  }
+  @Test void anExceptionOfAFunctionOfTheCallerEndsTheCallAndChangesNothing(){
+    var o= Rig.objective(one, rig.program("editor"), rig.svg(0x123456));
+    var before= rig.snapshot();
+    IntFunction<byte[]> png= _ -> { throw new ArithmeticException(); };
+    for (var fa : List.of(rig.fa(_ -> { throw new ArithmeticException(); }), withSvg(_ -> { throw new ArithmeticException(); }), withSvg(_ -> Optional.of(new FileAssociations.Svg(1, 1, png))))){
+      assertThrows(ArithmeticException.class, () -> fa.setExtensions(familyId, List.of(), List.of(o)));
+    }
+    assertEquals(before, rig.snapshot());
   }
   @Test void associationsReadsNoPicture(){
     var o= Rig.objective(one, rig.program("editor"), rig.svg(0x123456));
