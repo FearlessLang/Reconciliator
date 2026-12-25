@@ -110,7 +110,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.declared = () -> Stream.concat(types(systemTypes, false), types(folderTypes, true)).map(Map.Entry::getValue).distinct().toList();
       MacAssociations.tags = t -> tags.getOrDefault(t, Stream.concat(types(systemTypes, false), types(folderTypes, true)).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
       MacAssociations.chosenAt = List::of;
-      MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(b); } return 0; };
+      MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(Util.of(b::toRealPath)); } return 0; };
       MacAssociations.holder = e -> Stream.concat(holder(e).stream(), Optional.ofNullable(folderTypes.get(e)).stream().flatMap(d -> holder(e, List.of(d.type(), MacAssociations.own(familyId, e)+"-folder")).stream())).distinct().toList();
       MacAssociations.reload = () -> {};
       MacAssociations.refresh = () -> refreshed.add("Finder");
@@ -408,7 +408,7 @@ final class Rig implements AutoCloseable{
       var role= field(h, "LSHandlerRoleAll");
       if (type.isEmpty() || role.isEmpty() || types.stream().noneMatch(type.get()::equalsIgnoreCase)){ continue; }
       var own= Pattern.compile("bundlesfor[.]([0-9a-f]+)[.]([0-9a-f]{16})").matcher(role.get());
-      var bundle= own.matches() ? MacAssociations.bundlesIn(MacAssociations.own(new FamilyId(new String(java.util.HexFormat.of().parseHex(own.group(1)), StandardCharsets.UTF_8))).resolve(own.group(2))).findFirst() : Optional.<Path>empty();
+      var bundle= own.matches() ? MacAssociations.bundlesIn(MacAssociations.own(new FamilyId(new String(java.util.HexFormat.of().parseHex(own.group(1)), StandardCharsets.UTF_8))).resolve(own.group(2))).findFirst().map(b -> Util.of(b::toRealPath)) : Optional.<Path>empty();
       if (bundle.filter(registered::contains).isPresent()){ res = bundle; }
       else if (!own.matches()){ res = Optional.of(Optional.ofNullable(apps.get(new FamilyId(role.get()))).orElse(Path.of("/Applications/"+role.get()+".app"))); }
     }

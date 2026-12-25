@@ -54,4 +54,23 @@ class MacGetterTest{
     var given= new MacAssociations().associations().stream().map(a -> a.extension().name()).toList();
     assertEquals(List.of(), chosen.stream().filter(e -> !MacAssociations.holder.apply(e).isEmpty() && !given.contains(e)).toList());
   }
+  @Test void onMacOsACallGivesTheProgramOfABundleAsItIsNow(@TempDir Path tmp){
+    if (!Rig.isMac()){ return; }
+    var macOs= tmp.resolve("a.app/Contents/MacOS");
+    for (var name : List.of("first", "second")){
+      Util.write(macOs.resolve(name), "x");
+      Util.write(macOs.resolveSibling("Info.plist"), "<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>"+name+"</string><key>CFBundleExecutable</key><string>"+name+"</string></dict></plist>");
+      assertEquals(FileAssociations.path(macOs.resolve(name)), new Bundle(tmp.resolve("a.app")).program());
+      assertEquals(Optional.of(new FamilyId(name)), new Bundle(tmp.resolve("a.app")).family());
+    }
+  }
+  @Test void onMacOsTheProgramOfABundleOfAnotherAppleDeviceIsInItsWrappedBundle(@TempDir Path tmp){
+    if (!Rig.isMac()){ return; }
+    var app= tmp.resolve("a.app");
+    Util.write(app.resolve("Wrapper/b.app/Info.plist"), "<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>id</string><key>CFBundleExecutable</key><string>exe</string></dict></plist>");
+    Util.write(app.resolve("Wrapper/b.app/exe"), "x");
+    Util.ofV(() -> Files.createSymbolicLink(app.resolve("WrappedBundle"), Path.of("Wrapper/b.app")));
+    assertEquals(FileAssociations.path(app.resolve("WrappedBundle/exe")), new Bundle(app).program());
+    assertEquals(Optional.of(new FamilyId("id")), new Bundle(app).family());
+  }
 }
