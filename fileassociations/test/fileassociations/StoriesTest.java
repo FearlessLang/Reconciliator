@@ -1815,6 +1815,10 @@ final class StoriesTest{
     var linux= Stream.of("home/icons/hicolor/16x16/mimetypes", "home/mime/packages", "config/mimeapps.list").map(rig.root::resolve).toList();
     notAbleWhile(Rig::withClosed, Rig.isMac() ? mac : linux, releases());
   }
+  @Test void onMacOsSettingsThatThePersonCanNotChangeAreNotAble(){
+    if (!Rig.isMac()){ return; }
+    notAbleWhile(Rig::withReadOnly, List.of(Rig.choicesFile().getParent()), Util.push(releases(), List.of(setAgain())));
+  }
   private Path readOnlyPlace(){
     if (Util.isWindows()){
       var p= Rig.windowsIcons(otherFamilyId).resolve("0000000000000000.ico");
