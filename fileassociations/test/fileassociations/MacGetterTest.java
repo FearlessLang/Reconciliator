@@ -34,7 +34,7 @@ class MacGetterTest{
     var programs= new MacAssociations().associations().stream().filter(a -> a.program().isPresent()).collect(Collectors.groupingBy(a -> a.extension().name(), Collectors.mapping(a -> a.program().get(), Collectors.toSet())));
     var alone= programs.entrySet().stream().filter(e -> e.getValue().size() == 1 && Files.exists(e.getValue().iterator().next().javaPath())).toList();
     assertFalse(alone.isEmpty());
-    assertEquals(List.of(), alone.stream().filter(e -> MacAssociations.holder.apply(e.getKey()).stream().flatMap(h -> Stream.of(new Bundle(h).program())).noneMatch(e.getValue()::contains)).map(e -> e.getKey()).toList());
+    assertEquals(List.of(), alone.stream().filter(e -> MacAssociations.holder.apply(e.getKey()).stream().flatMap(h -> new Bundle(h).program().stream()).noneMatch(e.getValue()::contains)).map(e -> e.getKey()).toList());
   }
   @Test void onMacOsTheProgramThatOpensAFileIsInTheResultOfAssociationsForItsExtension(@TempDir Path tmp){
     if (!Rig.isMac()){ return; }
@@ -43,7 +43,7 @@ class MacGetterTest{
       var file= tmp.resolve("f."+e);
       Util.write(file, "x");
       var opener= MacAssociations.ptr("LSCopyDefaultApplicationURLForURL", MacAssociations.url(file), 14, MemorySegment.NULL);
-      return !opener.equals(MemorySegment.NULL) && !new Bundle(MacAssociations.path(opener)).program().equals(programs.get(e).getFirst());
+      return !opener.equals(MemorySegment.NULL) && !new Bundle(MacAssociations.path(opener)).program().equals(Optional.of(programs.get(e).getFirst()));
     }).toList();
     assertEquals(List.of(), wrong);
   }
@@ -60,7 +60,7 @@ class MacGetterTest{
     for (var name : List.of("first", "second")){
       Util.write(macOs.resolve(name), "x");
       Util.write(macOs.resolveSibling("Info.plist"), "<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>"+name+"</string><key>CFBundleExecutable</key><string>"+name+"</string></dict></plist>");
-      assertEquals(FileAssociations.path(macOs.resolve(name)), new Bundle(tmp.resolve("a.app")).program());
+      assertEquals(Optional.of(FileAssociations.path(macOs.resolve(name))), new Bundle(tmp.resolve("a.app")).program());
       assertEquals(Optional.of(new FamilyId(name)), new Bundle(tmp.resolve("a.app")).family());
     }
   }
@@ -70,7 +70,7 @@ class MacGetterTest{
     Util.write(app.resolve("Wrapper/b.app/Info.plist"), "<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>id</string><key>CFBundleExecutable</key><string>exe</string></dict></plist>");
     Util.write(app.resolve("Wrapper/b.app/exe"), "x");
     Util.ofV(() -> Files.createSymbolicLink(app.resolve("WrappedBundle"), Path.of("Wrapper/b.app")));
-    assertEquals(FileAssociations.path(app.resolve("WrappedBundle/exe")), new Bundle(app).program());
+    assertEquals(Optional.of(FileAssociations.path(app.resolve("WrappedBundle/exe"))), new Bundle(app).program());
     assertEquals(Optional.of(new FamilyId("id")), new Bundle(app).family());
   }
 }

@@ -80,7 +80,7 @@ final class MacAssociations implements Desk{
     String name(){ return Util.lower(identifier()); }
     boolean inFolder(){ return folderFamily(path).isPresent(); }
     Optional<FamilyId> family(){ return folderFamily(path).or(() -> Optional.of(identifier()).filter(i -> !i.isEmpty()).map(FamilyId::new)); }
-    FilePath program(){ return launched(path).orElseGet(() -> executable.apply(this)); }
+    Optional<FilePath> program(){ return inFolder() ? launched(path) : launched(path).or(() -> Optional.of(executable.apply(this))); }
     FilePath executable(){
       var name= strings(value(info, "CFBundleExecutable")).findFirst().orElseGet(() -> path.getFileName().toString().replaceFirst("[.][^.]*$", ""));
       var places= Stream.of("Contents/MacOS", "WrappedBundle", "").map(d -> path.resolve(d).resolve(name)).toList();
@@ -97,8 +97,7 @@ final class MacAssociations implements Desk{
     boolean touched(Predicate<String> gone){ return hidden() || extensions().anyMatch(gone); }
     boolean leaves(Predicate<String> gone){ return inFolder() && !hidden() && extensions().allMatch(gone); }
     List<Shown> shown(){
-      var program= program();
-      return documents().flatMap(d -> icon(d).flatMap(i -> extensions(d).map(e -> new Shown(new Kept(e, program), i)))).distinct().toList();
+      return program().stream().flatMap(p -> documents().flatMap(d -> icon(d).flatMap(i -> extensions(d).map(e -> new Shown(new Kept(e, p), i))))).distinct().toList();
     }
     Stream<ByteBuffer> icon(MemorySegment document){ return strings(value(document, "CFBundleTypeIconFile")).map(n -> ByteBuffer.wrap(Util.content(path.resolve("Contents/Resources").resolve(n)))).filter(ByteBuffer::hasRemaining); }
   }
@@ -157,7 +156,7 @@ final class MacAssociations implements Desk{
     var bundles= Stream.concat(holders.stream(), claiming.stream().map(Bundle::path)).distinct().map(read).toList();
     var kept= order.flatMap(i -> bundles.stream().filter(b -> b.name().equals(i))).flatMap(b -> {
       var type= offered.stream().filter(o -> o.getValue().contains(b.name())).findFirst().map(Map.Entry::getKey).orElse(opening.getFirst());
-      return b.family().map(f -> new IconAssociation(f, e, Optional.of(b.program()), icons.get(type), read.apply(type.bundle()).family().orElse(f))).stream();
+      return b.family().map(f -> new IconAssociation(f, e, b.program(), icons.get(type), read.apply(type.bundle()).family().orElse(f))).stream();
     }).distinct().toList();
     var owners= Stream.concat(opening.stream().flatMap(t -> read.apply(t.bundle()).family().stream()), kept.stream().map(IconAssociation::owner)).distinct();
     return Stream.concat(kept.stream(), owners.filter(o -> kept.stream().noneMatch(k -> k.familyId().equals(o))).map(o -> new IconAssociation(o, e, Optional.empty(), icons.get(opening.getFirst()), o)));
