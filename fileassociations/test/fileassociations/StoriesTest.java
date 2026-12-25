@@ -2235,6 +2235,12 @@ final class StoriesTest{
     assertTrue(rig.registered.contains(bundle));
     assertFalse(rig.registered.contains(gone));
   }
+  @EnabledOnOs(MAC) @Test void onMacOsAProgramOfThePersonThatIsNamedFinderIsNotTheFinderThatARefreshRestarts(){
+    var link= Util.of(() -> Files.createSymbolicLink(rig.root.resolve("Finder"), Path.of("/bin/sleep")));
+    var program= Util.of(new ProcessBuilder(link.toString(), "60")::start);
+    try{ assertFalse(MacAssociations.running(MacAssociations.finder).anyMatch(program.toHandle()::equals)); }
+    finally{ program.destroy(); }
+  }
   @EnabledOnOs(MAC) @Test void onMacOsACallUnregistersABundleThatIsGoneWhoseRecordComesBackInTheRestart(){
     var gone= rig.root.resolve("apps/gone.app");
     var restarted= rig.root.resolve("restarted");

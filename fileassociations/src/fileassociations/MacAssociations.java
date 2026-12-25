@@ -44,6 +44,7 @@ import java.util.stream.Stream;
 final class MacAssociations implements Desk{
   record SystemType(String type, Path bundle){}
   private static final String lsregister= "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+  static final String finder= "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder";
   static Function<String,List<SystemType>> fileTypes= e -> declared(e, "public.data");
   static Function<String,List<SystemType>> folderTypes= e -> declared(e, "com.apple.package");
   static Supplier<List<SystemType>> declared= () -> elements(ptr("_UTCopyDeclaredTypeIdentifiers")).map(MacAssociations::systemType).toList();
@@ -56,7 +57,7 @@ final class MacAssociations implements Desk{
   static Predicate<Path> developer= MacAssociations::developerNatively;
   static Supplier<List<Path>> recorded= () -> recordedIn(Util.req(List.of(lsregister, "-dump", "Alias")));
   static Supplier<List<Long>> chosenAt= () -> seconds("mod date:.*POSIX ", Util.req(List.of(lsregister, "-dump", "HandlerPref")));
-  static Runnable reload= () -> ended("lsd");
+  static Runnable reload= () -> ended("/usr/libexec/lsd");
   static Runnable refresh= MacAssociations::refreshNatively;
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final List<String> droplet= List.of("on open fs", "repeat with f in fs", "do shell script \"/usr/bin/open -n -a \" & quoted form of (POSIX path of (path to me) & \"Contents/Resources/start\") & \" --args \" & quoted form of POSIX path of f", "end repeat", "end open");
@@ -70,7 +71,7 @@ final class MacAssociations implements Desk{
     try (var own= Arena.ofConfined()){ scope = own; return body.get(); }
     finally{ scope = outer; }
   }
-  public Optional<Map<String,String>> opener(){ return awaited(10, () -> running("finder").findAny().isPresent()) ? Optional.of(Map.of()) : Optional.empty(); }
+  public Optional<Map<String,String>> opener(){ return awaited(10, () -> running(finder).findAny().isPresent()) ? Optional.of(Map.of()) : Optional.empty(); }
   public List<byte[]> madeIcon(IntFunction<byte[]> drawn){ return List.of(Images.icns(drawn)); }
   record Bundle(Path path, MemorySegment info, Map<String,List<String>> own){
     Bundle(Path path){ this(path, ptr("CFBundleCopyInfoDictionaryInDirectory", url(path))); }
@@ -386,9 +387,9 @@ final class MacAssociations implements Desk{
     if (res.isEmpty()){ throw new Error("Broken Environment"); }
     return res;
   }
-  private static Stream<ProcessHandle> running(String name){ return Util.mine(i -> Util.named(i, Set.of(name))); }
-  private static void ended(String name){
-    var old= running(name).toList();
+  static Stream<ProcessHandle> running(String program){ return Util.mine(i -> i.command().equals(Optional.of(program))); }
+  private static void ended(String program){
+    var old= running(program).toList();
     old.forEach(ProcessHandle::destroy);
     awaited(20, () -> old.stream().noneMatch(ProcessHandle::isAlive));
   }
@@ -474,8 +475,8 @@ final class MacAssociations implements Desk{
     iconsClearedNatively();
     var unset= ptr("CFPreferencesCopyValue", cf("NSQuitAlwaysKeepsWindows"), cf("com.apple.finder"), global("kCFPreferencesCurrentUser"), global("kCFPreferencesAnyHost")).equals(MemorySegment.NULL);
     if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", global("kCFBooleanTrue")); }
-    ended("finder");
-    awaited(20, () -> running("finder").findAny().isPresent());
+    ended(finder);
+    awaited(20, () -> running(finder).findAny().isPresent());
     if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", MemorySegment.NULL); }
   }
   private static boolean recognized(String e){ return !e.isEmpty() && !e.equals("*") && text(sent(cf("x."+e), "pathExtension")).equals(e); }
