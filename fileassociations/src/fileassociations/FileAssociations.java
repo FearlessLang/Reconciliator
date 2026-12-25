@@ -50,15 +50,15 @@ public record FileAssociations(
     distinct(all.stream().map(Objective::extension).toList());
     locked(() -> set(familyId, all, asked));
   }
-  private Desk.Obstacles set(FamilyId familyId, List<Objective> all, List<Objective> asked){
+  private Desk.Change set(FamilyId familyId, List<Objective> all, List<Objective> asked){
     var icons= made(familyId, all);
     var inEffect= desk.inEffect(familyId);
     icons.keySet().removeIf(o -> inEffect.contains(new Desk.Shown(Kept.of(o), ByteBuffer.wrap(Util.joined(icons.get(o))))));
     if (icons.isEmpty()){ return null; }
-    able(familyId, desk.obstacles(familyId, icons));
+    var change= able(familyId, desk.toSet(familyId, icons));
     var question= asked.stream().filter(icons::containsKey).toList();
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
-    return able(familyId, desk.commit(familyId, icons));
+    return (question.isEmpty() ? change : able(familyId, desk.toSet(familyId, icons))).done();
   }
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
@@ -67,16 +67,16 @@ public record FileAssociations(
     objectives.forEach(o -> res.put(o, icons.computeIfAbsent(o.picture(), p -> desk.madeIcon(Images.drawn(svg, p.javaPath(), wrong -> noPicture.of(familyId, o, wrong))))));
     return res;
   }
-  private Desk.Obstacles able(FamilyId familyId, Desk.Obstacles obstacles){
-    if (!obstacles.none()){ throw notAble.of(familyId, obstacles.notWritable(), obstacles.blocked()); }
-    return obstacles;
+  private Desk.Change able(FamilyId familyId, Desk.Change change){
+    if (!change.able()){ throw notAble.of(familyId, change.notWritable(), change.blocked()); }
+    return change;
   }
   public void releaseExtensions(FamilyId familyId, List<Extension> extensions){
     distinct(extensions);
     var names= extensions.stream().map(Extension::name).toList();
-    locked(() -> able(familyId, desk.release(familyId, names::contains, false)));
+    locked(() -> able(familyId, desk.toRelease(familyId, names::contains, false)).done());
   }
-  public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.release(familyId, _ -> true, true))); }
+  public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.toRelease(familyId, _ -> true, true)).done()); }
   public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(a -> a.extension().name())).toList()); }
   public List<Extension> knownExtensions(){ return associations().stream().map(IconAssociation::extension).distinct().toList(); }
   private static void distinct(List<Extension> extensions){ Util.check(extensions.stream().distinct().count() == extensions.size()); }
