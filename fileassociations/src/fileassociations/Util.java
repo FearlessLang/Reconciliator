@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,6 +32,8 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -91,6 +94,11 @@ final class Util{
     for (var b : program.bytes()){ out.writeBytes(b == '\'' ? utf8("'\\''") : new byte[]{b}); }
     out.writeBytes(utf8("' "+arguments+"\n"));
     return out.toByteArray();
+  }
+  static Optional<FilePath> launched(byte[] launcher, String arguments){
+    var text= Pattern.compile("#!/bin/sh\nexec '(.*)' "+Pattern.quote(arguments)+"\n", Pattern.DOTALL).matcher(new String(launcher, StandardCharsets.ISO_8859_1));
+    var program= Optional.of(text).filter(Matcher::matches).flatMap(m -> filePath(m.group(1).replace("'\\''", "'").getBytes(StandardCharsets.ISO_8859_1)));
+    return program.filter(p -> Arrays.equals(launcher, launcher(p, arguments)));
   }
   static int lastIndexOf(byte[] bytes, byte b){ return IntStream.range(0, bytes.length).filter(i -> bytes[i] == b).max().orElse(-1); }
   static byte[] utf8(String text){ return text.getBytes(StandardCharsets.UTF_8); }

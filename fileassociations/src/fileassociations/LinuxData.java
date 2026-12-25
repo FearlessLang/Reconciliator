@@ -755,9 +755,7 @@ MimeType=%s
   private static Path launcher(Path entry){ return child(entry.getParent(), fileName(entry).replaceFirst("[.]desktop$", "")); }
   private static Optional<FilePath> behind(Path launcher){
     if (!fileName(launcher).matches(".+_[0-9a-f]{16}") || !launcher.getParent().equals(data("applications"))){ return Optional.empty(); }
-    var text= Pattern.compile("#!/bin/sh\nexec '(.*)' \"\\$@\"\n", Pattern.DOTALL).matcher(new String(Util.content(launcher), StandardCharsets.ISO_8859_1));
-    var program= Optional.of(text).filter(Matcher::matches).flatMap(x -> Util.filePath(latin(x.group(1).replace("'\\''", "'"))));
-    return program.filter(p -> !execable(p.bytes()) && Arrays.equals(Util.content(launcher), Util.launcher(p, "\"$@\"")));
+    return Util.launched(Util.content(launcher), "\"$@\"").filter(p -> !execable(p.bytes()));
   }
   private static boolean execable(byte[] b){
     try{ return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(b)).chars().noneMatch(c -> c < 0x20 || c == 0x7f); }

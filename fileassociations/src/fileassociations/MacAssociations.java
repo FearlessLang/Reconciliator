@@ -149,13 +149,7 @@ final class MacAssociations implements Desk{
     return Util.of(() -> Files.createDirectories(slot.resolve(Util.hash(program)+".app")));
   }
   static String identifier(Path bundle){ return id(familyOf(bundle))+"."+bundle.getParent().getFileName(); }
-  static Optional<FilePath> program(Path bundle){
-    var start= Util.content(bundle.resolve("Contents/Resources/start"));
-    var text= new String(start, StandardCharsets.ISO_8859_1);
-    var quoted= Pattern.compile("#!/bin/sh\nexec '(.*)' \"\\$[{]1%/}\"\n", Pattern.DOTALL).matcher(text);
-    if (!quoted.matches()){ return Optional.empty(); }
-    return Util.filePath(quoted.group(1).replace("'\\''", "'").getBytes(StandardCharsets.ISO_8859_1)).filter(p -> Arrays.equals(start, Util.launcher(p, "\"${1%/}\"")));
-  }
+  static Optional<FilePath> program(Path bundle){ return Util.launched(Util.content(bundle.resolve("Contents/Resources/start")), "\"${1%/}\""); }
   static List<Claim> claims(Path bundle){
     var plist= parsed(bundle.resolve("Contents/Info.plist"));
     return elements(value(plist, "CFBundleDocumentTypes")).flatMap(d -> strings(value(d, "CFBundleTypeIconFile")).limit(1).flatMap(n -> strings(value(d, "LSItemContentTypes")).flatMap(t -> typeTags(plist, t).map(e -> new Claim(e, t, n))))).distinct().toList();
