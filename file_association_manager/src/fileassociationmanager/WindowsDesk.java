@@ -165,16 +165,20 @@ final class WindowsDesk implements Desk{
   @Override public void shown(Path file){ Windows.shown(file); }
   @Override public void openSettings(){ Windows.open("ms-settings:defaultapps", null); }
   @Override public Path example(String extension){
-    var res= sample(extension).orElseThrow();
     var image= new BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB);
     var g= image.createGraphics();
     g.setPaint(new GradientPaint(0, 0, new Color(0x3B82F6), 640, 480, new Color(0x9333EA)));
     g.fillRect(0, 0, 640, 480);
     g.drawImage(Pic.of("animal/cat").at(320), 160, 80, null);
     g.dispose();
-    try{ ImageIO.write(image, extension, res.toFile()); }
+    try{
+      var folder= Files.createDirectories(ownFolder().resolve("example"));
+      entries(folder).forEach(p -> p.toFile().delete());
+      var res= Files.write(folder.resolve("example."+extension), new byte[0]);
+      ImageIO.write(image, extension, res.toFile());
+      return res;
+    }
     catch (IOException e){ throw new UncheckedIOException(e); }
-    return res;
   }
   @Override public Image iconOf(IconAssociation a, int size){ return icon(Path.of(a.icon().toString().replaceFirst(",0$", "")), size); }
   @Override public boolean isSettled(String extension, FamilyId f){ return Windows.asked(20, "."+extension).filter(p -> p.startsWith(f.name()+".")).isPresent(); }

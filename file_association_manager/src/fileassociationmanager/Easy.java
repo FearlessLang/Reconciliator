@@ -400,7 +400,11 @@ final class Easy{
     }
     shop.add(Flex.grow(Flex.sized(room, 10, 10)));
     var last= Flex.row(6, Flex.grow(new Ui.Btn("My own picture", Pic.of("document/folder_open"), Ui.Kind.ghost, () -> Desk.here.chosenPicture().ifPresent(p -> own(types, p)))));
-    if (types.stream().anyMatch(state.pending::containsKey)){ last.add(Flex.grow(new Ui.Btn(types.size() == 1 ? "Forget it" : "Forget them", Pic.of("symbol/remove"), Ui.Kind.ghost, () -> forget(types)))); }
+    if (types.stream().anyMatch(state.pending::containsKey)){
+      var forget= new Ui.Btn(types.size() == 1 ? "Forget it" : "Forget them", Pic.of("symbol/remove"), Ui.Kind.ghost, () -> forget(types));
+      forget.setEnabled(model.busy == 0);
+      last.add(Flex.grow(forget));
+    }
     else if (model.changes().containsAll(types)){ last.add(Flex.grow(back(types.size() == 1 ? "Put it back" : "Put them back", () -> putBack(types)))); }
     else if (types.size() == 1 && model.files.containsKey(one) && !List.of("Programming", Types.other.name()).contains(Types.kind(one).name())){ last.add(Flex.grow(new Ui.Btn("Open one of mine", Pic.of("symbol/play"), Ui.Kind.ghost, () -> Pic.painters.execute(() -> Desk.here.open(model.files.get(one).example()))).tip("Opens "+model.files.get(one).example().getFileName()))); }
     shop.add(last);
@@ -523,7 +527,10 @@ final class Easy{
   private void rise(){
     var goal= bar.getComponentCount() == 0 ? 0 : 76;
     high += Integer.signum(goal - high)*Math.min(10, Math.abs(goal - high));
-    if (high == goal){ rising.stop(); }
+    if (high == goal){
+      rising.stop();
+      if (wall.getSelectedIndices().length == 1){ EventQueue.invokeLater(() -> wall.ensureIndexIsVisible(wall.getSelectedIndex())); }
+    }
     Flex.sized(bar, 10, high);
     bar.revalidate();
   }
@@ -542,8 +549,9 @@ final class Easy{
     var inside= Flex.row(small ? 6 : 12);
     if (open.isEmpty()){ inside.add(faces); }
     inside.add(Flex.grow(Ui.label(text, 15, true, Look.t.ink())));
-    if (!open.isEmpty()){ inside.add(new Ui.Btn("Choose it", null, Ui.Kind.soft, () -> programs(open.stream().map(Change::extension).toList(), 0))); }
+    if (!open.isEmpty()){ inside.add(new Ui.Btn("Choose one", null, Ui.Kind.soft, () -> programs(open.stream().map(Change::extension).toList(), 0))); }
     var cancel= new Ui.Btn(small ? "" : "Forget "+(state.pending.size() == 1 ? "it" : "them"), small ? Pic.of("symbol/remove") : null, Ui.Kind.soft, () -> forget(List.copyOf(state.pending.keySet())));
+    cancel.setEnabled(model.busy == 0);
     inside.add(cancel.tip("Forget the changes that are not real yet"));
     inside.add(go);
     bar.add(Flex.grow(Ui.card(16, 6, Flex.padded(inside, 8, 16, 8, 12))));

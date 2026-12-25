@@ -14,7 +14,7 @@ final class Ranking{
     var known= Types.programs(extension).stream().anyMatch(n -> isNamed(Types.base(p.path()), n)) ? 50 : 0;
     var own= p.claims().contains(extension) ? 60 : 0;
     var similar= kind == Types.other ? 0 : (int)p.claims().stream().filter(c -> Types.kind(c) == kind).count();
-    return known + own + Math.min(30, 5*similar);
+    return known + own + (similar < 2 ? 0 : Math.min(30, 5*similar));
   }
   static int fit(Program p, List<String> types){ return types.stream().mapToInt(e -> fit(p, e)).sum(); }
   private static boolean isNamed(String base, String name){
