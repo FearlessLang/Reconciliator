@@ -6,12 +6,10 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -245,6 +243,7 @@ flock 9; latest && rm "$queue"; flock -u 9
   private static void applied(LinuxData next){
     Predicate<Path> late= p -> LinuxData.appDirs().stream().anyMatch(p::startsWith) || LinuxData.fileName(p).endsWith("mimeapps.list");
     var mimes= next.mimes();
+    var indexes= next.indexes();
     next.delete.stream().filter(late.negate()).forEach(p -> Util.ofV(() -> Files.delete(p)));
     next.write.forEach((p, b) -> { if (!late.test(p)){ Util.write(p, b); } });
     next.links.forEach(LinuxAssociations::link);
@@ -255,8 +254,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     next.write.forEach((p, b) -> { if (late.test(p)){ Util.write(p, b); } });
     next.launchers.entrySet().stream().filter(e -> !Files.exists(e.getKey())).forEach(e -> Util.write(e.getKey(), e.getValue(), "rwx------"));
     var deleted= next.delete.stream().filter(p -> p.getParent().equals(LinuxData.data("applications"))).map(LinuxData::fileName).toList();
-    Stream.concat(next.write.keySet().stream(), next.delete.stream()).filter(p -> LinuxData.fileName(p).endsWith(".desktop")).flatMap(p -> LinuxData.appDirs().stream().filter(p::startsWith)).filter(d -> Files.exists(d.resolve("mimeinfo.cache"))).distinct().forEach(LinuxAssociations::reindexed);
-    reindexed(LinuxData.data("applications"));
+    indexes.forEach((p, text) -> { if (text.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(p)); } else{ Util.write(p, LinuxData.latin(text)); } });
     Optional.ofNullable(variables.get("KDE_SESSION_VERSION")).ifPresent(v -> run.accept(List.of("kbuildsycoca"+v)));
     start.accept(List.of("setsid", "sh", "-c", refreshScript, "sh", String.join(" ", deleted)));
   }
@@ -279,11 +277,5 @@ flock 9; latest && rm "$queue"; flock -u 9
     if (!dir.startsWith(icons) || dir.startsWith(icons.resolve("hicolor")) || dir.equals(icons) || !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS) || !Util.entries(dir).isEmpty()){ return; }
     Util.ofV(() -> Files.delete(dir));
     emptied(dir.getParent());
-  }
-  static void reindexed(Path dir){
-    var byType= new TreeMap<String,ArrayList<String>>();
-    LinuxData.desktopFiles(dir).sorted().forEach(p -> LinuxData.listedTypes(p).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(LinuxData.idOf(dir, p))));
-    if (byType.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(dir.resolve("mimeinfo.cache"))); return; }
-    Util.write(dir.resolve("mimeinfo.cache"), LinuxData.latin(byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", ""))));
   }
 }

@@ -36,6 +36,15 @@ import javax.imageio.ImageIO;
 import fileassociations.MacAssociations.SystemType;
 
 final class Rig implements AutoCloseable{
+  static void reindexed(Path dir){
+    var res= new java.util.TreeMap<String,List<String>>();
+    var shown= LinuxData.desktopFiles(dir).sorted().filter(p -> Util.lines(p).stream().noneMatch(l -> l.matches("Hidden[ \\t]*=[ \\t]*true[ \\t]*")));
+    shown.forEach(p -> Util.lines(p).stream().filter(l -> l.matches("MimeType[ \\t]*=.*")).findFirst().stream().flatMap(l -> Stream.of(l.substring(l.indexOf('=') + 1).strip().split(";"))).filter(t -> !t.isEmpty()).distinct().forEach(t -> res.computeIfAbsent(t, _ -> new java.util.ArrayList<>()).add(LinuxData.idOf(dir, p))));
+    var index= dir.resolve("mimeinfo.cache");
+    if (Files.exists(index) && !Files.isWritable(index)){ return; }
+    if (res.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(index)); return; }
+    Util.write(index, LinuxData.latin(LinuxData.indexText(res)));
+  }
   static boolean isMac(){ return Util.lower(System.getProperty("os.name")).contains("mac"); }
   static final FamilyId familyId= FileAssociations.familyId("fassoctest");
   static final FamilyId otherFamilyId= FileAssociations.familyId("fassocother");
@@ -111,7 +120,7 @@ final class Rig implements AutoCloseable{
     }
     variables.putAll(Map.of("XDG_DATA_HOME", path("home"), "XDG_DATA_DIRS", path("sys"), "XDG_CONFIG_HOME", path("config"), "XDG_CONFIG_DIRS", path("etc"), "XDG_CURRENT_DESKTOP", "", "HOME", path("user")));
     FileAssociations.opener = () -> {
-      if (indexed && Files.isReadable(root.resolve("sys/applications")) && Files.isWritable(root.resolve("sys/applications"))){ LinuxAssociations.reindexed(root.resolve("sys/applications")); }
+      if (indexed){ Stream.of("sys/applications", "home/applications").map(root::resolve).filter(d -> Files.isReadable(d) && Files.isWritable(d)).forEach(Rig::reindexed); }
       return Optional.of(new HashMap<>(variables));
     };
     LinuxAssociations.start = this::started;

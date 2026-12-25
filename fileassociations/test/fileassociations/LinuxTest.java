@@ -303,15 +303,17 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertFalse(seen.getFirst().contains("fassoc"));
     assertFalse(Files.exists(home("mime/globs2")));
   }
-  @Test void theIndexOfProgramsIsMadeFromAllTheEntriesOfItsFolder(){
+  @Test void aSetAndAReleaseChangeOnlyTheirOwnLinesOfTheIndexOfPrograms(){
+    rig.indexed = false;
     var o= rig.objective(two, "editor", 1);
     var cache= home("applications/mimeinfo.cache");
+    var text= "[MIME Cache]\ntext/x-gone=gone.desktop;\n";
     Util.write(home("applications/other.desktop"), "[Desktop Entry]\nMimeType=text/x-other;\n");
-    Util.write(cache, "[MIME Cache]\ntext/x-gone=gone.desktop;\n");
+    Util.write(cache, text);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals("[MIME Cache]\napplication/x-fassoctest.fassoctwo="+entry(o)+";\ntext/x-other=other.desktop;\n", read(cache));
+    assertEquals("[MIME Cache]\napplication/x-fassoctest.fassoctwo="+entry(o)+";\ntext/x-gone=gone.desktop;\n", read(cache));
     rig.fa(true).eradicateAll(familyId);
-    assertEquals("[MIME Cache]\ntext/x-other=other.desktop;\n", read(cache));
+    assertEquals(text, read(cache));
   }
   @Test void theFoldersStayAndNoFileStaysAfterTheLastFamilyIdLeft(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of());
@@ -595,6 +597,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertTrue(Files.exists(orphan));
     Util.ofV(() -> Files.delete(pack()));
     Util.ofV(() -> Files.delete(home("applications/"+entry(o2))));
+    rig.indexed = false;
     var before= rig.snapshot();
     var refreshes= rig.started.size();
     rig.fa(true).releaseExtensions(familyId, List.of(new Extension("zzz")));
