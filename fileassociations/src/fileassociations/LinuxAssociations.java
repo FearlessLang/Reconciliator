@@ -231,13 +231,13 @@ flock 9; latest && rm "$queue"; flock -u 9
   public List<Shown> inEffect(FamilyId f){ return new LinuxData().inEffect(f); }
   public List<IconAssociation> associations(){ return new LinuxData().associations(); }
   public List<byte[]> madeIcon(IntFunction<byte[]> drawn){ return LinuxData.sizes.stream().map(drawn::apply).toList(); }
-  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return new LinuxData().set(f, icons).obstacles(); }
-  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(new LinuxData().set(f, icons), true); }
-  public Obstacles release(FamilyId f, Predicate<String> gone, boolean everything){ return carried(new LinuxData().release(f, gone, everything), false); }
-  private static Obstacles carried(LinuxData next, boolean always){
-    var res= next.obstacles();
-    if (res.none() && (always || !next.unchanged())){ applied(next); }
-    return res;
+  public Change toSet(FamilyId f, Map<Objective,List<byte[]>> icons){
+    var next= new LinuxData().set(f, icons);
+    return next.change(() -> applied(next));
+  }
+  public Change toRelease(FamilyId f, Predicate<String> gone, boolean everything){
+    var next= new LinuxData().release(f, gone, everything);
+    return next.change(() -> { if (!next.unchanged()){ applied(next); } });
   }
   private static void applied(LinuxData next){
     Predicate<Path> late= p -> LinuxData.appDirs().stream().anyMatch(p::startsWith) || LinuxData.fileName(p).endsWith("mimeapps.list");

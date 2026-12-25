@@ -28,7 +28,7 @@ import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import fileassociations.Desk.Obstacles;
+import fileassociations.Desk.Change;
 import fileassociations.Desk.Shown;
 
 final class LinuxData{
@@ -131,14 +131,14 @@ final class LinuxData{
   }
   private void changed(){ ids= null; offered= null; listed= null; offers.clear(); choices= null; heeded= null; rules= null; }
 
-  Obstacles obstacles(){
-    if (write.isEmpty() && delete.isEmpty() && links.isEmpty() && launchers.isEmpty()){ return new Obstacles(List.of(), List.copyOf(blocked)); }
+  Change change(Runnable commit){
+    if (write.isEmpty() && delete.isEmpty() && links.isEmpty() && launchers.isEmpty()){ return new Change(List.of(), List.copyOf(blocked), commit); }
     var fixed= Stream.concat(mimes().stream().flatMap(m -> Stream.of(m, m.resolve("application"))), Stream.of(data("applications/mimeinfo.cache")));
     var paths= Stream.of(write.keySet(), delete, links.keySet()).flatMap(Set::stream).flatMap(p -> Stream.of(p, p.getParent()));
     var starts= launchers.keySet().stream().filter(l -> Files.exists(l) ? !Arrays.equals(Util.content(l), launchers.get(l)) || !Files.isExecutable(l) : !Util.changeable(l));
     var unread= Stream.concat(Stream.of(data("applications/mimeinfo.cache")), write.keySet().stream()).filter(p -> Files.exists(p) && !Files.isReadable(p));
     var tooLong= Stream.concat(write.keySet().stream(), links.keySet().stream()).filter(p -> fileName(p).length() > 255);
-    return new Obstacles(Stream.of(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)), starts, unread, tooLong).flatMap(x -> x).distinct().toList(), List.copyOf(blocked));
+    return new Change(Stream.of(Stream.concat(fixed, paths).filter(p -> !Util.changeable(p)), starts, unread, tooLong).flatMap(x -> x).distinct().toList(), List.copyOf(blocked), commit);
   }
   boolean unchanged(){ return write.isEmpty() && delete.isEmpty() && links.isEmpty() && launchers.keySet().stream().allMatch(Files::exists); }
   List<Path> mimes(){ return mimeDirs().stream().filter(m -> m.equals(data("mime")) || Stream.concat(write.keySet().stream(), delete.stream()).anyMatch(p -> p.getParent().equals(m.resolve("packages")))).toList(); }
