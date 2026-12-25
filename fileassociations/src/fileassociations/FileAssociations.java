@@ -31,15 +31,20 @@ public record FileAssociations(
   public interface NoScreen{ RuntimeException of(); }
   public interface NoOpener{ RuntimeException of(); }
   public record Svg(double width, double height, IntFunction<byte[]> png){}
-  public static final String openedByDesk= "OpenedByDesk";
-  public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref").map(Extension::new).toList();
+  public static final List<Extension> reservedExtensions= Stream.of("http", "https", "htm", "html", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "app", "pkg", "mpkg", "desktop", "sh", "run", "appimage", "deb", "rpm", "snap", "flatpak", "flatpakref", "exe", "com", "bat", "cmd", "lnk", "pif", "scr", "cpl", "msi", "msix", "msixbundle", "appx", "appxbundle", "appinstaller", "ps1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "msc", "msp", "msu", "application", "diagcab", "xbap", "psc1", "url", "website", "scf", "reg", "webloc", "inetloc", "fileloc", "afploc", "ftploc", "mailloc", "newsloc", "vncloc", "textclipping", "pictclipping", "sndclipping", "command", "tool", "terminal", "ipa").map(Extension::new).toList();
   static final Desk desk= Util.isWindows() ? new WindowsAssociations() : Util.isLinux() ? new LinuxAssociations() : new MacAssociations();
   private static final Object monitor= new Object();
   static Supplier<Optional<Map<String,String>>> opener= desk::opener;
   public static FilePath path(Path javaPath){ return new FilePath(Util.bytes(javaPath)); }
   public static FamilyId familyId(String name){
-    Util.check(name.matches("[a-z]{1,24}"));
-    return new FamilyId(name);
+    var res= new FamilyId(name);
+    Util.check(res.made());
+    return res;
+  }
+  public static Extension extension(String name){
+    var res= new Extension(name);
+    Util.check(res.made());
+    return res;
   }
   public void setExtensions(FamilyId familyId, List<Objective> silent, List<Objective> asked){
     var all= Util.push(silent, asked);
@@ -47,8 +52,11 @@ public record FileAssociations(
     locked(() -> set(familyId, all, asked));
   }
   private Desk.Obstacles set(FamilyId familyId, List<Objective> all, List<Objective> asked){
-    var icons= todo(familyId, made(familyId, all));
+    var icons= made(familyId, all);
+    var inEffect= desk.inEffect(familyId);
+    icons.keySet().removeIf(o -> inEffect.contains(new Desk.Shown(Kept.of(o), ByteBuffer.wrap(Util.joined(icons.get(o))))));
     if (icons.isEmpty()){ return null; }
+    able(familyId, desk.obstacles(familyId, icons));
     var question= asked.stream().filter(icons::containsKey).toList();
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
     return able(familyId, desk.commit(familyId, icons));
@@ -63,13 +71,6 @@ public record FileAssociations(
     }
     return res;
   }
-  private Map<Objective,List<byte[]>> todo(FamilyId familyId, Map<Objective,List<byte[]>> made){
-    var inEffect= desk.inEffect(familyId);
-    var icons= new LinkedHashMap<>(made);
-    icons.keySet().removeIf(o -> inEffect.contains(new Desk.Shown(Kept.of(o), ByteBuffer.wrap(Util.joined(made.get(o))))));
-    if (!icons.isEmpty()){ able(familyId, desk.obstacles(familyId, icons)); }
-    return icons;
-  }
   private Desk.Obstacles able(FamilyId familyId, Desk.Obstacles obstacles){
     if (!obstacles.none()){ throw notAble.of(familyId, obstacles.notWritable(), obstacles.blocked()); }
     return obstacles;
@@ -80,11 +81,9 @@ public record FileAssociations(
     locked(() -> able(familyId, desk.release(familyId, names::contains)));
   }
   public void eradicateAll(FamilyId familyId){ locked(() -> able(familyId, desk.eradicate(familyId))); }
-  public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(IconAssociation::extension)).toList()); }
-  private static void distinct(List<Extension> extensions){
-    var twice= extensions.stream().filter(e -> extensions.indexOf(e) != extensions.lastIndexOf(e)).findFirst();
-    twice.ifPresent(e -> { throw new IllegalArgumentException(); });
-  }
+  public List<IconAssociation> associations(){ return locked(() -> desk.associations().stream().sorted(Comparator.comparing(a -> a.extension().name())).toList()); }
+  public List<Extension> knownExtensions(){ return associations().stream().map(IconAssociation::extension).distinct().toList(); }
+  private static void distinct(List<Extension> extensions){ Util.check(extensions.stream().distinct().count() == extensions.size()); }
   <T> T locked(Supplier<T> body){
     if (GraphicsEnvironment.isHeadless()){ throw noScreen.of(); }
     synchronized (monitor){ return desk.call(opener.get().orElseThrow(noOpener::of), body); }

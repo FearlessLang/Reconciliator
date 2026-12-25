@@ -1,9 +1,11 @@
 package fileassociations;
 
-import java.util.Optional;
-
-public record Extension(String name){
-  private static final String rule= "[a-z0-9]{1,14}";
-  public Extension{ Util.check(name.matches(rule)); }
-  static Optional<Extension> read(String desk){ return Optional.of(Util.lower(desk)).filter(n -> n.matches(rule)).map(Extension::new); }
+public final class Extension{
+  private final String name;
+  Extension(String name){ this.name = name; }
+  public String name(){ return name; }
+  boolean made(){ return name.matches("[a-z0-9]+"); }
+  @Override public boolean equals(Object other){ return other instanceof Extension e && e.name.equals(name); }
+  @Override public int hashCode(){ return name.hashCode(); }
+  @Override public String toString(){ return name; }
 }

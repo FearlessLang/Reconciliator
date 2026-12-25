@@ -9,11 +9,15 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import fileassociations.FileAssociations.Wrong;
 
@@ -23,14 +27,14 @@ final class Images{
   static Optional<Wrong> wrong(FileAssociations fa, Path picture){
     if (!Files.isRegularFile(picture)){ return Optional.of(Wrong.missing); }
     if (!Files.isReadable(picture)){ return Optional.of(Wrong.unreadable); }
-    if (isSvg(picture)){ return fa.svg().apply(picture).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
-    if (!Util.lower(picture.getFileName().toString()).endsWith(".png")){ return Optional.of(Wrong.neitherSvgNorPng); }
-    return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(Wrong.undecodable));
+    if (isPng(picture)){ return read(picture).map(i -> i.getWidth() == i.getHeight()).map(Images::square).orElse(Optional.of(Wrong.undecodable)); }
+    var named= Util.lower(picture.getFileName().toString()).endsWith(".svg");
+    return fa.svg().apply(picture).filter(s -> s.width() > 0).map(s -> s.width() == s.height()).map(Images::square).orElse(Optional.of(named ? Wrong.undecodable : Wrong.neitherSvgNorPng));
   }
   private static Optional<Wrong> square(boolean square){ return square ? Optional.empty() : Optional.of(Wrong.notSquare); }
   static Optional<List<byte[]>> pngs(FileAssociations fa, Path picture, List<Integer> sizes){
     if (wrong(fa, picture).isPresent()){ return Optional.empty(); }
-    if (!isSvg(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
+    if (isPng(picture)){ return read(picture).map(i -> sizes.stream().map(s -> png(scaled(i, s))).toList()); }
     return fa.svg().apply(picture).map(svg -> sizes.stream().map(s -> svg.png().apply(s)).toList());
   }
   static Optional<byte[]> ico(FileAssociations fa, Path picture){
@@ -44,10 +48,7 @@ final class Images{
       header.put((byte)sizes.get(i).intValue()).put((byte)sizes.get(i).intValue()).put((byte)0).put((byte)0).putShort((short)1).putShort((short)32).putInt(png.length).putInt(offset);
       offset += png.length;
     }
-    var out= new ByteArrayOutputStream();
-    out.writeBytes(header.array());
-    pngs.get().forEach(out::writeBytes);
-    return Optional.of(out.toByteArray());
+    return Optional.of(Util.joined(Util.push(List.of(header.array()), pngs.get())));
   }
   static Optional<byte[]> icns(FileAssociations fa, Path picture){
     var sizes= icnsTypes.stream().map(Map.Entry::getValue).distinct().toList();
@@ -62,10 +63,21 @@ final class Images{
     var body= out.toByteArray();
     return Optional.of(ByteBuffer.allocate(8 + body.length).put("icns".getBytes(StandardCharsets.US_ASCII)).putInt(8 + body.length).put(body).array());
   }
-  private static boolean isSvg(Path picture){ return Util.lower(picture.getFileName().toString()).endsWith(".svg"); }
+  private static boolean isPng(Path picture){ return Arrays.equals(Arrays.copyOf(Util.content(picture), 8), HexFormat.of().parseHex("89504e470d0a1a0a")); }
   private static Optional<BufferedImage> read(Path picture){
-    try (var in= Files.newInputStream(picture)){ return Optional.ofNullable(ImageIO.read(in)); }
-    catch (IOException _){ return Optional.empty(); }
+    var png= ImageIO.getImageReadersByFormatName("png").next();
+    try (var in= Files.newInputStream(picture); var s= new MemoryCacheImageInputStream(in)){ png.setInput(s); return Optional.of(colored(png.read(0))); }
+    catch (IOException | IllegalArgumentException _){ return Optional.empty(); }
+  }
+  private static BufferedImage colored(BufferedImage img){
+    var raster= img.getRaster();
+    if (raster.getNumBands() != 2){ return img; }
+    var shift= raster.getSampleModel().getSampleSize(0) - 8;
+    var res= new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+    for (var y= 0; y < img.getHeight(); y += 1){
+      for (var x= 0; x < img.getWidth(); x += 1){ res.setRGB(x, y, raster.getSample(x, y, 1) >> shift << 24 | (raster.getSample(x, y, 0) >> shift)*0x010101); }
+    }
+    return res;
   }
   private static BufferedImage scaled(BufferedImage img, int size){
     var res= img;
@@ -82,8 +94,7 @@ final class Images{
   }
   private static byte[] png(BufferedImage img){
     var out= new ByteArrayOutputStream();
-    var written= Util.of(() -> ImageIO.write(img, "png", out));
-    assert written;
+    Util.ofV(() -> { try (var s= new MemoryCacheImageOutputStream(out)){ var written= ImageIO.write(img, "png", s); assert written; } });
     return out.toByteArray();
   }
 }

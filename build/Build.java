@@ -42,8 +42,17 @@ final class Build{
     var classes= out.resolve("library");
     fresh(classes);
     tool("javac", with(List.of("--release", "22", "-d", classes.toString()), sources(Path.of("fileassociations", "src"))));
+    resources(classes);
     gone(libraryJar);
     tool("jar", List.of("--create", "--date", "2000-01-01T00:00:02Z", "--file", libraryJar.toString(), "-C", classes.toString(), "."));
+  }
+  static void resources(Path classes){
+    var src= Path.of("fileassociations", "src");
+    tree(src).stream().filter(p -> Files.isRegularFile(p) && !p.toString().endsWith(".java")).forEach(p -> copied(p, classes.resolve(src.relativize(p))));
+  }
+  static void copied(Path from, Path to){
+    try{ Files.copy(from, to); }
+    catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static int java(List<String> args){
     var java= Path.of(System.getProperty("java.home"), "bin", "java").toString();

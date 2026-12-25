@@ -4,25 +4,31 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
+import java.lang.invoke.MethodHandle;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.SymbolLookup;
 import java.net.URI;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -56,22 +62,20 @@ final class Util{
     return out.toByteArray();
   }
   static Optional<Path> path(byte[] bytes){
-    if (isWindows()){ return Optional.of(windowsString(bytes)).filter(t -> t.indexOf(0) < 0).flatMap(Util::path); }
+    if (isWindows()){ return path(windowsString(bytes)); }
     var nul= IntStream.range(0, bytes.length).anyMatch(i -> bytes[i] == 0);
-    if (nul || bytes.length == 0){ return Optional.empty(); }
-    if (bytes[0] != '/'){ return Optional.empty(); }
+    if (nul || bytes.length == 0 || bytes[0] != '/'){ return Optional.empty(); }
     var raw= IntStream.range(0, bytes.length).mapToObj(i -> bytes[i] == '/' ? "/" : "%%%02X".formatted(bytes[i] & 0xff));
     return Optional.of(Path.of(URI.create("file://"+join(raw, "", ""))));
   }
   static byte[] windowsBytes(String s){
-    var res= new byte[2*s.length()];
-    for (var i= 0; i < s.length(); i += 1){ res[2*i] = (byte)s.charAt(i); res[2*i+1] = (byte)(s.charAt(i) >> 8); }
-    return res;
+    var res= ByteBuffer.allocate(2*s.length()).order(ByteOrder.LITTLE_ENDIAN);
+    res.asCharBuffer().put(s);
+    return res.array();
   }
   static String windowsString(byte[] b){
-    var res= new StringBuilder();
-    for (var i= 0; i + 1 < b.length; i += 2){ res.append((char)((b[i] & 0xff) | (b[i+1] & 0xff) << 8)); }
-    return res.toString();
+    assert b.length % 2 == 0;
+    return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asCharBuffer().toString();
   }
   static byte[] joined(List<byte[]> parts){
     var out= new ByteArrayOutputStream();
@@ -90,6 +94,7 @@ final class Util{
     out.writeBytes(utf8("' "+arguments+"\n"));
     return out.toByteArray();
   }
+  static int lastIndexOf(byte[] bytes, byte b){ return IntStream.range(0, bytes.length).filter(i -> bytes[i] == b).max().orElse(-1); }
   static byte[] utf8(String text){ return text.getBytes(StandardCharsets.UTF_8); }
   static void check(boolean ok){ if (!ok){ throw new IllegalArgumentException(); } }
   static String join(Stream<?> parts, String sep, String end){ return parts.map(String::valueOf).collect(Collectors.joining(sep, "", end)); }
@@ -100,36 +105,37 @@ final class Util{
     return of(() -> { try (var s= Files.list(dir)){ return s.sorted().toList(); } });
   }
   static List<Path> tree(Path root){
-    if (!Files.exists(root)){ return List.of(); }
-    return of(() -> { try (var s= Files.walk(root)){ return s.toList(); } });
+    if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)){ return List.of(); }
+    var below= Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) ? entries(root) : List.<Path>of();
+    return Stream.concat(Stream.of(root), below.stream().flatMap(p -> tree(p).stream())).toList();
   }
   static void rmTree(Path root){ tree(root).stream().sorted(Comparator.reverseOrder()).forEach(f -> ofV(() -> Files.delete(f))); }
   static byte[] content(Path file){ return Files.isRegularFile(file) && Files.isReadable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
-  static void write(Path file, byte[] content){
+  static void write(Path file, byte[] content){ write(file, content, "rw-rw-rw-"); }
+  static void write(Path file, byte[] content, String made){
     var target= Files.exists(file) ? of(file::toRealPath) : file;
     ofV(() -> Files.createDirectories(target.getParent()));
-    if (Files.exists(target) && isWindows()){
-      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
-      catch (IOException e){ throw new UncheckedIOException(e); }
+    if (isWindows()){
+      ofV(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); } });
       return;
     }
-    var next= of(() -> Files.createTempFile(target.getParent(), target.getFileName().toString(), ".fileassociations"));
+    var next= of(() -> Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made))));
     ofV(() -> Files.write(next, content));
-    if (Files.exists(target)){ ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target))); }
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
-    try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
+    ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target)));
+    ofV(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } });
   }
   static boolean changeable(Path p){
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }
     return Stream.iterate(p, Objects::nonNull, Path::getParent).filter(Files::exists).findFirst().filter(Files::isWritable).isPresent();
   }
+  private static final Map<String,MethodHandle> handles= new ConcurrentHashMap<>();
   @SuppressWarnings("restricted")
   static Object call(SymbolLookup lib, String function, MemoryLayout res, MemoryLayout[] layouts, Object... args){
     var type= res == null ? FunctionDescriptor.ofVoid(layouts) : FunctionDescriptor.of(res, layouts);
-    var handle= Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type);
+    var handle= handles.computeIfAbsent(function+type, _ -> Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type));
     try{ return handle.invokeWithArguments(args); }
     catch (Throwable e){ throw new AssertionError(e); }
   }
@@ -139,7 +145,7 @@ final class Util{
     var me= ProcessHandle.current().info().user();
     return ProcessHandle.allProcesses().filter(p -> p.info().user().equals(me) && opens.test(p.info()));
   }
-  static boolean named(ProcessHandle.Info i, Set<String> names){ return i.command().map(c -> lower(Path.of(c).getFileName().toString())).filter(names::contains).isPresent(); }
+  static boolean named(ProcessHandle.Info i, Set<String> names){ return i.command().map(c -> lower(c.substring(Math.max(c.lastIndexOf('/'), c.lastIndexOf('\\')) + 1)).replaceFirst(" [(]deleted[)]$", "")).filter(names::contains).isPresent(); }
   static byte[] req(List<String> cmd){ return req(new ProcessBuilder(cmd)); }
   static byte[] req(ProcessBuilder pb){
     Process p;
