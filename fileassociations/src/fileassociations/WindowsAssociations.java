@@ -31,7 +31,7 @@ import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
 
 final class WindowsAssociations implements Desk{
-  record Item(String ext, Optional<FilePath> program, String progId, String icon){ Kept kept(){ return new Kept(ext, program.orElseThrow()); } }
+  record Item(String ext, Optional<FilePath> program, String progId, String icon){}
   record Ref(String ext, String progId, String key, Optional<String> value){}
   private static final String classes= "HKEY_CURRENT_USER\\Software\\Classes\\";
   private static final String merged= "HKEY_CLASSES_ROOT\\";
@@ -52,7 +52,7 @@ final class WindowsAssociations implements Desk{
   private static final Pattern quoted= Pattern.compile("\"([^\"]*)\".*");
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("explorer.exe"))).findFirst().map(_ -> Map.of()); }
-  public List<Shown> inEffect(FamilyId f){ return items(r -> of(f, r.progId())).stream().filter(i -> i.program().isPresent() && inEffect(i)).map(i -> new Shown(i.kept(), ByteBuffer.wrap(icon(i)))).toList(); }
+  public List<Shown> inEffect(FamilyId f){ return items(r -> of(f, r.progId())).stream().filter(i -> i.program().isPresent() && inEffect(i)).map(i -> new Shown(i.ext(), i.program().orElseThrow(), ByteBuffer.wrap(icon(i)))).toList(); }
   public List<IconAssociation> associations(){
     var held= items(_ -> true).stream().filter(i -> !confused(i.ext())).collect(Collectors.partitioningBy(i -> i.progId().startsWith(linked) || choice("."+i.ext()).map(WindowsAssociations::osLower).equals(Optional.of(i.progId()))));
     return Stream.concat(held.get(true).stream(), held.get(false).stream()).map(WindowsAssociations::association).toList();
