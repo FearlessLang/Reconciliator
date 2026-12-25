@@ -1081,6 +1081,26 @@ final class StoriesTest{
     assertEquals(Util.isWindows() ? List.of(Kept.of(o1)) : List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
     assertEquals(List.of(Kept.of(o1)), Rig.inEffect(familyId));
   }
+  @Test void associationsGivesOnceAnAssociationThatAFamilyIdStoresTwice(){
+    var program= rig.program("otherviewer");
+    if (Util.isWindows()){
+      rig.importReg(Util.join(Stream.of(one, two).map(e -> opens(Rig.hkcu+"Classes\\otherProgram."+e, "open", program)+Rig.regKey(Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids", "otherProgram."+e, "")), "", ""));
+      throw new Error("..");
+    }
+    if (Util.isLinux()){ Stream.of("0123456789abcdef", "fedcba9876543210").forEach(h -> Util.write(rig.root.resolve("home/applications/otherprogram_"+h+".desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+program+"\" %f\nMimeType=text/x-fassocone;\n")); }
+    if (Rig.isMac()){
+      rig.folderTypes.put(one.name(), new SystemType("com.example.folder", Path.of("/Applications/Other.app")));
+      rig.fa(true).setExtensions(familyId, List.of(Rig.objective(one, program, rig.picture(1))), List.of());
+    }
+    assertEquals(1, rig.fa(true).associations().stream().filter(a -> a.extension().equals(one) && a.program().equals(Optional.of(FileAssociations.path(program)))).count());
+  }
+  @Test void associationsGivesNoExtensionWithAnEmptyText(){
+    if (Util.isWindows()){ throw new Error(".."); }
+    if (Rig.isMac()){ return; }
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-fassocone:*.\n50:text/x-fassocone:*.fassocone\n");
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals(List.of(one), rig.fa(true).knownExtensions());
+  }
   @Test void twoCallsOfAssociationsWithNoChangeInBetweenGiveTheSameFamilyIdsExtensionsAndProgramsInTheSameOrder(){
     rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "viewer", 2), rig.objective(one, "viewer", 3)), List.of());
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(three, "editor", 1)), List.of());
@@ -1397,6 +1417,19 @@ final class StoriesTest{
     if (Rig.isMac()){ Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", macBundle(o).toString())); return; }
     assertEquals(set, rig.snapshot());
   }
+  @Test void aSetAfterAnotherProgramListedItselfForTheExtensionOpensTheExtension(){
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    if (Util.isWindows()){
+      rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids", "otherProgram.fassocone", "")+opens(Rig.hkcu+"Classes\\otherProgram.fassocone", "open", rig.program("viewer")));
+      throw new Error("..");
+    }
+    else{ rig.opened(one, "otherprogram"); }
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(Optional.of(o.program().javaPath()), rig.opener(one));
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+    if (Util.isWindows()){ assertFalse(Rig.reg("query", Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids").contains("otherProgram")); }
+  }
   @Test void aSetAfterThePersonChoseAnotherProgramOpensTheExtensionAgain(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -1628,11 +1661,12 @@ final class StoriesTest{
     rig.fa(true).releaseExtensions(familyId, List.of(one, three));
     rig.fa(true).eradicateAll(familyId);
   }
-  @Test void onMacOsEradicateAllRemovesAnEmptyFolderOfTheFamilyId(){
-    if (!Rig.isMac()){ return; }
+  @Test void onWindowsOrMacOsEradicateAllRemovesAnEmptyFolderOfTheFamilyId(){
+    if (Util.isLinux()){ return; }
     var before= rig.snapshot();
-    var folder= MacAssociations.own(familyId);
+    var folder= Util.isWindows() ? Rig.windowsIcons(familyId) : MacAssociations.own(familyId);
     Util.ofV(() -> Files.createDirectories(folder));
+    if (Util.isWindows()){ throw new Error(".."); }
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertTrue(Files.exists(folder));
     assertEquals(0, refreshes());
