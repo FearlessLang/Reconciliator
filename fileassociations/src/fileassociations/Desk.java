@@ -19,6 +19,8 @@ interface Desk{
   List<IconAssociation> associations();
   List<byte[]> madeIcon(IntFunction<byte[]> drawn);
   Change toSet(FamilyId familyId, Map<Objective,List<byte[]>> icons);
+  default boolean needsPerson(FamilyId familyId, Objective objective){ return false; }
+  default List<String> unconfirmed(FamilyId familyId, Map<Objective,List<byte[]>> icons){ return List.of(); }
   Change toRelease(FamilyId familyId, Predicate<String> gone, boolean everything);
   Optional<Map<String,String>> opener();
   default <T> T call(Map<String,String> environment, Supplier<T> body){ return body.get(); }

@@ -58,9 +58,14 @@ public record FileAssociations(
     if (icons.isEmpty()){ return null; }
     var change= able(familyId, desk.toSet(familyId, icons));
     var question= asked.stream().filter(icons::containsKey).toList();
-    if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
-    return (question.isEmpty() ? change : able(familyId, desk.toSet(familyId, icons))).done();
+    confirmed(familyId, icons.keySet().stream().filter(o -> !question.contains(o) && desk.needsPerson(familyId, o)).map(o -> o.extension().name()).toList());
+    if (question.isEmpty()){ return change.done(); }
+    if (!ask.test(question)){ throw refused.of(familyId, question); }
+    var permitted= able(familyId, desk.toSet(familyId, icons));
+    confirmed(familyId, desk.unconfirmed(familyId, icons));
+    return permitted.done();
   }
+  private void confirmed(FamilyId familyId, List<String> not){ if (!not.isEmpty()){ throw notAble.of(familyId, List.of(), not); } }
   private Map<Objective,List<byte[]>> made(FamilyId familyId, List<Objective> objectives){
     objectives.stream().filter(o -> reservedExtensions.contains(o.extension())).findFirst().ifPresent(o -> { throw reservedExtension.of(familyId, o); });
     var icons= new HashMap<FilePath,List<byte[]>>();

@@ -2,6 +2,7 @@ package fileassociations;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.invoke.MethodHandle;
@@ -126,7 +127,13 @@ final class Util{
     var target= Files.exists(file) ? of(file::toRealPath) : file;
     ofV(() -> Files.createDirectories(target.getParent()));
     if (isWindows()){
-      alone(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= locked(ch)){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); } });
+      ofV(() -> {
+        try (var f= new RandomAccessFile(target.toFile(), "rw")){
+          until(() -> triedLock(f.getChannel()));
+          f.write(content);
+          f.setLength(content.length);
+        }
+      });
       return;
     }
     var next= of(() -> Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made))));
@@ -143,6 +150,10 @@ final class Util{
   private static FileLock locked(FileChannel ch){
     try{ return ch.lock(); }
     catch (IOException _){ return null; }
+  }
+  private static boolean triedLock(FileChannel ch){
+    try{ return ch.tryLock() != null; }
+    catch (IOException _){ return true; }
   }
   static boolean changeable(Path p){
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }

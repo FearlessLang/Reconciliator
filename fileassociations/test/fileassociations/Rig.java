@@ -83,6 +83,9 @@ final class Rig implements AutoCloseable{
   private final Consumer<List<String>> run= LinuxAssociations.run;
   private final Runnable notifyShell= WindowsAssociations.notifyShell;
   private final String machineClasses= WindowsAssociations.machineClasses;
+  private final Consumer<String> window= WindowsAssociations.window;
+  private final Consumer<String> settle= WindowsAssociations.settle;
+  final List<String> windows= new ArrayList<>();
   static final String machine= hkcu+"fassocmachine\\Classes\\";
   private final String userHome= System.getProperty("user.home");
   private final Function<String,List<SystemType>> macFileTypes= MacAssociations.fileTypes;
@@ -159,7 +162,7 @@ final class Rig implements AutoCloseable{
   }
   private void restore(){
     FileAssociations.opener = opener;
-    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; WindowsAssociations.machineClasses = machineClasses; return; }
+    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; WindowsAssociations.machineClasses = machineClasses; WindowsAssociations.window = window; WindowsAssociations.settle = settle; return; }
     if (Rig.isMac()){
       System.setProperty("user.home", userHome);
       MacAssociations.fileTypes = macFileTypes;
@@ -350,6 +353,17 @@ final class Rig implements AutoCloseable{
     if (rebuilt(p)){ return root.relativize(p).toString(); }
     return root.relativize(p)+" "+Util.hash(Util.of(() -> Files.readAllBytes(p)));
   }
+  void guarded(List<Extension> guarded, List<String> person){
+    var answers= person.iterator();
+    WindowsAssociations.settle = e -> { if (guarded.contains(new Extension(e.substring(1))) && !isChosen(e)){ chosen(new Extension(e.substring(1)), "otherProgram"); } };
+    WindowsAssociations.window = e -> {
+      windows.add(e.substring(1));
+      var answer= answers.next();
+      if (!answer.isEmpty()){ chosen(new Extension(e.substring(1)), answer); }
+    };
+    guarded.forEach(e -> WindowsAssociations.settle.accept("."+e.name()));
+  }
+  private static boolean isChosen(String ext){ return !reg("query", fileExts+ext+"\\UserChoice").isEmpty(); }
   void chosen(Extension e, String program){
     if (Util.isWindows()){ importReg(regKey(fileExts+"."+e.name()+"\\UserChoice", "ProgId", program+"."+e.name())+regKey(fileExts+"."+e.name()+"\\UserChoice", "Hash", "x")+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest", "Hash", "x")+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest\\ProgId", "ProgId", program+"."+e.name())); return; }
     if (Rig.isMac()){ pick(typeOf(e), program); return; }
@@ -485,7 +499,7 @@ final class Rig implements AutoCloseable{
     var own= List.of(familyId, otherFamilyId);
     var cleaned= Stream.concat(extensions.stream(), windowsNames.stream().map(Extension::new)).toList();
     own.stream().map(Rig::windowsIcons).forEach(Util::rmTree);
-    var keys= Stream.concat(Stream.of("Classes\\.fassocfour", "Classes\\otherProgram.doc", "Classes\\fassoctest", "Classes\\Applications\\fassocprog.exe", "Classes\\SystemFileAssociations\\fassocgeneral", "Classes\\Applications\\fassocprog.fassoctwo", "fassocmachine", "Classes\\FASSOC\u0130.fassocone").map(k -> hkcu+k), cleaned.stream().flatMap(e -> Stream.concat(
+    var keys= Stream.concat(Stream.of("Classes\\.fassocfour", "Classes\\otherProgram.doc", "Classes\\fassoctest", "Classes\\Applications\\fassocprog.exe", "Microsoft\\Windows\\CurrentVersion\\App Paths\\fassocprog.exe", "Classes\\SystemFileAssociations\\fassocgeneral", "Classes\\Applications\\fassocprog.fassoctwo", "fassocmachine", "Classes\\FASSOC\u0130.fassocone").map(k -> hkcu+k), cleaned.stream().flatMap(e -> Stream.concat(
       Stream.of(hkcu+"Classes\\."+e.name(), fileExts+"."+e.name(), hkcu+"Classes\\otherProgram."+e.name(), hkcu+"Classes\\SystemFileAssociations\\."+e.name()), own.stream().map(f -> hkcu+"Classes\\"+f.name()+"."+e.name()))));
     var muiCache= own.stream().map(f -> regGone(hkcu+"Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache", windowsIcons(f).resolve("delegator.exe")+".FriendlyAppName"));
     var opened= cleaned.stream().flatMap(e -> own.stream().map(f -> regGone(toasts, f.name()+"."+e.name()+"_."+e.name())));

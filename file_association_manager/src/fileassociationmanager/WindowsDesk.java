@@ -186,6 +186,7 @@ final class WindowsDesk implements Desk{
     return Stream.concat(Windows.asked(20, ext).stream(), listed).filter(p -> familyOf(p).equalsIgnoreCase(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
   }
   @Override public void openAsked(Path file){ Windows.openAsked(file); }
+  @Override public Optional<String> ownQuestion(){ return Optional.of("Windows may ask you too, in its own window. There, select the line with your new picture, then press \"Always\"."); }
   private static List<String> places(String extension){ return List.of(Windows.user+software+"Classes\\."+extension, Windows.user+current+"Explorer\\FileExts\\."+extension); }
   private static String familyOf(String progId){ return progId.replaceFirst("(?s)^([.]*[^.]*).*", "$1").toLowerCase(Locale.ROOT); }
   @Override public List<String> lists(String extension){
