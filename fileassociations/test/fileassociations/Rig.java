@@ -65,6 +65,10 @@ final class Rig implements AutoCloseable{
   private final Consumer<List<String>> run= LinuxAssociations.run;
   private final Runnable notifyShell= WindowsAssociations.notifyShell;
   private final String machineClasses= WindowsAssociations.machineClasses;
+  private final Predicate<String> winGuarded= WindowsAssociations.winGuarded;
+  private final Consumer<String> window= WindowsAssociations.window;
+  private final Consumer<String> settle= WindowsAssociations.settle;
+  final List<String> windows= new ArrayList<>();
   static final String machine= hkcu+"fassocmachine\\Classes\\";
   private final String userHome= System.getProperty("user.home");
   private final Function<String,List<SystemType>> macFileTypes= MacAssociations.fileTypes;
@@ -137,7 +141,7 @@ final class Rig implements AutoCloseable{
     finally{ restore(); }
   }
   private void restore(){
-    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; WindowsAssociations.machineClasses = machineClasses; return; }
+    if (Util.isWindows()){ cleanWindows(); WindowsAssociations.notifyShell = notifyShell; WindowsAssociations.machineClasses = machineClasses; WindowsAssociations.winGuarded = winGuarded; WindowsAssociations.window = window; WindowsAssociations.settle = settle; return; }
     if (Rig.isMac()){
       System.setProperty("user.home", userHome);
       MacAssociations.fileTypes = macFileTypes;
@@ -317,6 +321,20 @@ final class Rig implements AutoCloseable{
     if (Files.isDirectory(p)){ return root.relativize(p)+"/"; }
     if (rebuilt(p)){ return root.relativize(p).toString(); }
     return root.relativize(p)+" "+Util.hash(Util.of(() -> Files.readAllBytes(p)));
+  }
+  void guarded(List<Extension> guarded, List<String> person){
+    var answers= person.iterator();
+    WindowsAssociations.winGuarded = e -> guarded.contains(new Extension(e));
+    WindowsAssociations.settle = this::settled;
+    WindowsAssociations.window = e -> {
+      windows.add(e.substring(1));
+      var answer= answers.next();
+      if (!answer.isEmpty()){ chosen(new Extension(e.substring(1)), answer); }
+    };
+    guarded.forEach(e -> settled("."+e.name()));
+  }
+  private void settled(String ext){
+    if (reg("query", fileExts+ext+"\\UserChoice").isEmpty()){ chosen(new Extension(ext.substring(1)), "otherProgram"); }
   }
   void chosen(Extension e, String program){
     if (Util.isWindows()){ importReg(regKey(fileExts+"."+e.name()+"\\UserChoice", "ProgId", program+"."+e.name())+regKey(fileExts+"."+e.name()+"\\UserChoice", "Hash", "x")+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest", "Hash", "x")+regKey(fileExts+"."+e.name()+"\\UserChoiceLatest\\ProgId", "ProgId", program+"."+e.name())); return; }

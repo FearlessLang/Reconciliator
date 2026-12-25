@@ -186,6 +186,10 @@ final class WindowsDesk implements Desk{
     return Stream.concat(Windows.asked(20, ext).stream(), listed).filter(p -> familyOf(p).equalsIgnoreCase(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
   }
   @Override public void openAsked(Path file){ Windows.openAsked(file); }
+  @Override public Optional<String> ownQuestion(List<String> extensions){
+    var text= "Windows asks you too, for most pictures, songs and videos. In its window, select the line with your new picture, then press \"Always\".";
+    return extensions.stream().anyMatch(e -> List.of("Pictures", "Music", "Videos").contains(Types.kind(e).name())) ? Optional.of(text) : Optional.empty();
+  }
   private static List<String> places(String extension){ return List.of(Windows.user+software+"Classes\\."+extension, Windows.user+current+"Explorer\\FileExts\\."+extension); }
   private static String familyOf(String progId){ return progId.replaceFirst("(?s)^([.]*[^.]*).*", "$1").toLowerCase(Locale.ROOT); }
   @Override public List<String> lists(String extension){

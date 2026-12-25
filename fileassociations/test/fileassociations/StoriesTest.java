@@ -2378,6 +2378,86 @@ final class StoriesTest{
     rig.fa(true).eradicateAll(fits);
     assertEquals(before, rig.snapshot());
   }
+  @Test void aWinGuardedExtensionInTheListThatAsksNothingIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    rig.guarded(List.of(one), List.of());
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(rig.objective(one, "editor", 1)), List.of(rig.objective(two, "editor", 1))));
+    assertEquals(List.of(), rig.asked);
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void aWinGuardedExtensionIsSetWhenThePersonConfirmsToWindows(){
+    if (!Util.isWindows()){ return; }
+    rig.guarded(List.of(one), List.of("fassoctest"));
+    machineLists(one);
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(), List.of(o));
+    assertEquals(List.of(List.of(o)), rig.asked);
+    assertEquals(List.of("fassocone"), rig.windows);
+    assertTrue(rig.shows(familyId, o));
+    assertEquals("", Rig.reg("query", shared));
+    var next= rig.objective(one, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(next), List.of());
+    assertTrue(rig.shows(familyId, next));
+    assertEquals(List.of("fassocone"), rig.windows);
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    Err.strCmp("[###]otherProgram.fassocone[###]", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+  }
+  @Test void aWinGuardedExtensionThatThePersonDoesNotConfirmToWindowsIsNotAble(){
+    if (!Util.isWindows()){ return; }
+    rig.guarded(List.of(one), List.of(""));
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1))));
+    assertEquals(List.of("fassocone"), rig.windows);
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void aWinGuardedExtensionThatThePersonGivesToAnotherProgramIsNotAbleAndKeepsThatProgram(){
+    if (!Util.isWindows()){ return; }
+    rig.guarded(List.of(one), List.of("personProgram"));
+    assertEquals("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1))));
+    Err.strCmp("[###]personProgram.fassocone[###]", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+    assertEquals(List.of(), rig.stored(familyId));
+  }
+  @Test void aWinGuardedExtensionConfirmedBeforeANoHasChangedWhenThePersonDoesNotGoBack(){
+    if (!Util.isWindows()){ return; }
+    rig.guarded(List.of(one, two), List.of("fassoctest", "", ""));
+    rig.chosen(one, "personProgram");
+    assertEquals("NotAble fassoctest [] [fassoctwo]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1))));
+    assertEquals(List.of("fassocone", "fassoctwo", "fassocone"), rig.windows);
+    Err.strCmp("[###]otherProgram.fassocone[###]", Rig.reg("query", Rig.fileExts+".fassocone\\UserChoice"));
+    assertEquals(List.of(), rig.stored(familyId));
+  }
+  @Test void aWinGuardedExtensionConfirmedBeforeANoIsAsBeforeWhenThePersonGoesBack(){
+    if (!Util.isWindows()){ return; }
+    rig.guarded(List.of(one, two), List.of("fassoctest", "", "personProgram"));
+    rig.chosen(one, "personProgram");
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassoctwo]", refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1), rig.objective(two, "editor", 1))));
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void afterTheFirstNoWindowsAsksNothingForAnExtensionThatHadTheProgramOfWindows(){
+    if (!Util.isWindows()){ return; }
+    rig.guarded(List.of(one, two, three), List.of("fassoctest", ""));
+    var progId= Rig.hkcu+"Classes\\fassoctest.fassocone";
+    rig.importReg(Rig.regKey(progId+"\\shell\\open\\command", "", "old")+Rig.regKey(progId+"\\empty", "", ""));
+    Rig.reg("add", progId, "/v", "number", "/t", "REG_DWORD", "/d", "7", "/f");
+    Rig.reg("add", progId, "/v", "big", "/t", "REG_BINARY", "/d", "0A".repeat(3000), "/f");
+    var before= rig.snapshot();
+    assertEquals("NotAble fassoctest [] [fassoctwo]", refused(rig.fa(true), List.of(), Stream.of(one, two, three).map(e -> rig.objective(e, "editor", 1)).toList()));
+    assertEquals(List.of("fassocone", "fassoctwo"), rig.windows);
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void theProgIdInUseIsNotHiddenWhileWindowsAsks(){
+    if (!Util.isWindows()){ return; }
+    var used= Rig.hkcu+"Classes\\otherProgram.fassocone";
+    rig.guarded(List.of(one), List.of(""));
+    rig.importReg(Rig.regKey(used, "NoOpenWith", ""));
+    var window= WindowsAssociations.window;
+    WindowsAssociations.window = e -> { assertFalse(Rig.reg("query", used).contains("NoOpenWith")); window.accept(e); };
+    refused(rig.fa(true), List.of(), List.of(rig.objective(one, "editor", 1)));
+    assertEquals(List.of("fassocone"), rig.windows);
+    Err.strCmp(isHidden, Rig.reg("query", used));
+  }
   @Test void onWindowsTheFamilyIdOfAProgIdIsTheTextThatWindowsComparesInLowercase(){
     if (!Util.isWindows()){ return; }
     var progId= "FASSOC\u0130.fassocone";

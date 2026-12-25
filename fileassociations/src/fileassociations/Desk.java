@@ -18,6 +18,7 @@ interface Desk{
   Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture);
   List<Kept> stored(FamilyId familyId);
   Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
+  default boolean needsPerson(FamilyId familyId, Objective objective){ return false; }
   Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
   Obstacles release(FamilyId familyId, Predicate<String> gone);
   Obstacles eradicate(FamilyId familyId);

@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,6 +36,7 @@ import org.xml.sax.SAXException;
 final class WindowsAssociations implements Desk{
   record Item(String ext, Optional<FilePath> program, String progId, String icon){ Kept kept(){ return new Kept(ext, program.orElseThrow()); } }
   record Ref(String ext, String progId, String key, Optional<String> value){}
+  record Raw(String key, String name, int type, byte[] data){}
   private static final String classes= "HKEY_CURRENT_USER\\Software\\Classes\\";
   private static final String merged= "HKEY_CLASSES_ROOT\\";
   static String machineClasses= "HKEY_LOCAL_MACHINE\\Software\\Classes\\";
@@ -50,6 +55,9 @@ final class WindowsAssociations implements Desk{
   private static final Pattern delegated= Pattern.compile("\"[^\"]*\\\\delegator[.]exe\" \"Base16:((?:[0-9A-F]{4})*)\" \"%1\"");
   private static final Predicate<String> clickedFile= Pattern.compile("(?s)\"?%[1LVlv].*").asMatchPredicate();
   private static final Pattern quoted= Pattern.compile("\"([^\"]*)\".*");
+  static Predicate<String> winGuarded= Set.of("3g2 3gp 3gpp aac adt adts amr arw avi bmp cr2 crw dib erf flac gif jfif jpe jpeg jpg jxr kdc m2t m2ts m3u m4a m4r m4v mkv mod mov mrw mp3 mp4 mp4v mpa mpv2 mts nef nrw orf pef png raf raw rw2 rwl sr2 ts tts wav wdp wm wma wmv wpl xvid zpl".split(" "))::contains;
+  static Consumer<String> window= WindowsAssociations::window;
+  static Consumer<String> settle= e -> call("AssocQueryStringW", 0, 20, wide(e), MemorySegment.NULL, MemorySegment.NULL, Arena.ofAuto().allocate(ValueLayout.JAVA_INT));
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("explorer.exe"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(icon(i)))).toList(); }
@@ -67,13 +75,14 @@ final class WindowsAssociations implements Desk{
     var icon= icon(i);
     return chosen.filter(c -> c.program().equals(i.program()) && Arrays.equals(icon(c), icon) && runs(c) && !asks(c)).isPresent() && icon.length > 0 && !confused(i.ext());
   }
-  private static boolean asks(Item i){ return chosen("."+i.ext()).findFirst().isEmpty() && rivals("."+i.ext(), i.progId()).stream().anyMatch(p -> value(merged+p, hidden).isEmpty()); }
+  private static boolean asks(Item i){ return picked("."+i.ext()).isEmpty() && (winGuarded.test(i.ext()) || rivals("."+i.ext(), i.progId()).stream().anyMatch(p -> value(merged+p, hidden).isEmpty())); }
   private static boolean confused(String ext){ return Stream.concat(choice("."+ext).stream(), Stream.of(linked+"."+ext)).anyMatch(k -> value(merged+k, "IsShortcut").isPresent()); }
   private static boolean runs(Item i){
     var program= i.program().orElseThrow();
     return (!delegates(program) || delegatorKept(family(i.progId()))) && value(command(merged+i.progId()), "").equals(Optional.of(openCommand(family(i.progId()), program)));
   }
-  static Optional<String> choice(String ext){ return chosen(ext).flatMap(k -> progIdIn(k).stream()).findFirst().or(() -> value(merged+ext, "")); }
+  static Optional<String> choice(String ext){ return picked(ext).or(() -> value(merged+ext, "")); }
+  private static Optional<String> picked(String ext){ return chosen(ext).flatMap(k -> progIdIn(k).stream()).findFirst(); }
   private static Stream<String> chosen(String ext){ return userChoices(ext).filter(k -> value(k, "Hash").isPresent()); }
   private static Optional<String> progIdIn(String userChoice){ return value(userChoice.endsWith("Latest") ? userChoice+"\\ProgId" : userChoice, "ProgId"); }
   private static List<Item> declared(FamilyId f){ return items(r -> of(f, r.progId())).stream().filter(i -> i.program().isPresent()).toList(); }
@@ -199,7 +208,7 @@ final class WindowsAssociations implements Desk{
   }
   private static List<String> shortcuts(String ext){ return Stream.of(classes, machineClasses).map(r -> r+linked+ext).filter(k -> value(k, "IsShortcut").isPresent()).toList(); }
   private static Stream<String> machineListed(String ext){ return Stream.concat(valueNames(machineClasses+ext+"\\OpenWithProgids").stream(), subkeys(machineClasses+packages+ext).stream()); }
-  private static List<String> rivals(String ext, String progId){ return machineListed(ext).filter(n -> !osLower(n).equals(osLower(progId)) && exists(n)).toList(); }
+  private static List<String> rivals(String ext, String progId){ return machineListed(ext).filter(n -> !winGuarded.test(ext.substring(1)) && !osLower(n).equals(osLower(progId)) && exists(n)).toList(); }
   private static List<Ref> withHidden(List<Ref> leaving){
     var keys= leaving.stream().map(Ref::key).toList();
     var staying= extensions(classes).filter(e -> !keys.contains(classes+e));
@@ -220,31 +229,111 @@ final class WindowsAssociations implements Desk{
     var commands= progIds.stream().flatMap(p -> value(classes+p+"\\shell\\open\\command", "").stream()).toList();
     return Stream.concat(icons(f).stream().filter(p -> !icons.contains(p+",0")), copy(f).stream().filter(p -> commands.stream().noneMatch(c -> c.startsWith("\""+p+"\" ")))).toList();
   }
+  public boolean needsPerson(FamilyId f, Objective o){ return winGuarded.test(o.extension().name()) && !isPicked(f, "."+o.extension()); }
+  private static boolean isPicked(FamilyId f, String ext){ return picked(ext).map(WindowsAssociations::osLower).equals(Optional.of(osLower(f.name()+ext))); }
+  private static boolean confirmed(FamilyId f, Objective o, Path icon){
+    var e= "."+o.extension();
+    write(f, o, icon);
+    set(classes+e+"\\OpenWithProgids", f.name()+e, "");
+    notifyShell.run();
+    ask(e);
+    return isPicked(f, e);
+  }
+  private static void ask(String ext){
+    var used= choice(ext).map(classes::concat).filter(k -> value(k, hidden).isPresent());
+    used.ifPresent(k -> deleteValue(k, hidden));
+    window.accept(ext);
+    used.ifPresent(k -> set(k, hidden, ""));
+  }
+  private static void window(String ext){
+    var before= windows();
+    var file= Util.of(() -> Files.createTempFile("example", ext));
+    file.toFile().deleteOnExit();
+    CompletableFuture.runAsync(() -> openAs(file), r -> Thread.ofPlatform().start(r)).join();
+    while (before.containsAll(windows())){ LockSupport.parkNanos(20_000_000L); }
+    windows().stream().filter(p -> !before.contains(p)).forEach(WindowsAssociations::closed);
+  }
+  private static void closed(ProcessHandle p){
+    while (p.isAlive() && !shows(p)){ LockSupport.parkNanos(50_000_000L); }
+    while (shows(p)){ LockSupport.parkNanos(50_000_000L); }
+    p.onExit().completeOnTimeout(p, 2, TimeUnit.SECONDS).join();
+    if (shows(p)){ closed(p); }
+  }
+  private static boolean shows(ProcessHandle p){
+    var pid= Arena.ofAuto().allocate(ValueLayout.JAVA_INT);
+    for (var w= next(MemorySegment.NULL); w.address() != 0; w = next(w)){
+      call("GetWindowThreadProcessId", w, pid);
+      if (pid.get(ValueLayout.JAVA_INT, 0) == p.pid() && call("IsWindowVisible", w) != 0){ return true; }
+    }
+    return false;
+  }
+  private static MemorySegment next(MemorySegment w){ return (MemorySegment)called("FindWindowExW", ValueLayout.ADDRESS, MemorySegment.NULL, w, MemorySegment.NULL, MemorySegment.NULL); }
+  private static List<ProcessHandle> windows(){ return Util.mine(i -> Util.named(i, Set.of("openwith.exe"))).toList(); }
+  private static void openAs(Path file){
+    call("CoInitializeEx", MemorySegment.NULL, 2);
+    var info= Arena.ofAuto().allocate(112, 8);
+    info.set(ValueLayout.JAVA_INT, 0, 112);
+    info.set(ValueLayout.JAVA_INT, 4, 0x10C);
+    info.set(ValueLayout.ADDRESS, 16, wide("openas"));
+    info.set(ValueLayout.ADDRESS, 24, wide(file.toString()));
+    info.set(ValueLayout.JAVA_INT, 48, 1);
+    call("SendInput", 1, Arena.ofAuto().allocate(40, 8), 40);
+    if (call("ShellExecuteExW", info) == 0){ throw new Error("Broken Environment"); }
+    called("CoUninitialize", null);
+  }
+  private List<String> unconfirmed(FamilyId f, Map<Objective,List<byte[]>> icons){
+    var waiting= icons.keySet().stream().filter(o -> needsPerson(f, o)).toList();
+    if (waiting.isEmpty()){ return List.of(); }
+    var exts= waiting.stream().map(o -> "."+o.extension()).toList();
+    var picks= exts.stream().map(WindowsAssociations::picked).toList();
+    var refs= named(f);
+    var keys= exts.stream().map(e -> classes+f.name()+e).filter(k -> status(k, keyRead) == 0).flatMap(k -> tree(k).stream()).toList();
+    var values= keys.stream().flatMap(k -> valueNames(k).stream().map(n -> raw(k, n))).toList();
+    var no= waiting.stream().filter(o -> !confirmed(f, o, icoFile(f, icons.get(o).getFirst()))).findFirst();
+    if (no.isEmpty()){ return List.of(); }
+    exts.forEach(e -> deleteKey(classes+f.name()+e));
+    keys.forEach(WindowsAssociations::create);
+    values.forEach(v -> succeeded(reg("RegSetKeyValueW", v.key(), wide(v.name()), v.type(), Arena.ofAuto().allocateFrom(ValueLayout.JAVA_BYTE, v.data()), v.data().length)));
+    remove(named(f).stream().filter(r -> !refs.contains(r)).toList());
+    notifyShell.run();
+    IntStream.range(0, waiting.indexOf(no.get())).filter(i -> picks.get(i).isPresent() && !picked(exts.get(i)).equals(picks.get(i))).forEach(i -> ask(exts.get(i)));
+    return List.of(no.get().extension().name());
+  }
+  private static List<Ref> named(FamilyId f){ return Stream.concat(refs(), toasted()).filter(r -> of(f, r.progId())).toList(); }
+  private static void write(FamilyId f, Objective o, Path icon){
+    var progId= classes+f.name()+"."+o.extension();
+    set(progId+"\\DefaultIcon", "", icon+",0");
+    set(progId+"\\Application", "ApplicationName", o.program().javaPath().toString().replaceFirst("(?s)^.*\\\\", ""));
+    set(progId+"\\Application", "ApplicationIcon", icon+",0");
+    set(progId+"\\shell", "", "open");
+    set(progId+"\\shell\\open\\command", "", openCommand(f, o.program()));
+  }
   public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){
     var taken= taken(f, icons);
     var res= obstacles(f, icons, taken);
     if (!res.none()){ return res; }
+    var files= Util.entries(own(f));
     if (!delegatorKept(f) && icons.keySet().stream().anyMatch(o -> delegates(o.program()))){ Util.write(own(f).resolve(delegator), delegatorContent()); }
     for (var i : icons.values()){
       var file= icoFile(f, i.getFirst());
       if (!Arrays.equals(Util.content(file), i.getFirst())){ Util.write(file, i.getFirst()); }
     }
+    var unconfirmed= unconfirmed(f, icons);
+    if (!unconfirmed.isEmpty()){
+      tidy(f, Util.entries(own(f)).stream().filter(p -> !files.contains(p)).toList());
+      return new Obstacles(List.of(), unconfirmed);
+    }
     remove(taken);
     for (var o : icons.keySet()){
       var e= "."+o.extension().name();
       var progId= f.name()+e;
-      userChoices(e).filter(k -> value(k, "Hash").isEmpty() || !progIdIn(k).equals(Optional.of(progId))).forEach(WindowsAssociations::deleteKey);
-      var file= icoFile(f, icons.get(o).getFirst());
+      userChoices(e).filter(k -> value(k, "Hash").isEmpty() || !progIdIn(k).map(WindowsAssociations::osLower).equals(Optional.of(osLower(progId)))).forEach(WindowsAssociations::deleteKey);
       Stream.of(classes, machineClasses).forEach(r -> deleteKey(r+progId));
       shortcuts(e).forEach(k -> deleteValue(k, "IsShortcut"));
-      set(classes+progId+"\\DefaultIcon", "", file+",0");
-      set(classes+progId+"\\Application", "ApplicationName", o.program().javaPath().toString().replaceFirst("(?s)^.*\\\\", ""));
-      set(classes+progId+"\\Application", "ApplicationIcon", file+",0");
-      set(classes+progId+"\\shell", "", "open");
-      set(classes+progId+"\\shell\\open\\command", "", openCommand(f, o.program()));
+      write(f, o, icoFile(f, icons.get(o).getFirst()));
       set(classes+e, "", progId);
       rivals(e, progId).forEach(p -> set(classes+p, hidden, ""));
-      Stream.of(classes+e+"\\OpenWithProgids", fileExts+e+"\\OpenWithProgids").forEach(k -> valueNames(k).stream().filter(n -> !osLower(n).equals(osLower(progId))).forEach(n -> deleteValue(k, n)));
+      Stream.of(classes+e+"\\OpenWithProgids", fileExts+e+"\\OpenWithProgids").forEach(k -> valueNames(k).stream().filter(n -> !winGuarded.test(e.substring(1)) && !osLower(n).equals(osLower(progId))).forEach(n -> deleteValue(k, n)));
       set(classes+e+"\\OpenWithProgids", progId, "");
     }
     tidy(f, unused(f, refs().toList()));
@@ -269,6 +358,7 @@ final class WindowsAssociations implements Desk{
   private static void remove(List<Ref> leaving){
     leaving.forEach(r -> r.value().ifPresentOrElse(v -> deleteValue(r.key(), v), () -> deleteKey(r.key())));
     leaving.stream().map(Ref::key).filter(k -> !k.equals(toasts)).forEach(WindowsAssociations::emptied);
+    leaving.stream().map(Ref::ext).distinct().filter(winGuarded).forEach(e -> settle.accept("."+e));
   }
   private static boolean ableToRelease(Ref r){
     if (r.value().isEmpty()){ return tree(r.key()).stream().allMatch(WindowsAssociations::deletable); }
@@ -319,13 +409,22 @@ final class WindowsAssociations implements Desk{
     assert length == s.length();
     return Util.windowsString(res.toArray(ValueLayout.JAVA_BYTE));
   }
-  static Optional<String> value(String key, String name){
-    var size= Arena.ofAuto().allocate(ValueLayout.JAVA_INT);
-    size.set(ValueLayout.JAVA_INT, 0, 1024);
+  static Optional<String> value(String key, String name){ return data(key, name, text, MemorySegment.NULL).map(WindowsAssociations::string); }
+  private static Raw raw(String key, String name){
+    var type= Arena.ofAuto().allocate(ValueLayout.JAVA_INT);
+    var data= data(key, name, 0x1000ffff, type).orElseThrow().toArray(ValueLayout.JAVA_BYTE);
+    return new Raw(key, name, type.get(ValueLayout.JAVA_INT, 0), data);
+  }
+  private static Optional<MemorySegment> data(String key, String name, int types, MemorySegment type){
+    var size= Arena.ofAuto().allocateFrom(ValueLayout.JAVA_INT, 1024);
     var data= Arena.ofAuto().allocate(1024);
-    var status= reg("RegGetValueW", key, wide(name), text, MemorySegment.NULL, data, size);
-    if (status == 234){ data = Arena.ofAuto().allocate(size.get(ValueLayout.JAVA_INT, 0)); status = reg("RegGetValueW", key, wide(name), text, MemorySegment.NULL, data, size); }
-    return status == 0 ? Optional.of(string(data)) : Optional.empty();
+    var status= reg("RegGetValueW", key, wide(name), types, type, data, size);
+    if (status == 234){ data = Arena.ofAuto().allocate(size.get(ValueLayout.JAVA_INT, 0)); status = reg("RegGetValueW", key, wide(name), types, type, data, size); }
+    return status == 0 ? Optional.of(data.asSlice(0, size.get(ValueLayout.JAVA_INT, 0))) : Optional.empty();
+  }
+  private static void create(String key){
+    set(key, "", "");
+    deleteValue(key, "");
   }
   private static List<String> valueNames(String key){ return enumerated("RegEnumValueW", key); }
   private static List<String> subkeys(String key){ return enumerated("RegEnumKeyExW", key); }
@@ -364,7 +463,7 @@ final class WindowsAssociations implements Desk{
     var sub= wide(key.substring(key.indexOf('\\') + 1));
     return call(function, Stream.concat(Stream.of(root, sub), Stream.of(rest)).toArray());
   }
-  private static final class Native{ static final SymbolLookup lib= Stream.of("advapi32.dll", "shell32.dll", "ole32.dll", "kernel32.dll", "userenv.dll").map(Util::library).reduce(SymbolLookup::or).orElseThrow(); }
+  private static final class Native{ static final SymbolLookup lib= Stream.of("advapi32.dll", "shell32.dll", "ole32.dll", "kernel32.dll", "userenv.dll", "shlwapi.dll", "user32.dll").map(Util::library).reduce(SymbolLookup::or).orElseThrow(); }
   private static Object called(String function, MemoryLayout res, Object... args){
     var layouts= Stream.of(args).map(a -> a instanceof Integer ? ValueLayout.JAVA_INT : ValueLayout.ADDRESS).toArray(MemoryLayout[]::new);
     return Util.call(Native.lib, function, res, layouts, args);

@@ -58,6 +58,7 @@ public record FileAssociations(
     if (icons.isEmpty()){ return null; }
     able(familyId, desk.obstacles(familyId, icons));
     var question= asked.stream().filter(icons::containsKey).toList();
+    able(familyId, new Desk.Obstacles(List.of(), icons.keySet().stream().filter(o -> !question.contains(o) && desk.needsPerson(familyId, o)).map(o -> o.extension().name()).toList()));
     if (!question.isEmpty() && !ask.test(question)){ throw refused.of(familyId, question); }
     return able(familyId, desk.commit(familyId, icons));
   }

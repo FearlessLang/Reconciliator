@@ -750,17 +750,18 @@ final class Easy{
     bar(inside);
   }
   private Path example(String extension){ return Optional.ofNullable(model.files.get(extension)).map(f -> f.example()).orElseGet(() -> Desk.here.example(extension)); }
-  private void make(List<Change> list){
-    var ask= list.stream().collect(Collectors.partitioningBy(c -> !c.opening().equals(Optional.ofNullable(model.openings.get(c.extension())))));
-    model.set("setExtensions(familyId(\""+Library.mine+"\"), "+list.stream().map(c -> "."+c.extension()).toList()+")", Library.mine, ask.get(false), ask.get(true), failure -> {
+  private void make(List<Change> list){ make(list, list.stream().filter(c -> !c.opening().equals(Optional.ofNullable(model.openings.get(c.extension())))).toList()); }
+  private void make(List<Change> list, List<Change> asked){
+    var silent= list.stream().filter(c -> !asked.contains(c)).toList();
+    model.set("setExtensions(familyId(\""+Library.mine+"\"), "+list.stream().map(c -> "."+c.extension()).toList()+")", Library.mine, silent, asked, failure -> {
+      var blocked= silent.stream().filter(c -> failure.isPresent() && failure.get() instanceof Failed f && f.details.contains("blocked: ."+c.extension())).toList();
+      if (!blocked.isEmpty()){ make(list, Stream.concat(asked.stream(), blocked.stream()).toList()); return; }
       if (failure.isPresent()){ sad(failure.get()); return; }
       list.forEach(c -> {
         state.pending.remove(c.extension(), c);
         c.picture().ifPresent(p -> state.worn.put(c.extension(), p));
       });
-      waiting = model.waiting(Library.mine).stream().map(a -> a.extension().name()).toList();
-      done(list.stream().filter(c -> !waiting.contains(c.extension())).toList());
-      confirm(list.stream().map(Change::extension).toList());
+      done(list);
     });
   }
   private void done(List<Change> list){

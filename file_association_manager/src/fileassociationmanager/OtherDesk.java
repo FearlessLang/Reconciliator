@@ -35,6 +35,7 @@ final class OtherDesk implements Desk{
   @Override public Path opened(String[] args){ throw hole(); }
   @Override public Optional<String> through(IconAssociation a){ throw hole(); }
   @Override public void openAsked(Path file){ throw hole(); }
+  @Override public Optional<String> ownQuestion(List<String> extensions){ throw hole(); }
   @Override public List<String> lists(String extension){ throw hole(); }
   @Override public Optional<String> relist(String extension, List<String> lists){ throw hole(); }
   @Override public Set<Path> personalFolders(){ throw hole(); }
