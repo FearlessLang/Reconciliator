@@ -123,22 +123,22 @@ final class Util{
   static void write(Path file, String content){ write(file, utf8(content)); }
   static void write(Path file, byte[] content){ write(file, content, "rw-rw-rw-"); }
   static void write(Path file, byte[] content, String made){
-    var writing= CompletableFuture.runAsync(() -> ofV(() -> written(file, content, made)), Thread.ofPlatform()::start);
-    until(writing::isDone);
-    writing.join();
-  }
-  private static void written(Path file, byte[] content, String made) throws IOException{
-    var target= Files.exists(file) ? file.toRealPath() : file;
-    Files.createDirectories(target.getParent());
+    var target= Files.exists(file) ? of(file::toRealPath) : file;
+    ofV(() -> Files.createDirectories(target.getParent()));
     if (isWindows()){
-      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= locked(ch)){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
+      alone(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= locked(ch)){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); } });
       return;
     }
-    var next= Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made)));
-    Files.write(next, content);
-    if (!Files.exists(target)){ Files.move(next, target, StandardCopyOption.ATOMIC_MOVE); return; }
-    Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target));
-    try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= locked(ch)){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+    var next= of(() -> Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made))));
+    ofV(() -> Files.write(next, content));
+    if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
+    ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target)));
+    alone(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= locked(ch)){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } });
+  }
+  private static void alone(RunVoid f){
+    var running= CompletableFuture.runAsync(() -> ofV(f), Thread.ofPlatform()::start);
+    until(running::isDone);
+    running.join();
   }
   private static FileLock locked(FileChannel ch){
     try{ return ch.lock(); }
