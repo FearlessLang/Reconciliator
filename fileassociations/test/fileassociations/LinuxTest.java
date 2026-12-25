@@ -855,6 +855,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   }
   @Test void anExtensionOfOddCharactersWithAnOwnTypeIsSetAndLeavesWithItsRelease(){
     for (var name : List.of("c++", "ht~", "key-tef", "json_crash", "a.b", "\u00e9 x", "\ud83d\ude00", "a&<;\"'b")){
+      if (name.chars().anyMatch(c -> c >= 128)){ rig.variables.put("KDE_SESSION_VERSION", "6"); }
       var before= rig.snapshot();
       var o= rig.objective(new Extension(name), "editor", 1);
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -866,6 +867,13 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
       rig.fa(true).releaseExtensions(familyId, List.of(o.extension()));
       assertEquals(before, rig.snapshot(), name);
     }
+  }
+  @Test void onlyOnKdeAnExtensionThatIsNotAsciiIsKnown(){
+    var e= new Extension("\u00e9");
+    rig.installed("otherprogram", two, e);
+    assertFalse(rig.fa(true).knownExtensions().contains(e));
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertTrue(rig.fa(true).knownExtensions().contains(e));
   }
   @Test void aProgramThatTheDeskDoesNotOfferIsNotInTheResultOfAssociations(){
     var list= rig.root.resolve("config/mimeapps.list");

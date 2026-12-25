@@ -1107,6 +1107,7 @@ final class StoriesTest{
     if (Util.isWindows()){ return; }
     for (var name : List.of("c++", "ht~", "key-tef", "json_crash", "a.b", "\u00e9 x", "a&<;\"'b")){
       assertThrows(IllegalArgumentException.class, () -> FileAssociations.extension(name));
+      if (name.chars().anyMatch(c -> c >= 128)){ rig.variables.put("KDE_SESSION_VERSION", "6"); }
       var f= rig.installed("otherprogram", new Extension(name), two);
       var bundle= Optional.ofNullable(rig.apps.get(f));
       var e= rig.fa(true).associations().stream().map(IconAssociation::extension).filter(x -> x.name().equals(name)).findFirst().orElseThrow();

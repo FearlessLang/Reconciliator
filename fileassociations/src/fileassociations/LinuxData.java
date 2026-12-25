@@ -483,7 +483,8 @@ MimeType=%s
     }
     return aliases.getOrDefault(Util.lower(type), Util.lower(type));
   }
-  private Map<String,List<String>> opened(List<Glob> globs){
+  private Map<String,List<String>> opened(List<Glob> all){
+    var globs= all.stream().filter(g -> onKde() || g.pattern().chars().allMatch(c -> c < 128)).toList();
     var parents= pairs("subclasses").collect(Collectors.groupingBy(p -> named(p.getFirst()), Collectors.mapping(p -> named(p.getLast()), Collectors.toList())));
     var odd= globs.stream().filter(g -> g.extension().isEmpty()).toList();
     var byExtension= globs.stream().filter(g -> g.extension().isPresent()).collect(Collectors.groupingBy(g -> g.extension().get(), LinkedHashMap::new, Collectors.toCollection(ArrayList::new)));
