@@ -578,6 +578,22 @@ final class StoriesTest{
     assertEquals(List.of(app, otherFamilyId), order.get());
     assertEquals(Optional.of(rig.program("otherprogram")), rig.opener(one));
   }
+  @EnabledOnOs(MAC) @Test void onMacOsAProgramThatThePersonChoseKeepsItsPlaceInTheResultOfAssociationsAfterASetAndARelease(){
+    var f= rig.installed("otherprogram", one);
+    Supplier<List<String>> ofTwo= () -> rig.fa(true).associations().stream().filter(a -> a.extension().equals(two)).map(a -> a.familyId().name()).toList();
+    var tagged= "<dict><key>LSHandlerContentTag</key><string>fassoctwo</string><key>LSHandlerContentTagClass</key><string>public.filename-extension</string><key>LSHandlerRoleAll</key><string>"+f+"</string></dict>";
+    for (var earlier : List.of(false, true)){
+      if (earlier){ rig.fa(true).setExtensions(familyId, List.of(rig.objective(two, "editor", 1)), List.of()); }
+      if (earlier){ Rig.pick(MacAssociations.own(familyId, two.name()), f.name()); } else{ Rig.write("-array-add", tagged); }
+      var before= ofTwo.get();
+      assertEquals(earlier ? List.of(f.name(), "fassoctest") : List.of(f.name()), before);
+      rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+      assertEquals(Util.push(List.of("fassocother"), before), ofTwo.get());
+      rig.fa(true).releaseExtensions(otherFamilyId, List.of(two));
+      assertEquals(before, ofTwo.get());
+      assertEquals(Optional.of(rig.program("otherprogram")), rig.opener(two));
+    }
+  }
   @EnabledOnOs(MAC) @Test void onMacOsAReleaseLeavesNoChoiceForATypeThatIsGone(){
     rig.fa(true).setExtensions(otherFamilyId, List.of(rig.objective(one, "viewer", 2)), List.of());
     var o= rig.objective(one, "editor", 1);

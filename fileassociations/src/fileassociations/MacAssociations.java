@@ -142,19 +142,18 @@ final class MacAssociations implements Desk{
     var read= new HashMap<Path,Bundle>();
     var claims= recorded.get().stream().distinct().map(p -> read.computeIfAbsent(p, Bundle::new)).flatMap(b -> b.claimed().map(e -> Map.entry(e, b))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
     var choices= elements(storedHandlers()).toList();
+    var chosen= choices.stream().flatMap(h -> strings(value(h, "LSHandlerRoleAll")).flatMap(i -> apps.apply(new FamilyId(i)).stream()).map(p -> Map.entry(tagged(h).map("."::concat).findFirst().orElseGet(() -> type(h)), read.computeIfAbsent(p, Bundle::new)))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
     var known= Stream.of(declared.get().stream().flatMap(t -> tags.apply(t.type()).stream()), claims.keySet().stream(), choices.stream().flatMap(MacAssociations::chosenExtensions)).flatMap(e -> e);
-    return known.distinct().filter(MacAssociations::recognized).flatMap(e -> associations(e, claims.getOrDefault(e, List.of()), choices, p -> read.computeIfAbsent(p, Bundle::new))).toList();
+    return known.distinct().filter(MacAssociations::recognized).flatMap(e -> associations(e, claims.getOrDefault(e, List.of()), t -> chosen.getOrDefault(t, List.of()).reversed().stream(), p -> read.computeIfAbsent(p, Bundle::new))).toList();
   }
-  private static Stream<IconAssociation> associations(String e, List<Bundle> claiming, List<MemorySegment> choices, Function<Path,Bundle> read){
+  private static Stream<IconAssociation> associations(String e, List<Bundle> claiming, Function<String,Stream<Bundle>> chosen, Function<Path,Bundle> read){
     var opening= opening(e);
     var offered= Stream.concat(opening.stream(), types(e)).distinct().map(t -> Map.entry(t, handlers.apply(t))).toList();
     var icons= offered.stream().collect(Collectors.toMap(Map.Entry::getKey, o -> new AbstractIcon(o.getKey().type())));
-    var ids= offered.stream().limit(opening.size()).allMatch(o -> o.getValue().isEmpty()) ? List.<String>of() : offered.stream().flatMap(o -> o.getValue().stream()).toList();
-    var chosen= choices.stream().filter(c -> opening.stream().anyMatch(t -> type(c).equals(Util.lower(t.type())))).flatMap(c -> strings(value(c, "LSHandlerRoleAll"))).map(Util::lower).filter(ids::contains).toList();
-    var holders= holder.apply(e);
-    var order= Stream.of(holders.stream().map(p -> read.apply(p).name()), chosen.reversed().stream(), ids.stream()).flatMap(i -> i).distinct();
-    var bundles= Stream.concat(holders.stream(), claiming.stream().map(Bundle::path)).distinct().map(read).toList();
-    var kept= order.flatMap(i -> bundles.stream().filter(b -> b.name().equals(i))).flatMap(b -> {
+    var holders= holder.apply(e).stream().map(read).toList();
+    var others= offered.stream().flatMap(o -> Stream.concat(chosen.apply(Util.lower(o.getKey().type())), o.getValue().stream().flatMap(i -> claiming.stream().filter(b -> b.name().equals(i)))));
+    var opens= !holders.isEmpty() || offered.stream().limit(opening.size()).anyMatch(o -> !o.getValue().isEmpty());
+    var kept= Stream.of(holders.stream(), others, chosen.apply("."+e)).flatMap(b -> b).filter(_ -> opens).distinct().flatMap(b -> {
       var type= offered.stream().filter(o -> o.getValue().contains(b.name())).findFirst().map(Map.Entry::getKey).orElse(opening.getFirst());
       return b.family().map(f -> new IconAssociation(f, e, b.program(), icons.get(type), read.apply(type.bundle()).family().orElse(f))).stream();
     }).distinct().toList();
@@ -348,9 +347,9 @@ final class MacAssociations implements Desk{
   private static boolean shaped(MemorySegment handlers){ return handlers.equals(MemorySegment.NULL) || typed(handlers, "CFArrayGetTypeID"); }
   private static String type(MemorySegment handler){ return strings(value(handler, "LSHandlerContentType")).findFirst().map(Util::lower).orElse(""); }
   private static List<String> roles(MemorySegment handler){ return Stream.of("LSHandlerRoleAll", "LSHandlerRoleViewer", "LSHandlerRoleEditor", "LSHandlerRoleShell").flatMap(k -> strings(value(handler, k))).map(Util::lower).distinct().toList(); }
+  private static Stream<String> tagged(MemorySegment handler){ return strings(value(handler, "LSHandlerContentTagClass")).filter("public.filename-extension"::equals).flatMap(_ -> strings(value(handler, "LSHandlerContentTag"))).map(Util::lower); }
   private static Stream<String> chosenExtensions(MemorySegment handler){
-    var tag= strings(value(handler, "LSHandlerContentTagClass")).filter("public.filename-extension"::equals).flatMap(_ -> strings(value(handler, "LSHandlerContentTag"))).map(Util::lower);
-    return Stream.concat(tag, extensionsOf(type(handler)).stream());
+    return Stream.concat(tagged(handler), extensionsOf(type(handler)).stream());
   }
   private static Predicate<MemorySegment> staying(FamilyId f, Predicate<String> gone){
     var own= id(f)+".";

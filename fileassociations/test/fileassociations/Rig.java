@@ -110,11 +110,11 @@ final class Rig implements AutoCloseable{
       MacAssociations.declared = () -> Stream.concat(types(systemTypes, false), types(folderTypes, true)).map(Map.Entry::getValue).distinct().toList();
       MacAssociations.tags = t -> tags.getOrDefault(t, Stream.concat(types(systemTypes, false), types(folderTypes, true)).filter(e -> e.getValue().type().equalsIgnoreCase(t)).map(Map.Entry::getKey).distinct().toList());
       MacAssociations.chosenAt = List::of;
-      MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b)){ known.add(Util.of(b::toRealPath)); } return 0; };
+      MacAssociations.register = b -> { registered.add(b); known.remove(b); if (Files.exists(b) && !apps.containsValue(b)){ known.add(Util.of(b::toRealPath)); } return 0; };
       MacAssociations.holder = e -> Stream.concat(holder(e).stream(), Optional.ofNullable(folderTypes.get(e)).stream().flatMap(d -> holder(e, List.of(d.type(), MacAssociations.own(familyId, e)+"-folder")).stream())).distinct().toList();
       MacAssociations.reload = () -> {};
       MacAssociations.refresh = () -> refreshed.add("Finder");
-      MacAssociations.apps = f -> Optional.ofNullable(apps.get(f)).stream().toList();
+      MacAssociations.apps = f -> Stream.concat(sorted(apps.values()), sorted(known)).filter(b -> b.name().equals(Util.lower(f.name()))).map(Bundle::path).toList();
       MacAssociations.handlers = t -> Stream.concat(sorted(apps.values()), sorted(known)).filter(b -> b.types().anyMatch(Util.lower(t.type())::equals)).map(Bundle::name).distinct().toList();
       MacAssociations.executable = b -> apps.containsValue(b.path()) ? FileAssociations.path(program(app(b.path()))) : b.executable();
       MacAssociations.developer = b -> developer.contains(b) || !b.startsWith(this.root);
