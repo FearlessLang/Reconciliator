@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -114,18 +115,19 @@ final class Util{
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
   static void write(Path file, byte[] content){ write(file, content, "rw-rw-rw-"); }
-  static void write(Path file, byte[] content, String made){
-    var target= Files.exists(file) ? of(file::toRealPath) : file;
-    ofV(() -> Files.createDirectories(target.getParent()));
+  static void write(Path file, byte[] content, String made){ CompletableFuture.runAsync(() -> ofV(() -> written(file, content, made))).join(); }
+  private static void written(Path file, byte[] content, String made) throws IOException{
+    var target= Files.exists(file) ? file.toRealPath() : file;
+    Files.createDirectories(target.getParent());
     if (isWindows()){
-      ofV(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); } });
+      try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); }
       return;
     }
-    var next= of(() -> Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made))));
-    ofV(() -> Files.write(next, content));
-    if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
-    ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target)));
-    ofV(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } });
+    var next= Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made)));
+    Files.write(next, content);
+    if (!Files.exists(target)){ Files.move(next, target, StandardCopyOption.ATOMIC_MOVE); return; }
+    Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target));
+    try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
   }
   static boolean changeable(Path p){
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }

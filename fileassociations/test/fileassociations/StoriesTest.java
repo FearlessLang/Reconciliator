@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -253,7 +254,7 @@ final class StoriesTest{
   }
   private static boolean made(Runnable file){
     try{ file.run(); return true; }
-    catch (java.io.UncheckedIOException _){ return false; }
+    catch (CompletionException _){ return false; }
   }
   @Test void aProgramAndAPictureWhosePathsAreNotUnicode(){
     var before= rig.snapshot();
@@ -1513,6 +1514,22 @@ final class StoriesTest{
     var p= Rig.isMac() ? MacAssociations.own(familyId) : rig.root.resolve("home/applications");
     Util.ofV(() -> Files.createDirectories(p));
     return p;
+  }
+  @Test void aCallFromAnInterruptedThreadDoesTheSame(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 1);
+    var before= rig.snapshot();
+    Thread.currentThread().interrupt();
+    try{
+      rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
+      rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
+      assertEquals(Rig.kept(o1, o2), rig.stored(familyId));
+      rig.fa(true).releaseExtensions(familyId, List.of(one));
+      assertEquals(Rig.kept(o2), rig.stored(familyId));
+      rig.fa(true).eradicateAll(familyId);
+    }
+    finally{ assertTrue(Thread.interrupted()); }
+    assertEquals(before, rig.snapshot());
   }
   @Test void associationsWaitsForTheLock() throws Exception{
     var held= new java.util.concurrent.CountDownLatch(1);
