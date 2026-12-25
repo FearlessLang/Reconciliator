@@ -17,11 +17,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -1830,6 +1832,65 @@ final class StoriesTest{
       rig.fa(true).eradicateAll(familyId);
       Rig.reg("delete", linked, "/f");
     }
+  }
+  private static String opens(String key, String verb, Path program){ return Rig.regKey(key+"\\shell\\"+verb+"\\command", "", "\""+program+"\" \"%1\""); }
+  private void generalRule(Extension e, String more){
+    var none= Rig.hkcu+"Classes\\otherProgram."+e.name();
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\."+e.name(), "", "otherProgram."+e.name())+Rig.regKey(Rig.hkcu+"Classes\\."+e.name(), "PerceivedType", "fassocgeneral")+Rig.regKey(none+"\\DefaultIcon", "", "x.ico,0")+opens(Rig.hkcu+"Classes\\SystemFileAssociations\\fassocgeneral", "open", rig.program("viewer"))+more);
+  }
+  @Test void onWindowsAGeneralRuleGivesTheProgramOfAProgIdWithNoVerb(){
+    if (!Util.isWindows()){ return; }
+    var own= Rig.hkcu+"Classes\\SystemFileAssociations\\.fassocone";
+    var progId= Rig.hkcu+"Classes\\otherProgram.fassocone";
+    var editor= rig.program("editor");
+    var none= "otherprogram none";
+    var general= "systemfileassociations\\fassocgeneral "+rig.program("viewer")+","+none;
+    var byOwn= "systemfileassociations\\ "+editor+","+none;
+    var states= new LinkedHashMap<String,String>();
+    states.put("", general);
+    states.put(Rig.regKey(progId+"\\shell", "", ""), general);
+    states.put(opens(own, "open", editor), byOwn);
+    states.put(opens(own, "print", editor), general);
+    states.put(opens(own, "print", editor)+Rig.regKey(own+"\\shell", "", "print"), byOwn);
+    states.put(Rig.regKey(own+"\\shell\\open", "", "Open"), none);
+    states.put(Rig.regKey(progId+"\\shell\\open", "", "Open"), none);
+    states.put(Rig.regKey(Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids", "fassocgone.doc", ""), none);
+    states.put(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "fassocgone.doc"), "");
+    states.forEach((more, expected) -> {
+      Stream.of(own, progId, Rig.hkcu+"Classes\\.fassocone").forEach(k -> Rig.reg("delete", k, "/f"));
+      generalRule(one, more);
+      assertEquals(expected, shownOne(), more);
+    });
+  }
+  @Test void onWindowsAnAssociationOfAGeneralRuleNamesTheProgIdThatDeclaresTheExtension(){
+    if (!Util.isWindows()){ return; }
+    generalRule(one, "");
+    var a= rig.fa(true).associations().stream().filter(i -> i.extension().equals(one.name())).findFirst().orElseThrow();
+    assertEquals(List.of("systemfileassociations\\fassocgeneral", "otherprogram", "x.ico,0"), List.of(a.familyId().name(), a.owner().name(), a.icon().toString()));
+  }
+  @Test void onWindowsAReleaseTakesOnlyItsExtensionFromAGeneralRuleAndEradicateAllRemovesTheRule(){
+    if (!Util.isWindows()){ return; }
+    var rule= Rig.hkcu+"Classes\\SystemFileAssociations\\fassocgeneral";
+    generalRule(one, "");
+    generalRule(two, "");
+    var shown= shownOne();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals("fassoctest "+o.program().javaPath(), shownOne());
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals("", shownOne());
+    generalRule(one, "");
+    assertEquals(shown, shownOne());
+    var general= rig.fa(true).associations().stream().filter(a -> a.extension().equals(one.name())).findFirst().orElseThrow().familyId();
+    Supplier<List<String>> extensions= () -> rig.fa(true).associations().stream().filter(a -> a.familyId().equals(general)).map(IconAssociation::extension).toList();
+    assertEquals(List.of("fassocone", "fassoctwo"), extensions.get());
+    rig.fa(true).releaseExtensions(general, List.of(one));
+    assertEquals(List.of("fassoctwo"), extensions.get());
+    assertEquals("otherprogram none", shownOne());
+    assertNotEquals("", Rig.reg("query", rule));
+    rig.fa(true).eradicateAll(general);
+    assertEquals(List.of(), extensions.get());
+    assertEquals("", Rig.reg("query", rule));
   }
   @Test void onWindowsACorruptedExtensionIsNotAbleAndIsFixableWithTheRights(){
     if (!Util.isWindows()){ return; }
