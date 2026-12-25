@@ -2688,6 +2688,19 @@ final class StoriesTest{
     }
     finally{ rig.fa(true).eradicateAll(fits); }
   }
+  @Test void onMacOsAFileWhosePathIsTooLongForTheDeskIsNotAble(){
+    if (!Rig.isMac()){ return; }
+    var o= rig.objective(one, "editor", 1);
+    var folder= rig.root.resolve("d".repeat(200)).resolve("d".repeat(200)).resolve("d".repeat(200));
+    var deep= folder.resolve("d".repeat(899 - folder.toString().length()));
+    var support= Util.of(() -> Files.createDirectories(deep.resolve("Library/Application Support")));
+    var home= System.setProperty("user.home", deep.toString());
+    try{
+      var error= assertThrows(RuntimeException.class, () -> rig.fa(true).setExtensions(familyId, List.of(o), List.of()));
+      assertEquals(List.of("NotAble", 0), List.of(error.getMessage().split(" ")[0], Util.entries(support).size()));
+    }
+    finally{ System.setProperty("user.home", home); }
+  }
   @Test void onMacOsAFamilyIdWhoseFolderNameWouldHaveMoreThan255BytesIsNotAble(){
     if (!Rig.isMac()){ return; }
     var o= rig.objective(one, "editor", 1);
