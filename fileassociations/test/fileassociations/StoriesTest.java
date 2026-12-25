@@ -2546,6 +2546,17 @@ final class StoriesTest{
     assertEquals(Optional.of(spaced), programOf(Rig.regKey("x", "", spaced+" %1").replaceFirst("(?s).*\\]\r\n", "")));
     assertEquals(Optional.of(Path.of(System.getenv("SystemRoot"), "regedit.exe")), programOf(Rig.regKey("x", "", "regedit.exe \"%1\"").replaceFirst("(?s).*\\]\r\n", "")));
   }
+  @EnabledOnOs(WINDOWS) @Test void onWindowsTheGetterGivesTheProgramThatWindowsFinds(){
+    var viewer= rig.program("viewer");
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone"));
+    var wrong= new java.util.ArrayList<String>();
+    for (var command : List.of("\""+viewer+"\" \"%1\"", "\""+viewer+"\" \"%1\"\n", "\""+viewer+"\"\t\"%1\"", viewer+"\t\"%1\"", "powershell.exe \"%1\"", "iexplore.exe \"%1\"", "\"%SystemRoot%\\regedit.exe\" \"%1\"")){
+      var given= programOf("@=hex(1):"+java.util.HexFormat.ofDelimiter(",").formatHex(Util.windowsBytes(command+"\0")));
+      var found= Rig.windowsOpener(".fassocone");
+      if (found.isPresent() && !found.equals(given)){ wrong.add(command+" "+found+" "+given); }
+    }
+    assertEquals(List.of(), wrong);
+  }
   @EnabledOnOs(WINDOWS) @Test void onWindowsTheProgramOfAProgIdIsTheProgramOfItsDefaultVerb(){
     var editor= rig.program("editor");
     var viewer= rig.program("viewer");
