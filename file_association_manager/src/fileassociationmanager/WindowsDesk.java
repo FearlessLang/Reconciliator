@@ -48,6 +48,7 @@ import fileassociations.IconAssociation;
 import fileassociationmanager.Program.Clue;
 
 final class WindowsDesk implements Desk{
+  private static final boolean knowsPackages= Windows.icon(Path.of(System.getenv("SystemRoot")), 16).isPresent();
   private static final String software= "Software\\";
   private static final String current= software+"Microsoft\\Windows\\CurrentVersion\\";
   private static final Path local= folder("F1B32785-6FBA-4FCF-9D55-7B8E7F157091").orElseThrow();

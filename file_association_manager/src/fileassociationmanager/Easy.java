@@ -440,7 +440,7 @@ final class Easy{
       forget.setEnabled(model.busy == 0);
       last.add(Flex.grow(forget));
     }
-    else if (model.changes().containsAll(types)){ last.add(Flex.grow(back(types.size() == 1 ? "Put it back" : "Put them back", () -> putBack(types)))); }
+    else if (model.changes().containsAll(types)){ last.add(Flex.grow(back(types.size() == 1 ? "Put it back" : "Put them back", () -> all(types)))); }
     else if (types.size() == 1 && model.files.containsKey(one) && !List.of("Programming", Types.other.name()).contains(Types.kind(one).name())){ last.add(Flex.grow(new Ui.Btn("Open one of mine", Pic.of("symbol/play"), Ui.Kind.ghost, () -> Pic.painters.execute(() -> Desk.here.open(model.files.get(one).example()))).tip("Opens "+model.files.get(one).example().getFileName()))); }
     shop.add(last);
     palettes();

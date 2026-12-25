@@ -37,6 +37,7 @@ final class WindowsAssociations implements Desk{
   static String machineClasses= "HKEY_LOCAL_MACHINE\\Software\\Classes\\";
   private static final String fileExts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\";
   private static final String toasts= "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ApplicationAssociationToasts";
+  static final String packages= "Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\PackageRepository\\Extensions\\windows.fileTypeAssociation\\";
   private static final String linked= "systemfileassociations\\";
   private static final String hidden= "NoOpenWith";
   private static final String perceived= "PerceivedType";
@@ -104,7 +105,7 @@ final class WindowsAssociations implements Desk{
   }
   private static boolean verbless(String ext){
     var progId= choice(ext).orElse("");
-    var listed= Stream.of(classes, machineClasses, fileExts).flatMap(r -> valueNames(r+ext+"\\OpenWithProgids").stream());
+    var listed= Stream.concat(Stream.of(classes, fileExts).flatMap(r -> valueNames(r+ext+"\\OpenWithProgids").stream()), machineListed(ext));
     return exists(progId) && verbs(merged+progId).isEmpty() && listed.allMatch(n -> osLower(n).equals(osLower(progId)));
   }
   private static Stream<Ref> toasted(){ return valueNames(toasts).stream().filter(n -> n.contains("_.")).map(n -> ref(n.substring(n.lastIndexOf("_.") + 1), n.substring(0, n.lastIndexOf("_.")), toasts, Optional.of(n))); }
@@ -197,14 +198,16 @@ final class WindowsAssociations implements Desk{
     return fits && keys && trees && of(f, progId);
   }
   private static List<String> shortcuts(String ext){ return Stream.of(classes, machineClasses).map(r -> r+linked+ext).filter(k -> value(k, "IsShortcut").isPresent()).toList(); }
-  private static List<String> rivals(String ext, String progId){ return valueNames(machineClasses+ext+"\\OpenWithProgids").stream().filter(n -> !osLower(n).equals(osLower(progId)) && exists(n)).toList(); }
+  private static Stream<String> machineListed(String ext){ return Stream.concat(valueNames(machineClasses+ext+"\\OpenWithProgids").stream(), subkeys(machineClasses+packages+ext).stream()); }
+  private static List<String> rivals(String ext, String progId){ return machineListed(ext).filter(n -> !osLower(n).equals(osLower(progId)) && exists(n)).toList(); }
   private static List<Ref> withHidden(List<Ref> leaving){
     var keys= leaving.stream().map(Ref::key).toList();
     var staying= extensions(classes).filter(e -> !keys.contains(classes+e));
-    var needed= staying.flatMap(e -> value(classes+e, "").filter(WindowsAssociations::exists).stream().flatMap(p -> rivals(e, p).stream())).map(WindowsAssociations::osLower).collect(Collectors.toSet());
+    var needed= staying.flatMap(e -> value(classes+e, "").filter(WindowsAssociations::isMade).stream().flatMap(p -> rivals(e, p).stream())).map(WindowsAssociations::osLower).collect(Collectors.toSet());
     var named= leaving.stream().map(Ref::ext).distinct().flatMap(e -> rivals("."+e, "").stream().map(p -> ref(e, p, classes+p, Optional.of(hidden))));
     return Stream.concat(leaving.stream(), named.filter(r -> !needed.contains(osLower(r.progId())) && value(r.key(), hidden).isPresent())).toList();
   }
+  private static boolean isMade(String progId){ return value(classes+progId+"\\DefaultIcon", "").filter(i -> i.startsWith(own(family(progId)).resolveSibling("IconsFor_").toString())).isPresent(); }
   private static boolean exists(String progId){ return !progId.isEmpty() && Stream.of(classes, machineClasses).anyMatch(c -> status(c+progId, keyRead) == 0); }
   private static List<Path> ownNotWritable(FamilyId f){ return Stream.of(Stream.of(own(f)), icons(f).stream(), copy(f).stream()).flatMap(s -> s).filter(p -> !Util.changeable(p)).toList(); }
   private static Optional<Path> copy(FamilyId f){ return Optional.of(own(f).resolve(delegator)).filter(Files::exists); }

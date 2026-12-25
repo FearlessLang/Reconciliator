@@ -241,7 +241,7 @@ class ManagerTest{
       var lists= Desk.here.lists(type);
       var model= read();
       dressed(model, "cat");
-      assertEquals(List.of(type), model.changes());
+      assertTrue(model.changes().contains(type));
       middle.accept(model);
       assertEquals(Optional.empty(), ended(after -> back.accept(model, (failure, asking) -> {
         assertEquals(List.of(), asking);

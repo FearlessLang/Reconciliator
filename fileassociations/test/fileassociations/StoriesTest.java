@@ -1430,6 +1430,18 @@ final class StoriesTest{
     }
     assertEquals("", Rig.reg("query", Rig.hkcu+"Classes\\goneProgram.doc"));
   }
+  @Test void onWindowsAProgIdThatAnInstalledPackageDeclaresIsHiddenWhileAnExtensionNeedsIt(){
+    if (!Util.isWindows()){ return; }
+    rig.importReg(Rig.regKey(Rig.machine+"otherProgram.doc\\shell\\open\\command", "", "x")+Rig.regKey(Rig.machine+WindowsAssociations.packages+".fassocone\\otherProgram.doc", "package", "")+Rig.regKey(Rig.machine+WindowsAssociations.packages+".fassoctwo\\otherProgram.doc", "package", "")+Rig.regKey(Rig.hkcu+"Classes\\.fassoctwo", "", "otherProgram.fassoctwo")+Rig.regKey(Rig.hkcu+"Classes\\otherProgram.fassoctwo\\shell\\open\\command", "", "x"));
+    var before= rig.snapshot();
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
+    Err.strCmp(isHidden, Rig.reg("query", shared));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals("", Rig.reg("query", shared));
+    assertEquals(before, rig.snapshot());
+  }
   @Test void onWindowsAReleaseKeepsAProgIdHiddenForTheFamilyIdThatTookTheExtension(){
     if (!Util.isWindows()){ return; }
     machineLists(one);
