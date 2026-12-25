@@ -470,9 +470,7 @@ final class MacAssociations implements Desk{
     return new SystemType(text(type), url.equals(MemorySegment.NULL) ? Path.of("/") : path(url));
   }
   private static int registerNatively(Path bundle){
-    if (Files.exists(bundle)){ return call("LSRegisterURL", ValueLayout.JAVA_INT, url(bundle), true); }
-    Util.of(new ProcessBuilder(lsregister, "-u", bundle.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)::start).onExit().join();
-    return 0;
+    return Files.exists(bundle) ? call("LSRegisterURL", ValueLayout.JAVA_INT, url(bundle), true) : call("_LSUnregisterURL", ValueLayout.JAVA_INT, url(bundle));
   }
   static MemorySegment url(Path bundle){
     var bytes= Util.bytes(bundle);
