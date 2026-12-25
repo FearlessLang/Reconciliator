@@ -113,6 +113,19 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 3)), List.of());
     assertEquals(names(second, third), icons());
   }
+  @Test void aFileInThePlaceOfAFolderOfTheDeskIsNotAble(){
+    rig.indexed = false;
+    var o= rig.objective(one, "editor", 1);
+    for (var folder : List.of("home/mime", "home/mime/packages", "home/applications", "home/icons", "config")){
+      var file= rig.root.resolve(folder);
+      Util.rmTree(file);
+      Util.write(file, "x");
+      var before= rig.snapshot();
+      Err.strCmp("NotAble fassoctest [[###]"+file+"[###]] []", refused(() -> rig.fa(true).setExtensions(familyId, List.of(o), List.of())));
+      assertEquals(before, rig.snapshot(), folder);
+      Util.rmTree(file);
+    }
+  }
   @Test void theTypesAndTheIconAreInPlaceBeforeTheEntryIsWritten(){
     var o= rig.objective(one, "editor", 1);
     var seen= new ArrayList<List<Boolean>>();

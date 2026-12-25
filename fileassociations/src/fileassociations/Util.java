@@ -140,7 +140,7 @@ final class Util{
   }
   static boolean changeable(Path p){
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }
-    return Stream.iterate(Files.exists(p) ? p : p.getParent(), Objects::nonNull, Path::getParent).filter(f -> Files.exists(f, LinkOption.NOFOLLOW_LINKS)).findFirst().filter(Files::isWritable).isPresent();
+    return Stream.iterate(Files.exists(p) ? p : p.getParent(), Objects::nonNull, Path::getParent).filter(f -> Files.exists(f, LinkOption.NOFOLLOW_LINKS)).findFirst().filter(f -> Files.isDirectory(f) && Files.isWritable(f)).isPresent();
   }
   private static final Map<Map.Entry<String,FunctionDescriptor>,MethodHandle> handles= new ConcurrentHashMap<>();
   @SuppressWarnings("restricted")
