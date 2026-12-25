@@ -57,7 +57,7 @@ final class WindowsAssociations implements Desk{
   private static final Pattern quoted= Pattern.compile("\"([^\"]*)\".*");
   static Predicate<String> winGuarded= Set.of("3g2 3gp 3gpp aac adt adts amr arw avi bmp cr2 crw dib erf flac gif jfif jpe jpeg jpg jxr kdc m2t m2ts m3u m4a m4r m4v mkv mod mov mrw mp3 mp4 mp4v mpa mpv2 mts nef nrw orf pef png raf raw rw2 rwl sr2 ts tts wav wdp wm wma wmv wpl xvid zpl".split(" "))::contains;
   static Consumer<String> window= WindowsAssociations::window;
-  static Consumer<String> settle= e -> call("AssocQueryStringW", 0, 20, wide(e), MemorySegment.NULL, MemorySegment.NULL, Arena.ofAuto().allocate(ValueLayout.JAVA_INT));
+  static Consumer<String> settle= e -> withCom(() -> call("AssocQueryStringW", 0, 20, wide(e), MemorySegment.NULL, MemorySegment.NULL, Arena.ofAuto().allocate(ValueLayout.JAVA_INT)));
   static Runnable notifyShell= () -> called("SHChangeNotify", null, 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL);
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("explorer.exe"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(icon(i)))).toList(); }
@@ -249,9 +249,16 @@ final class WindowsAssociations implements Desk{
     var before= windows();
     var file= Util.of(() -> Files.createTempFile("example", ext));
     file.toFile().deleteOnExit();
-    CompletableFuture.runAsync(() -> openAs(file), r -> Thread.ofPlatform().start(r)).join();
+    withCom(() -> openAs(file));
     while (before.containsAll(windows())){ LockSupport.parkNanos(20_000_000L); }
     windows().stream().filter(p -> !before.contains(p)).forEach(WindowsAssociations::closed);
+  }
+  private static void withCom(Runnable action){
+    CompletableFuture.runAsync(() -> {
+      call("CoInitializeEx", MemorySegment.NULL, 2);
+      action.run();
+      called("CoUninitialize", null);
+    }, r -> Thread.ofPlatform().start(r)).join();
   }
   private static void closed(ProcessHandle p){
     while (p.isAlive() && !shows(p)){ LockSupport.parkNanos(50_000_000L); }
@@ -270,7 +277,6 @@ final class WindowsAssociations implements Desk{
   private static MemorySegment next(MemorySegment w){ return (MemorySegment)called("FindWindowExW", ValueLayout.ADDRESS, MemorySegment.NULL, w, MemorySegment.NULL, MemorySegment.NULL); }
   private static List<ProcessHandle> windows(){ return Util.mine(i -> Util.named(i, Set.of("openwith.exe"))).toList(); }
   private static void openAs(Path file){
-    call("CoInitializeEx", MemorySegment.NULL, 2);
     var info= Arena.ofAuto().allocate(112, 8);
     info.set(ValueLayout.JAVA_INT, 0, 112);
     info.set(ValueLayout.JAVA_INT, 4, 0x10C);
@@ -279,7 +285,6 @@ final class WindowsAssociations implements Desk{
     info.set(ValueLayout.JAVA_INT, 48, 1);
     call("SendInput", 1, Arena.ofAuto().allocate(40, 8), 40);
     if (call("ShellExecuteExW", info) == 0){ throw new Error("Broken Environment"); }
-    called("CoUninitialize", null);
   }
   private List<String> unconfirmed(FamilyId f, Map<Objective,List<byte[]>> icons){
     var waiting= icons.keySet().stream().filter(o -> needsPerson(f, o)).toList();
