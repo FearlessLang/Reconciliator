@@ -87,7 +87,7 @@ final class LinuxData{
       return Optional.of(values().stream().filter(gone.negate()).toList()).filter(l -> !l.isEmpty()).map(this::of);
     }
   }
-  record Item(Kept kept, String type, String icon, Path entry){}
+  record Item(String extension, FilePath program, String type, String icon, Path entry){}
   record Offer(String id, int level, int weight){
     Offer above(){ return new Offer(id, onKde5() ? 1 : level + 1, weight); }
     Offer with(Offer o){ return new Offer(id, level, Math.max(weight, o.weight)); }
@@ -607,7 +607,7 @@ MimeType=%s
       var mine= Stream.concat(typesOf.getOrDefault(x.getKey(), List.of()).stream(), chosen.getOrDefault(x.getKey(), List.of()).stream()).distinct().filter(t -> ranked(t).contains(x.getKey()));
       var direct= mine.flatMap(t -> byType.getOrDefault(t, new LinkedHashSet<>()).stream().filter(e -> open.containsKey(e.getKey())));
       var inherited= open.entrySet().stream().filter(o -> o.getValue().equals(List.of(x.getKey(), "inherited", o.getValue().getLast()))).map(o -> Map.entry(o.getKey(), o.getValue().getLast()));
-      Stream.concat(direct, inherited).distinct().forEach(o -> res.computeIfAbsent(f, _ -> new ArrayList<>()).add(new Item(new Kept(o.getKey(), program.get()), o.getValue(), iconOf(packageFile(f), o.getValue()).orElseGet(() -> iconName(o.getValue())), x.getValue())));
+      Stream.concat(direct, inherited).distinct().forEach(o -> res.computeIfAbsent(f, _ -> new ArrayList<>()).add(new Item(o.getKey(), program.get(), o.getValue(), iconOf(packageFile(f), o.getValue()).orElseGet(() -> iconName(o.getValue())), x.getValue())));
     }
     return res;
   }
@@ -659,7 +659,7 @@ MimeType=%s
     var globs= allGlobs();
     var open= opened(globs);
     var owners= owners();
-    var named= held.entrySet().stream().flatMap(h -> h.getValue().stream().map(i -> Map.entry(i.type(), i.kept().association(h.getKey(), i.icon(), owner(owners, h.getKey(), i)))));
+    var named= held.entrySet().stream().flatMap(h -> h.getValue().stream().map(i -> Map.entry(i.type(), new IconAssociation(h.getKey(), i.extension(), Optional.of(i.program()), new AbstractIcon(i.icon()), owner(owners, h.getKey(), i)))));
     var none= owners.entrySet().stream().filter(o -> open.containsKey(o.getKey().getValue()) && held.getOrDefault(new FamilyId(o.getValue()), List.of()).stream().noneMatch(i -> i.type().equals(o.getKey().getKey())))
       .map(o -> Map.entry(o.getKey().getKey(), new IconAssociation(new FamilyId(o.getValue()), o.getKey().getValue(), Optional.empty(), new AbstractIcon(iconName(o.getKey().getKey())), new FamilyId(o.getValue()))));
     var byExtension= Stream.concat(named, none).collect(Collectors.groupingBy(a -> a.getValue().extension(), LinkedHashMap::new, Collectors.toList()));
@@ -677,7 +677,7 @@ MimeType=%s
     return same.stream().sorted(byProgram).map(Map.Entry::getValue);
   }
   private static <T> int rank(List<T> order, T x){ return order.contains(x) ? order.indexOf(x) : order.size(); }
-  private static FamilyId owner(Map<Map.Entry<String,String>,String> owners, FamilyId f, Item i){ return new FamilyId(owners.getOrDefault(Map.entry(i.type(), i.kept().extension()), f.name())); }
+  private static FamilyId owner(Map<Map.Entry<String,String>,String> owners, FamilyId f, Item i){ return new FamilyId(owners.getOrDefault(Map.entry(i.type(), i.extension()), f.name())); }
   private Map<Map.Entry<String,String>,String> owners(){
     var res= new LinkedHashMap<Map.Entry<String,String>,String>();
     mimeDirs().stream().flatMap(m -> packs(m).stream()).forEach(p -> elements(p).flatMap(LinuxData::globsIn).forEach(g -> g.extension().ifPresent(e -> res.putIfAbsent(Map.entry(g.type(), e), packName(p)))));
@@ -685,17 +685,17 @@ MimeType=%s
   }
   List<Shown> inEffect(FamilyId f){
     var open= opened(allGlobs());
-    Predicate<Item> opens= i -> Optional.ofNullable(ids().get(open.get(i.kept().extension()).getFirst())).flatMap(p -> programOf(lines(p))).equals(Optional.of(i.kept().program()));
-    Predicate<Item> shows= i -> open.get(i.kept().extension()).getLast().equals(i.type()) && iconBytes(i.icon()).equals(iconBytes(iconName(i.type())));
-    return items().getOrDefault(f, List.of()).stream().filter(opens.and(shows).and(i -> written(f, i))).map(i -> new Shown(i.kept(), iconBytes(i.icon()))).distinct().toList();
+    Predicate<Item> opens= i -> Optional.ofNullable(ids().get(open.get(i.extension()).getFirst())).flatMap(p -> programOf(lines(p))).equals(Optional.of(i.program()));
+    Predicate<Item> shows= i -> open.get(i.extension()).getLast().equals(i.type()) && iconBytes(i.icon()).equals(iconBytes(iconName(i.type())));
+    return items().getOrDefault(f, List.of()).stream().filter(opens.and(shows).and(i -> written(f, i))).map(i -> new Shown(i.extension(), i.program(), iconBytes(i.icon()))).distinct().toList();
   }
   private boolean written(FamilyId f, Item i){
     if (!ownEntry.matcher(fileName(i.entry())).matches()){ return true; }
-    var start= execable(i.kept().program().bytes()) || Files.isExecutable(launcher(i.entry()));
+    var start= execable(i.program().bytes()) || Files.isExecutable(launcher(i.entry()));
     var types= raw(i.entry()).sorted().toList();
     var icon= types.stream().flatMap(t -> iconOf(packageFile(f), named(t)).stream()).findFirst().orElse("");
     var drawn= sizes.stream().allMatch(s -> iconContent(s, i.icon()).length > 0);
-    return start && drawn && text(i.entry()).equals(entryText(i.kept().program(), i.entry(), types, icon)) && themed(i.icon()).entrySet().stream().allMatch(l -> linked(l.getKey(), l.getValue()));
+    return start && drawn && text(i.entry()).equals(entryText(i.program(), i.entry(), types, icon)) && themed(i.icon()).entrySet().stream().allMatch(l -> linked(l.getKey(), l.getValue()));
   }
 
   private static Optional<String> extensionOf(FamilyId f, String icon){ return Optional.of(icon).filter(n -> n.matches(Pattern.quote(f.name())+"_[^_]+_[0-9a-f]{16}[.]png")).map(n -> fromName(Util.lower(n.substring(f.name().length() + 1, n.lastIndexOf('_'))))); }
