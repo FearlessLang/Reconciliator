@@ -987,6 +987,25 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertEquals(Optional.of(program), rig.opener(three));
     Util.write(rig.root.resolve("config/mimeapps.list"), "");
   }
+  @Test void aReleaseAfterAnotherProgramWroteItsPackageAgainLeavesNoAssociationOfTheFamilyId(){
+    var program= rig.program("otherprogram");
+    Runnable installed= () -> {
+      Util.write(home("mime/packages/person.xml"), "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"><mime-type type=\"text/x-person\"><glob pattern=\"*.fassoctwo\"/><glob pattern=\"*.fassocthree\"/></mime-type></mime-info>\n");
+      Util.req(List.of("update-mime-database", home("mime").toString()));
+    };
+    installed.run();
+    Util.write(home("applications/otherprogram.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+program+"\" %f\nMimeType=text/x-person;\n");
+    var o= rig.objective(two, "editor", 1);
+    for (var i= 0; i < 2; i += 1){
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      assertTrue(rig.associated(familyId, o));
+      installed.run();
+      assertEquals(Optional.of(program), rig.opener(two));
+    }
+    rig.fa(true).releaseExtensions(familyId, List.of(two));
+    rig.fa(true).setExtensions(Rig.otherFamilyId, List.of(rig.objective(two, "viewer", 2)), List.of());
+    assertEquals(List.of(), rig.given(familyId));
+  }
   @Test void theIconIsInEachThemeOfTheDesk(){
     var themes= rig.root.resolve("sys/icons");
     Util.write(themes.resolve("Some/index.theme"), "[Icon Theme]\nName=Some\nDirectories=16/mimetypes,big/apps,64@2/mimetypes\n[16/mimetypes]\nSize=16\nContext=MimeTypes\n[big/apps]\nSize=48\nContext=Applications\n[64@2/mimetypes]\nSize=64\nScale=2\nContext=mimetypes\n");
