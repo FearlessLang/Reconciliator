@@ -350,7 +350,7 @@ final class Rig implements AutoCloseable{
   private List<IconAssociation> appAssociations(){
     return apps.entrySet().stream().flatMap(e -> MacAssociations.declaredIn(e.getValue()).distinct().map(x -> new IconAssociation(e.getKey(), x, Optional.of(FileAssociations.path(program(app(e.getValue())))), new AbstractIcon("com.example."+x), e.getKey()))).toList();
   }
-  static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name(); }
+  static String systemType(Extension e){ return e.equals(one) ? "text/x-fassocone" : "application/x-fassoc-"+e.name().replaceAll("[^a-z0-9+~_.-]", "0"); }
   String typeOf(Extension e){ return Optional.ofNullable(systemTypes.get(e.name())).map(SystemType::type).orElse(MacAssociations.own(familyId, e.name())); }
   Optional<Path> holder(String e){
     if (Util.isWindows()){ return WindowsAssociations.choice("."+e).flatMap(p -> WindowsAssociations.runs("HKEY_CLASSES_ROOT\\"+p)).map(FilePath::javaPath); }

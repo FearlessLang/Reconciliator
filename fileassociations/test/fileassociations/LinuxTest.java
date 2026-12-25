@@ -853,6 +853,75 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
       rig.fa(true).eradicateAll(Rig.otherFamilyId);
     }
   }
+  @Test void anExtensionOfOddCharactersWithAnOwnTypeIsSetAndLeavesWithItsRelease(){
+    for (var name : List.of("c++", "ht~", "key-tef", "json_crash", "a.b", "\u00e9 x", "\ud83d\ude00", "a&<;\"'b")){
+      var before= rig.snapshot();
+      var o= rig.objective(new Extension(name), "editor", 1);
+      rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+      assertEquals(Rig.kept(o), rig.given(familyId), name);
+      assertEquals(Rig.kept(o), Rig.inEffect(familyId), name);
+      assertEquals(Optional.of(o.program().javaPath()), rig.opener(o.extension()), name);
+      for (var rgb : List.of(2, 3)){ rig.fa(true).setExtensions(familyId, List.of(rig.objective(o.extension(), "editor", rgb)), List.of()); }
+      assertEquals(2, Util.tree(home("icons/hicolor/256x256/mimetypes")).stream().filter(Files::isRegularFile).count(), name);
+      rig.fa(true).releaseExtensions(familyId, List.of(o.extension()));
+      assertEquals(before, rig.snapshot(), name);
+    }
+  }
+  @Test void aProgramThatTheDeskDoesNotOfferIsNotInTheResultOfAssociations(){
+    var offered= rig.program("offered");
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(rig.root.resolve("sys/applications/offered.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+offered+"\" %f\nMimeType=text/x-fassocone;\n");
+    var other= "[Desktop Entry]\nType=Application\nName=x\nExec=\""+rig.program("notoffered")+"\" %f\nMimeType=text/x-fassocone;\n";
+    var entry= rig.root.resolve("sys/applications/notoffered.desktop");
+    Util.write(entry, other);
+    Util.write(list, "[Default Applications]\ntext/x-fassocone=notoffered.desktop\n");
+    assertEquals(List.of("notoffered", "offered"), programsOfOne());
+    Util.write(entry, other+"Hidden=true\n");
+    assertEquals(List.of("offered"), programsOfOne());
+    Util.write(entry, other);
+    Util.write(home("applications/notoffered.desktop"), "[Desktop Entry]\nType=Application\nHidden = true\n");
+    assertEquals(List.of("offered"), programsOfOne());
+    Util.of(() -> Files.deleteIfExists(home("applications/notoffered.desktop")));
+    Util.write(list, "[Removed Associations]\ntext/x-fassocone=notoffered.desktop;\n");
+    assertEquals(List.of("offered"), programsOfOne());
+  }
+  @Test void anEntryWhoseProgramIsMissingOpensNothingAndTheNextProgramIsInTheResultOfAssociations(){
+    var types= new java.util.LinkedHashMap<String,String>();
+    types.put("missing", "Exec=\""+rig.root.resolve("missing")+"\" %f\nMimeType=text/x-fassocone;\n");
+    types.put("tried", "TryExec="+rig.root.resolve("missing")+"\nExec=\""+rig.program("tried")+"\" %f\nMimeType=text/x-fassocone;\n");
+    types.put("editor", "Exec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n");
+    types.forEach((n, l) -> Util.write(rig.root.resolve("sys/applications/"+n+".desktop"), "[Desktop Entry]\nType=Application\nName="+n+"\n"+l));
+    Util.write(rig.root.resolve("sys/mime/subclasses"), "text/x-fassocone text/plain\n");
+    assertEquals(List.of("missing", "tried", "editor"), programsOfOne());
+    rig.variables.put("KDE_SESSION_VERSION", "6");
+    assertEquals(List.of("missing", "tried"), programsOfOne());
+  }
+  @Test void anEntryAndAChoiceThatNameAnAliasOfTheTypeAreAssociationsOfItsExtension(){
+    Util.write(rig.root.resolve("sys/mime/aliases"), "text/x-alias text/x-fassocone\n");
+    for (var n : List.of("first", "second")){ Util.write(rig.root.resolve("sys/applications/"+n+".desktop"), "[Desktop Entry]\nType=Application\nName="+n+"\nExec=\""+rig.program(n)+"\" %f\nMimeType=text/x-alias;\n"); }
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(list, "[Default Applications]\ntext/x-alias=second.desktop\n");
+    var before= rig.snapshot();
+    assertEquals(List.of("second", "first"), programsOfOne());
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(List.of("editor", "second", "first"), programsOfOne());
+    assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+    assertEquals("[Default Applications]\ntext/x-alias="+entry(o)+";second.desktop\n", read(list));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(before, rig.snapshot());
+  }
+  @Test void theLastOfTwoLinesForOneTypeInAListOfChoicesCounts(){
+    for (var n : List.of("first", "second")){ Util.write(rig.root.resolve("sys/applications/"+n+".desktop"), "[Desktop Entry]\nType=Application\nName="+n+"\nExec=\""+rig.program(n)+"\" %f\nMimeType=text/x-fassocone;\n"); }
+    var list= rig.root.resolve("config/mimeapps.list");
+    Util.write(list, "[Default Applications]\ntext/x-fassocone=first.desktop\ntext/x-fassocone=second.desktop\n");
+    assertEquals(List.of("second", "first"), programsOfOne());
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    assertEquals(Rig.kept(o), Rig.inEffect(familyId));
+    assertEquals("[Default Applications]\ntext/x-fassocone=first.desktop\ntext/x-fassocone="+entry(o)+";second.desktop\n", read(list));
+  }
+  private List<String> programsOfOne(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one)).flatMap(a -> a.program().stream()).map(p -> p.javaPath().getFileName().toString()).toList(); }
   @Test void aSecondTypeInDataOfThePersonLeavesWhenTheExtensionIsSet(){
     declared(home("mime/packages/person.xml"), "text/x-person", one);
     var o= rig.objective(one, "editor", 1);
@@ -1584,7 +1653,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   @Test void anEntryOfAnotherNameForTheTypeOfTheFamilyIdLosesToTheChoiceOfTheFamilyId(){
     var o= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Util.write(home("applications/aaa.desktop"), "[Desktop Entry]\nType=Application\nName=a\nExec=a %f\nMimeType=application/x-fassoctest.fassoctwo;\n");
+    Util.write(home("applications/aaa.desktop"), "[Desktop Entry]\nType=Application\nName=a\nExec=\""+rig.program("a")+"\" %f\nMimeType=application/x-fassoctest.fassoctwo;\n");
     assertEquals(Rig.kept(o), Rig.inEffect(familyId));
     var list= rig.root.resolve("config/mimeapps.list");
     var added= "[Added Associations]\napplication/x-fassoctest.fassoctwo=aaa.desktop;\n";
@@ -1594,7 +1663,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertEquals(added+"[Default Applications]\napplication/x-fassoctest.fassoctwo="+entry(o)+"\n", read(list));
     assertEquals(Rig.kept(o), Rig.inEffect(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(two));
-    assertEquals(Optional.of(Path.of("a")), rig.opener(two));
+    assertEquals(Optional.of(rig.program("a")), rig.opener(two));
     Util.write(list, "");
     Util.ofV(() -> Files.delete(home("applications/aaa.desktop")));
   }

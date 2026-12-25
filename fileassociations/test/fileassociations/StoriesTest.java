@@ -1103,11 +1103,12 @@ final class StoriesTest{
     assertEquals(List.of(Kept.of(o1), kept.getFirst()), Rig.sorted(rig.given(f)));
     assertEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
   }
-  @Test void onMacOsAnExtensionThatAssociationsGivesWorksLikeAnyExtension(){
-    if (!Rig.isMac()){ return; }
-    for (var name : List.of("c++", "ht~", "key-tef", "json_crash", "a.b", "\u00e9 x")){
+  @Test void anExtensionThatAssociationsGivesWorksLikeAnyExtension(){
+    if (Util.isWindows()){ return; }
+    for (var name : List.of("c++", "ht~", "key-tef", "json_crash", "a.b", "\u00e9 x", "a&<;\"'b")){
       assertThrows(IllegalArgumentException.class, () -> FileAssociations.extension(name));
-      var bundle= rig.apps.get(rig.installed("otherprogram", new Extension(name), two));
+      var f= rig.installed("otherprogram", new Extension(name), two);
+      var bundle= Optional.ofNullable(rig.apps.get(f));
       var e= rig.fa(true).associations().stream().map(IconAssociation::extension).filter(x -> x.name().equals(name)).findFirst().orElseThrow();
       var o= rig.objective(e, "editor", 1);
       rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -1115,11 +1116,13 @@ final class StoriesTest{
       assertEquals(Rig.kept(o), Rig.inEffect(familyId));
       rig.fa(true).releaseExtensions(familyId, List.of(e));
       assertEquals(List.of(), rig.given(familyId));
-      assertFalse(Files.exists(MacAssociations.own(familyId)));
-      assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("bundlesfor"));
-      assertTrue(Files.exists(bundle));
+      if (Rig.isMac()){
+        assertFalse(Files.exists(MacAssociations.own(familyId)));
+        assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("bundlesfor"));
+      }
+      assertTrue(bundle.stream().allMatch(Files::exists));
       rig.apps.clear();
-      Util.rmTree(bundle);
+      bundle.ifPresent(Util::rmTree);
     }
   }
   @Test void onMacOsAFamilyIdThatAssociationsGivesTakesAnyProgram(){
