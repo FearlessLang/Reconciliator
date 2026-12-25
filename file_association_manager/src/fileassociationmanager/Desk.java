@@ -36,6 +36,8 @@ interface Desk{
   Path opened(String[] args);
   Optional<String> through(IconAssociation a);
   void openAsked(Path file);
+  List<String> lists(String extension);
+  void relist(String extension, List<String> lists);
   Set<Path> personalFolders();
   Path ownFolder();
   boolean prefersDark();

@@ -53,7 +53,7 @@ final class WindowsAssociations implements Desk{
   public Optional<Map<String,String>> opener(){ return Util.mine(i -> Util.named(i, Set.of("explorer.exe"))).findFirst().map(_ -> Map.of()); }
   public List<Shown> inEffect(FamilyId f){ return declared(f).stream().filter(WindowsAssociations::inEffect).map(i -> new Shown(i.kept(), ByteBuffer.wrap(icon(i)))).toList(); }
   public List<IconAssociation> associations(){
-    var held= items(_ -> true).stream().filter(i -> !confused(i.ext())).collect(Collectors.partitioningBy(i -> i.progId().startsWith(linked) || choice("."+i.ext()).map(WindowsAssociations::osLower).equals(Optional.of(i.progId()))));
+    var held= items(_ -> true).stream().filter(i -> !confused(i.ext())).collect(Collectors.partitioningBy(i -> i.progId().startsWith(linked) || choice("."+i.ext()).map(WindowsAssociations::osLower).equals(Optional.of(i.progId())) && !verbs(merged+i.progId()).isEmpty()));
     return Stream.concat(held.get(true).stream(), held.get(false).stream()).map(WindowsAssociations::association).toList();
   }
   private static IconAssociation association(Item i){
@@ -105,7 +105,7 @@ final class WindowsAssociations implements Desk{
   private static boolean verbless(String ext){
     var progId= choice(ext).orElse("");
     var listed= Stream.of(classes, machineClasses, fileExts).flatMap(r -> valueNames(r+ext+"\\OpenWithProgids").stream());
-    return exists(progId) && subkeys(merged+progId+"\\shell").isEmpty() && listed.allMatch(n -> osLower(n).equals(osLower(progId)));
+    return exists(progId) && verbs(merged+progId).isEmpty() && listed.allMatch(n -> osLower(n).equals(osLower(progId)));
   }
   private static Stream<Ref> toasted(){ return valueNames(toasts).stream().filter(n -> n.contains("_.")).map(n -> ref(n.substring(n.lastIndexOf("_.") + 1), n.substring(0, n.lastIndexOf("_.")), toasts, Optional.of(n))); }
   private static Stream<Ref> keys(FamilyId f, List<Ref> refs){
@@ -120,8 +120,9 @@ final class WindowsAssociations implements Desk{
   private static boolean of(FamilyId f, String progId){ return osLower(familyOf(progId)).equals(osLower(f.name())); }
   public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.ico(fa, picture).map(List::of); }
   public List<Kept> stored(FamilyId f){ return declared(f).stream().map(Item::kept).toList(); }
+  private static List<String> verbs(String key){ return subkeys(key+"\\shell").stream().filter(v -> value(key+"\\shell\\"+v, "NeverDefault").isEmpty()).toList(); }
   private static String command(String key){
-    var verbs= subkeys(key+"\\shell");
+    var verbs= verbs(key);
     var named= value(key+"\\shell", "").filter(v -> !v.isEmpty()).map(v -> v.split("[ ,]", -1)[0]);
     var verb= named.or(() -> verbs.stream().filter(v -> osLower(v).equals("open")).findFirst()).or(() -> verbs.stream().findFirst()).orElse("open");
     return key+"\\shell\\"+verb+"\\command";

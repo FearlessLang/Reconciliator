@@ -10,20 +10,21 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 
-record Before(String extension, Optional<Opening> opening, Path picture){
+record Before(String extension, Optional<Opening> opening, Path picture, List<String> lists){
   private static Path folder(){ return Desk.here.ownFolder().resolve("before"); }
   private static Path place(String extension, String kind){ return folder().resolve(Types.fileName(extension)+kind); }
   Change change(){ return new Change(extension, opening, Optional.of(picture), Dress.plain); }
   static Optional<Before> of(String extension){
     var picture= place(extension, ".png");
     if (!Files.isRegularFile(picture)){ return Optional.empty(); }
-    try{ return Optional.of(new Before(extension, Opening.of(Files.readAllLines(place(extension, ".txt"))), picture)); }
+    try{ return Optional.of(new Before(extension, Opening.of(Files.readAllLines(place(extension, ".txt"))), picture, Files.readAllLines(place(extension, ".lists")))); }
     catch (IOException | InvalidPathException _){ return Optional.empty(); }
   }
   static void remember(String extension, Optional<Opening> opening){
     try{
       Files.createDirectories(folder());
       Files.write(place(extension, ".txt"), opening.map(Opening::lines).orElse(List.of()));
+      Files.write(place(extension, ".lists"), Desk.here.lists(extension));
       Files.write(place(extension, ".png"), Picture.png(new Pic(s -> Desk.here.typeIcon(extension, s)).buffered(256)));
     }
     catch (IOException e){ throw new UncheckedIOException(e); }
@@ -32,6 +33,7 @@ record Before(String extension, Optional<Opening> opening, Path picture){
     try{
       Files.deleteIfExists(place(extension, ".png"));
       Files.deleteIfExists(place(extension, ".txt"));
+      Files.deleteIfExists(place(extension, ".lists"));
     }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }

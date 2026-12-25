@@ -189,6 +189,28 @@ final class WindowsDesk implements Desk{
     return Stream.concat(Windows.asked(20, ext).stream(), listed).filter(p -> p.replaceFirst("(?s)^([.]*[^.]*).*", "$1").equalsIgnoreCase(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
   }
   @Override public void openAsked(Path file){ Windows.openAsked(file); }
+  private static List<String> places(String extension){ return List.of(Windows.user+software+"Classes\\."+extension, Windows.user+current+"Explorer\\FileExts\\."+extension); }
+  @Override public List<String> lists(String extension){
+    var places= places(extension);
+    var named= IntStream.range(0, 2).boxed().flatMap(i -> Windows.names(places.get(i)+"\\OpenWithProgids").stream().map(n -> i+n));
+    return Stream.concat(Windows.text(places.getFirst(), "").map(t -> "="+t).stream(), named).filter(l -> !l.startsWith(Library.mine.name()+".", 1)).toList();
+  }
+  @Override public void relist(String extension, List<String> lists){
+    var places= places(extension);
+    lists.stream().filter(l -> Windows.has(Windows.classes+l.substring(1))).forEach(l -> {
+      var name= l.substring(1);
+      if (!l.startsWith("=")){ Windows.write(places.get(l.charAt(0) - '0')+"\\OpenWithProgids", name, ""); }
+      else if (Windows.text(places.getFirst(), "").isEmpty()){ Windows.write(places.getFirst(), "", name); }
+    });
+    var used= places.getLast()+"\\OpenWithList";
+    Windows.names(used).stream().filter(n -> Windows.text(used, n).equals(Optional.of("file_opener.exe"))).forEach(n -> {
+      Windows.remove(used, n);
+      var left= Windows.text(used, "MRUList").orElse("").replace(n, "");
+      if (left.isEmpty()){ Windows.remove(used, "MRUList"); }
+      else{ Windows.write(used, "MRUList", left); }
+    });
+    Windows.typesChanged();
+  }
   @Override public Set<Path> personalFolders(){
     return Stream.of("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "374DE290-123F-4565-9164-39C4925E467B", "33E28130-4E1E-4676-835A-98395C3BC3BB", "4BD8D571-6D19-48D3-BE97-422220080E43", "18989B1D-99B5-455B-841C-AB7C74E4DDFC")
       .flatMap(i -> folder(i).stream()).collect(Collectors.toCollection(LinkedHashSet::new));

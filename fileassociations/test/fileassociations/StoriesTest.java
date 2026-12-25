@@ -2291,6 +2291,18 @@ final class StoriesTest{
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(List.of(Kept.of(o)), Rig.inEffect(familyId));
   }
+  @Test void onWindowsAVerbWithNeverDefaultIsNotTheDefaultVerb(){
+    if (!Util.isWindows()){ return; }
+    var progId= Rig.hkcu+"Classes\\otherProgram.fassocone";
+    var editor= rig.program("editor");
+    var viewer= rig.program("viewer");
+    rig.importReg(Rig.regKey(Rig.hkcu+"Classes\\.fassocone", "", "otherProgram.fassocone")+opens(progId, "aprint", editor)+Rig.regKey(progId+"\\shell\\aprint", "NeverDefault", ""));
+    assertEquals("", shownOne());
+    rig.importReg(Rig.regKey(progId+"\\DefaultIcon", "", "x.ico,0")+Rig.regKey(Rig.hkcu+"Classes\\.fassocone\\OpenWithProgids", "fassocother.fassocone", "")+opens(Rig.hkcu+"Classes\\fassocother.fassocone", "open", viewer));
+    assertEquals("fassocother "+viewer+",otherprogram none", shownOne());
+    rig.importReg(opens(progId, "edit", editor));
+    assertEquals("otherprogram "+editor+",fassocother "+viewer, shownOne());
+  }
   private Optional<Path> programOf(){ return rig.fa(true).associations().stream().filter(a -> a.extension().equals(one)).findFirst().flatMap(IconAssociation::program).map(FilePath::javaPath); }
   private Optional<Path> programOf(String value){
     rig.importReg("\r\n["+Rig.hkcu+"Classes\\otherProgram.fassocone\\shell\\open\\command]\r\n"+value+"\r\n");

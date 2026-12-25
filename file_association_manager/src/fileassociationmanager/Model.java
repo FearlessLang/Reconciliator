@@ -92,6 +92,7 @@ final class Model{
       var known= extensions.stream().filter(e -> Before.of(e).isPresent()).toList();
       var first= known.stream().filter(e -> !by.containsKey(e) || isMine(by.get(e).getFirst())).toList();
       l.releaseExtensions(Library.mine, known.stream().filter(e -> by.getOrDefault(e, List.of()).stream().anyMatch(Model::isMine)).map(this::extension).toList());
+      known.forEach(e -> Desk.here.relist(e, Before.of(e).orElseThrow().lists()));
       known.forEach(e -> Desk.here.isSettled(e, Library.mine));
       var now= openings(by(l.associations()));
       var lost= first.stream().map(e -> Before.of(e).orElseThrow()).filter(b -> b.opening().filter(o -> trouble(o).isEmpty() && !o.equals(now.get(b.extension()))).isPresent()).map(Before::change).toList();
@@ -110,7 +111,7 @@ final class Model{
     if (busy > 0){ return; }
     Pic.painters.execute(() -> {
       var now= read();
-      EventQueue.invokeLater(() -> { if (busy == 0 && !now.equals(all)){ run("associations()", _ -> {}, _ -> {}); } });
+      EventQueue.invokeLater(() -> { if (busy == 0 && !now.toString().equals(all.toString())){ run("associations()", _ -> {}, _ -> {}); } });
     });
   }
   void forgotten(){ Before.extensions().stream().filter(e -> byExtension.getOrDefault(e, List.of()).stream().noneMatch(Model::isMine)).forEach(Before::forget); }

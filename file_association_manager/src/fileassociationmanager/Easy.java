@@ -321,7 +321,7 @@ final class Easy{
     }
     var steps= List.of("symbol/cursor", "Click a card", "It is a type of file. Ctrl chooses more.", "symbol/photo_editor", "Choose a picture and a program", "Or drag a picture on a card. Nothing changes yet.", "symbol/sparkles", "Make it real", "Only the icon and the program change.", "symbol/undo", "Not happy? Put it back", "This program remembers how it was before.");
     var room= Flex.col(0);
-    for (int i= 0; i < Math.min(steps.size(), (frame.getHeight() - 378 - sky)/50*3); i += 3){
+    for (int i= 0; i < Math.min(steps.size(), (frame.getHeight() - (shop.getComponentCount() == 1 ? 190 : 378) - sky)/50*3); i += 3){
       var n= i;
       room.add(Ui.painted(10, 50, (g, c) -> {
         Pic.of(steps.get(n)).paint(g, c, 8, 8, 32);

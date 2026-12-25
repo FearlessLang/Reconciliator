@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.EventQueue;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -19,6 +20,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -28,6 +33,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import fileassociations.FileAssociations;
+import fileassociations.IconAssociation;
+import fileassociations.Objective;
 
 import fileassociationmanager.Program.Clue;
 
@@ -205,5 +212,32 @@ class ManagerTest{
     assertTrue(Before.extensions().contains(name));
     Before.forget(name);
     assertEquals(Optional.empty(), Before.of(name));
+  }
+  private static Optional<RuntimeException> ended(Consumer<Consumer<Optional<RuntimeException>>> change){
+    var end= new CompletableFuture<Optional<RuntimeException>>();
+    EventQueue.invokeLater(() -> change.accept(end::complete));
+    return end.orTimeout(1, TimeUnit.MINUTES).join();
+  }
+  @Test void aTypePutBackIsAsBefore(){
+    var name= "fassocback";
+    var other= FileAssociations.familyId("fassocother");
+    var library= Library.asking(_ -> true);
+    var java= Path.of(ProcessHandle.current().info().command().orElseThrow());
+    Supplier<List<IconAssociation>> now= () -> library.associations().stream().filter(a -> a.extension().name().equals(name)).toList();
+    try{
+      library.setExtensions(other, List.of(new Objective(FileAssociations.extension(name), FileAssociations.path(java), FileAssociations.path(Picture.named("animal/dog").file()))), List.of());
+      var before= now.get();
+      var lists= Desk.here.lists(name);
+      var model= new Model();
+      assertEquals(Optional.empty(), ended(after -> model.run("associations()", _ -> {}, after)));
+      var change= new Change(name, Optional.of(new Opening(java, Optional.empty())), Optional.of(Picture.named("animal/cat").file()), Dress.plain);
+      assertEquals(Optional.empty(), ended(after -> model.set("", Library.mine, List.of(change), List.of(), after)));
+      assertEquals(Library.mine, now.get().getFirst().familyId());
+      assertEquals(Optional.empty(), ended(after -> model.putBack(List.of(name), after)));
+      assertEquals(before.toString(), now.get().toString());
+      assertEquals(lists, Desk.here.lists(name));
+      assertEquals(Optional.empty(), Before.of(name));
+    }
+    finally{ library.eradicateAll(other); }
   }
 }

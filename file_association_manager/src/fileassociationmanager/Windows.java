@@ -155,6 +155,16 @@ final class Windows{
       return List.copyOf(res);
     }
   }
+  static void write(String key, String name, String text){
+    try (var arena= Arena.ofConfined()){
+      var data= wide(arena, text);
+      var none= text.isEmpty();
+      var res= reg(arena, "RegSetKeyValueW", key, wide(arena, name), none ? 0 : 1, none ? MemorySegment.NULL : data, none ? 0 : (int)data.byteSize());
+      assert res == 0;
+    }
+  }
+  static void remove(String key, String name){ try (var arena= Arena.ofConfined()){ reg(arena, "RegDeleteKeyValueW", key, wide(arena, name)); } }
+  static void typesChanged(){ call("SHChangeNotify", 0x08000000, 0, MemorySegment.NULL, MemorySegment.NULL); }
   static Optional<String> text(String key, String name){ return data(key, name, 0x10000006).map(b -> MemorySegment.ofArray(b).getString(0, StandardCharsets.UTF_16LE)); }
   static Optional<byte[]> bytes(String key, String name){ return data(key, name, 0x8); }
   static Optional<Integer> number(String key, String name){ return data(key, name, 0x10).map(b -> MemorySegment.ofArray(b).get(ValueLayout.JAVA_INT_UNALIGNED, 0)); }
