@@ -31,6 +31,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -120,7 +121,7 @@ final class Util{
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
   static void write(Path file, byte[] content){ write(file, content, "rw-rw-rw-"); }
-  static void write(Path file, byte[] content, String made){ CompletableFuture.runAsync(() -> ofV(() -> written(file, content, made))).join(); }
+  static void write(Path file, byte[] content, String made){ CompletableFuture.runAsync(() -> ofV(() -> written(file, content, made)), Thread.ofPlatform()::start).join(); }
   private static void written(Path file, byte[] content, String made) throws IOException{
     var target= Files.exists(file) ? file.toRealPath() : file;
     Files.createDirectories(target.getParent());
@@ -163,7 +164,11 @@ final class Util{
     try{ p= pb.redirectErrorStream(true).start(); }
     catch (IOException _){ throw new Error("Broken Environment"); }
     var out= of(() -> p.getInputStream().readAllBytes());
-    if (p.onExit().join().exitValue() != 0){ throw new Error("Broken Environment"); }
+    if (ended(p) != 0){ throw new Error("Broken Environment"); }
     return out;
+  }
+  static int ended(Process p){
+    while (p.isAlive()){ LockSupport.parkNanos(1_000_000L); }
+    return p.exitValue();
   }
 }

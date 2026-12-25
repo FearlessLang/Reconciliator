@@ -24,7 +24,7 @@ final class LockTest{
     }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
-  private static void until(BooleanSupplier ok){
+  static void until(BooleanSupplier ok){
     try{ for (var i= 0; !ok.getAsBoolean(); i += 1){ assertTrue(i < 1500); Thread.sleep(20); } }
     catch (InterruptedException e){ throw new AssertionError(e); }
   }

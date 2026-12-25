@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.FileTime;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -30,6 +31,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ForkJoinPool;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
@@ -1864,6 +1866,25 @@ final class StoriesTest{
     release.countDown();
     for (var c : calls){ c.join(); }
     holder.join();
+  }
+  @Test void aCallEndsWhileEachThreadOfTheCommonPoolWaitsForThatCall() throws Exception{
+    var o= rig.objective(one, "editor", 1);
+    var pool= ForkJoinPool.commonPool();
+    var size= pool.getParallelism();
+    var waiting= new CopyOnWriteArrayList<Thread>();
+    var fa= rig.fa(_ -> {
+      for (var i= 0; i < size; i += 1){ pool.execute(() -> { waiting.add(Thread.currentThread()); rig.fa(true).associations(); }); }
+      LockTest.until(() -> waiting.size() == size && waiting.stream().allMatch(t -> t.getState() == Thread.State.BLOCKED));
+      return true;
+    });
+    var call= new Thread(() -> fa.setExtensions(familyId, List.of(), List.of(o)));
+    call.start();
+    var ended= call.join(Duration.ofSeconds(60));
+    pool.setParallelism(size + 1);
+    call.join();
+    pool.setParallelism(size);
+    assertTrue(ended);
+    assertTrue(rig.associated(familyId, o));
   }
   @Test void settingWhatHoldsEndsWithDoneAlsoWhereTheDeskCanNotBeWritten(){
     var o= rig.objective(one, "editor", 1);

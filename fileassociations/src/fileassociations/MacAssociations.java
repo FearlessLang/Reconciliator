@@ -170,7 +170,7 @@ final class MacAssociations implements Desk{
   private static List<Shown> opened(Path bundle){ return launched(bundle).isEmpty() || codesign(List.of("--verify", "--strict"), bundle) ? new Bundle(bundle).shown() : List.of(); }
   private static boolean codesign(List<String> options, Path bundle){
     var command= Stream.of(List.of("/usr/bin/codesign"), options, List.of(bundle.toString())).flatMap(List::stream).toList();
-    return Util.of(() -> new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()).onExit().join().exitValue() == 0;
+    return Util.ended(Util.of(new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)::start)) == 0;
   }
   private static List<String> names(Collection<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).toList(); }
   private static Map<Path,List<Objective>> slots(FamilyId f, Map<Objective,List<byte[]>> icons){ return icons.keySet().stream().collect(Collectors.groupingBy(o -> slot(f, o.program(), iconName(icons.get(o))), LinkedHashMap::new, Collectors.toList())); }
@@ -481,9 +481,7 @@ final class MacAssociations implements Desk{
   private static boolean recognized(String e){ return !e.isEmpty() && !e.equals("*") && text(sent(cf("x."+e), "pathExtension")).equals(e); }
   private static boolean developerNatively(Path bundle){
     var p= Util.of(new ProcessBuilder("/usr/bin/codesign", "-dv", "--verbose=2", bundle.toString()).redirectErrorStream(true)::start);
-    var out= new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8);
-    p.onExit().join();
-    return out.lines().anyMatch(l -> l.startsWith("Authority="));
+    return new String(Util.of(() -> p.getInputStream().readAllBytes()), StandardCharsets.UTF_8).lines().anyMatch(l -> l.startsWith("Authority="));
   }
   private static MemorySegment preferred(String ext, MemorySegment conforming){ return ptr("UTTypeCreatePreferredIdentifierForTag", cf("public.filename-extension"), cf(ext), conforming); }
   private static List<SystemType> declared(String ext, String conforming){
