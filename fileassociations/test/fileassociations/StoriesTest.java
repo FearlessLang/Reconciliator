@@ -2241,11 +2241,13 @@ final class StoriesTest{
     }
     assertEquals(before, rig.snapshot());
   }
-  @Test void onWindowsAProgramThatIsTheRootFolderIsAssociated(){
-    if (!Util.isWindows()){ return; }
+  @Test void aProgramThatIsTheRootFolderIsStored(){
+    var before= rig.snapshot();
     var o= Rig.objective(one, rig.root.getRoot(), rig.picture(1));
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(Rig.kept(o), rig.stored(familyId));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(before, rig.snapshot());
   }
   @Test void onWindowsTheMenuOpenWithNamesTheFileOfTheProgramAndShowsTheIconOfThePicture(){
     if (!Util.isWindows()){ return; }
