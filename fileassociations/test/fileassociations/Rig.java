@@ -74,6 +74,7 @@ final class Rig implements AutoCloseable{
   private final Runnable macRefresh= MacAssociations.refresh;
   private final Supplier<List<IconAssociation>> macForeign= MacAssociations.foreign;
   private final Function<FamilyId,List<Path>> macApps= MacAssociations.apps;
+  private final Function<String,List<String>> macOffered= MacAssociations.offered;
   private final Function<Path,Optional<FilePath>> macExecutable= MacAssociations.executable;
   private final Predicate<Path> macDeveloper= MacAssociations.developer;
   private final Supplier<List<Path>> macRecorded= MacAssociations.recorded;
@@ -97,6 +98,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.refresh = () -> refreshed.add("Finder");
       MacAssociations.foreign = this::appAssociations;
       MacAssociations.apps = f -> Optional.ofNullable(apps.get(f)).stream().toList();
+      MacAssociations.offered = _ -> known.stream().filter(b -> b.startsWith(this.root.resolve("home")) && Files.exists(b)).map(MacAssociations::identifier).toList();
       MacAssociations.executable = b -> Optional.of(FileAssociations.path(program(app(b))));
       MacAssociations.developer = b -> developer.contains(b) || !b.startsWith(this.root);
       MacAssociations.recorded = () -> Stream.concat(known.stream(), apps.values().stream()).distinct().toList();
@@ -133,6 +135,7 @@ final class Rig implements AutoCloseable{
       MacAssociations.refresh = macRefresh;
       MacAssociations.foreign = macForeign;
       MacAssociations.apps = macApps;
+      MacAssociations.offered = macOffered;
       MacAssociations.executable = macExecutable;
       MacAssociations.developer = macDeveloper;
       MacAssociations.recorded = macRecorded;

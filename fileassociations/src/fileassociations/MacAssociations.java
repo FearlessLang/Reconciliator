@@ -50,6 +50,7 @@ final class MacAssociations implements Desk{
   static Runnable refresh= MacAssociations::refreshNatively;
   static Supplier<List<IconAssociation>> foreign= MacAssociations::foreignNatively;
   static Function<FamilyId,List<Path>> apps= MacAssociations::appsNatively;
+  static Function<String,List<String>> offered= MacAssociations::offeredNatively;
   static Function<Path,Optional<FilePath>> executable= MacAssociations::executable;
   static Predicate<Path> developer= MacAssociations::developerNatively;
   static Supplier<List<Path>> recorded= MacAssociations::recordedNatively;
@@ -70,7 +71,7 @@ final class MacAssociations implements Desk{
     return elements(value(plist, "CFBundleDocumentTypes")).filter(d -> documentTags(plist, d).anyMatch(extension::equals)).flatMap(d -> strings(value(d, "CFBundleTypeIconFile"))).map(n -> Util.content(bundle.resolve("Contents/Resources").resolve(n)));
   }
   public List<IconAssociation> associations(){
-    var held= families().stream().flatMap(f -> held(f).values().stream()).collect(Collectors.partitioningBy(MacAssociations::holds));
+    var held= families().stream().flatMap(f -> held(f).values().stream()).filter(e -> offered.apply(e.getValue().kept().extension()).contains(identifier(e.getKey()))).collect(Collectors.partitioningBy(MacAssociations::holds));
     var mine= Stream.concat(held.get(true).stream(), held.get(false).stream()).map(e -> e.getValue().kept().association(familyOf(e.getKey()), iconFile(e.getKey(), e.getValue()).toString(), owner(familyOf(e.getKey()), e.getValue())));
     return Stream.concat(mine, foreign.get().stream()).toList();
   }
@@ -130,7 +131,7 @@ final class MacAssociations implements Desk{
     catch (IOException _){}
     return Util.of(() -> Files.createDirectories(slot.resolve(Util.hash(program)+".app")));
   }
-  private static String identifier(Path bundle){ return id(familyOf(bundle))+"."+bundle.getParent().getFileName(); }
+  static String identifier(Path bundle){ return id(familyOf(bundle))+"."+bundle.getParent().getFileName(); }
   static Optional<FilePath> program(Path bundle){
     var start= Util.content(bundle.resolve("Contents/Resources/start"));
     var text= new String(start, StandardCharsets.ISO_8859_1);
@@ -521,8 +522,9 @@ final class MacAssociations implements Desk{
     var icon= new AbstractIcon(text(type));
     var declarer= ptr("UTTypeCopyDeclaringBundleURL", type);
     var owner= family(declarer);
+    var offered= offeredNatively(e);
     var kept= Stream.concat(holderNatively(e).stream().filter(h -> !ours(h)), claiming.stream()).distinct()
-      .flatMap(b -> family(url(b)).map(f -> new IconAssociation(f, e, executable(b), icon, owner.orElse(f))).stream()).distinct().toList();
+      .flatMap(b -> family(url(b)).filter(f -> offered.contains(Util.lower(f.name()))).map(f -> new IconAssociation(f, e, executable(b), icon, owner.orElse(f))).stream()).distinct().toList();
     var bare= owner.filter(o -> !ours(path(declarer)) && kept.stream().noneMatch(k -> k.familyId().equals(o))).map(o -> new IconAssociation(o, e, Optional.empty(), icon, o));
     return Stream.concat(kept.stream(), bare.stream());
   }
@@ -568,6 +570,7 @@ final class MacAssociations implements Desk{
   private static List<String> tagsNatively(String type){
     return elements(ptr("UTTypeCopyAllTagsWithClass", cfString(type), cfString("public.filename-extension"))).map(MacAssociations::text).toList();
   }
+  private static List<String> offeredNatively(String ext){ return typesOf(ext).flatMap(t -> strings(ptr("LSCopyAllRoleHandlersForContentType", t, 14))).map(Util::lower).toList(); }
   private static List<Path> holderNatively(String ext){
     return typesOf(ext).map(t -> ptr("LSCopyDefaultApplicationURLForContentType", t, -1, MemorySegment.NULL)).filter(u -> !u.equals(MemorySegment.NULL)).map(MacAssociations::path).distinct().toList();
   }

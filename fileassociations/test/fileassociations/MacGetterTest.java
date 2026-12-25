@@ -2,9 +2,11 @@ package fileassociations;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,5 +19,12 @@ class MacGetterTest{
     assertEquals(List.of(), all.stream().filter(a -> !given.contains(List.of(a.owner(), a.extension()))).toList());
     assertTrue(all.stream().anyMatch(a -> a.program().equals(Optional.empty()) && a.familyId().equals(a.owner())));
     assertTrue(all.stream().filter(a -> a.extension().equals("txt") && a.program().isPresent()).count() > 0);
+  }
+  @Test void onMacOsTheOnlyProgramThatAssociationsGivesForAnExtensionOpensThatExtension(){
+    if (!Rig.isMac()){ return; }
+    var programs= new MacAssociations().associations().stream().filter(a -> a.program().isPresent()).collect(Collectors.groupingBy(IconAssociation::extension, Collectors.mapping(a -> a.program().get(), Collectors.toSet())));
+    var alone= programs.entrySet().stream().filter(e -> e.getValue().size() == 1 && Files.exists(e.getValue().iterator().next().javaPath())).toList();
+    assertFalse(alone.isEmpty());
+    assertEquals(List.of(), alone.stream().filter(e -> MacAssociations.holder.apply(e.getKey()).stream().flatMap(h -> MacAssociations.program(h).or(() -> MacAssociations.executable.apply(h)).stream()).noneMatch(e.getValue()::contains)).map(e -> e.getKey()).toList());
   }
 }

@@ -1576,6 +1576,14 @@ final class StoriesTest{
     assertEquals(List.of(), rig.stored(familyId));
     assertEquals(before, rig.snapshot());
   }
+  @Test void onMacOsAnAssociationThatMacOsIgnoresIsNotInTheResultOfAssociations(){
+    if (!Rig.isMac()){ return; }
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals(1, rig.given(familyId).size());
+    MacAssociations.offered = _ -> List.of();
+    assertEquals(List.of(), rig.given(familyId));
+    assertFalse(rig.fa(true).knownExtensions().contains(one.name()));
+  }
   @Test void aDeletedProgramStaysInTheResultOfAssociations(){
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
