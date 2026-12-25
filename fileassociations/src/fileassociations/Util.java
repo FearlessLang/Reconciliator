@@ -94,6 +94,7 @@ final class Util{
     out.writeBytes(utf8("' "+arguments+"\n"));
     return out.toByteArray();
   }
+  static int lastIndexOf(byte[] bytes, byte b){ return IntStream.range(0, bytes.length).filter(i -> bytes[i] == b).max().orElse(-1); }
   static byte[] utf8(String text){ return text.getBytes(StandardCharsets.UTF_8); }
   static void check(boolean ok){ if (!ok){ throw new IllegalArgumentException(); } }
   static String join(Stream<?> parts, String sep, String end){ return parts.map(String::valueOf).collect(Collectors.joining(sep, "", end)); }
