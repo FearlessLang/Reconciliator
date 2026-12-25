@@ -148,6 +148,23 @@ final class StoriesTest{
     assertThrows(IllegalArgumentException.class, () -> rig.fa(true).setExtensions(familyId, List.of(o1), List.of(rig.objective(one, "viewer", 2))));
     assertThrows(IllegalArgumentException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(one, one)));
   }
+  @Test void onMacOsASetForTheFamilyIdOfABundleTakesAConnectedExtensionOutOfThatBundle(){
+    if (!Rig.isMac()){ return; }
+    var f= rig.installed("otherprogram", one, two);
+    var bundle= rig.apps.get(f);
+    var info= bundle.resolve("Contents/Info.plist");
+    Util.write(info, Util.of(() -> Files.readString(info)).replaceFirst("(<array><string>fassocone</string>)", "$1<string>fassoctwo</string>"));
+    Util.req(List.of("/usr/bin/codesign", "-f", "-s", "-", bundle.toString()));
+    rig.systemTypes.put(one.name(), new SystemType("com.example.fassocone", bundle));
+    rig.systemTypes.put(two.name(), new SystemType("com.example.fassocone", bundle));
+    rig.tags.put("com.example.fassocone", List.of(one.name(), two.name()));
+    var o= rig.objective(one, "editor", 1);
+    rig.fa(true).setExtensions(f, List.of(o), List.of());
+    assertEquals(List.of(two.name()), MacAssociations.declaredIn(bundle).distinct().toList());
+    assertEquals(List.of(one.name()+" editor", two.name()+" otherprogram"), rig.given(f).stream().map(k -> k.extension()+" "+k.program().javaPath().getFileName()).sorted().toList());
+    assertEquals(List.of(Optional.of(o.program().javaPath()), Optional.of(rig.program("otherprogram"))), List.of(rig.opener(one), rig.opener(two)));
+    Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", bundle.toString()));
+  }
   @Test void onMacOsASetTakesOutOfABundleOnlyTheExtensionsThatAreConnected(){
     if (!Rig.isMac()){ return; }
     var other= rig.installed("otherprogram", one, two, three);
