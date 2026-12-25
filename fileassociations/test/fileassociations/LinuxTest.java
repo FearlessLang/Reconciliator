@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.condition.OS.LINUX;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,16 +27,15 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.io.TempDir;
 
+@EnabledOnOs(LINUX)
 final class LinuxTest{
   @TempDir Path tmp;
   Rig rig;
-  @BeforeEach void desk(){
-    assumeTrue(Util.isLinux());
-    rig = new Rig(tmp);
-  }
-  @AfterEach void restored(){ if (rig != null){ rig.close(); } }
+  @BeforeEach void desk(){ rig = new Rig(tmp); }
+  @AfterEach void restored(){ rig.close(); }
   private Path home(String file){ return rig.root.resolve("home").resolve(file); }
   private static String entry(Objective o){ return "fassoctest_"+Rig.entryHash(o)+".desktop"; }
   private Objective rawObjective(Extension e, int rgb){ return Rig.objective(e, rig.executable(rig.raw("programs/ed%FFitor")), rig.picture(rgb)); }
