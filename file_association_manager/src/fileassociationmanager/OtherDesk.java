@@ -18,6 +18,7 @@ final class OtherDesk implements Desk{
   @Override public String typeName(String extension){ throw hole(); }
   @Override public Image programIcon(Path program, int size){ throw hole(); }
   @Override public Optional<String> openerName(String through){ throw hole(); }
+  @Override public Path present(Path program, String through){ throw hole(); }
   @Override public String programName(Path program){ throw hole(); }
   @Override public List<Program> programs(List<IconAssociation> associations){ throw hole(); }
   @Override public Path pickable(Path program){ throw hole(); }

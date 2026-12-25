@@ -26,7 +26,7 @@ final class Windows{
   private static final int nameMax= 16384;
   private static final Map<String,MethodHandle> handles= new ConcurrentHashMap<>();
   private static final class Native{
-    @SuppressWarnings("restricted") static final SymbolLookup lib= Stream.of("advapi32.dll", "kernel32.dll", "version.dll", "shell32.dll", "ole32.dll", "user32.dll", "shlwapi.dll", "dwmapi.dll").map(l -> SymbolLookup.libraryLookup(l, Arena.global())).reduce(SymbolLookup::or).orElseThrow();
+    @SuppressWarnings("restricted") static final SymbolLookup lib= Stream.of("advapi32.dll", "kernel32.dll", "version.dll", "shell32.dll", "ole32.dll", "user32.dll", "shlwapi.dll", "dwmapi.dll", "comdlg32.dll").map(l -> SymbolLookup.libraryLookup(l, Arena.global())).reduce(SymbolLookup::or).orElseThrow();
   }
   static int call(String function, Object... args){ return (int)called(ValueLayout.JAVA_INT, function, args); }
   @SuppressWarnings("restricted") private static Object called(MemoryLayout result, String function, Object... args){
@@ -69,6 +69,22 @@ final class Windows{
       info.set(ValueLayout.JAVA_INT, 48, 1);
       info.set(ValueLayout.ADDRESS, 72, through == null ? MemorySegment.NULL : wide(arena, through));
       call("ShellExecuteExW", info);
+    }
+  }
+  static Optional<Path> chosen(String title, String filter, String start){
+    try (var arena= Arena.ofConfined()){
+      call("CoInitializeEx", MemorySegment.NULL, 2);
+      var res= arena.allocate(2L*nameMax);
+      var info= arena.allocate(152, 8);
+      info.set(ValueLayout.JAVA_INT, 0, 152);
+      info.set(ValueLayout.ADDRESS, 8, (MemorySegment)called(ValueLayout.ADDRESS, "GetForegroundWindow"));
+      info.set(ValueLayout.ADDRESS, 24, wide(arena, filter));
+      info.set(ValueLayout.ADDRESS, 48, res);
+      info.set(ValueLayout.JAVA_INT, 56, nameMax);
+      info.set(ValueLayout.ADDRESS, 80, wide(arena, start));
+      info.set(ValueLayout.ADDRESS, 88, wide(arena, title));
+      info.set(ValueLayout.JAVA_INT, 96, 0x8180C);
+      return call("GetOpenFileNameW", info) == 0 ? Optional.empty() : Optional.of(Path.of(res.getString(0, StandardCharsets.UTF_16LE)));
     }
   }
   static MemorySegment wide(Arena arena, String text){ return arena.allocateFrom(text, StandardCharsets.UTF_16LE); }

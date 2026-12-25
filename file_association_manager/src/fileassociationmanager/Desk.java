@@ -19,6 +19,7 @@ interface Desk{
   Image programIcon(Path program, int size);
   String programName(Path program);
   Optional<String> openerName(String through);
+  Path present(Path program, String through);
   List<Program> programs(List<IconAssociation> associations);
   Path pickable(Path program);
   Optional<String> trouble(Path program);

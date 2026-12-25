@@ -11,7 +11,12 @@ import java.util.stream.Stream;
 record Opening(Path program, Optional<String> through){
   static Optional<Path> opener(){ return Optional.ofNullable(System.getProperty("jpackage.app-path")).map(p -> Path.of(p)).map(p -> p.resolveSibling(p.getFileName().toString().replace("file_association_manager", "file_opener"))); }
   static boolean isOpener(Path program){ return Types.base(program).equals("file_opener"); }
-  static Optional<Opening> of(List<String> lines){ return lines.isEmpty() ? Optional.empty() : Optional.of(new Opening(Path.of(lines.getFirst()), lines.stream().skip(1).findFirst())); }
+  static Optional<Opening> of(List<String> lines){
+    if (lines.isEmpty()){ return Optional.empty(); }
+    var program= Path.of(lines.getFirst());
+    var through= lines.stream().skip(1).findFirst();
+    return Optional.of(new Opening(through.map(t -> Desk.here.present(program, t)).orElse(program), through));
+  }
   List<String> lines(){ return Stream.concat(Stream.of(program.toString()), through.stream()).toList(); }
   private static Path place(String extension){ return Desk.here.ownFolder().resolve("through").resolve(Types.fileName(extension)+".txt"); }
   static Optional<Opening> remembered(String extension){

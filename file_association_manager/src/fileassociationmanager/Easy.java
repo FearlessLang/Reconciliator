@@ -360,7 +360,7 @@ final class Easy{
       if (!same){ for (int i= programs.size() - 1; i >= 0; i -= 1){ Pic.program(programs.get(i)).paint(g, t, 8 + i*9, 9 + i*7, 22); } }
       if (same){ known.ifPresentOrElse(o -> Pic.program(o.program()).paint(g, t, 12, 11, 32), () -> Pic.of("symbol/window").paint(g, t, 12, 11, 32)); }
       Look.text(g, !same ? "Different programs" : known.map(model::programName).orElse("Choose a program"), Look.font(14, true), Look.t.ink(), 56, 24, t.getWidth() - 140);
-      Look.text(g, trouble.isPresent() ? "can not be kept, choose another one" : other && same ? "will open them; now: "+before.map(model::programName).orElse("no program") : !same ? "Each type keeps its own program" : "opens "+(types.size() == 1 ? "these files" : "them"), Look.font(12, false), trouble.isPresent() ? Look.t.bad() : other && same ? Look.t.warmText() : Look.t.soft(), 56, 41, t.getWidth() - 140);
+      Look.text(g, trouble.isPresent() ? "can not be kept, choose another one" : other && same ? "will open them; now: "+before.map(model::programName).orElse("no program") : !same ? "Each type keeps its own program" : known.isEmpty() ? "for a double click on "+(types.size() == 1 ? "these files" : "them") : "opens "+(types.size() == 1 ? "these files" : "them"), Look.font(12, false), trouble.isPresent() ? Look.t.bad() : other && same ? Look.t.warmText() : Look.t.soft(), 56, 41, t.getWidth() - 140);
       Look.text(g, "Change", Look.font(12.5, true), Look.t.accent(), t.getWidth() - 62, 32, 60);
     }, () -> program(types)));
     var sample= first.picture().orElseGet(() -> Picture.suggested(one, 1).getFirst().file());
@@ -515,7 +515,8 @@ final class Easy{
     var types= state.done.stream().map(Change::extension).toList();
     var text= types.size() == 1 ? "Done! Your ."+types.getFirst()+" files changed." : "Done! "+types.size()+" types of files changed.";
     var inside= Flex.row(isNarrow() ? 6 : 12, Flex.sized(Ui.painted(40, 40, (g, c) -> Pic.of("symbol/ok").paint(g, c, 0, 0, 40)), 44, 44), Flex.grow(Ui.label(text, 15, true, Look.t.good())));
-    types.stream().filter(model.files::containsKey).findFirst().ifPresent(e -> inside.add(new Ui.Btn("Show me", Pic.of("document/folder_open"), Ui.Kind.soft, () -> Desk.here.shown(model.files.get(e).example()))));
+    var one= types.stream().filter(model.files::containsKey).findFirst().orElse(types.getFirst());
+    inside.add(new Ui.Btn("Show me", Pic.of("document/folder_open"), Ui.Kind.soft, () -> Desk.here.shown(example(one))));
     inside.add(back("Put back", Ui.Kind.soft, types));
     inside.add(new Ui.Btn("Great", null, Ui.Kind.primary, () -> {
       state.done = List.of();
@@ -523,6 +524,7 @@ final class Easy{
     }));
     bar.add(Flex.grow(Ui.card(16, 6, Flex.padded(inside, 8, 16, 8, 12))));
   }
+  private Path example(String extension){ return Optional.ofNullable(model.files.get(extension)).map(f -> f.example()).orElseGet(() -> Desk.here.example(extension)); }
   private boolean isSame(Change c){ return c.opening().equals(Optional.ofNullable(model.openings.get(c.extension()))); }
   private void make(List<Change> list){
     model.ask = o -> Dialogs.asked(stage, model, o);

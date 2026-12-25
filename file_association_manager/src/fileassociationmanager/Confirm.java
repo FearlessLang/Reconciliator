@@ -77,12 +77,11 @@ final class Confirm{
     Look.card(g, 44, 4, w, h, 12, Look.t.raised(), 6);
     Look.text(g, "Select an app to open this ."+extension+" file", Look.font(15, true), Look.t.ink(), 64, 34, w - 40);
     g.setColor(Look.a(Look.t.accent(), 40));
-    g.fill(Look.round(58, 50, w - 28, 54, 8));
-    icon.paint(g, c, 72, 59, 36);
-    Look.text(g, name, Look.font(14, false), Look.t.ink(), 122, 74, w - 100);
-    Look.text(g, "New", Look.font(13, false), Look.t.accent(), 122, 93, 60);
+    g.fill(Look.round(58, 96, w - 28, 54, 8));
+    icon.paint(g, c, 72, 105, 36);
+    Look.text(g, name, Look.font(14, false), Look.t.ink(), 122, 128, w - 100);
     g.setColor(Look.a(Look.t.ink(), 22));
-    for (var y= 118; y < h - 86; y += 44){
+    for (var y= 54; y < h - 86; y += y == 54 ? 108 : 44){
       g.fill(Look.round(72, y, 32, 32, 8));
       g.fill(Look.round(122, y + 11, 90 + y % 50, 10, 5));
     }
@@ -91,7 +90,7 @@ final class Confirm{
     Look.centered(g, "Always", Look.font(14, false), Color.white, 64, h - 23, w/2 - 28);
     Look.outline(g, 44 + w/2, h - 44, w/2 - 20, 32, 6, Look.t.line(), 1);
     Look.centered(g, "Just once", Look.font(14, false), Look.t.faint(), 44 + w/2, h - 23, w/2 - 20);
-    number(g, "1", 20, 77);
+    number(g, "1", 20, 123);
     number(g, "2", 20, h - 28);
   }
   private static void number(Graphics2D g, String text, double x, double y){

@@ -1,8 +1,10 @@
 package fileassociationmanager;
 
 import java.awt.Color;
-import java.awt.FileDialog;
+import java.awt.EventQueue;
+import java.awt.GradientPaint;
 import java.awt.Image;
+import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -30,6 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -54,23 +57,11 @@ final class WindowsDesk implements Desk{
   private static final Set<String> helpers= Set.of("rundll32", "wscript", "cscript", "mshta", "msiexec", "mmc", "regsvr32", "cmd", "powershell", "pwsh", "conhost", "explorer", "openwith", "dllhost", "java", "javaw", "control", "svchost", "wusa");
   private static final Pattern service= Pattern.compile("(?i).*(unins|setup|install|updat|crash|report|helper|service|elevat|notif|redist|vcredist|bootstrap|repair|proxy|broker|daemon|agent|telemetry|cefsub|subprocess|webview|migrat|register|assistant|pingsender|maintenance).*");
   private static final Pattern quoted= Pattern.compile("\\s*\"([^\"]+)\".*");
-  private static final class Samples{
-    static final Path folder= folder();
-    private static Path folder(){
-      try{
-        var res= Files.createTempDirectory("file_association_manager");
-        res.toFile().deleteOnExit();
-        return res;
-      }
-      catch (IOException e){ throw new UncheckedIOException(e); }
-    }
-  }
   private static Optional<Path> folder(String id){ return Windows.folder(id); }
   private Optional<java.io.File> sample(String extension){
     try{
-      var res= Samples.folder.resolve("sample."+extension);
+      var res= Files.createDirectories(ownFolder().resolve("samples")).resolve("sample."+extension);
       if (!Files.exists(res)){ Files.write(res, new byte[0]); }
-      res.toFile().deleteOnExit();
       return Optional.of(res.toFile());
     }
     catch (InvalidPathException | IOException _){ return Optional.empty(); }
@@ -113,6 +104,10 @@ final class WindowsDesk implements Desk{
     var dll= Windows.text(Windows.classes+through+"\\shell\\open\\command", "").map(Windows::expanded).flatMap(c -> matched("(?i)rundll32.*?([a-z]:\\\\[^\"]+?[.]dll)", c));
     return dll.flatMap(f -> Windows.about(f, "FileDescription")).or(() -> Windows.asked(4, through));
   }
+  @Override public Path present(Path program, String through){
+    var id= Windows.text(Windows.classes+through+"\\shell\\open", "PackageId");
+    return home(program).flatMap(h -> id.map(i -> h.resolveSibling(i).resolve(h.relativize(program)))).orElse(program);
+  }
   private static String plain(Path file){ return file.getFileName().toString().replaceFirst("[.][^.]*$", ""); }
   private static Optional<Path> home(Path program){
     if (!isPackaged(program)){ return Optional.empty(); }
@@ -154,13 +149,18 @@ final class WindowsDesk implements Desk{
     return Optional.empty();
   }
   @Override public boolean isProgram(Path file){ return Files.isRegularFile(file) && Set.of("exe", "com", "bat", "cmd").contains(Types.extension(file)); }
-  @Override public Optional<Path> chosenProgram(JFrame frame){ return chosen(frame, "Choose a program", "*.exe;*.com;*.bat;*.cmd"); }
-  @Override public Optional<Path> chosenPicture(JFrame frame){ return chosen(frame, "Choose a picture", "*.png;*.svg;*.jpg;*.jpeg;*.gif;*.bmp;*.ico;*.tif"); }
-  private static Optional<Path> chosen(JFrame frame, String title, String files){
-    var dialog= new FileDialog(frame, title);
-    dialog.setFile(files);
-    dialog.setVisible(true);
-    return Optional.ofNullable(dialog.getFile()).map(f -> Path.of(dialog.getDirectory(), f));
+  @Override public Optional<Path> chosenProgram(JFrame frame){ return chosen("Choose a program", "Programs", "*.exe;*.com;*.bat;*.cmd;*.lnk", "0139D44E-6AFE-49F2-8690-3DAFCAE6FFB8"); }
+  @Override public Optional<Path> chosenPicture(JFrame frame){ return chosen("Choose a picture", "Pictures", "*.png;*.svg;*.jpg;*.jpeg;*.gif;*.bmp;*.ico;*.tif;*.tiff", "33E28130-4E1E-4676-835A-98395C3BC3BB"); }
+  private static Optional<Path> chosen(String title, String kind, String files, String start){
+    var loop= Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+    var res= new AtomicReference<Optional<Path>>();
+    var dialog= Thread.ofPlatform().unstarted(() -> {
+      try{ res.set(Windows.chosen(title, kind+"\0"+files+"\0", folder(start).map(Path::toString).orElse(""))); }
+      finally{ loop.exit(); }
+    });
+    EventQueue.invokeLater(dialog::start);
+    loop.enter();
+    return res.get();
   }
   private static boolean isExe(Path p){ return Types.extension(p).equals("exe"); }
   private static List<Path> entries(Path dir){
@@ -176,7 +176,13 @@ final class WindowsDesk implements Desk{
   @Override public void openSettings(){ Windows.open("ms-settings:defaultapps", null); }
   @Override public Path example(String extension){
     var res= sample(extension).orElseThrow();
-    try{ ImageIO.write(new BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB), extension, res); }
+    var image= new BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB);
+    var g= image.createGraphics();
+    g.setPaint(new GradientPaint(0, 0, new Color(0x3B82F6), 640, 480, new Color(0x9333EA)));
+    g.fillRect(0, 0, 640, 480);
+    g.drawImage(Pic.of("animal/cat").at(320), 160, 80, null);
+    g.dispose();
+    try{ ImageIO.write(image, extension, res); }
     catch (IOException e){ throw new UncheckedIOException(e); }
     return res.toPath();
   }
