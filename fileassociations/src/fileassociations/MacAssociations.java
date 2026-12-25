@@ -30,7 +30,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
@@ -105,8 +104,9 @@ final class MacAssociations implements Desk{
   public List<Kept> stored(FamilyId f){ return held(f).values().stream().map(e -> e.getValue().kept()).toList(); }
   private static List<FamilyId> families(){ return bundles().stream().map(MacAssociations::familyOf).distinct().toList(); }
   private static Path support(){ return Path.of(System.getProperty("user.home"), "Library", "Application Support"); }
-  static String id(FamilyId f){ return "bundlesfor."+HexFormat.of().formatHex(f.name().getBytes(StandardCharsets.UTF_8)); }
-  static String own(FamilyId f, String ext){ return id(f)+"."+ext.chars().mapToObj(c -> (char)c).map(c -> "abcdefghijklmnopqrstuvwxyz0123456789".indexOf(c) >= 0 ? ""+c : "-%04x".formatted((int)c)).collect(Collectors.joining()); }
+  private static String hex(String text){ return HexFormat.of().formatHex(text.getBytes(StandardCharsets.UTF_8)); }
+  static String id(FamilyId f){ return "bundlesfor."+hex(f.name()); }
+  static String own(FamilyId f, String ext){ return id(f)+"."+hex(ext); }
   static Path own(FamilyId f){ return support().resolve("BundlesFor_"+HexFormat.of().withUpperCase().formatHex(f.name().getBytes(StandardCharsets.UTF_8))+".noindex"); }
   private static List<Path> folders(){ return Util.entries(support()).stream().filter(MacAssociations::folder).toList(); }
   private static boolean folder(Path p){ return support().equals(p.getParent()) && p.getFileName().toString().matches("BundlesFor_(?:[0-9A-F]{2})+[.]noindex"); }
@@ -292,9 +292,10 @@ final class MacAssociations implements Desk{
   private static Stream<Item> fresh(FamilyId f, Objective o, byte[] icns){
     var own= own(f, o.extension().name());
     Predicate<SystemType> replaced= d -> ours(d.bundle()) || takeable(d);
-    var file= systemTypes.apply(o.extension().name()).filter(replaced.negate()).map(SystemType::type).orElse(own);
-    var folder= folderTypes.apply(o.extension().name()).map(d -> replaced.test(d) ? own+"-folder" : d.type());
-    return Stream.concat(Stream.of(file), folder.stream()).distinct().map(t -> new Item(Kept.of(o), t, Util.hash(icns)+".icns"));
+    var file= systemTypes.apply(o.extension().name()).filter(replaced.negate()).map(SystemType::type);
+    var folder= folderTypes.apply(o.extension().name());
+    var types= Stream.of(Optional.of(own), file, folder.map(_ -> own+"-folder"), folder.filter(replaced.negate()).map(SystemType::type));
+    return types.flatMap(Optional::stream).distinct().map(t -> new Item(Kept.of(o), t, Util.hash(icns)+".icns"));
   }
   private static boolean takeable(SystemType d){ return Util.changeable(d.bundle().resolve("Contents")) && !developer.test(d.bundle()); }
   private static void taken(List<String> exts){ exts.stream().flatMap(e -> theirTypes(e).filter(MacAssociations::takeable)).map(SystemType::bundle).distinct().toList().forEach(b -> signedAgain(b, without(b, exts::contains))); }
@@ -414,8 +415,8 @@ final class MacAssociations implements Desk{
   }
   private static boolean releasedType(FamilyId f, Predicate<String> gone, String type){ return ownType(f, gone, type) || tags.apply(type).stream().map(Util::lower).anyMatch(gone); }
   private static boolean ownType(FamilyId f, Predicate<String> gone, String type){
-    var ext= ofFile(type);
-    return ext.startsWith(id(f)+".") && gone.test(Pattern.compile("-([0-9a-f]{4})").matcher(ext.substring(id(f).length() + 1)).replaceAll(m -> Matcher.quoteReplacement(""+(char)Integer.parseInt(m.group(1), 16))));
+    var own= Pattern.compile(Pattern.quote(id(f))+"[.]((?:[0-9a-f]{2})+)").matcher(ofFile(type));
+    return own.matches() && gone.test(new String(HexFormat.of().parseHex(own.group(1)), StandardCharsets.UTF_8));
   }
   private static boolean roleOf(FamilyId f, String role){ return role.equalsIgnoreCase(f.name()) || starterOf(f, role); }
   private static boolean starterOf(FamilyId f, String role){ return role.matches("(?i)"+Pattern.quote(id(f))+"[.][0-9a-f]{16}"); }

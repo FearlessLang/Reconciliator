@@ -297,7 +297,7 @@ final class StoriesTest{
     if (!Rig.isMac()){ return; }
     var before= rig.snapshot();
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
-    Rig.pick(MacAssociations.id(familyId)+"."+one.name(), "com.apple.textedit");
+    Rig.pick(MacAssociations.own(familyId, one.name()), "com.apple.textedit");
     rig.fa(true).eradicateAll(familyId);
     assertEquals(before, rig.snapshot());
   }
@@ -459,7 +459,7 @@ final class StoriesTest{
   }
   @Test void onMacOsARoleViewerOfTheFamilyIdLeavesWithEradicateAll(){
     if (!Rig.isMac()){ return; }
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>bundlesfor.666173736f6374657374.fassocone</string><key>LSHandlerRoleViewer</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>bundlesfor.666173736f6374657374.666173736f636f6e65</string><key>LSHandlerRoleViewer</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
     rig.fa(true).eradicateAll(familyId);
     assertFalse(Rig.defaults("read", Rig.domain(), "LSHandlers").contains("bundlesfor.666173736f6374657374."));
   }
@@ -578,7 +578,7 @@ final class StoriesTest{
   @Test void onMacOsAnElementThatIsNoDictionaryIsSkipped(){
     if (!Rig.isMac()){ return; }
     Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "x");
-    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>bundlesfor.666173736f6374657374.fassocone</string><key>LSHandlerRoleAll</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
+    Rig.defaults("write", Rig.domain(), "LSHandlers", "-array-add", "<dict><key>LSHandlerContentType</key><string>bundlesfor.666173736f6374657374.666173736f636f6e65</string><key>LSHandlerRoleAll</key><string>bundlesfor.666173736f6374657374.0123456789abcdef</string></dict>");
     rig.fa(true).eradicateAll(familyId);
     var left= Rig.defaults("read", Rig.domain(), "LSHandlers");
     assertFalse(left.contains("bundlesfor.666173736f6374657374."));
@@ -698,7 +698,7 @@ final class StoriesTest{
     var o1= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
     var file= macBundle(o1).resolve("Contents/Info.plist");
-    var declared= "<dict><key>UTTypeIdentifier</key><string>bundlesfor.666173736f6374657374.fassoctwo</string><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>fassoctwo</string></array></dict></dict>\n";
+    var declared= "<dict><key>UTTypeIdentifier</key><string>bundlesfor.666173736f6374657374.666173736f6374776f</string><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>fassoctwo</string></array></dict></dict>\n";
     Util.write(file, Util.of(() -> Files.readString(file)).replace("</array>\n</dict></plist>", declared+"</array>\n</dict></plist>"));
     assertEquals(List.of(Kept.of(o1)), rig.given(familyId));
     Err.strCmp("NotAble fassoctest [] [fassocone]", refused(rig.fa(true), List.of(o1), List.of()));
@@ -983,10 +983,9 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     var bundle= rig.registered.getLast();
-    Err.strCmp("[###]<string>bundlesfor.666173736f6374657374.fassocone</string>[###]<string>com.example.folder</string>[###]<key>UTExportedTypeDeclarations</key>[###]<string>public.data</string>[###]<string>bundlesfor.666173736f6374657374.fassocone</string>[###]", plist(bundle));
-    assertFalse(plist(bundle).contains("com.apple.package"));
+    Err.strCmp("[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65</string>[###]<string>com.example.folder</string>[###]<key>UTExportedTypeDeclarations</key>[###]<string>public.data</string>[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65</string>[###]", plist(bundle));
     Err.strCmp("[###]\"com.example.folder\";[###]", Rig.defaults("read", Rig.domain(), "LSHandlers"));
-    Err.strCmp("[###]\"bundlesfor.666173736f6374657374.fassocone\";[###]", Rig.defaults("read", Rig.domain(), "LSHandlers"));
+    Err.strCmp("[###]\"bundlesfor.666173736f6374657374.666173736f636f6e65\";[###]", Rig.defaults("read", Rig.domain(), "LSHandlers"));
     assertEquals(Rig.kept(o), rig.given(familyId));
     rig.refreshed.clear();
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
@@ -1005,19 +1004,19 @@ final class StoriesTest{
     rig.folderTypes.put(one.name(), new SystemType("com.example.folder", Path.of("/Applications/Other.app")));
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    Err.strCmp("[###]<string>com.example.file</string>[###]<string>com.example.folder</string>[###]<key>UTExportedTypeDeclarations</key>\n\t<array/>[###]", plist(rig.registered.getLast()));
+    Err.strCmp("[###]<string>com.example.file</string>[###]<string>com.example.folder</string>[###]<key>UTExportedTypeDeclarations</key>[###]", plist(rig.registered.getLast()));
     assertEquals(Rig.kept(o), Rig.inEffect(familyId));
   }
   @Test void onMacOsAnExtensionOfFoldersTakenFromABundleNotSignedWithADeveloperIdentityOpensTheFolderAndTheFile(){
     if (!Rig.isMac()){ return; }
     var other= rig.installed("otherprogram", one);
     rig.folderTypes.put(one.name(), new SystemType("com.example."+one.name(), rig.apps.get(other)));
-    var expected= "[###]<string>bundlesfor.666173736f6374657374.fassocone</string>[###]<string>bundlesfor.666173736f6374657374.fassocone-folder</string>[###]<key>UTExportedTypeDeclarations</key>[###]<string>public.data</string>[###]<string>bundlesfor.666173736f6374657374.fassocone</string>[###]<string>com.apple.package</string>[###]<string>bundlesfor.666173736f6374657374.fassocone-folder</string>[###]";
+    var expected= "[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65</string>[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65-folder</string>[###]<key>UTExportedTypeDeclarations</key>[###]<string>public.data</string>[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65</string>[###]<string>com.apple.package</string>[###]<string>bundlesfor.666173736f6374657374.666173736f636f6e65-folder</string>[###]";
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
     var bundle= rig.registered.stream().filter(b -> b.startsWith(MacAssociations.own(familyId))).toList().getLast();
     Err.strCmp(expected, plist(bundle));
     assertEquals(List.of(), rig.given(other));
-    rig.folderTypes.put(one.name(), new SystemType("bundlesfor.666173736f6374657374.fassocone-folder", bundle));
+    rig.folderTypes.put(one.name(), new SystemType("bundlesfor.666173736f6374657374.666173736f636f6e65-folder", bundle));
     var o= rig.objective(one, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     Err.strCmp(expected, plist(rig.registered.stream().filter(b -> Files.exists(b) && b.startsWith(MacAssociations.own(familyId))).toList().getLast()));
