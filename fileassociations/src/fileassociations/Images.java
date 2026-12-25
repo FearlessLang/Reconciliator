@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -58,16 +59,20 @@ final class Images{
   private static byte[] element(String type, byte[] content){ return ByteBuffer.allocate(8 + content.length).put(Util.utf8(type)).putInt(8 + content.length).put(content).array(); }
   private static Optional<BufferedImage> read(byte[] bytes){
     var png= ImageIO.getImageReadersByFormatName("png").next();
-    try (var s= new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))){ png.setInput(s); return Optional.of(colored(png.read(0))); }
+    try (var s= new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))){ png.setInput(s); return Optional.of(colored(png.read(0), bytes)); }
     catch (IOException | IllegalArgumentException _){ return Optional.empty(); }
   }
-  private static BufferedImage colored(BufferedImage img){
+  private static BufferedImage colored(BufferedImage img, byte[] png){
     var raster= img.getRaster();
     if (raster.getNumBands() != 2){ return img; }
     var shift= raster.getSampleModel().getSampleSize(0) - 8;
+    var clear= png[24] < 8 ? png[new String(png, StandardCharsets.ISO_8859_1).indexOf("\0\0\0\2tRNS") + 9] * 255 / ((1 << png[24]) - 1) : -1;
     var res= new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
     for (var y= 0; y < img.getHeight(); y += 1){
-      for (var x= 0; x < img.getWidth(); x += 1){ res.setRGB(x, y, raster.getSample(x, y, 1) >> shift << 24 | (raster.getSample(x, y, 0) >> shift)*0x010101); }
+      for (var x= 0; x < img.getWidth(); x += 1){
+        var gray= raster.getSample(x, y, 0) >> shift;
+        res.setRGB(x, y, (gray == clear ? 0 : raster.getSample(x, y, 1) >> shift) << 24 | gray*0x010101);
+      }
     }
     return res;
   }

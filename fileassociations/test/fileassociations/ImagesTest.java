@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
 
 import javax.imageio.ImageIO;
 
@@ -108,6 +110,31 @@ final class ImagesTest{
       Util.write(picture, out.toByteArray());
       var png= Util.of(() -> ImageIO.read(new ByteArrayInputStream(Rig.drawn(picture).apply(16))));
       assertEquals(0xff333333, png.getRGB(8, 8));
+    }
+  }
+  private static byte[] chunk(String type, byte[] content){
+    var res= ByteBuffer.allocate(12 + content.length).putInt(content.length).put(Util.utf8(type)).put(content);
+    var crc= new CRC32();
+    crc.update(res.array(), 4, 4 + content.length);
+    return res.putInt((int)crc.getValue()).array();
+  }
+  private static byte[] grayPng(int depth, byte[] row, byte[] clear){
+    var rows= new ByteArrayOutputStream();
+    Util.ofV(() -> { try (var out= new DeflaterOutputStream(rows)){ for (var i= 0; i < 16; i += 1){ out.write(0); out.write(row); } } });
+    var header= ByteBuffer.allocate(13).putInt(16).putInt(16).put((byte)depth).array();
+    return Util.joined(List.of(Arrays.copyOf(Rig.png(0, 1), 8), chunk("IHDR", header), chunk("tRNS", clear), chunk("IDAT", rows.toByteArray()), chunk("IEND", new byte[0])));
+  }
+  @Test void aGrayPngWithATransparentGrayKeepsItsTransparency(){
+    for (var depth : List.of(1, 2, 4, 8, 16)){
+      var row= new byte[2*depth];
+      Arrays.fill(row, depth, 2*depth, (byte)0xff);
+      var clear= ByteBuffer.allocate(2).putShort((short)((1 << depth) - 1)).array();
+      for (var white : List.of(true, false)){
+        var picture= rig.root.resolve("gray.png");
+        Util.write(picture, grayPng(depth, row, white ? clear : new byte[2]));
+        var png= Util.of(() -> ImageIO.read(new ByteArrayInputStream(Rig.drawn(picture).apply(16))));
+        assertEquals(white ? List.of(0xff000000, 0) : List.of(0, 0xffffffff), List.of(png.getRGB(3, 8), png.getRGB(12, 8)), depth+" "+white);
+      }
     }
   }
   @Test void aPngThatDeclaresAnEnormousSizeIsUndecodable(){
