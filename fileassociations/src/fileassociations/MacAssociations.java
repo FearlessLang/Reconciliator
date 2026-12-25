@@ -471,6 +471,7 @@ final class MacAssociations implements Desk{
     block.set(ValueLayout.ADDRESS, 24, desc);
     iconsCleared= new CompletableFuture<>();
     call("objc_msgSend", null, sent(sent(sent(ptr("objc_getClass", a.allocateFrom("ISIconManager")), "sharedInstance"), "connection"), "remoteObjectProxy"), ptr("sel_registerName", a.allocateFrom("clearAllCachedItemsWithReply:")), block);
+    Util.until(iconsCleared::isDone);
     if (!iconsCleared.join()){ throw new Error("Broken Environment"); }
   }
   private static void refreshNatively(){

@@ -176,5 +176,5 @@ final class Util{
     until(() -> !p.isAlive());
     return p.exitValue();
   }
-  private static void until(BooleanSupplier done){ while (!done.getAsBoolean()){ LockSupport.parkNanos(100_000L); } }
+  static void until(BooleanSupplier done){ while (!done.getAsBoolean()){ LockSupport.parkNanos(100_000L); } }
 }
