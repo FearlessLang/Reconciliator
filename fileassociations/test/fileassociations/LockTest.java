@@ -37,6 +37,8 @@ final class LockTest{
     var writer= new Thread(() -> Util.write(file, "after\n"));
     writer.start();
     writer.join(500);
+    writer.interrupt();
+    writer.join(500);
     assertTrue(writer.isAlive());
     if (!Util.isWindows()){ assertEquals("before\n", Files.readString(file)); }
     Files.createFile(tmp.resolve("release"));

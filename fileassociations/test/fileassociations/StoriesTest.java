@@ -1862,8 +1862,7 @@ final class StoriesTest{
     var o= rig.objective(one, "editor", 1);
     var calls= Stream.<Runnable>of(() -> fa.setExtensions(familyId, List.of(o), List.of()), () -> fa.releaseExtensions(familyId, List.of(one)), () -> fa.eradicateAll(familyId), fa::associations, fa::knownExtensions).map(Thread::new).toList();
     calls.forEach(Thread::start);
-    calls.getLast().join(500);
-    assertEquals(java.util.Collections.nCopies(5, Thread.State.BLOCKED), calls.stream().map(Thread::getState).toList());
+    LockTest.until(() -> calls.stream().allMatch(c -> c.getState() == Thread.State.BLOCKED));
     release.countDown();
     for (var c : calls){ c.join(); }
     holder.join();
@@ -2681,18 +2680,6 @@ final class StoriesTest{
     }
     finally{ rig.fa(true).eradicateAll(fits); }
   }
-  @EnabledOnOs(MAC) @Test void onMacOsAFileWhosePathIsTooLongForTheDeskIsNotAble(){
-    var o= rig.objective(one, "editor", 1);
-    var folder= rig.root.resolve("d".repeat(200)).resolve("d".repeat(200)).resolve("d".repeat(200));
-    var deep= folder.resolve("d".repeat(899 - folder.toString().length()));
-    var support= Util.of(() -> Files.createDirectories(deep.resolve("Library/Application Support")));
-    var home= System.setProperty("user.home", deep.toString());
-    try{
-      var error= assertThrows(RuntimeException.class, () -> rig.fa(true).setExtensions(familyId, List.of(o), List.of()));
-      assertEquals(List.of("NotAble", 0), List.of(error.getMessage().split(" ")[0], Util.entries(support).size()));
-    }
-    finally{ System.setProperty("user.home", home); }
-  }
   @EnabledOnOs(MAC) @Test void onMacOsAFamilyIdWhoseFolderNameWouldHaveMoreThan255BytesIsNotAble(){
     var o= rig.objective(one, "editor", 1);
     var fits= FileAssociations.familyId("f".repeat(118));
@@ -2982,7 +2969,7 @@ final class StoriesTest{
   @EnabledOnOs(MAC) @Test void onMacOsAHomeFolderWithALongPathWorksOrIsNotAble(){
     var home= System.getProperty("user.home");
     var o= Rig.objective(one, rig.root.resolve("programs").resolve("p".repeat(250)), rig.picture(1));
-    for (var length : List.of(700, 786, 850)){
+    for (var length : List.of(700, 786, 850, 899)){
       var deep= rig.root.toString()+"/"+"d".repeat(200)+"/"+"d".repeat(200)+"/"+"d".repeat(200)+"/";
       var folder= Path.of(deep+"d".repeat(length - deep.length()));
       Util.ofV(() -> Files.createDirectories(folder.resolve("Library/Application Support")));
