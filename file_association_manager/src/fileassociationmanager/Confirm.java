@@ -1,5 +1,6 @@
 package fileassociationmanager;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.EventQueue;
 import java.awt.Graphics2D;
@@ -74,23 +75,37 @@ final class Confirm{
   private void shown(Graphics2D g, JComponent c, String extension, Pic icon, String name){
     var w= c.getWidth() - 60.0;
     var h= c.getHeight() - 12.0;
+    var eleven= System.getProperty("os.name").equals("Windows 11");
     Look.card(g, 44, 4, w, h, 12, Look.t.raised(), 6);
-    Look.text(g, "Select an app to open this ."+extension+" file", Look.font(15, true), Look.t.ink(), 64, 34, w - 40);
+    Look.text(g, eleven ? "Select an app to open this ."+extension+" file" : "How do you want to open this file?", Look.font(15, true), Look.t.ink(), 64, 34, w - 40);
     g.setColor(Look.a(Look.t.accent(), 40));
     g.fill(Look.round(58, 96, w - 28, 54, 8));
     icon.paint(g, c, 72, 105, 36);
     Look.text(g, name, Look.font(14, false), Look.t.ink(), 122, 128, w - 100);
     g.setColor(Look.a(Look.t.ink(), 22));
-    for (var y= 54; y < h - 86; y += y == 54 ? 108 : 44){
+    for (var y= 54; y < h - (eleven ? 86 : 118); y += y == 54 ? 108 : 44){
       g.fill(Look.round(72, y, 32, 32, 8));
       g.fill(Look.round(122, y + 11, 90 + y % 50, 10, 5));
     }
+    number(g, "1", 20, 123);
     g.setColor(Look.t.accent());
+    if (!eleven){
+      g.fill(Look.round(64, h - 76, 18, 18, 4));
+      g.fill(Look.round(w - 56, h - 44, 86, 32, 6));
+      g.setColor(Color.white);
+      g.setStroke(new BasicStroke(2));
+      g.draw(new java.awt.geom.Line2D.Double(68, h - 67, 72, h - 63));
+      g.draw(new java.awt.geom.Line2D.Double(72, h - 63, 78, h - 71));
+      Look.centered(g, "OK", Look.font(14, false), Color.white, w - 56, h - 23, 86);
+      Look.text(g, "Always use this app to open ."+extension+" files", Look.font(14, false), Look.t.ink(), 92, h - 62, w - 70);
+      number(g, "2", 20, h - 67);
+      number(g, "3", 20, h - 28);
+      return;
+    }
     g.fill(Look.round(64, h - 44, w/2 - 28, 32, 6));
     Look.centered(g, "Always", Look.font(14, false), Color.white, 64, h - 23, w/2 - 28);
     Look.outline(g, 44 + w/2, h - 44, w/2 - 20, 32, 6, Look.t.line(), 1);
     Look.centered(g, "Just once", Look.font(14, false), Look.t.faint(), 44 + w/2, h - 23, w/2 - 20);
-    number(g, "1", 20, 123);
     number(g, "2", 20, h - 28);
   }
   private static void number(Graphics2D g, String text, double x, double y){
