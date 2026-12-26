@@ -1309,6 +1309,17 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals(before, rig.snapshot());
   }
+  @Test void onKdeATypeWithCapitalLettersTakesNoProgramFromItsMoreGeneralType(){
+    for (var type : List.of("text/x-Fassocone", "text/x-fassocone")){
+      Util.write(rig.root.resolve("sys/mime/globs2"), "50:"+type+":*.fassocone\n");
+      Util.write(rig.root.resolve("sys/mime/subclasses"), type+" text/plain\n");
+      Util.write(rig.root.resolve("sys/applications/viewer.desktop"), "[Desktop Entry]\nType=Application\nName=v\nExec=\""+rig.program("viewer")+"\" %f\nMimeType=text/plain;\n");
+      rig.variables.remove("KDE_SESSION_VERSION");
+      assertEquals(List.of("viewer"), programsOfOne());
+      rig.variables.put("KDE_SESSION_VERSION", "6");
+      assertEquals(type.equals("text/x-Fassocone") ? List.of() : List.of("viewer"), programsOfOne());
+    }
+  }
   @Test void aReleaseThatChangesTheProgramOfAnotherExtensionIsNotAble(){
     person("<glob pattern=\"*.fassoctwo\"/>");
     var o= rig.objective(two, "editor", 1);

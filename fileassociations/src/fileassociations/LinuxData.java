@@ -672,6 +672,7 @@ MimeType=%s
   private List<String> parents(String type){
     if (parents == null){ parents= pairs("subclasses").collect(Collectors.groupingBy(List::getFirst, Collectors.mapping(p -> onKde() ? shared(p.getLast()) : p.getLast(), Collectors.toList()))); }
     var res= parents.getOrDefault(shared(type), List.of());
+    if (onKde() && !type.equals(Util.lower(type)) && !res.isEmpty()){ return List.of(); }
     if (!onKde() || !res.isEmpty() || type.startsWith("inode/") || type.equals("application/octet-stream")){ return res; }
     return List.of(type.startsWith("text/") && !type.equals("text/plain") ? "text/plain" : "application/octet-stream");
   }
