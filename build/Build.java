@@ -1,8 +1,6 @@
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.spi.ToolProvider;
@@ -17,47 +15,31 @@ final class Build{
     var code= ToolProvider.findFirst(name).orElseThrow().run(System.out, System.err, args.toArray(String[]::new));
     if (code != 0){ throw new Error(name+" "+String.join(" ", args)+" ended with "+code); }
   }
-  static List<String> sources(Path... dirs){ return Stream.of(dirs).flatMap(d -> tree(d).stream()).map(Path::toString).filter(f -> f.endsWith(".java")).toList(); }
-  static List<Path> tree(Path dir){
+  static List<String> sources(Path dir) throws IOException{ return tree(dir).stream().map(Path::toString).filter(f -> f.endsWith(".java")).toList(); }
+  static List<Path> tree(Path dir) throws IOException{
     if (!Files.exists(dir)){ return List.of(); }
     try (var s= Files.walk(dir)){ return s.sorted().toList(); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
   }
-  static void fresh(Path dir){
+  static void fresh(Path dir) throws IOException{
     gone(dir);
-    try{ Files.createDirectories(dir); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
+    Files.createDirectories(dir);
   }
-  static void gone(Path p){
-    tree(p).stream().sorted(Comparator.reverseOrder()).forEach(Build::deleted);
-  }
-  static void deleted(Path f){
-    try{ Files.delete(f); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-  }
+  static void gone(Path p) throws IOException{ for (var f : tree(p).reversed()){ Files.delete(f); } }
   static final String os= System.getProperty("os.name").toLowerCase(Locale.ROOT);
   static List<String> with(List<String> options, List<String> files){ return Stream.concat(options.stream(), files.stream()).toList(); }
-  static void library(){
+  static void library() throws IOException{
     if (!Files.isDirectory(Path.of("fileassociations", "src"))){ throw new Error(); }
     var classes= out.resolve("library");
     fresh(classes);
     tool("javac", with(List.of("--release", "22", "-d", classes.toString()), sources(Path.of("fileassociations", "src"))));
-    resources(classes);
+    resources(Path.of("fileassociations", "src"), classes);
     gone(libraryJar);
     tool("jar", List.of("--create", "--date", "2000-01-01T00:00:02Z", "--file", libraryJar.toString(), "-C", classes.toString(), "."));
   }
-  static void resources(Path classes){
-    var src= Path.of("fileassociations", "src");
-    tree(src).stream().filter(p -> Files.isRegularFile(p) && !p.toString().endsWith(".java")).forEach(p -> copied(p, classes.resolve(src.relativize(p))));
+  static void resources(Path from, Path to) throws IOException{
+    for (var p : tree(from)){ if (Files.isRegularFile(p) && !p.toString().endsWith(".java")){ Files.copy(p, to.resolve(from.relativize(p))); } }
   }
-  static void copied(Path from, Path to){
-    try{ Files.copy(from, to); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-  }
-  static int java(List<String> args){
-    var java= Path.of(System.getProperty("java.home"), "bin", "java").toString();
-    try{ return new ProcessBuilder(with(List.of(java), args)).inheritIO().start().waitFor(); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-    catch (InterruptedException e){ throw new Error(e); }
+  static int java(List<String> args) throws IOException, InterruptedException{
+    return new ProcessBuilder(with(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString()), args)).inheritIO().start().waitFor();
   }
 }

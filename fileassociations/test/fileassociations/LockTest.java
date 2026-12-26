@@ -24,7 +24,7 @@ final class LockTest{
     }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
-  private static void until(BooleanSupplier ok){
+  static void until(BooleanSupplier ok){
     try{ for (var i= 0; !ok.getAsBoolean(); i += 1){ assertTrue(i < 1500); Thread.sleep(20); } }
     catch (InterruptedException e){ throw new AssertionError(e); }
   }
@@ -36,6 +36,8 @@ final class LockTest{
     until(() -> Files.exists(tmp.resolve("held")));
     var writer= new Thread(() -> Util.write(file, "after\n"));
     writer.start();
+    writer.join(500);
+    writer.interrupt();
     writer.join(500);
     assertTrue(writer.isAlive());
     if (!Util.isWindows()){ assertEquals("before\n", Files.readString(file)); }

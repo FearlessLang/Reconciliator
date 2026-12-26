@@ -2,6 +2,7 @@ package fileassociations;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.invoke.MethodHandle;
@@ -13,6 +14,7 @@ import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -21,15 +23,20 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -41,10 +48,7 @@ final class Util{
     try{ return f.run(); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
-  static void ofV(RunVoid f){
-    try{ f.run(); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-  }
+  static void ofV(RunVoid f){ of(() -> { f.run(); return null; }); }
   private static final String os= lower(System.getProperty("os.name"));
   static boolean isWindows(){ return os.contains("win"); }
   static boolean isLinux(){ return os.contains("linux"); }
@@ -94,6 +98,11 @@ final class Util{
     out.writeBytes(utf8("' "+arguments+"\n"));
     return out.toByteArray();
   }
+  static Optional<FilePath> launched(byte[] launcher, String arguments){
+    var text= Pattern.compile("#!/bin/sh\nexec '(.*)' "+Pattern.quote(arguments)+"\n", Pattern.DOTALL).matcher(new String(launcher, StandardCharsets.ISO_8859_1));
+    var program= Optional.of(text).filter(Matcher::matches).flatMap(m -> filePath(m.group(1).replace("'\\''", "'").getBytes(StandardCharsets.ISO_8859_1)));
+    return program.filter(p -> Arrays.equals(launcher, launcher(p, arguments)));
+  }
   static int lastIndexOf(byte[] bytes, byte b){ return IntStream.range(0, bytes.length).filter(i -> bytes[i] == b).max().orElse(-1); }
   static byte[] utf8(String text){ return text.getBytes(StandardCharsets.UTF_8); }
   static void check(boolean ok){ if (!ok){ throw new IllegalArgumentException(); } }
@@ -109,7 +118,7 @@ final class Util{
     var below= Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) ? entries(root) : List.<Path>of();
     return Stream.concat(Stream.of(root), below.stream().flatMap(p -> tree(p).stream())).toList();
   }
-  static void rmTree(Path root){ tree(root).stream().sorted(Comparator.reverseOrder()).forEach(f -> ofV(() -> Files.delete(f))); }
+  static void rmTree(Path root){ tree(root).reversed().forEach(f -> ofV(() -> Files.delete(f))); }
   static byte[] content(Path file){ return Files.isRegularFile(file) && Files.isReadable(file) ? of(() -> Files.readAllBytes(file)) : new byte[0]; }
   static List<String> lines(Path file){ return new String(content(file), StandardCharsets.ISO_8859_1).lines().toList(); }
   static void write(Path file, String content){ write(file, utf8(content)); }
@@ -118,24 +127,43 @@ final class Util{
     var target= Files.exists(file) ? of(file::toRealPath) : file;
     ofV(() -> Files.createDirectories(target.getParent()));
     if (isWindows()){
-      ofV(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.CREATE); var _= ch.lock()){ ch.write(ByteBuffer.wrap(content), 0); ch.truncate(content.length); } });
+      ofV(() -> {
+        try (var f= new RandomAccessFile(target.toFile(), "rw")){
+          until(() -> triedLock(f.getChannel()));
+          f.write(content);
+          f.setLength(content.length);
+        }
+      });
       return;
     }
     var next= of(() -> Files.createTempFile(target.getParent(), null, null, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(made))));
     ofV(() -> Files.write(next, content));
     if (!Files.exists(target)){ ofV(() -> Files.move(next, target, StandardCopyOption.ATOMIC_MOVE)); return; }
     ofV(() -> Files.setPosixFilePermissions(next, Files.getPosixFilePermissions(target)));
-    ofV(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= ch.lock()){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } });
+    alone(() -> { try (var ch= FileChannel.open(target, StandardOpenOption.WRITE); var _= locked(ch)){ Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } });
+  }
+  private static void alone(RunVoid f){
+    var running= CompletableFuture.runAsync(() -> ofV(f), Thread.ofPlatform()::start);
+    until(running::isDone);
+    running.join();
+  }
+  private static FileLock locked(FileChannel ch){
+    try{ return ch.lock(); }
+    catch (IOException _){ return null; }
+  }
+  private static boolean triedLock(FileChannel ch){
+    try{ return ch.tryLock() != null; }
+    catch (IOException _){ return true; }
   }
   static boolean changeable(Path p){
     if (Files.isRegularFile(p)){ return Files.isWritable(p) && Files.isWritable(of(p::toRealPath).getParent()); }
-    return Stream.iterate(p, Objects::nonNull, Path::getParent).filter(Files::exists).findFirst().filter(Files::isWritable).isPresent();
+    return Stream.iterate(Files.exists(p) ? p : p.getParent(), Objects::nonNull, Path::getParent).filter(f -> Files.exists(f, LinkOption.NOFOLLOW_LINKS)).findFirst().filter(f -> Files.isDirectory(f) && Files.isWritable(f)).isPresent();
   }
-  private static final Map<String,MethodHandle> handles= new ConcurrentHashMap<>();
+  private static final Map<Map.Entry<String,FunctionDescriptor>,MethodHandle> handles= new ConcurrentHashMap<>();
   @SuppressWarnings("restricted")
   static Object call(SymbolLookup lib, String function, MemoryLayout res, MemoryLayout[] layouts, Object... args){
     var type= res == null ? FunctionDescriptor.ofVoid(layouts) : FunctionDescriptor.of(res, layouts);
-    var handle= handles.computeIfAbsent(function+type, _ -> Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type));
+    var handle= handles.computeIfAbsent(Map.entry(function, type), _ -> Linker.nativeLinker().downcallHandle(lib.find(function).orElseThrow(), type));
     try{ return handle.invokeWithArguments(args); }
     catch (Throwable e){ throw new AssertionError(e); }
   }
@@ -152,7 +180,12 @@ final class Util{
     try{ p= pb.redirectErrorStream(true).start(); }
     catch (IOException _){ throw new Error("Broken Environment"); }
     var out= of(() -> p.getInputStream().readAllBytes());
-    if (p.onExit().join().exitValue() != 0){ throw new Error("Broken Environment"); }
+    if (ended(p) != 0){ throw new Error("Broken Environment"); }
     return out;
   }
+  static int ended(Process p){
+    until(() -> !p.isAlive());
+    return p.exitValue();
+  }
+  static void until(BooleanSupplier done){ while (!done.getAsBoolean()){ LockSupport.parkNanos(100_000L); } }
 }

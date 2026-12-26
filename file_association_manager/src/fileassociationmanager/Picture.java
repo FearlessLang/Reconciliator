@@ -99,7 +99,7 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
     if (Types.extension(file).equals("dress")){ return Change.read(file).map(c -> c.pic()::buffered); }
     return Types.extension(file).equals("svg") ? document(file).map(d -> s -> drawn(d, s)) : Optional.empty();
   }
-  private static BufferedImage scaled(Image image, int size){ return Look.square(size, g -> g.drawImage(new ImageIcon(image.getScaledInstance(size, size, Image.SCALE_AREA_AVERAGING)).getImage(), 0, 0, null)); }
+  static BufferedImage scaled(Image image, int size){ return Look.square(size, g -> g.drawImage(new ImageIcon(image.getScaledInstance(size, size, Image.SCALE_AREA_AVERAGING)).getImage(), 0, 0, null)); }
   static Optional<SVGDocument> document(Path svg){
     try{ return Optional.ofNullable(new SVGLoader().load(svg.toUri().toURL())); }
     catch (IOException e){ throw new UncheckedIOException(e); }

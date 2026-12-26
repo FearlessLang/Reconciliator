@@ -1,0 +1,61 @@
+name: release
+on:
+  push:
+    branches: [main]
+    paths: [build/release.txt]
+permissions:
+  contents: write
+jobs:
+  pack:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: Reconciliator
+      - uses: actions/checkout@v7
+        with:
+          repository: MarcoServetto/ZeroToHero
+          path: ZeroToHero
+          sparse-checkout: designs/file_associations
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '26'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev libxft-dev libxinerama-dev libxcursor-dev libxrender-dev libxfixes-dev libpango1.0-dev libgl1-mesa-dev libglu1-mesa-dev
+      - run: java build/Release.java
+        working-directory: Reconciliator
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ runner.os }}
+          path: Reconciliator/out/release/fileassociations_*
+          compression-level: 0
+  release:
+    needs: pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: Reconciliator
+      - uses: actions/checkout@v7
+        with:
+          repository: MarcoServetto/ZeroToHero
+          path: ZeroToHero
+          sparse-checkout: designs/file_associations
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - working-directory: files
+        run: |
+          read -r version < ../Reconciliator/build/release.txt
+          tail -n +2 ../Reconciliator/build/release.txt > ../made_on_mac
+          while read -r sum file; do curl -fsSLO "https://github.com/marcoautomation2/Reconciliator/releases/download/mac_$version/$file"; done < ../made_on_mac
+          sha256sum --check ../made_on_mac
+          gh release create "$version" fileassociations_windows.zip fileassociations_mac.pkg fileassociations_linux.zip fileassociations_portable.zip --title "fileassociations $version" --notes-file ../ZeroToHero/designs/file_associations/release_page.txt --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -5,22 +5,23 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 interface Desk{
-  record Obstacles(List<Path> notWritable, List<String> blocked){
-    boolean none(){ return notWritable.isEmpty() && blocked.isEmpty(); }
+  record Change(List<Path> notWritable, List<String> blocked, Runnable commit){
+    boolean able(){ return notWritable.isEmpty() && blocked.isEmpty(); }
+    Change done(){ commit.run(); return this; }
   }
-  record Shown(Kept kept, ByteBuffer icon){}
+  record Shown(String extension, FilePath program, ByteBuffer icon){}
   List<Shown> inEffect(FamilyId familyId);
   List<IconAssociation> associations();
-  Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture);
-  List<Kept> stored(FamilyId familyId);
-  Obstacles obstacles(FamilyId familyId, Map<Objective,List<byte[]>> icons);
-  Obstacles commit(FamilyId familyId, Map<Objective,List<byte[]>> icons);
-  Obstacles release(FamilyId familyId, Predicate<String> gone);
-  Obstacles eradicate(FamilyId familyId);
+  List<byte[]> madeIcon(IntFunction<byte[]> drawn);
+  Change toSet(FamilyId familyId, Map<Objective,List<byte[]>> icons);
+  default boolean needsPerson(FamilyId familyId, Objective objective){ return false; }
+  default List<String> unconfirmed(FamilyId familyId, Map<Objective,List<byte[]>> icons){ return List.of(); }
+  Change toRelease(FamilyId familyId, Predicate<String> gone, boolean everything);
   Optional<Map<String,String>> opener();
   default <T> T call(Map<String,String> environment, Supplier<T> body){ return body.get(); }
 }

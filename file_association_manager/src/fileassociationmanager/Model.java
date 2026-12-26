@@ -57,8 +57,8 @@ final class Model{
     var program= a.program().get().javaPath();
     if (Opening.isOpener(program)){ return Opening.remembered(a.extension().name()); }
     var picked= Desk.here.pickable(program);
-    var through= Files.exists(program) && Desk.here.trouble(picked).isPresent();
-    return Optional.of(new Opening(picked, through ? Desk.here.through(a) : Optional.empty()));
+    var through= Optional.of(picked).filter(p -> Files.exists(program) && Desk.here.trouble(p).isPresent()).flatMap(_ -> Desk.here.through(a));
+    return Optional.of(new Opening(through.map(t -> Desk.here.present(picked, t)).orElse(picked), through));
   }
   static Optional<String> trouble(Opening o){ return o.through().isPresent() && Opening.opener().isPresent() && Files.exists(o.program(), LinkOption.NOFOLLOW_LINKS) ? Optional.empty() : Desk.here.trouble(o.program()); }
   private static Map<String,List<IconAssociation>> by(List<IconAssociation> all){ return all.stream().collect(Collectors.groupingBy(a -> a.extension().name(), LinkedHashMap::new, Collectors.toList())); }
@@ -78,7 +78,7 @@ final class Model{
       }
       l.setExtensions(f, objectives(silent), objectives(asked));
       both.forEach(c -> c.opening().orElseThrow().remember(c.extension()));
-      both.forEach(c -> Desk.here.isSettled(c.extension(), f));
+      if (f.equals(Library.mine)){ both.forEach(c -> Before.wear(c.extension(), c.pic())); }
     }, failure -> {
       if (failure.isPresent()){ remembered.stream().filter(e -> !hasMine(e, byExtension)).forEach(Before::forget); }
       after.accept(failure);

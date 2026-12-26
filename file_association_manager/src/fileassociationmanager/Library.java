@@ -16,11 +16,11 @@ final class Library{
   static FileAssociations asking(Predicate<List<Objective>> ask){
     return new FileAssociations(
       (_, asked) -> new Failed("Refused", "You said no, so nothing changed.", asked.stream().map(Library::shown).toList()),
-      (f, notWritable, blocked) -> new Failed("NotAble", "This computer does not allow this change for "+(blocked.isEmpty() ? f.name() : blocked.stream().map(e -> "."+e).collect(java.util.stream.Collectors.joining(", ")))+". Nothing changed.", Stream.concat(blocked.stream().map(e -> "blocked: ."+e), notWritable.stream().map(p -> "not writable: "+p)).toList()),
+      (f, notWritable, blocked) -> new Failed("NotAble", "This computer does not allow this change, or you did not confirm it, for "+(blocked.isEmpty() ? f.name() : blocked.stream().map(e -> "."+e).collect(java.util.stream.Collectors.joining(", ")))+". No change is made.", Stream.concat(blocked.stream().map(e -> "blocked: ."+e), notWritable.stream().map(p -> "not writable: "+p)).toList()),
       (_, o) -> new Failed("ReservedExtension", "The files ."+o.extension()+" are reserved: they start programs, or they are documents that belong to a program of your choice. Nothing changed.", List.of(shown(o))),
       (_, o, wrong) -> new Failed("NoPicture", because(wrong)+" Nothing changed.", List.of(shown(o))),
       () -> new Failed("NoScreen", "There is no screen.", List.of()),
-      () -> new Failed("NoOpener", "No program of the desktop reacts to a double click now. Nothing changed.", List.of()),
+      () -> new Failed("NoOpener", "No program of the desktop reacts to a double click now. Open a folder, then try again. Nothing changed.", List.of()),
       Picture::svg, ask);
   }
   private static String because(FileAssociations.Wrong wrong){

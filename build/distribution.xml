@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="1">
+  <title>fileassociations</title>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+  <choices-outline><line choice="content"/></choices-outline>
+  <choice id="content"><pkg-ref id="fileassociations"/></choice>
+  <pkg-ref id="fileassociations" version="1">content.pkg</pkg-ref>
+</installer-gui-script>

@@ -3,7 +3,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 final class TestManager{
-  public static void main(String[] args){
+  public static void main(String[] args) throws Exception{
     var classes= DeployManager.classes();
     var tests= Build.out.resolve("manager_test");
     Build.fresh(tests);

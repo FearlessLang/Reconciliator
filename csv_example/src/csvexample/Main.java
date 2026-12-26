@@ -39,8 +39,8 @@ public final class Main{
   static final FamilyId familyId= FileAssociations.familyId("csvexample");
   @SuppressWarnings("serial") static final class CanNotOpen extends RuntimeException{ CanNotOpen(Record error){ super(error.toString()); } }
   record NotAble(String familyId, List<Path> notWritable, List<String> blocked){}
-  record ReservedExtension(String familyId, Objective objective){}
-  record NoPicture(String familyId, Objective objective, FileAssociations.Wrong wrong){}
+  record ReservedExtension(String familyId, String extension){}
+  record NoPicture(String familyId, String extension, Path picture, FileAssociations.Wrong wrong){}
   record NoScreen(){}
   record NoOpener(){}
   private static final Path fonts= Path.of(System.getProperty("user.home"), ".java", "fonts");
@@ -61,7 +61,7 @@ public final class Main{
     try (var all= Files.walk(dir)){ return all.sorted(Comparator.reverseOrder()).toList(); }
   }
   public static void main(String[] args){
-    if (System.getenv("SWAYSOCK") != null && System.getenv("_JAVA_AWT_WM_NONREPARENTING") == null){ System.exit(again(args)); }
+    if (System.getProperty("os.name").equals("Linux") && System.getenv("WAYLAND_DISPLAY") != null){ unframed(); }
     try{ register(); }
     catch (CanNotOpen e){ answer(wrapped(e.getMessage()), JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION); }
     catch (CancellationException _){}
@@ -86,22 +86,18 @@ public final class Main{
     res.setEditable(false);
     return new JScrollPane(res);
   }
-  private static int again(String[] args){
-    var command= new ArrayList<>(List.of(System.getProperty("jpackage.app-path")));
-    command.addAll(List.of(args));
-    var started= new ProcessBuilder(command).inheritIO();
-    started.environment().put("_JAVA_AWT_WM_NONREPARENTING", "1");
-    started.environment().remove("_JPACKAGE_LAUNCHER");
-    try{ return started.start().waitFor(); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-    catch (InterruptedException e){ throw new AssertionError(e); }
+  @SuppressWarnings("restricted")
+  private static void unframed(){
+    var set= Linker.nativeLinker().downcallHandle(Linker.nativeLinker().defaultLookup().find("setenv").orElseThrow(), FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+    try (var arena= Arena.ofConfined()){ var _= (int)set.invokeExact(arena.allocateFrom("_JAVA_AWT_WM_NONREPARENTING"), arena.allocateFrom("1"), 1); }
+    catch (Throwable e){ throw new AssertionError(e); }
   }
   static FileAssociations fileAssociations(){
     return new FileAssociations(
       (_, _) -> new CancellationException(),
       (f, notWritable, blocked) -> new CanNotOpen(new NotAble(f.name(), notWritable, blocked)),
-      (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o)),
-      (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o, wrong)),
+      (f, o) -> new CanNotOpen(new ReservedExtension(f.name(), o.extension().name())),
+      (f, o, wrong) -> new CanNotOpen(new NoPicture(f.name(), o.extension().name(), o.picture().javaPath(), wrong)),
       () -> new CanNotOpen(new NoScreen()),
       () -> new CanNotOpen(new NoOpener()),
       Icons::svg, Main::allowed);
