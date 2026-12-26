@@ -9,11 +9,11 @@ final class Names{
     if (name.isEmpty()){ return Optional.of("A family needs a name, such as mytools."); }
     var small= name.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
     var hint= model.isFamily(small) ? " For example: "+small+"." : "";
-    return Optional.of(wrong(name, "[a-z]").map(c -> "\""+c+"\" is not allowed in the name of a family. Use only the letters a to z."+hint).orElseGet(() -> "\""+name+"\" is a reserved name. Try "+name+"tools."));
+    return Optional.of(wrong(name, "[a-z]").map(c -> "\""+c+"\" is not allowed in the name of a family. Use only the small letters a to z."+hint).orElseGet(() -> "\""+name+"\" is a reserved name. Try "+name+"tools."));
   }
   static Optional<String> extension(Model model, String name){
     if (model.isExtension(name)){ return Optional.empty(); }
-    return Optional.of(wrong(name, "[a-z0-9]").map(c -> "\""+c+"\" is not allowed in an extension. Use only the letters a to z and the digits 0 to 9.").orElse("Write an extension, such as mynote."));
+    return Optional.of(wrong(name, "[a-z0-9]").map(c -> "\""+c+"\" is not allowed in an extension. Use only the small letters a to z and the digits 0 to 9.").orElse("Write an extension, such as mynote."));
   }
   static String typed(String extension){ return extension.strip().replaceFirst("^[.]", ""); }
   private static Optional<String> wrong(String name, String good){ return name.codePoints().mapToObj(Character::toString).filter(c -> !c.matches(good)).findFirst(); }
@@ -26,6 +26,6 @@ final class Names{
     if (twice.isPresent()){ return Optional.of("."+twice.get()+" is in this call twice."); }
     var wrong= d.extensions().stream().flatMap(e -> extension(model, e).stream()).findFirst();
     if (wrong.isPresent() || d.verb() == Draft.Verb.release){ return wrong; }
-    return d.items().stream().filter(i -> i.opening().isEmpty()).findFirst().map(i -> "Choose a program for ."+i.extension()+".");
+    return d.items().stream().filter(i -> i.opening().isEmpty() || i.picture().isEmpty()).findFirst().map(i -> "Choose a "+(i.opening().isEmpty() ? "program" : "picture")+" for ."+i.extension()+".");
   }
 }

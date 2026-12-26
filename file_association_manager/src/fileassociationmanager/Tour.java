@@ -149,11 +149,10 @@ final class Tour{
     for (int i= 0; i < all.size(); i += 1){
       var s= all.get(i);
       var isNow= !onComputer && !isMine && i == at;
-      var text= isNow ? i+"  "+s.title() : ""+i;
       var to= i;
-      var b= new Ui.Btn(text, done.contains(s.title()) && os == Os.here ? Pic.of("symbol/ok") : null, isNow ? Ui.Kind.chosen : Ui.Kind.ghost, () -> go(to)).tip(isOpen(i) ? "Step "+i+": "+s.title() : "Finish the step before this one first.");
+      var b= new Ui.Btn(""+i, null, isNow ? Ui.Kind.chosen : done.contains(s.title()) && os == Os.here ? Ui.Kind.done : Ui.Kind.ghost, () -> go(to)).tip(isOpen(i) ? "Step "+i+": "+s.title() : "Finish the step before this one first.");
       b.setEnabled(isOpen(i));
-      res.add(b);
+      res.add(Flex.sized(b, 38, 34));
     }
     res.add(Flex.grow(Flex.row(0)));
     if (os == Os.here){
@@ -163,13 +162,14 @@ final class Tour{
     }
     return res;
   }
+  private JComponent title(){ return Ui.label(at+"  "+step().title(), 18, true, Look.t.ink()); }
   private JComponent lesson(){
     if (isMine){
       var isOther= !Demo.families.contains(draft.family()) || draft.extensions().stream().anyMatch(e -> !Demo.extensions.contains(e));
       return Flex.row(12, Flex.grow(Ui.words("Your own call. "+(isOther ? "This call changes your computer, not only the demo. UNDO_ALL brings everything back." : "Press Apply to run the code on the right."), 14, isOther ? Look.t.warmText() : Look.t.ink())), new Ui.Btn("Back to the list", null, Ui.Kind.soft, this::computer));
     }
     var told= os != Os.here ? "This is a classroom: your computer is not "+os.title+", so nothing here is real." : step().runs() ? "" : "This step is only explained: a demo can not make this situation on every computer.";
-    var res= Flex.col(4, Ui.words(step().text().strip(), 13.5, Look.t.ink()));
+    var res= Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink()));
     if (prepared){ res.add(Ui.words("To start this step, the demo first gave the family "+step().needs().orElseThrow().family()+" what this step needs.", 12.5, Look.t.link())); }
     if (!told.isEmpty()){ res.add(Ui.words(told, 12.5, Look.t.warmText())); }
     return res;
@@ -186,12 +186,10 @@ final class Tour{
       var main= b == boxes.getFirst();
       if (boxes.indexOf(b) == 1){ all.add(Ui.label("Other families", 13, true, Look.t.soft())); }
       var isNamed= main && isEditable();
-      var wrong= Ui.words(isNamed ? Names.family(model, draft.family()).orElse("") : "", 12.5, Look.t.bad());
-      wrong.setVisible(!wrong.getText().isEmpty());
+      var wrong= isNamed ? Names.family(model, draft.family()) : Optional.<String>empty();
       var more= new ArrayList<JComponent>();
-      if (main){ more.add(wrong); }
       if (isNamed && draft.verb() != Draft.Verb.eradicate){ more.add(Flex.hug(new Ui.Btn("+ Add an extension", null, Ui.Kind.soft, () -> edit(-1)))); }
-      all.add(diagram.box(b, main, isNamed ? name(wrong) : Ui.label(b.family(), 16, true, Look.t.ink()), more.toArray(JComponent[]::new)));
+      all.add(diagram.box(b, main, isNamed ? name() : Ui.label(b.family(), 16, true, Look.t.ink()), wrong, more.toArray(JComponent[]::new)));
     }
     var code= Code.of(draft, os);
     var copy= new Ui.Btn("Copy", null, Ui.Kind.ghost, () -> copied(String.join("\n", code.stream().map(Code.Line::text).toList()))).tip("Copy this code");
@@ -210,14 +208,11 @@ final class Tour{
     }
     return Flex.hug(res);
   }
-  private JComponent name(javax.swing.JTextArea wrong){
+  private JComponent name(){
     return new Ui.Field(draft.family(), "mytools", null, t -> {
       draft = draft.in(t);
       failure = Optional.empty();
-      wrong.setText(Names.family(model, t).orElse(""));
-      wrong.setVisible(!wrong.getText().isEmpty());
-      wrong.getParent().revalidate();
-      if (Names.family(model, t).isEmpty()){ again.run(); }
+      again.run();
     });
   }
   private JComponent foot(){
@@ -277,7 +272,7 @@ final class Tour{
       passed();
       go(at + 1);
     });
-    return Flex.col(16, Ui.words(step().text().strip(), 14, Look.t.ink()), Flex.grow(Flex.sized(all, 10, 10)), bar(Look.t.accent(), "Now try it", "In the next step you make this family on "+(os == Os.here ? "your computer." : os.title+"."), next));
+    return Flex.col(14, Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink())), Flex.grow(Flex.sized(all, 10, 10)), os == Os.here ? bar(Look.t.accent(), "Now try it", "In the next step you make this family on your computer.", next) : bar(Look.t.accent(), "How it works on "+os.title, "These steps are only explained: they need a computer with "+os.title+".", next));
   }
   private void maps(Graphics2D g, JComponent c, List<Held> all){
     var half= (c.getHeight() - 14)/2.0;

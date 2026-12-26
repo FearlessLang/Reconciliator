@@ -23,7 +23,7 @@ final class Code{
   static String key(int item){ return "item"+item; }
   private void add(String text, String key){ lines.add(new Line(text, key)); }
   private void write(){
-    var paths= draft.items().stream().flatMap(i -> java.util.stream.Stream.concat(i.opening().map(Opening::command).stream(), i.picture().stream())).toList();
+    var paths= (draft.verb() == Draft.Verb.set ? draft.items() : List.<Draft.Item>of()).stream().flatMap(i -> java.util.stream.Stream.concat(i.opening().map(Opening::command).stream(), i.picture().stream())).toList();
     var programs= paths.stream().anyMatch(p -> p.startsWith(Demo.programs));
     var pictures= paths.stream().anyMatch(p -> p.startsWith(Demo.pictures));
     if (programs || pictures){
@@ -72,7 +72,11 @@ final class Code{
     add("        "+quoted(p.toString().replace('\\', '/'))+"))"+end, key);
   }
   private void nested(String folder, Path inside, String key, String end){
-    add("      path("+folder+".resolve("+quoted(named(inside.toString().replace('\\', '/')))+"))"+end, key);
+    var text= quoted(named(inside.toString().replace('\\', '/')));
+    var small= java.util.regex.Pattern.compile("(.)\\1{19,}").matcher(text).replaceAll(m -> "\"+\""+m.group(1)+"\".repeat("+m.group().length()+")+\"");
+    if (small.length() < 30){ add("      path("+folder+".resolve("+small+"))"+end, key); return; }
+    add("      path("+folder+".resolve(", key);
+    add("        "+small+"))"+end, key);
   }
   private String named(String text){
     if (Os.here.end.isEmpty() || !text.endsWith(Os.here.end)){ return text+(text.contains(".") ? "" : os.end); }

@@ -54,10 +54,12 @@ final class Diagram{
       return c;
     }
   }
-  JPanel box(Held.Box b, boolean main, JComponent name, JComponent... more){
+  JPanel box(Held.Box b, boolean main, JComponent name, JComponent... more){ return box(b, main, name, Optional.empty(), more); }
+  JPanel box(Held.Box b, boolean main, JComponent name, Optional<String> wrong, JComponent... more){
     var count= b.all().stream().filter(s -> s.state() != State.left && s.state() != State.absent).count();
     var head= Flex.row(8, Ui.label("family", 12, false, Look.t.faint()), Flex.grow(name), Ui.label(count == 0 ? "no extension" : count == 1 ? "1 extension" : count+" extensions", 12, false, Look.t.faint()));
     var body= Flex.col(12, head);
+    wrong.ifPresent(w -> body.add(Ui.words(w, 13, Look.t.bad())));
     var groups= new ArrayList<>(b.all().stream().collect(Collectors.groupingBy(s -> s.held().opening(), LinkedHashMap::new, Collectors.toList())).entrySet());
     var across= Math.clamp(width/180, 1, 4);
     for (int i= 0; i < groups.size(); i += across){

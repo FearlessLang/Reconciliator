@@ -104,19 +104,20 @@ final class WindowsUndo{
   }
   void undo(){ back(entries()); }
   void back(List<String> some){
-    some.stream().sorted(Comparator.comparing(e -> place(e).equals(toasts) ? 2 : place(e).matches(".*\\\\FileExts\\\\[.][^\\\\]*") ? 0 : 1)).toList().forEach(this::back);
+    var touched= some.stream().map(WindowsUndo::place).filter(p -> p.startsWith(fileExts)).map(p -> p.substring(fileExts.length()).replaceFirst("\\\\.*", "")).collect(Collectors.toSet());
+    some.stream().sorted(Comparator.comparing(e -> place(e).equals(toasts) ? 2 : place(e).matches(".*\\\\FileExts\\\\[.][^\\\\]*") ? 0 : 1)).toList().forEach(e -> back(e, touched));
     if (entries().isEmpty()){ Windows.removeTree(home); }
     Windows.typesChanged();
   }
   private static String place(String entry){ return Windows.text(home+"\\"+entry, "place").orElseThrow(); }
-  private void back(String entry){
+  private void back(String entry, Set<String> touched){
     var place= place(entry);
     var tree= home+"\\"+entry+"\\tree";
     switch(How.valueOf(Windows.text(home+"\\"+entry, "how").orElseThrow())){
       case absent -> Windows.removeTree(place);
       case merged -> {
         var there= Windows.names(tree);
-        Windows.names(place).stream().filter(n -> !there.contains(n) && !Windows.has(Windows.classes+n.replaceFirst("_[.][^_]*$", ""))).forEach(n -> Windows.remove(place, n));
+        Windows.names(place).stream().filter(n -> !there.contains(n) && touched.contains(n.substring(n.lastIndexOf('_') + 1))).forEach(n -> Windows.remove(place, n));
         Windows.add(tree, place);
       }
       case copied -> {
