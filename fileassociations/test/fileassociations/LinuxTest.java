@@ -1295,6 +1295,20 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertTrue(rig.shows(familyId, chosen));
     assertEquals(Optional.of(chosen.program().javaPath()), rig.opener(two));
   }
+  @Test void aTypeWithCapitalLettersKeepsThem(){
+    Util.write(rig.root.resolve("sys/mime/globs2"), "50:text/x-Fassocone:*.fassocone\n50:text/x-two:*.fassoctwo\n");
+    Util.write(rig.root.resolve("sys/mime/subclasses"), "text/x-two text/x-Fassocone\n");
+    for (var type : List.of("text/x-fassocone", "text/x-Fassocone")){
+      Util.write(rig.root.resolve("sys/applications/other.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program("otherprogram")+"\" %f\nMimeType="+type+";\n");
+      assertEquals(type.equals("text/x-Fassocone") ? List.of("fassocone", "fassoctwo") : List.of(), rig.fa(true).associations().stream().filter(a -> a.program().isPresent()).map(a -> a.extension().name()).toList());
+    }
+    var before= rig.snapshot();
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
+    assertEquals("[Default Applications]\ntext/x-two=other.desktop\ntext/x-Fassocone="+entry(rig.objective(one, "editor", 1))+"\n", read(rig.root.resolve("config/mimeapps.list")));
+    Err.strCmp("[###]<mime-type type=\"text/x-Fassocone\"><icon [###]", read(pack()));
+    rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals(before, rig.snapshot());
+  }
   @Test void aReleaseThatChangesTheProgramOfAnotherExtensionIsNotAble(){
     person("<glob pattern=\"*.fassoctwo\"/>");
     var o= rig.objective(two, "editor", 1);
@@ -2001,15 +2015,16 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
       assertEquals(reload ? List.of(1, 3) : List.of(), written.stream().filter(l -> l.contains("org.gtk.Actions.Activate reload")).map(l -> Integer.parseInt(l.replaceAll(".*/window/([0-9]+) .*", "$1"))).toList());
     }
   }
-  @Test void typeNamesInUppercaseInTheGlobsAndInTheChoicesAreTheSameTypes(){
+  @Test void typeNamesThatDifferInCapitalLettersAreDifferentTypes(){
     Util.write(rig.root.resolve("sys/mime/globs2"), "50:Text/X-FassocOne:*.fassocone\n");
     var list= rig.root.resolve("config/mimeapps.list");
     Util.write(list, "[Default Applications]\nText/X-Fassocone=viewer.desktop;\ntext/plain=viewer.desktop;\n");
     var o= rig.objective(one, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
-    assertEquals("[Default Applications]\nText/X-Fassocone="+entry(o)+";viewer.desktop;\ntext/plain=viewer.desktop;\n", read(list));
+    assertEquals("[Default Applications]\nText/X-FassocOne="+entry(o)+"\nText/X-Fassocone=viewer.desktop;\ntext/plain=viewer.desktop;\n", read(list));
     assertEquals(Rig.kept(o), Rig.inEffect(familyId));
     rig.fa(true).releaseExtensions(familyId, List.of(one));
+    assertEquals("[Default Applications]\nText/X-Fassocone=viewer.desktop;\ntext/plain=viewer.desktop;\n", read(list));
     Util.write(list, "");
   }
   @Test void spacesAroundTheEqualSignOfAChoiceAreTheSameChoice(){

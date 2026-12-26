@@ -44,7 +44,7 @@ final class LinuxData{
       var pattern= Util.lower(desk);
       if (exact && !pattern.equals(desk)){ return Optional.empty(); }
       var suffix= pattern.startsWith("*") && pattern.chars().skip(1).noneMatch(c -> "*?[".indexOf(c) >= 0);
-      return Optional.of(new Glob(weight, Util.lower(type), suffix ? pattern.substring(1) : pattern, suffix));
+      return Optional.of(new Glob(weight, type, suffix ? pattern.substring(1) : pattern, suffix));
     }
     static Stream<Glob> built(String line){
       var g= List.of(line.strip().split(":"));
@@ -266,7 +266,7 @@ final class LinuxData{
     var before= opened(planned());
     var types= Stream.of(own, entries.stream().flatMap(this::types), chosen).flatMap(t -> t).map(this::named).distinct().toList();
     for (var t : types){
-      var known= Stream.concat(extensions(t).stream(), Stream.of(t).filter(ours).map(x -> fromName(x.substring(typesOf(f).length())))).distinct().toList();
+      var known= Stream.concat(extensions(t).stream(), Stream.of(t).filter(ours).map(x -> Util.lower(fromName(x.substring(typesOf(f).length()))))).distinct().toList();
       var exts= known.isEmpty() ? packs.stream().flatMap(p -> iconOf(p, t).stream()).flatMap(n -> extensionOf(f, n+".png").stream()).distinct().toList() : known;
       var made= ours.test(t) || known.isEmpty() && exts.stream().anyMatch(e -> t.matches("application/x-[^.]+[.]"+inName(e)));
       if (everything || !exts.isEmpty() && exts.stream().allMatch(gone)){ dropped(f, t, packs, entries, mine, made); continue; }
@@ -387,7 +387,7 @@ final class LinuxData{
   }
   private Stream<String> elements(Path pack){ return elements(text(pack)); }
   private static Stream<String> elements(String text){ return packaged.matcher(text).results().map(r -> r.group(1)); }
-  private static String typeIn(String element){ return Pattern.compile("<mime-type\\b[^>]*?\\btype=[\"']([^\"']*)[\"']").matcher(element).results().map(r -> Util.lower(r.group(1))).findFirst().orElse(""); }
+  private static String typeIn(String element){ return Pattern.compile("<mime-type\\b[^>]*?\\btype=[\"']([^\"']*)[\"']").matcher(element).results().map(r -> r.group(1)).findFirst().orElse(""); }
   private static Stream<Glob> globsIn(String element){ return globElement.matcher(element).results().map(MatchResult::group).flatMap(g -> globIn(typeIn(element), g).stream()); }
   private static Optional<Glob> globIn(String type, String glob){
     var weight= attribute(glob, "weight").filter(w -> w.matches("100|[1-9]?[0-9]")).map(Integer::parseInt).orElse(50);
@@ -657,17 +657,17 @@ MimeType=%s
     }
     return res;
   }
-  private static Stream<List<String>> pairs(String file){ return mimeDirs().stream().flatMap(d -> Util.lines(d.resolve(file)).stream()).map(l -> List.of(Util.lower(l).split(" "))).filter(p -> p.size() == 2); }
+  private static Stream<List<String>> pairs(String file){ return mimeDirs().stream().flatMap(d -> Util.lines(d.resolve(file)).stream()).map(l -> List.of(l.split(" "))).filter(p -> p.size() == 2); }
   private String named(String type){
     if (declared == null){ declared= allGlobs().stream().map(Glob::type).collect(Collectors.toSet()); }
-    return declared.contains(Util.lower(type)) ? Util.lower(type) : shared(type);
+    return declared.contains(type) ? type : shared(type);
   }
   private String shared(String type){
     if (aliases == null){
       aliases= new LinkedHashMap<>();
       pairs("aliases").filter(p -> !p.getFirst().equals(aliases.get(p.getLast()))).forEach(p -> aliases.putIfAbsent(p.getFirst(), p.getLast()));
     }
-    return aliases.getOrDefault(Util.lower(type), Util.lower(type));
+    return aliases.getOrDefault(type, type);
   }
   private List<String> parents(String type){
     if (parents == null){ parents= pairs("subclasses").collect(Collectors.groupingBy(List::getFirst, Collectors.mapping(p -> onKde() ? shared(p.getLast()) : p.getLast(), Collectors.toList()))); }
