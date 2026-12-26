@@ -48,7 +48,7 @@ final class Code{
   private void listed(boolean asked, String end){
     var note= asked ? "// asked: one question" : "// silent: no question";
     var some= draft.items(asked);
-    if (some.isEmpty()){ add("  List.of()"+end+"  "+note, ""); return; }
+    if (some.isEmpty()){ add("  List.of()"+end+(asked ? "  // asked: nothing" : "  // silent: nothing"), ""); return; }
     add("  List.of(  "+note, "");
     for (var i : some){
       var key= key(draft.items().indexOf(i));

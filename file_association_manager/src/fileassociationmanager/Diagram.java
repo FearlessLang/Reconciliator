@@ -114,9 +114,10 @@ final class Diagram{
   }
   static String tip(String text){ return "<html><body style='width: 260px'>"+text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>")+"</body></html>"; }
   private static boolean isForeign(Held h){ return !h.owner().equals(h.family()); }
+  private String program(Held h){ return h.opening().map(model::programName).orElse("no program"); }
   private String told(Shown s){
     return switch(s.state()){
-      case planned -> "after Apply";
+      case planned -> s.rival().map(r -> "now "+program(r)).orElse("after Apply");
       case opens -> "opens now";
       case waits -> "waits behind";
       case leaving -> "will leave";
@@ -127,11 +128,10 @@ final class Diagram{
   private String about(Shown s){
     var h= s.held();
     if (isForeign(h)){ return "."+h.extension()+" is registered under the family "+h.owner()+", but the family "+h.family()+" opens the files.\nThe system keeps two things apart: who tells the system what ."+h.extension()+" is, and who opens the files. The two families can be different.\nYou do not have to do anything special: a call of the library works for ."+h.extension()+" as for every other extension."; }
-    var by= Optional.ofNullable(model.byExtension.get(h.extension())).map(l -> l.getFirst().family());
     return switch(s.state()){
-      case planned -> "This is the plan. Press Apply to make it real.";
-      case opens -> "A double click on a file ."+h.extension()+" starts "+h.opening().map(model::programName).orElse("no program")+".";
-      case waits -> "The family "+by.orElse("of another application")+" opens ."+h.extension()+" now. This family still has ."+h.extension()+", and gets it back when the other family leaves.";
+      case planned -> s.rival().map(r -> "Now the family "+r.family()+" opens ."+h.extension()+" with "+program(r)+".\n").orElse("")+"This is the plan. Press Apply to make it real.";
+      case opens -> "A double click on a file ."+h.extension()+" starts "+program(h)+".";
+      case waits -> "The family "+s.rival().orElseThrow().family()+" opens ."+h.extension()+" now. This family still has ."+h.extension()+", and gets it back when the other family leaves.";
       case leaving -> "Apply takes ."+h.extension()+" away from this family.";
       case left -> "This family had ."+h.extension()+" before your call.";
       case absent -> "This family does not have ."+h.extension()+", so nothing happens for ."+h.extension()+".";

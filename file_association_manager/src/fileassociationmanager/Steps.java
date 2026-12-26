@@ -93,7 +93,7 @@ final class Steps{
         The library keeps a path as bytes, in the type FilePath. So every program works.""", "Double click list1: the program opens, with an orange window.").does(Draft.set("mytools", Draft.item("mylist", "half_\uD83D_viewer_v3", dragon))),
       Step.of("The person chooses in Windows", """
         The person can choose a program without this library. Try it now, before you press Apply:
-        Right click note1, then Open with, then Choose another app, then Choose an app on your PC. Select text_viewer_v3 in the folder example_programs, and press Always.
+        Right click note1, then Open with, then Choose another app. Select Notepad, and press Always. (On Windows 10: Always use this app, then OK.)
         Now mytools registered .mynote, but another family opens .mynote. A call of the library wins again.""", "Double click note1: the window is blue again.").needs(note()).does(note()),
       reserved(), square(),
       Step.of("A path that is too long", """
