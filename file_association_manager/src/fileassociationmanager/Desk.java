@@ -54,10 +54,12 @@ interface Desk{
   void openAsked(Path file);
   Path ownFolder();
   void examples() throws IOException;
+  default boolean isPlacing(){ return true; }
   void folders(Rectangle where);
   void foldersClosed();
   boolean asksToo(String extension);
   List<String> keep(Draft d, List<IconAssociation> all);
+  default void settled(List<String> kept){}
   void back(List<String> kept);
   boolean isKept();
   void undo();

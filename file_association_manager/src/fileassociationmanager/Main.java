@@ -93,7 +93,7 @@ public final class Main{
   private void start(){
     if (!Desk.here.isKept() && Files.exists(Demo.folder)){ said("The folder "+Demo.folder+" is already on this computer, and this demo did not make it. Give that folder another name, then press Start.", true); return; }
     var room= room();
-    var w= Math.clamp((int)(room.width*0.65), 800, 1300);
+    var w= Math.clamp((int)(room.width*(Desk.here.isPlacing() ? 0.65 : 0.5)), 800, 1300);
     frame.setExtendedState(JFrame.NORMAL);
     frame.setBounds(room.x, room.y, w, room.height);
     model.work(Demo::create, () -> {
@@ -107,7 +107,7 @@ public final class Main{
     var place= new java.awt.Rectangle(frame.getX() + frame.getWidth(), room.y, room.x + room.width - frame.getX() - frame.getWidth(), room.height);
     Pic.painters.execute(() -> {
       Desk.here.folders(place.width < 300 ? new java.awt.Rectangle(room.x + room.width/2, room.y, room.width/2, room.height) : place);
-      EventQueue.invokeLater(frame::toFront);
+      if (Desk.here.isPlacing()){ EventQueue.invokeLater(frame::toFront); }
     });
   }
   private void undo(Runnable after){
@@ -169,7 +169,7 @@ public final class Main{
       A file association tells the computer which program opens a file, and which picture the file has.
       During this demo you change some associations. The demo brings its own example files and example programs. If you choose so, you can also change which programs open your own files.
       At any time, press UNDO_ALL: everything is again as it was before this demo started.""";
-    var place= isBack ? "" : "Start makes the folder "+Demo.folder+" and opens it beside this window. UNDO_ALL removes that folder too.";
+    var place= isBack ? "" : "Start makes the folder "+Demo.folder+(Desk.here.isPlacing() ? " and opens it beside this window." : " and opens it in two windows. Move the two windows beside this window: on this computer, only you can move the windows of another program.")+" UNDO_ALL removes that folder too.";
     var go= new Ui.Btn(model.busy > 0 ? "Getting ready ..." : isBack ? "Continue" : "Start", null, Ui.Kind.primary, this::start);
     go.setFont(Look.font(18, true));
     go.setEnabled(model.busy == 0);

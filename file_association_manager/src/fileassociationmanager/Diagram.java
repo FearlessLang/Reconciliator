@@ -132,7 +132,7 @@ final class Diagram{
   }
   private String about(Shown s){
     var h= s.held();
-    if (h.isForeign()){ return "."+h.extension()+" is registered under the family "+h.owner()+", but the family "+h.family()+" opens the files.\nThe system keeps two things apart: who tells the system what ."+h.extension()+" is, and who opens the files. The two families can be different.\nYou do not have to do anything special: a call of the library works for ."+h.extension()+" as for every other extension."; }
+    if (h.isForeign()){ return "."+h.extension()+" is registered under the family "+h.owner()+", but the family "+h.family()+" opens the files.\nThe system keeps two things apart: who tells the system what ."+h.extension()+" is, and who opens the files. The two families can be different.\nYou do not have to do anything special: you call the library in the same way for every extension."; }
     return switch(s.state()){
       case planned -> s.rival().map(r -> "Now the family "+r.family()+" opens ."+h.extension()+" with "+program(r)+".\n").orElse("")+"This is the plan. Press Apply to make it real.";
       case opens -> "A double click on a file ."+h.extension()+" starts "+program(h)+".";

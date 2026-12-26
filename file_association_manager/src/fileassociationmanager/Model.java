@@ -78,6 +78,7 @@ final class Model{
         Desk.here.back(fresh);
         throw e;
       }
+      Desk.here.settled(fresh);
       if (d.verb() == Draft.Verb.set){ d.items().forEach(i -> i.opening().orElseThrow().remember(i.extension())); }
     }, after);
   }

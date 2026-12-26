@@ -29,6 +29,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
   enum Kind{ primary, soft, ghost, danger, chosen, done }
   static JLabel label(String text, double size, boolean bold, Color color){
     var res= new JLabel(text){
+      @Override public java.awt.FontMetrics getFontMetrics(java.awt.Font f){ return Look.metrics(f); }
       @Override protected void paintComponent(Graphics g){
         var s= Look.smooth(g);
         Look.text(s, getText(), getFont(), getForeground(), getInsets().left, s.getFontMetrics(getFont()).getAscent() + getInsets().top, getWidth() - getInsets().left - getInsets().right + 1);
@@ -231,7 +232,8 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
   static JPanel painted(BiConsumer<Graphics2D,JComponent> paint){
     var inside= new java.awt.BorderLayout(){
       @Override public Dimension preferredLayoutSize(java.awt.Container c){
-        if (c.getWidth() > 0){ java.util.stream.Stream.of(c.getComponents()).forEach(p -> p.setSize(c.getWidth(), p.getHeight())); }
+        var in= c.getInsets();
+        if (c.getWidth() > 0){ java.util.stream.Stream.of(c.getComponents()).forEach(p -> p.setSize(c.getWidth() - in.left - in.right, p.getHeight())); }
         return super.preferredLayoutSize(c);
       }
     };
