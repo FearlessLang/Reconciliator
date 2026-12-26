@@ -61,7 +61,7 @@ public final class Main{
     try (var all= Files.walk(dir)){ return all.sorted(Comparator.reverseOrder()).toList(); }
   }
   public static void main(String[] args){
-    if (System.getenv("SWAYSOCK") != null && System.getenv("_JAVA_AWT_WM_NONREPARENTING") == null){ System.exit(again(args)); }
+    if (System.getenv("SWAYSOCK") != null || System.getenv("HYPRLAND_INSTANCE_SIGNATURE") != null){ unframed(); }
     try{ register(); }
     catch (CanNotOpen e){ answer(wrapped(e.getMessage()), JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION); }
     catch (CancellationException _){}
@@ -86,15 +86,11 @@ public final class Main{
     res.setEditable(false);
     return new JScrollPane(res);
   }
-  private static int again(String[] args){
-    var command= new ArrayList<>(List.of(System.getProperty("jpackage.app-path")));
-    command.addAll(List.of(args));
-    var started= new ProcessBuilder(command).inheritIO();
-    started.environment().put("_JAVA_AWT_WM_NONREPARENTING", "1");
-    started.environment().remove("_JPACKAGE_LAUNCHER");
-    try{ return started.start().waitFor(); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-    catch (InterruptedException e){ throw new AssertionError(e); }
+  @SuppressWarnings("restricted")
+  private static void unframed(){
+    var set= Linker.nativeLinker().downcallHandle(Linker.nativeLinker().defaultLookup().find("setenv").orElseThrow(), FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+    try (var arena= Arena.ofConfined()){ var _= (int)set.invokeExact(arena.allocateFrom("_JAVA_AWT_WM_NONREPARENTING"), arena.allocateFrom("1"), 1); }
+    catch (Throwable e){ throw new AssertionError(e); }
   }
   static FileAssociations fileAssociations(){
     return new FileAssociations(

@@ -9,6 +9,10 @@ import java.io.ByteArrayInputStream;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -44,6 +48,13 @@ final class LinuxDesk implements Desk{
   private static final List<Path> roots= Stream.concat(Stream.of(data), split(variable("XDG_DATA_DIRS").orElse("/usr/local/share:/usr/share"), ":").map(Path::of)).distinct().toList();
   private static final Pattern word= Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"|(\\S+)");
   private static final Set<String> helpers= Set.of("env", "sh", "bash", "dash", "zsh", "fish", "busybox", "flatpak", "snap", "java", "python", "python3", "perl", "ruby", "node", "wine", "xdg-open", "gio", "sudo", "pkexec", "systemd-run");
+  LinuxDesk(){ if (variable("SWAYSOCK").or(() -> variable("HYPRLAND_INSTANCE_SIGNATURE")).isPresent()){ unframed(); } }
+  @SuppressWarnings("restricted")
+  private static void unframed(){
+    var set= Linker.nativeLinker().downcallHandle(Linker.nativeLinker().defaultLookup().find("setenv").orElseThrow(), FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+    try (var arena= Arena.ofConfined()){ var _= (int)set.invokeExact(arena.allocateFrom("_JAVA_AWT_WM_NONREPARENTING"), arena.allocateFrom("1"), 1); }
+    catch (Throwable e){ throw new AssertionError(e); }
+  }
   private static Optional<String> variable(String name){ return Optional.ofNullable(System.getenv(name)).filter(v -> !v.isBlank()); }
   private static Path place(String name, Path other){ return variable(name).map(Path::of).orElse(other); }
   private static Stream<String> split(String text, String by){ return Stream.of(text.split(by)).filter(t -> !t.isEmpty()); }
