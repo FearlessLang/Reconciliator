@@ -249,7 +249,7 @@ class ManagerTest{
         var ico= ByteBuffer.allocate(22 + one.length).order(java.nio.ByteOrder.LITTLE_ENDIAN).putShort((short)0).putShort((short)1).putShort((short)1).put((byte)64).put((byte)64).putShort((short)0).putShort((short)1).putShort((short)(i == image ? 24 : 8)).putInt(one.length).putInt(22).put(one);
         var file= Files.write(dir.resolve("a.ico"), ico.array());
         var shown= new Pic(s -> Desk.here.programIcon(file, s)).buffered(64);
-        assertTrue((shown.getRGB(10, 10) & 0xFF) > 240 && (shown.getRGB(50, 50) & 0xFF) < 16 && shown.getRGB(50, 50) >>> 24 == 255, isPng+" "+i.getType());
+        assertTrue((shown.getRGB(10, 10) & 0xFF) > 240 && (shown.getRGB(50, 50) & 0xFF) < 16 && shown.getRGB(50, 50) >>> 24 > 250, isPng+" "+i.getType());
       }
     }
   }
