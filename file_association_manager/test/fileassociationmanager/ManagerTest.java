@@ -277,6 +277,24 @@ class ManagerTest{
     assertTrue(Code.program(Draft.eradicate("7-zip"), Os.here, true).contains("library.eradicateAll(family);"));
     assertTrue(Code.program(Draft.eradicate(""), Os.here, false).contains("library.eradicateAll(familyId(\"\"));"));
   }
+  @Test void theKeyboardStaysInTheOpenSheet(){
+    var room= new javax.swing.JRootPane();
+    var sheet= new javax.swing.JPanel();
+    var field= new javax.swing.JTextField();
+    var behind= new javax.swing.JTextField();
+    sheet.add(field);
+    room.getContentPane().add(behind);
+    room.setGlassPane(sheet);
+    assertTrue(Focus.isReachable(room, behind));
+    sheet.setVisible(true);
+    assertTrue(Focus.isReachable(room, field));
+    assertFalse(Focus.isReachable(room, behind));
+  }
+  @Test void longPathsAreCutInShortLines(){
+    var far= new Opening(Path.of("C:/Users/somebody/Desktop/some_reader/some_reader_3.6.1_64.exe"), Optional.empty());
+    var drafts= Stream.concat(Stream.of(Draft.set("mytools", Draft.item("mynote", "text_viewer_v1", "animal/cat").opened(far))), Steps.all.get(Os.here).stream().flatMap(s -> s.does().stream()));
+    assertEquals(List.of(), drafts.flatMap(d -> Code.of(d, Os.here, true).stream()).map(Code.Line::text).filter(t -> t.length() > 52).toList());
+  }
   @Test void everyCopiedProgramCompiles() throws IOException{
     var file= dir.resolve("Example.java");
     for (var os : Os.values()){

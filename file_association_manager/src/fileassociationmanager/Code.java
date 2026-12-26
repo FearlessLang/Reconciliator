@@ -82,14 +82,28 @@ final class Code{
     if (p.startsWith(Demo.programs)){ nested("programs", Demo.programs.relativize(p), key, end); return; }
     if (p.startsWith(Demo.pictures)){ nested("pictures", Demo.pictures.relativize(p), key, end); return; }
     add("      path(Path.of(", key);
-    add("        "+quoted(p.toString().replace('\\', '/'))+"))"+end, key);
+    wrapped(p.toString().replace('\\', '/'), key, "))"+end);
   }
   private void nested(String folder, Path inside, String key, String end){
-    var text= quoted(named(inside.toString().replace('\\', '/')));
-    var small= java.util.regex.Pattern.compile("(.)\\1{19,}").matcher(text).replaceAll(m -> "\"+\""+m.group(1)+"\".repeat("+m.group().length()+")+\"");
-    if (small.length() < 26){ add("      path("+folder+".resolve("+small+"))"+end, key); return; }
+    var text= named(inside.toString().replace('\\', '/'));
+    if (quoted(text).length() < 26){ add("      path("+folder+".resolve("+quoted(text)+"))"+end, key); return; }
     add("      path("+folder+".resolve(", key);
-    add("        "+small+"))"+end, key);
+    wrapped(text, key, "))"+end);
+  }
+  private void wrapped(String text, String key, String end){
+    var pieces= new ArrayList<String>();
+    var open= "";
+    for (var m : java.util.regex.Pattern.compile("(.)\\1{19,}|[^/]*/|[^/]+").matcher(text).results().toList()){
+      var isRepeated= m.group(1) != null;
+      if (!open.isEmpty() && (isRepeated || quoted(open+m.group()).length() > 34)){
+        pieces.add(quoted(open));
+        open = "";
+      }
+      if (isRepeated){ pieces.add(quoted(m.group(1))+".repeat("+m.group().length()+")"); }
+      else{ open += m.group(); }
+    }
+    pieces.add(quoted(open));
+    for (int i= 0; i < pieces.size(); i += 1){ add("        "+(i == 0 ? "" : "+")+pieces.get(i)+(i + 1 == pieces.size() ? end : ""), key); }
   }
   private String named(String text){
     if (Os.here.end.isEmpty() || !text.endsWith(Os.here.end)){ return text+(text.contains(".") ? "" : os.end); }

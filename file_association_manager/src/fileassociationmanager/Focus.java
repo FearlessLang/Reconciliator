@@ -17,6 +17,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 import javax.swing.JComponent;
+import javax.swing.JRootPane;
+import javax.swing.SwingUtilities;
 
 final class Focus{
   private static final Set<Integer> silent= Set.of(KeyEvent.VK_SHIFT, KeyEvent.VK_CONTROL, KeyEvent.VK_ALT, KeyEvent.VK_META, KeyEvent.VK_WINDOWS);
@@ -47,12 +49,13 @@ final class Focus{
     }
     return List.of();
   }
-  static void back(Container room, List<Integer> path){ if (!path.isEmpty()){ EventQueue.invokeLater(() -> at(room, path).requestFocusInWindow()); } }
+  static void back(JRootPane room, List<Integer> path){ if (!path.isEmpty()){ EventQueue.invokeLater(() -> { if (isReachable(room, at(room, path))){ at(room, path).requestFocusInWindow(); } }); } }
+  static boolean isReachable(JRootPane room, Component c){ return !room.getGlassPane().isVisible() || SwingUtilities.isDescendingFrom(c, room.getGlassPane()); }
   private static Component at(Component c, List<Integer> path){
     if (path.isEmpty() || !(c instanceof Container room) || room.getComponentCount() == 0){ return c; }
     return at(room.getComponent(Math.min(path.getFirst(), room.getComponentCount() - 1)), path.subList(1, path.size()));
   }
-  static void kept(Container room, Runnable change){
+  static void kept(JRootPane room, Runnable change){
     var path= path(room);
     change.run();
     back(room, path);

@@ -70,7 +70,7 @@ final class Computer{
     });
     var left= Flex.col(8, search);
     if (state.lens == Lens.family){ left.add(button("+ New family", Draft.set(""))); }
-    left.add( Flex.grow(Flex.sized(Ui.scroll(list), 10, 10)));
+    left.add(Flex.grow(Flex.sized(Ui.scroll(list), 10, 10)));
     var top= Flex.row(12, Ui.card(12, 0, tabs), Flex.grow(Ui.words("All the families, programs and extensions of this computer. Nothing changes until you press Apply.", 12.5, Look.t.soft())));
     return Flex.col(10, top, Flex.grow(Flex.row(12, Flex.tall(Flex.sized(left, 250, 10)), Flex.tall(Flex.grow(Flex.sized(room, 10, 10))))));
   }
@@ -122,7 +122,7 @@ final class Computer{
     return switch(state.lens){
       case family -> "The family "+r.name()+": "+r.about()+".";
       case program -> r.name()+" opens "+r.about()+"."+(families > 1 ? " Each family is one application, or one part of it, that uses this program." : "");
-      case extension -> r.name()+" "+r.about()+"."+(families > 1 ? " The first family opens the files. The others wait." : "");
+      case extension -> r.name()+" "+r.about()+"."+(families > 1 ? " The first family opens the files. The others wait." : "")+(Types.isReserved((String)r.key()) ? " "+r.name()+" is reserved: setExtensions throws your exception for ReservedExtension." : "");
     };
   }
   private JPanel actions(Row r){

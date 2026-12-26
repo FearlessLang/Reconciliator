@@ -34,8 +34,9 @@ final class ItemSheet{
   private void show(Draft draft, boolean isNew, Runnable removed){
     var field= new Ui.Field(item.extension(), "for example mynote", null, t -> {
       item = item.named(Names.typed(t));
-      wrong.setText(t.isEmpty() ? " " : Names.extension(model, item.extension()).orElse(" "));
+      said();
     });
+    said();
     field.addActionListener(_ -> end());
     var body= Flex.col(14, Ui.label(isNew ? "Add an extension to this call" : "Change ."+item.extension()+" in this call", 20, true, Look.t.ink()),
       Flex.col(6, Flex.row(8, Ui.label("Extension", 13, false, Look.t.soft()), Ui.label(".", 18, true, Look.t.ink()), Flex.grow(field)), wrong));
@@ -57,6 +58,7 @@ final class ItemSheet{
     body.add(buttons);
     stage.open(Flex.padded(body, 24, 24, 20, 24), 600, 0, () -> {});
   }
+  private void said(){ wrong.setText(item.extension().isEmpty() ? " " : Names.extension(model, item.extension()).orElse(full && Types.isReserved(item.extension()) ? "."+item.extension()+" is reserved: this call throws your exception for ReservedExtension." : " ")); }
   private void end(){
     var trouble= Names.extension(model, item.extension());
     wrong.setText(trouble.orElse(" "));
