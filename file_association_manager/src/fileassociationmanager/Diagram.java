@@ -117,8 +117,9 @@ final class Diagram{
   private String program(Held h){ return h.opening().map(model::programName).orElse("no program"); }
   private String told(Shown s){
     return switch(s.state()){
-      case planned -> s.rival().map(r -> "now "+(r.family().length() > 12 ? program(r) : "in "+r.family())).orElse("after Apply");
+      case planned -> "after Apply";
       case opens -> "opens now";
+      case yields -> "until Apply";
       case waits -> "waits behind";
       case leaving -> "will leave";
       case left -> "has left";
@@ -131,6 +132,7 @@ final class Diagram{
     return switch(s.state()){
       case planned -> s.rival().map(r -> "Now the family "+r.family()+" opens ."+h.extension()+" with "+program(r)+".\n").orElse("")+"This is the plan. Press Apply to make it real.";
       case opens -> "A double click on a file ."+h.extension()+" starts "+program(h)+".";
+      case yields -> "This family opens ."+h.extension()+" now, with "+program(h)+". After Apply, another family opens ."+h.extension()+".";
       case waits -> "The family "+s.rival().orElseThrow().family()+" opens ."+h.extension()+" now. This family still has ."+h.extension()+", and gets it back when the other family leaves.";
       case leaving -> "Apply takes ."+h.extension()+" away from this family.";
       case left -> "This family had ."+h.extension()+" before your call.";
@@ -151,7 +153,7 @@ final class Diagram{
     double t= c.getHeight();
     var isOff= s.state() == State.left || s.state() == State.absent;
     var edge= switch(s.state()){
-      case planned -> Look.t.accent();
+      case planned, yields -> Look.t.accent();
       case leaving -> Look.t.bad();
       case left, absent, waits -> Look.t.idle();
       case opens -> Look.t.good();

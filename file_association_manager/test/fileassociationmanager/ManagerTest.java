@@ -253,7 +253,7 @@ class ManagerTest{
   @Test void theDiagramShowsTheRivalFamilies(){
     var before= List.of(held("mytools", "mylist"), held("mytools", "mynote"));
     var takes= Draft.set("othertools", Draft.bare("mylist"));
-    assertEquals("othertools: mylist planned, mytools: mylist opens", drawn(before, before, takes, false));
+    assertEquals("othertools: mylist planned, mytools: mylist yields", drawn(before, before, takes, false));
     assertEquals("othertools: mylist opens, mytools: mylist left", drawn(before, Held.after(before, takes, Os.windows), takes, true));
     var both= Held.after(before, takes, Os.linux);
     assertEquals("othertools: mylist opens, mytools: mylist waits", drawn(before, both, takes, true));

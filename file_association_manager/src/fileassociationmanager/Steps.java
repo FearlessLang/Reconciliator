@@ -16,41 +16,44 @@ final class Steps{
   private static Draft note(){ return Draft.set("mytools", Draft.item("mynote", "text_viewer_v1", cat)); }
   private static Draft data(){ return Draft.set("mytools", Draft.item("mydata", "byte_viewer_v1", pizza)); }
   private static Draft tools(){ return new Draft(Draft.Verb.set, "mytools", Stream.of(note().items().getFirst(), Draft.item("mylist", "text_viewer_v1", rocket), data().items().getFirst()).toList()); }
-  private static Draft others(){ return Draft.set("othertools", Draft.item("mylist", "text_viewer_v3", dragon)); }
+  private static Draft both(){ return Draft.set("mytools", note().items().getFirst(), data().items().getFirst()); }
+  private static Draft others(){ return Draft.set("othertools", Draft.item("mylist", "other_viewer_v3", dragon)); }
   private static Step maps(){
     return Step.of("Why not two maps?", """
       You may expect two maps: from extension to program, and from extension to picture.
-      Many applications write in those maps, and nobody knows who wrote an entry. So an application that is uninstalled can not take its own entries away.
-      This library adds one name to each entry: the family. A family is the name of one application. That application can have many programs.""", "").basic();
+      But many applications write in those maps, and an entry does not say which application wrote that entry.
+      A family is everything that one application registered: its programs, and the extensions that they open.
+      So two applications can compete for one extension, and one call can remove everything of one application.
+      Windows, Linux and macOS have such families too: this demo also shows you the families of your other applications.""", "").basic();
   }
   private static Step first(){
     return Step.of("One family, two programs", """
-      mytools is the family of an application with two programs.
-      One call gives three extensions to mytools: two open text_viewer_v1, and one opens byte_viewer_v1.
-      This call is silent: the person is not asked.""",
-      "Look at the folder example_files: the files have new pictures. Double click note1, then data1. A blue window shows what the program received.").does(tools()).basic();
+      mytools is the family of an application with two programs. One call gives three extensions to mytools.
+      Each Objective says what you want for one extension: the program that opens it, and its picture.
+      This call asks nothing. A later step shows how to ask the person at the computer first.""",
+      "Look at the folder example_files: new pictures. Double click note1: a blue window shows what the program received. Close it, then try data1.").does(tools()).basic();
   }
   private static Step second(String then, String look){
-    return Step.of("Two families want .mylist", "othertools is the family of another application. That application wants .mylist too.\nThe last call wins. "+then, look).needs(tools()).does(others()).basic();
+    return Step.of("Two families want .mylist", "othertools is the family of another application, with its own program. That application wants .mylist too.\nThe last call wins, but only for .mylist: mytools keeps its other extensions.\n"+then, look).needs(tools()).does(others()).basic();
   }
-  private static Step wins(){ return second("On Windows, .mylist leaves mytools. The other extensions of mytools stay.", "Double click list1: the window is orange now, not blue."); }
-  private static Step waits(){ return second("mytools keeps .mylist too, but mytools waits behind othertools.", "Double click list1: the window is orange now, not blue."); }
+  private static Step wins(){ return second("On Windows, .mylist leaves mytools. On Linux and macOS, mytools waits for .mylist behind othertools.", "Double click list1: the window is orange now, not blue."); }
+  private static Step waits(){ return second("mytools does not lose .mylist: mytools waits behind othertools. On Windows, .mylist leaves mytools.", "Double click list1: the window is orange now, not blue."); }
   private static Step returns(){
     return Step.of("Release one extension", """
       releaseExtensions takes some extensions away from one family.
-      mytools was waiting for .mylist, so .mylist opens the program of mytools again.""", "Double click list1: the window is blue again.").scene(tools().items().stream().map(i -> Held.of("mytools", i)).toArray(Held[]::new)).needs(others()).does(Draft.release("othertools", "mylist")).basic();
+      mytools was waiting for .mylist, so .mylist opens the program of mytools again.""", "Double click list1: the window is blue again.").needs(tools(), others()).does(Draft.release("othertools", "mylist")).basic();
   }
   private static Step eradicates(){
     return Step.of("Remove a whole family", """
-      eradicateAll takes away everything of one family. An application calls eradicateAll when that application is uninstalled.
-      This is why families exist: with two maps, nobody knows which entries belong to mytools.
-      Nothing changes for othertools.""", "data1 has no picture now. list1 still opens the orange window.").scene(Held.of("othertools", others().items().getFirst())).needs(data()).does(Draft.eradicate("mytools")).basic();
+      eradicateAll takes away everything of one family: here two programs, with all their extensions.
+      The uninstaller of an application calls eradicateAll. With two maps, nobody knows which entries belong to mytools.
+      othertools keeps .mylist.""", "note1 and data1 have no picture now. list1 still opens the orange window.").needs(both(), others()).does(Draft.eradicate("mytools")).basic();
   }
   private static Step asks(){
     return Step.of("Ask the person first", """
-      setExtensions has two lists. The first list is silent. For the second list, the person gets one question.
-      The library calls your own function for that question, so you choose how the question looks.
-      Say No the first time, to see what happens.""", "One question changed both extensions. Double click note1 and data1.")
+      setExtensions has two lists. The first list changes without a question. For the second list, the person gets one question.
+      That question is your own function: the last parameter of new FileAssociations.
+      Here mytools comes with version 2 of its programs. Press No the first time: nothing changes. Then press Try again.""", "One question changed both extensions. Double click note1 and data1: the windows are green.")
       .does(Draft.set("mytools", Draft.asked("mynote", "text_viewer_v2", owl), Draft.asked("mydata", "byte_viewer_v2", pizza))).basic();
   }
   private static Step reserved(){
@@ -74,11 +77,11 @@ final class Steps{
   }
   private static List<Step> windows(){
     return List.of(maps(), first(), wins(),
-      Step.of("Release one extension", """
-        releaseExtensions takes some extensions away from one family.
-        Windows does not remember which program had .mynote before mytools. So nothing opens .mynote now.""",
-        "Double click note1: Windows asks for a program. Close that window with the key Escape.").needs(note()).does(Draft.release("mytools", "mynote")).basic(),
       eradicates(), asks(),
+      Step.of("Release one extension", """
+        releaseExtensions takes only some extensions away from a family. The other extensions stay.
+        Windows does not remember who opened .mynote before mytools. So after Apply, nothing opens .mynote.""",
+        "Double click note1: Windows asks for a program. Close that window with the key Escape.").needs(Draft.set("mytools", Draft.item("mynote", "text_viewer_v2", owl), Draft.item("mydata", "byte_viewer_v2", pizza))).does(Draft.release("mytools", "mynote")).basic(),
       Step.of("A path with %", """
         In the settings of Windows, % is the start of the name of a variable. So a program with % in its path never works there.
         The library makes it work: Windows starts delegator.exe, a very small program that the library keeps with the pictures of the family.

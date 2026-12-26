@@ -170,6 +170,7 @@ final class WindowsDesk implements Desk{
   @Override public Path ownFolder(){ return local.resolve("FileAssociationManager"); }
   @Override public void examples() throws IOException{
     for (var v : List.of("_v1", "_v2", "_v3")){ for (var kind : List.of("text_viewer", "byte_viewer")){ Demo.viewer(kind, Demo.program(kind+v)); } }
+    Demo.viewer("text_viewer", Demo.program("other_viewer_v3"));
     Demo.viewer("text_viewer", Demo.programs.resolve("100%_viewer_v2.exe"));
     Demo.viewer("text_viewer", Demo.programs.resolve("half_\uD83D_viewer_v3.exe"));
     for (var name : List.of("bat_viewer.bat", "cmd_viewer.cmd")){ Files.writeString(Demo.programs.resolve(name), "@echo off\r\ntitle "+name+"\r\necho This is "+name+". It received this path:\r\necho.\r\necho %1\r\necho.\r\necho The file contains:\r\necho.\r\ntype %1\r\necho.\r\npause\r\n"); }

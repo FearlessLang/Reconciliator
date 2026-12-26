@@ -59,13 +59,14 @@ final class Tour{
     at = i;
     load(step().does().orElse(Draft.set("")));
     prepared = false;
-    if (isReal() && !applied){ step().needs().filter(d -> !model.isDone(d)).ifPresent(this::prepare); }
+    if (isReal() && !step().needs().isEmpty() && !model.isReady(step().needs())){ prepare(step().needs()); }
     again.run();
   }
-  private void prepare(Draft d){
-    model.apply(d, f -> {
+  private void prepare(List<Draft> needs){
+    model.apply(needs.getFirst(), f -> {
       failure = f;
-      prepared = f.isEmpty();
+      prepared = f.isEmpty() && needs.size() == 1;
+      if (f.isEmpty() && !prepared){ prepare(needs.subList(1, needs.size())); return; }
       again.run();
     });
   }
@@ -74,7 +75,7 @@ final class Tour{
     applied = false;
     failure = Optional.empty();
   }
-  void start(){ go(at); }
+  void start(){ go((int)steps().stream().limit(steps().size() - 1).takeWhile(s -> done.contains(s.title())).count()); }
   void restart(){
     os = Os.here;
     expert = false;
@@ -169,7 +170,7 @@ final class Tour{
     }
     var told= os != Os.here ? "This is a classroom: your computer is not "+os.title+", so nothing here is real." : step().runs() ? "" : "This step is only explained: a demo can not make this situation on every computer.";
     var res= Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink()));
-    if (prepared){ res.add(Ui.words("To start this step, the demo first gave the family "+step().needs().orElseThrow().family()+" what this step needs.", 12.5, Look.t.link())); }
+    if (prepared){ res.add(Ui.words("To start this step, the demo first made the families that this step needs.", 12.5, Look.t.link())); }
     if (!told.isEmpty()){ res.add(Ui.words(told, 12.5, Look.t.warmText())); }
     return res;
   }
@@ -229,7 +230,7 @@ final class Tour{
         var asked= new Draft(draft.verb(), draft.family(), draft.items().stream().map(i -> guarded.contains(i.extension()) ? new Draft.Item(i.extension(), i.opening(), i.picture(), true) : i).toList());
         return bar(Look.t.warm(), "NotAble: "+Os.here.title+" guards "+names, Os.here.title+" itself asks the person before this change, so a silent call can not do it. Move "+names+" to the second list, the asked one.", new Ui.Btn("Ask the person", null, Ui.Kind.primary, () -> change(asked)));
       }
-      var retry= new Ui.Btn("Try again", null, isRight ? Ui.Kind.soft : Ui.Kind.primary, () -> change(draft));
+      var retry= new Ui.Btn("Try again", null, isRight ? Ui.Kind.soft : Ui.Kind.primary, this::apply);
       return bar(isRight ? Look.t.warm() : Look.t.bad(), isRight ? kind+": this is what this step shows" : kind, e instanceof Failed ? e.getMessage() : ""+e, isRight && !isLast ? new Ui.Btn[]{next} : new Ui.Btn[]{retry});
     }
     if (applied && isExpected){ return bar(Look.t.warm(), step().error().get()+": nothing changes", "The library throws your exception for "+step().error().get()+".", isLast ? new Ui.Btn[0] : new Ui.Btn[]{next}); }
@@ -265,13 +266,13 @@ final class Tour{
     var diagram= new Diagram(model, lit, width/2 - 20, _ -> {});
     var box= diagram.box(Held.boxes(shown, shown).getFirst(), true, Ui.label("mytools", 16, true, Look.t.ink()));
     var maps= Ui.painted(10, 300, (g, c) -> maps(g, c, shown));
-    var row= Flex.row(24, Flex.tall(Flex.grow(Flex.sized(Flex.col(8, Ui.label("What you may expect: two maps", 14, true, Look.t.soft()), maps), 10, 330))), Flex.tall(Flex.grow(Flex.sized(Flex.col(8, Ui.label("What this library has: families", 14, true, Look.t.soft()), box), 10, 330))));
+    var row= Flex.row(24, Flex.tall(Flex.grow(Flex.sized(Flex.col(8, Ui.label("What you may expect: two maps", 14, true, Look.t.soft()), maps), 10, 330))), Flex.tall(Flex.grow(Flex.sized(Flex.col(8, Ui.label("What this library has: families. For example, mytools", 14, true, Look.t.soft()), box), 10, 330))));
     JScrollPane all= Ui.scroll(new Ui.Filling(row));
     var next= new Ui.Btn("Next step", null, Ui.Kind.primary, () -> {
       passed();
       go(at + 1);
     });
-    return Flex.col(14, Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink())), Flex.grow(Flex.sized(all, 10, 10)), os == Os.here ? bar(Look.t.accent(), "Now try it", "In the next step you make this family on your computer.", next) : bar(Look.t.accent(), "How it works on "+os.title, "These steps are only explained: they need a computer with "+os.title+".", next));
+    return Flex.col(14, Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink())), Flex.grow(Flex.sized(all, 10, 10)), os == Os.here ? bar(Look.t.accent(), "Now make it real", "In the next step you make this family on your computer.", next) : bar(Look.t.accent(), "How it works on "+os.title, "These steps are only explained: they need a computer with "+os.title+".", next));
   }
   private void maps(Graphics2D g, JComponent c, List<Held> all){
     var half= (c.getHeight() - 14)/2.0;

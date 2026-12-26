@@ -17,6 +17,10 @@ final class Code{
   }
   static List<Line> of(Draft draft, Os os){
     var res= new Code(draft, os);
+    res.add("var library= new FileAssociations(", "");
+    res.add("  ...,  // one exception for each error", "");
+    res.add("  asked -> yourQuestion(asked));", "");
+    res.add("", "");
     res.write();
     return List.copyOf(res.lines);
   }
@@ -84,6 +88,8 @@ final class Code{
   }
   private static String quoted(String text){ return "\""+text.chars().mapToObj(c -> c == '"' || c == '\\' ? "\\"+(char)c : c < ' ' || c > '~' ? "\\u%04X".formatted(c) : ""+(char)c).collect(Collectors.joining())+"\""; }
   static String program(Draft draft, Os os){
+    var res= new Code(draft, os);
+    res.write();
     return """
       import static fileassociations.FileAssociations.*;
 
@@ -104,6 +110,6 @@ final class Code{
             () -> new RuntimeException("NoOpener"),
             svg -> Optional.empty(),
             asked -> JOptionPane.showConfirmDialog(null, "Change "+asked.size()+" extensions?") == JOptionPane.YES_OPTION);
-      """+of(draft, os).stream().map(l -> l.text().isEmpty() ? "\n" : "    "+l.text()+"\n").collect(Collectors.joining())+"  }\n}\n";
+      """+res.lines.stream().map(l -> l.text().isEmpty() ? "\n" : "    "+l.text()+"\n").collect(Collectors.joining())+"  }\n}\n";
   }
 }

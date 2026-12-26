@@ -64,12 +64,9 @@ final class Model{
     catch (IllegalArgumentException _){ return false; }
   }
   private List<Objective> objectives(List<Draft.Item> items){ return items.stream().map(i -> new Objective(extension(i.extension()), FileAssociations.path(i.opening().orElseThrow().command()), FileAssociations.path(i.picture().orElseThrow()))).toList(); }
-  boolean isDone(Draft d){
-    return switch(d.verb()){
-      case eradicate -> now.stream().noneMatch(h -> h.family().equals(d.family()));
-      case release -> now.stream().noneMatch(h -> h.family().equals(d.family()) && d.extensions().contains(h.extension()));
-      case set -> d.items().stream().allMatch(i -> Optional.ofNullable(byExtension.get(i.extension())).map(List::getFirst).filter(h -> h.family().equals(d.family()) && h.opening().equals(i.opening())).isPresent());
-    };
+  boolean isReady(List<Draft> needs){
+    return needs.stream().allMatch(d -> d.items().stream().allMatch(i -> now.stream().anyMatch(h -> h.family().equals(d.family()) && h.extension().equals(i.extension()) && h.opening().equals(i.opening()))))
+      && needs.getLast().extensions().stream().allMatch(e -> byExtension.get(e).getFirst().family().equals(needs.getLast().family()));
   }
   void apply(Draft d, Consumer<Optional<RuntimeException>> after){
     var family= family(d.family());

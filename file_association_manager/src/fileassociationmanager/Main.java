@@ -158,7 +158,7 @@ public final class Main{
     var isBack= Desk.here.isKept();
     var text= isBack ? "The demo is still on this computer, with the changes that you made last time." : """
       A file association tells the computer which program opens a file, and which picture the file has.
-      During this demo you change some associations. The demo brings its own example files and example programs. If you choose so, you can also change the programs of your computer.
+      During this demo you change some associations. The demo brings its own example files and example programs. If you choose so, you can also change which programs open your own files.
       At any time, press UNDO_ALL: everything is again as it was before this demo started.""";
     var place= isBack ? "" : "Start makes the folder "+Demo.folder+" and opens it beside this window. UNDO_ALL removes that folder too.";
     var go= new Ui.Btn(model.busy > 0 ? "Getting ready ..." : isBack ? "Continue" : "Start", null, Ui.Kind.primary, this::start);

@@ -39,7 +39,7 @@ final class Dialogs{
         stage.close();
       }));
       var asksToo= objectives.stream().anyMatch(o -> Desk.here.asksToo(o.extension().name()));
-      var title= Flex.col(6, Ui.label("Change how these files look and open?", 19, true, Look.t.ink()), Ui.words("The library asks this question through your own function. This window is that function."+(asksToo ? "\nAfter it, Windows can ask you too, in its own window. There, select the line with your new picture, then press \"Always\"." : ""), 13, Look.t.soft()));
+      var title= Flex.col(6, Ui.label("Change how these files look and open?", 19, true, Look.t.ink()), Ui.words("The library calls your function, and your function opens this window."+(asksToo ? "\nAfter it, Windows can ask you too, in its own window. There, select the line with your new picture, then press \"Always\"." : ""), 13, Look.t.soft()));
       var body= Flex.col(14, title, Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(list)), 10, 10)), buttons);
       stage.open(Flex.padded(body, 24, 24, 20, 24), 580, Math.min(560, (asksToo ? 230 : 180) + 64*objectives.size()), () -> answer.complete(false));
     });

@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 record Held(String family, String extension, Optional<Opening> opening, String owner, Pic pic){
-  enum State{ planned, opens, waits, leaving, left, absent }
+  enum State{ planned, opens, yields, waits, leaving, left, absent }
   record Shown(Held held, State state, int item, Optional<Held> rival){}
   record Box(String family, List<Shown> all){}
   private boolean isLike(Held o){ return family.equals(o.family) && extension.equals(o.extension); }
@@ -40,7 +40,9 @@ record Held(String family, String extension, Optional<Opening> opening, String o
     if (own && !applied && d.verb() == Draft.Verb.release){ for (int i= 0; i < d.items().size(); i += 1){ if (now.stream().noneMatch(of(family, d.items().get(i))::isLike)){ res.add(shown(now, of(family, d.items().get(i)), State.absent, i)); } } }
     now.stream().filter(h -> h.family.equals(family) && (own || also.contains(family) || names.contains(h.extension)) && !(plans && names.contains(h.extension))).forEach(h -> {
       var leaves= own && !applied && !plans && (d.verb() == Draft.Verb.eradicate || names.contains(h.extension));
-      res.add(leaves ? shown(now, h, State.leaving, names.indexOf(h.extension)) : shown(now, h, names.indexOf(h.extension)));
+      var s= shown(now, h, names.indexOf(h.extension));
+      var yields= !own && !applied && d.verb() == Draft.Verb.set && s.item >= 0 && s.state == State.opens;
+      res.add(leaves ? shown(now, h, State.leaving, s.item) : yields ? shown(now, h, State.yields, s.item) : s);
     });
     if (applied){ before.stream().filter(h -> h.family.equals(family) && now.stream().noneMatch(h::isLike)).forEach(h -> res.add(shown(now, h, State.left, names.indexOf(h.extension)))); }
     return res.stream().sorted(Comparator.comparingInt(s -> s.item == -1 ? names.size() : s.item)).toList();
