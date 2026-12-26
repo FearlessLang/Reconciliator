@@ -1283,6 +1283,18 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     rig.fa(true).setExtensions(familyId, others, List.of());
     others.forEach(o -> assertTrue(rig.shows(familyId, o)));
   }
+  @Test void aProgramOfTheFamilyIdThatThePersonChoseForAnotherExtensionStaysInEffectAfterASet(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "viewer", 2);
+    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
+    var config= rig.root.resolve("config/mimeapps.list");
+    Util.write(config, read(config).replace(entry(o2), entry(o1)+";"+entry(o2)));
+    var chosen= rig.objective(two, "editor", 2);
+    assertTrue(rig.shows(familyId, chosen));
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "viewer", 3)), List.of());
+    assertTrue(rig.shows(familyId, chosen));
+    assertEquals(Optional.of(chosen.program().javaPath()), rig.opener(two));
+  }
   @Test void aReleaseThatChangesTheProgramOfAnotherExtensionIsNotAble(){
     person("<glob pattern=\"*.fassoctwo\"/>");
     var o= rig.objective(two, "editor", 1);

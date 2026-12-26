@@ -739,7 +739,7 @@ MimeType=%s
     if (!ownEntry.matcher(fileName(i.entry())).matches()){ return true; }
     var start= execable(i.program().bytes()) || Files.isExecutable(launcher(i.entry()));
     var types= raw(i.entry()).sorted().toList();
-    var icon= types.stream().flatMap(t -> iconOf(packageFile(f), named(t)).stream()).findFirst().orElse("");
+    var icon= types.isEmpty() ? value(lines(i.entry()), "Icon").orElse("") : types.stream().flatMap(t -> iconOf(packageFile(f), named(t)).stream()).findFirst().orElse("");
     var drawn= sizes.stream().allMatch(s -> iconContent(s, i.icon()).length > 0);
     return start && drawn && text(i.entry()).equals(entryText(i.program(), i.entry(), types, icon)) && themed(i.icon()).entrySet().stream().allMatch(l -> linked(l.getKey(), l.getValue()));
   }
