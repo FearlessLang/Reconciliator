@@ -36,7 +36,7 @@ final class Model{
   private final Map<Object,String> names= new ConcurrentHashMap<>();
   private final ExecutorService worker= Executors.newSingleThreadExecutor(r -> new Thread(r, "library"));
   void changed(){ List.copyOf(watchers).forEach(Runnable::run); }
-  String programName(Path program){ return names.computeIfAbsent(program, _ -> Demo.isExample(program) ? Demo.shown(program) : Desk.here.programName(program)); }
+  String programName(Path program){ return names.computeIfAbsent(program, _ -> Demo.isDrawn(program) ? Demo.shown(program) : Desk.here.programName(program)); }
   String programName(Opening o){ return o.through().map(t -> names.computeIfAbsent(t, _ -> Desk.here.openerName(t).orElseGet(() -> Desk.here.programName(o.program())))).orElseGet(() -> programName(o.program())); }
   static Optional<Opening> opening(IconAssociation a){
     if (a.program().isEmpty()){ return Optional.empty(); }

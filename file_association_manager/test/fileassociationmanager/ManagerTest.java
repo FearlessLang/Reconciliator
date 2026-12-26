@@ -263,11 +263,25 @@ class ManagerTest{
     assertEquals("othertools: mylist leaving, mytools: mylist waits", drawn(both, both, gives, false));
     assertEquals("othertools: mylist left, mytools: mylist opens", drawn(both, Held.after(both, gives, Os.linux), gives, true));
   }
+  @Test void anExplainedStepShowsTheFamilyOfThisComputer(){
+    for (var s : Steps.all.get(Os.here).stream().filter(s -> !s.scene().isEmpty()).toList()){
+      var named= s.scene().getFirst();
+      var real= new Held(named.family(), named.extension(), named.opening(), named.owner(), Pic.of("symbol/ok"));
+      var other= held("fassocother", "fassocback");
+      assertEquals(List.of(real), s.before(Os.here, List.of(other, real)));
+      assertEquals(s.scene(), s.before(Os.here, List.of(other)));
+    }
+  }
+  @Test void aFamilyOfAnotherProgramIsFoundInTheResultOfAssociations(){
+    assertTrue(Code.program(Draft.eradicate("mytools"), Os.here, true).contains("library.eradicateAll(familyId(\"mytools\"));"));
+    assertTrue(Code.program(Draft.eradicate("7-zip"), Os.here, true).contains("library.eradicateAll(family);"));
+    assertTrue(Code.program(Draft.eradicate(""), Os.here, false).contains("library.eradicateAll(familyId(\"\"));"));
+  }
   @Test void everyCopiedProgramCompiles() throws IOException{
     var file= dir.resolve("Example.java");
     for (var os : Os.values()){
       for (var d : Steps.all.get(os).stream().flatMap(s -> s.does().stream()).toList()){
-        Files.writeString(file, Code.program(d, os));
+        Files.writeString(file, Code.program(d, os, true));
         var said= new java.io.StringWriter();
         var out= new java.io.PrintWriter(said);
         assertEquals(0, java.util.spi.ToolProvider.findFirst("javac").orElseThrow().run(out, out, "-proc:none", "-d", dir.toString(), "-cp", System.getProperty("java.class.path"), file.toString()), () -> said+text(file));

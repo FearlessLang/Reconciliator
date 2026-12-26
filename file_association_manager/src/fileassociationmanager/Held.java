@@ -11,7 +11,10 @@ import java.util.stream.Stream;
 record Held(String family, String extension, Optional<Opening> opening, String owner, Pic pic){
   enum State{ planned, opens, yields, waits, leaving, left, absent }
   record Shown(Held held, State state, int item, Optional<Held> rival){}
-  record Box(String family, List<Shown> all){}
+  record Box(String family, List<Shown> all, int more){
+    Box(String family, List<Shown> all){ this(family, all, 0); }
+  }
+  boolean isForeign(){ return !owner.equals(family); }
   private boolean isLike(Held o){ return family.equals(o.family) && extension.equals(o.extension); }
   static Held of(String family, Draft.Item i){ return new Held(family, i.extension(), i.opening(), family, i.picture().map(Pic::file).orElseGet(() -> Pic.type(i.extension()))); }
   private static Shown shown(List<Held> now, Held h, State state, int item){ return new Shown(h, state, item, now.stream().filter(o -> o.extension.equals(h.extension)).findFirst().filter(o -> !o.family.equals(h.family))); }

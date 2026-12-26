@@ -32,7 +32,7 @@ final class ItemSheet{
     this.done = done;
   }
   private void show(Draft draft, boolean isNew, Runnable removed){
-    var field= new Ui.Field(item.extension(), "mynote", null, t -> {
+    var field= new Ui.Field(item.extension(), "for example mynote", null, t -> {
       item = item.named(Names.typed(t));
       wrong.setText(t.isEmpty() ? " " : Names.extension(model, item.extension()).orElse(" "));
     });

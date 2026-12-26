@@ -30,7 +30,7 @@ final class Pic{
   private static final Map<Path,Pic> files= new ConcurrentHashMap<>();
   private static final Map<Pic,Pic> white= new ConcurrentHashMap<>();
   static Pic type(String extension){ return types.computeIfAbsent(extension, e -> new Pic(s -> Desk.here.typeIcon(e, s))); }
-  static Pic program(Path program){ return programs.computeIfAbsent(program, p -> new Pic(s -> Demo.isExample(p) ? Demo.icon(p, s) : Desk.here.programIcon(p, s))); }
+  static Pic program(Path program){ return programs.computeIfAbsent(program, p -> new Pic(s -> Demo.isDrawn(p) ? Demo.icon(p, s) : Desk.here.programIcon(p, s))); }
   static Pic file(Path picture){ return files.computeIfAbsent(picture, p -> new Pic(s -> Picture.shown(p, s))); }
   static Pic white(Pic pic){ return white.computeIfAbsent(pic, p -> new Pic(s -> whitened(p.buffered(s)))); }
   private static Image whitened(BufferedImage image){

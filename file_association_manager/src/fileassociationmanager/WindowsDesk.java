@@ -209,9 +209,9 @@ final class WindowsDesk implements Desk{
   @Override public boolean isKept(){ return WindowsUndo.isKept(); }
   @Override public void undo(){
     ProcessHandle.allProcesses().filter(p -> p.info().command().flatMap(WindowsDesk::path).filter(Demo::isExample).isPresent()).forEach(ProcessHandle::destroyForcibly);
+    foldersClosed();
     undoing().undo();
     Windows.keys(Windows.user+software+"Classes\\Applications").stream().filter(n -> opener("Applications\\"+n).filter(Demo::isExample).isPresent()).forEach(n -> Windows.removeTree(Windows.user+software+"Classes\\Applications\\"+n));
-    foldersClosed();
   }
   @Override public boolean prefersDark(){ return Windows.number(Windows.user+current+"Themes\\Personalize", "AppsUseLightTheme").equals(Optional.of(0)); }
   @Override public boolean prefersStill(){ return !Windows.isAnimated(); }

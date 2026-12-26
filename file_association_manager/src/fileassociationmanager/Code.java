@@ -11,12 +11,14 @@ final class Code{
   private final Draft draft;
   private final Os os;
   private final List<Line> lines= new ArrayList<>();
-  private Code(Draft draft, Os os){
+  private final boolean isFound;
+  private Code(Draft draft, Os os, boolean isKnown){
     this.draft = draft;
     this.os = os;
+    isFound = isKnown && !draft.family().matches("[a-z]+");
   }
-  static List<Line> of(Draft draft, Os os){
-    var res= new Code(draft, os);
+  static List<Line> of(Draft draft, Os os, boolean isKnown){
+    var res= new Code(draft, os, isKnown);
     res.add("var library= new FileAssociations(", "");
     res.add("  ...,  // one exception for each error", "");
     res.add("  asked -> yourQuestion(asked));", "");
@@ -37,7 +39,14 @@ final class Code{
     if (programs){ add("var programs= demo.resolve(\"example_programs\");", ""); }
     if (pictures){ add("var pictures= demo.resolve(\"example_pictures\");", ""); }
     if (programs || pictures){ add("", ""); }
-    var family= "familyId("+quoted(draft.family())+")";
+    var family= isFound ? "family" : "familyId("+quoted(draft.family())+")";
+    if (isFound){
+      add("var family= library.associations().stream()", "family");
+      add("  .map(IconAssociation::familyId)", "family");
+      add("  .filter(f -> f.name().equals(", "family");
+      add("    "+quoted(draft.family())+"))", "family");
+      add("  .findFirst().orElseThrow();", "family");
+    }
     if (draft.verb() == Draft.Verb.eradicate){ add("library.eradicateAll("+family+");", "family"); return; }
     if (draft.verb() == Draft.Verb.release){
       add("library.releaseExtensions("+family+",", "family");
@@ -78,7 +87,7 @@ final class Code{
   private void nested(String folder, Path inside, String key, String end){
     var text= quoted(named(inside.toString().replace('\\', '/')));
     var small= java.util.regex.Pattern.compile("(.)\\1{19,}").matcher(text).replaceAll(m -> "\"+\""+m.group(1)+"\".repeat("+m.group().length()+")+\"");
-    if (small.length() < 30){ add("      path("+folder+".resolve("+small+"))"+end, key); return; }
+    if (small.length() < 26){ add("      path("+folder+".resolve("+small+"))"+end, key); return; }
     add("      path("+folder+".resolve(", key);
     add("        "+small+"))"+end, key);
   }
@@ -87,8 +96,8 @@ final class Code{
     return text.substring(0, text.length() - Os.here.end.length())+os.end;
   }
   private static String quoted(String text){ return "\""+text.chars().mapToObj(c -> c == '"' || c == '\\' ? "\\"+(char)c : c < ' ' || c > '~' ? "\\u%04X".formatted(c) : ""+(char)c).collect(Collectors.joining())+"\""; }
-  static String program(Draft draft, Os os){
-    var res= new Code(draft, os);
+  static String program(Draft draft, Os os, boolean isKnown){
+    var res= new Code(draft, os, isKnown);
     res.write();
     return """
       import static fileassociations.FileAssociations.*;

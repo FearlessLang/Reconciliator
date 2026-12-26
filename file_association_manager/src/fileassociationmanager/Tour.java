@@ -97,7 +97,7 @@ final class Tour{
     isMine = true;
     load(d);
     again.run();
-    if (d.verb() != Draft.Verb.eradicate && (d.items().isEmpty() || d.items().getFirst().opening().isEmpty() && d.verb() == Draft.Verb.set || d.extensions().contains(""))){ edit(d.items().isEmpty() ? -1 : 0); }
+    if (!d.family().isEmpty() && d.verb() != Draft.Verb.eradicate && (d.items().isEmpty() || d.items().getFirst().opening().isEmpty() && d.verb() == Draft.Verb.set || d.extensions().contains(""))){ edit(d.items().isEmpty() ? -1 : 0); }
   }
   private void change(Draft d){
     load(d);
@@ -108,14 +108,20 @@ final class Tour{
     ItemSheet.open(stage, model, draft, old, item < 0 || old.extension().isEmpty(), i -> change(item < 0 ? draft.plus(i) : draft.with(item, _ -> i)), () -> change(draft.without(item)));
   }
   private boolean isEditable(){ return !applied && isReal() && (isMine || expert && step().does().isPresent()); }
-  private void clicked(Held.Shown s){
-    if (isEditable() && s.item() >= 0){ edit(s.item()); return; }
-    if (isEditable() && draft.verb() != Draft.Verb.eradicate && s.held().family().equals(draft.family())){ change(draft.plus(draft.verb() == Draft.Verb.release ? Draft.bare(s.held().extension()) : new Draft.Item(s.held().extension(), s.held().opening(), Optional.empty(), false))); edit(draft.items().size() - 1); }
+  private Optional<Runnable> onCard(Held.Shown s){
+    if (!isEditable()){ return Optional.empty(); }
+    if (s.item() >= 0){ return Optional.of(() -> edit(s.item())); }
+    return draft.verb() != Draft.Verb.eradicate && s.held().family().equals(draft.family()) ? Optional.of(() -> added(s.held())) : Optional.empty();
   }
+  private void added(Held h){
+    change(draft.plus(draft.verb() == Draft.Verb.release ? Draft.bare(h.extension()) : new Draft.Item(h.extension(), h.opening(), Optional.of(Demo.kept(h.pic().buffered(256), h.extension())), false)));
+    edit(draft.items().size() - 1);
+  }
+  boolean isWaiting(){ return !onComputer && !isMine && isReal() && !applied && step().waits() && model.byExtension.getOrDefault(draft.extensions().getFirst(), List.of()).stream().limit(1).anyMatch(h -> h.family().equals(draft.family())); }
   private void apply(){
     if (!isReal()){
       applied = true;
-      before = step().before(os);
+      before = step().before(os, model.now);
       passed(step());
       again.run();
       return;
@@ -173,19 +179,24 @@ final class Tour{
       var isOther= !Demo.families.contains(draft.family()) || draft.extensions().stream().anyMatch(e -> !Demo.extensions.contains(e));
       return Flex.row(12, Flex.grow(Ui.words("Your own call. "+(isOther ? "This call changes your computer, not only the demo. UNDO_ALL brings everything back." : "Press Apply to run the code on the right."), 14, isOther ? Look.t.warmText() : Look.t.ink())), new Ui.Btn("Back to the list", null, Ui.Kind.soft, this::computer));
     }
-    var told= os != Os.here ? "This is a classroom: your computer is not "+os.title+", so nothing here is real." : step().runs() ? "" : "This step is only explained: a demo can not make this situation on every computer.";
+    var told= os != Os.here ? "Your computer is not "+os.title+": the demo explains these calls, and does not make them." : step().runs() ? "" : step().found(os, model.now).isEmpty() ? "The demo explains this call, and does not make it." : "This is a real family of your computer. The demo explains this call, and does not make it.";
     var res= Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink()));
     if (prepared){ res.add(Ui.words("To start this step, the demo first made the families that this step needs.", 12.5, Look.t.link())); }
     if (!told.isEmpty()){ res.add(Ui.words(told, 12.5, Look.t.warmText())); }
     return res;
   }
-  private List<Held> now(){ return isReal() ? model.now : applied ? step().after(os) : step().before(os); }
+  private List<Held> now(){ return isReal() ? model.now : applied ? step().after(os, model.now) : step().before(os, model.now); }
+  private Held.Box counted(Held.Box b){
+    var real= isReal() ? List.<Held>of() : step().found(os, model.now);
+    var all= model.now.stream().filter(h -> h.family().equals(b.family())).count();
+    return real.stream().anyMatch(h -> h.family().equals(b.family())) ? new Held.Box(b.family(), b.all(), (int)all - real.size()) : b;
+  }
   private JComponent board(int width){
     var left= (int)(width*0.52);
-    var diagram= new Diagram(model, lit, left - 14, this::clicked);
+    var diagram= new Diagram(model, lit, left - 14, this::onCard, _ -> Optional.empty());
     var all= Flex.col(12);
     if (expert && isEditable()){ all.add(verbs()); }
-    var also= isReal() ? Set.copyOf(Demo.families) : step().before(os).stream().map(Held::family).collect(java.util.stream.Collectors.toSet());
+    var also= isReal() ? Set.copyOf(Demo.families) : step().before(os, model.now).stream().map(Held::family).collect(java.util.stream.Collectors.toSet());
     var boxes= Held.boxes(before, now(), draft, applied, also);
     for (var b : boxes){
       var main= b == boxes.getFirst();
@@ -194,11 +205,12 @@ final class Tour{
       var wrong= isNamed ? Names.family(model, draft.family()) : Optional.<String>empty();
       var more= new ArrayList<JComponent>();
       if (isNamed && draft.verb() != Draft.Verb.eradicate){ more.add(Flex.hug(new Ui.Btn("+ Add an extension", null, Ui.Kind.soft, () -> edit(-1)))); }
-      all.add(diagram.box(b, main, isNamed ? name() : Ui.label(b.family(), 16, true, Look.t.ink()), wrong, more.toArray(JComponent[]::new)));
+      all.add(diagram.box(counted(b), main, isNamed ? name() : Ui.label(b.family(), 16, true, Look.t.ink()), wrong, more.toArray(JComponent[]::new)));
     }
-    var code= Code.of(draft, os);
+    var isKnown= !isEditable() || model.isFamily(draft.family());
+    var code= Code.of(draft, os, isKnown);
     var copy= new Ui.Btn("Copy", null, Ui.Kind.ghost, () -> copied(String.join("\n", code.stream().map(Code.Line::text).toList()))).tip("Copy this code");
-    var program= new Ui.Btn("Copy as a program", null, Ui.Kind.ghost, () -> copied(Code.program(draft, os))).tip("Copy a complete Java program, ready to run with fileassociations.jar");
+    var program= new Ui.Btn("Copy as a program", null, Ui.Kind.ghost, () -> copied(Code.program(draft, os, isKnown))).tip("Copy a complete Java program, ready to run with fileassociations.jar");
     var panel= Ui.painted((g, c) -> Look.card(g, 1, 1, c.getWidth() - 2, c.getHeight() - 2, 14, Look.t.card(), 0));
     panel.add(Flex.padded(Flex.col(4, Flex.row(2, Flex.grow(Ui.label("The Java code", 13, true, Look.t.soft())), copy, program), Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(new CodeView(code, lit, width - left - 12 - 34))), 10, 10))), 6, 12, 8, 6));
     var diagrams= Ui.scroll(new Ui.Filling(all));
@@ -214,7 +226,7 @@ final class Tour{
     return Flex.hug(res);
   }
   private JComponent name(){
-    return new Ui.Field(draft.family(), "mytools", null, t -> {
+    return new Ui.Field(draft.family(), "for example mytools", null, t -> {
       draft = draft.in(t);
       failure = Optional.empty();
       again.run();
@@ -222,8 +234,6 @@ final class Tour{
   }
   private JComponent foot(){
     if (isReal() && model.busy > 0){ return bar(Look.t.accent(), "Working ...", "The library works on this computer.", new Ui.Btn[0]); }
-    var next= new Ui.Btn("Next step", null, Ui.Kind.primary, () -> go(at + 1));
-    var isLast= isMine || at + 1 == steps().size();
     var isExpected= !isMine && step().error().isPresent();
     if (failure.isPresent()){
       var e= failure.get();
@@ -235,18 +245,27 @@ final class Tour{
         var asked= new Draft(draft.verb(), draft.family(), draft.items().stream().map(i -> guarded.contains(i.extension()) ? new Draft.Item(i.extension(), i.opening(), i.picture(), true) : i).toList());
         return bar(Look.t.warm(), "NotAble: "+Os.here.title+" guards "+names, Os.here.title+" itself asks the person before this change, so a silent call can not do it. Move "+names+" to the second list, the asked one.", new Ui.Btn("Ask the person", null, Ui.Kind.primary, () -> change(asked)));
       }
-      var retry= new Ui.Btn("Try again", null, isRight ? Ui.Kind.soft : Ui.Kind.primary, this::apply);
-      return bar(isRight ? Look.t.warm() : Look.t.bad(), isRight ? kind+": this is what this step shows" : kind, e instanceof Failed ? e.getMessage() : ""+e, isRight && !isLast ? new Ui.Btn[]{next} : new Ui.Btn[]{retry});
+      var retry= new Ui.Btn("Try again", null, Ui.Kind.primary, this::apply);
+      return bar(isRight ? Look.t.warm() : Look.t.bad(), isRight ? kind+": this is what this step shows" : kind, e instanceof Failed ? e.getMessage() : ""+e, isRight ? onward() : new Ui.Btn[]{retry});
     }
-    if (applied && isExpected){ return bar(Look.t.warm(), step().error().get()+": nothing changes", "The library throws your exception for "+step().error().get()+".", isLast ? new Ui.Btn[0] : new Ui.Btn[]{next}); }
-    if (applied){
-      var look= isMine ? "Look at such a file in its folder: the picture and the program are new." : isReal() ? step().look() : "The picture shows what the call does.";
-      return bar(Look.t.good(), "Done", look, isMine ? new Ui.Btn[]{new Ui.Btn("Back to the list", null, Ui.Kind.primary, this::computer)} : isLast ? isComputerOpen() && os == Os.here ? new Ui.Btn[]{new Ui.Btn("Your computer", null, Ui.Kind.primary, this::computer)} : new Ui.Btn[0] : new Ui.Btn[]{next});
+    if (!isReal()){
+      if (!applied){ return bar(Look.t.idle(), "The demo does not make this call", "Press the button to see in the picture what the call would do. Nothing changes on your computer.", new Ui.Btn("Pretend to apply", null, Ui.Kind.soft, this::apply)); }
+      var end= isExpected ? "The call would throw your exception for "+step().error().get()+", and nothing would change." : "The picture shows what the call would do.";
+      return bar(Look.t.idle(), "Only pretended: nothing changed on your computer", end, onward());
     }
-    var trouble= isEditable() ? Names.trouble(model, draft) : Optional.<String>empty();
-    var go= new Ui.Btn(isReal() ? "Apply" : "Show what happens", null, Ui.Kind.primary, this::apply);
+    if (applied){ return bar(Look.t.good(), "Done", isMine ? "Look at such a file in its folder: the picture and the program are new." : step().look(), isMine ? new Ui.Btn[]{new Ui.Btn("Back to the list", null, Ui.Kind.primary, this::computer)} : onward()); }
+    var trouble= isWaiting() ? Optional.of("Choose another program for ."+draft.extensions().getFirst()+" in Windows, as written above. Then Apply is ready.") : isEditable() ? Names.trouble(model, draft) : Optional.<String>empty();
+    var go= new Ui.Btn("Apply", null, Ui.Kind.primary, this::apply);
     go.setEnabled(trouble.isEmpty());
-    return bar(Look.t.accent(), trouble.isPresent() ? "Not ready yet" : isReal() ? "Press Apply to run this code" : "See what this code does", trouble.orElse(isReal() ? "The left side shows the plan. Nothing has changed yet." : "The left side shows the state before the call."), go);
+    return bar(Look.t.accent(), trouble.isPresent() ? "Not ready yet" : "Press Apply to run this code", trouble.orElse("The left side shows the plan. Nothing has changed yet."), go);
+  }
+  private Ui.Btn[] onward(){
+    if (at + 1 < steps().size()){ return new Ui.Btn[]{new Ui.Btn("Next step", null, Ui.Kind.primary, () -> go(at + 1))}; }
+    if (os != Os.here){ return new Ui.Btn[]{new Ui.Btn("Back to "+Os.here.title, null, Ui.Kind.primary, () -> {
+      os = Os.here;
+      start();
+    })}; }
+    return isComputerOpen() ? new Ui.Btn[]{new Ui.Btn("Your computer", null, Ui.Kind.primary, this::computer)} : new Ui.Btn[0];
   }
   private JComponent bar(java.awt.Color c, String title, String text, Ui.Btn... buttons){
     var row= Flex.row(12, Flex.grow(Flex.col(2, Ui.label(title, 15, true, Look.t.ink()), Ui.words(text, 13, Look.t.soft()))));
@@ -267,8 +286,8 @@ final class Tour{
     g.setClip(clip);
   }
   private JComponent why(int width){
-    var shown= Steps.all.get(os).get(1).after(os);
-    var diagram= new Diagram(model, lit, width/2 - 20, _ -> {});
+    var shown= Steps.all.get(os).get(1).after(os, model.now);
+    var diagram= new Diagram(model, lit, width/2 - 20, _ -> Optional.empty(), _ -> Optional.empty());
     var box= diagram.box(Held.boxes(shown, shown).getFirst(), true, Ui.label("mytools", 16, true, Look.t.ink()));
     var maps= Ui.painted(10, 300, (g, c) -> maps(g, c, shown));
     var row= Flex.row(24, Flex.tall(Flex.grow(Flex.sized(Flex.col(8, Ui.label("What you may expect: two maps", 14, true, Look.t.soft()), maps), 10, 330))), Flex.tall(Flex.grow(Flex.sized(Flex.col(8, Ui.label("What this library has: families. For example, mytools", 14, true, Look.t.soft()), box), 10, 330))));
@@ -277,7 +296,7 @@ final class Tour{
       passed(step());
       go(at + 1);
     });
-    return Flex.col(14, Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink())), Flex.grow(Flex.sized(all, 10, 10)), os == Os.here ? bar(Look.t.accent(), "Now make it real", "In the next step you make this family on your computer.", next) : bar(Look.t.accent(), "How it works on "+os.title, "These steps are only explained: they need a computer with "+os.title+".", next));
+    return Flex.col(14, Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink())), Flex.grow(Flex.sized(all, 10, 10)), os == Os.here ? bar(Look.t.accent(), "Now make it real", "In the next step you make this family on your computer.", next) : bar(Look.t.accent(), "How it works on "+os.title, "The demo explains these calls, and does not make them: your computer is not "+os.title+".", next));
   }
   private void maps(Graphics2D g, JComponent c, List<Held> all){
     var half= (c.getHeight() - 14)/2.0;

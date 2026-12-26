@@ -47,6 +47,7 @@ public final class Main{
     build();
     frame.setBackground(Look.t.top());
     growing.setRepeats(false);
+    new Timer(1500, _ -> { if (isStarted && !stage.isVisible() && tour.isWaiting()){ model.look(); } }).start();
     frame.addComponentListener(new ComponentAdapter(){
       private Dimension shape= shape();
       @Override public void componentResized(ComponentEvent e){
@@ -154,7 +155,7 @@ public final class Main{
   }
   private JComponent head(){
     var systems= Flex.row(2);
-    java.util.stream.Stream.concat(Stream.of(Os.here), Stream.of(Os.values()).filter(o -> o != Os.here)).forEach(o -> systems.add(new Ui.Btn(o.title, null, tour.os == o ? Ui.Kind.chosen : Ui.Kind.ghost, () -> tour.system(o)).tip(o == Os.here ? "This computer: every step is real" : "A classroom: nothing is real, because this computer is not "+o.title)));
+    java.util.stream.Stream.concat(Stream.of(Os.here), Stream.of(Os.values()).filter(o -> o != Os.here)).forEach(o -> systems.add(new Ui.Btn(o.title, null, tour.os == o ? Ui.Kind.chosen : Ui.Kind.ghost, () -> tour.system(o)).tip(o == Os.here ? "This computer: every step is real" : "A classroom: the demo only explains, because this computer is not "+o.title)));
     var modes= Flex.row(2, new Ui.Btn("Easy", null, tour.expert ? Ui.Kind.ghost : Ui.Kind.chosen, () -> tour.expert(false)).tip("The main steps, one after the other"), new Ui.Btn("Expert", null, tour.expert ? Ui.Kind.chosen : Ui.Kind.ghost, () -> tour.expert(true)).tip("All the steps, and you can change every call"));
     var sun= new Ui.Btn("", Pic.of("symbol/dark_mode"), Ui.Kind.ghost, this::turned).tip(Look.dark ? "Light colours" : "Dark colours");
     var open= new Ui.Btn("", Pic.of("document/folder_open"), Ui.Kind.ghost, this::folders).tip("Open the two example folders again");

@@ -40,7 +40,9 @@ final class Demo{
       for (var d : List.of(files, programs, pictures)){ Files.createDirectories(d); }
       for (var f : examples){ if (!Files.exists(files.resolve(f))){ Files.writeString(files.resolve(f), "This is the text of the file "+f+"\nThe demo made this file. You can change it, or delete it.\n"); } }
       Steps.pictures.stream().map(Picture::named).forEach(Demo::exported);
-      kept(new BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB), "not_square");
+      var wide= new BufferedImage(400, 200, BufferedImage.TYPE_INT_ARGB);
+      for (int i= 0; i < 2; i += 1){ wide.createGraphics().drawImage(Pic.of("animal/cat").buffered(200), 200*i, 0, null); }
+      kept(wide, "not_square");
       Desk.here.examples();
     }
     catch (IOException e){ throw new UncheckedIOException(e); }
@@ -88,5 +90,6 @@ final class Demo{
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static boolean isExample(Path program){ return program.startsWith(programs); }
-  static String shown(Path program){ return java.util.regex.Pattern.compile("[\\uD800-\\uDFFF]").matcher(program.getFileName().toString().replaceFirst("[.]exe$", "")).replaceAll(m -> "\\\\u%04X".formatted((int)m.group().charAt(0))); }
+  static boolean isDrawn(Path program){ return isExample(program) || !Files.exists(program) && Steps.famous.contains(program); }
+  static String shown(Path program){ return java.util.regex.Pattern.compile("[\\uD800-\\uDFFF]").matcher(program.getFileName().toString().replaceFirst("[.](exe|app)$", "")).replaceAll(m -> "\\\\u%04X".formatted((int)m.group().charAt(0))); }
 }

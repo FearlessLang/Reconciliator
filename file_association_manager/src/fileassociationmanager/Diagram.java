@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.swing.JComponent;
@@ -27,13 +27,15 @@ final class Diagram{
   static Color colour(String key){ return key.startsWith("item") ? colour(Integer.parseInt(key.substring(4))) : Look.t.accent(); }
   private final Model model;
   private final Lit lit;
-  private final Consumer<Shown> clicked;
+  private final Function<Shown,Optional<Runnable>> onCard;
+  private final Function<Opening,Optional<Runnable>> onProgram;
   private final int width;
-  Diagram(Model model, Lit lit, int width, Consumer<Shown> clicked){
+  Diagram(Model model, Lit lit, int width, Function<Shown,Optional<Runnable>> onCard, Function<Opening,Optional<Runnable>> onProgram){
     this.model = model;
     this.lit = lit;
     this.width = width;
-    this.clicked = clicked;
+    this.onCard = onCard;
+    this.onProgram = onProgram;
   }
   static final class Lit{
     String key= "";
@@ -56,7 +58,7 @@ final class Diagram{
   }
   JPanel box(Held.Box b, boolean main, JComponent name, JComponent... more){ return box(b, main, name, Optional.empty(), more); }
   JPanel box(Held.Box b, boolean main, JComponent name, Optional<String> wrong, JComponent... more){
-    var count= b.all().stream().filter(s -> s.state() != State.left && s.state() != State.absent).count();
+    var count= b.more() + b.all().stream().filter(s -> s.state() != State.left && s.state() != State.absent).count();
     var head= Flex.row(8, Ui.label("family", 12, false, Look.t.faint()), Flex.grow(name), Ui.label(count == 0 ? "no extension" : count == 1 ? "1 extension" : count+" extensions", 12, false, Look.t.faint()));
     var body= Flex.col(12, head);
     wrong.ifPresent(w -> body.add(Ui.words(w, 13, Look.t.bad())));
@@ -67,6 +69,7 @@ final class Diagram{
       for (int j= i; j < i + across; j += 1){ row.add(Flex.tall(Flex.sized(j < groups.size() ? group(groups.get(j).getKey(), groups.get(j).getValue()) : Flex.col(0), (width - 28 - 12*(across - 1))/across, height(groups, i, across)))); }
       body.add(row);
     }
+    if (b.more() > 0){ body.add(Ui.label("and "+b.more()+" more", 12.5, false, Look.t.soft())); }
     for (var m : more){ body.add(m); }
     var res= Ui.painted((g, c) -> {
       Look.card(g, 2, 2, c.getWidth() - 4, c.getHeight() - 5, 14, Look.t.raised(), 2);
@@ -104,16 +107,17 @@ final class Diagram{
   private JComponent chip(Optional<Opening> o, List<Shown> all){
     var name= o.map(model::programName).orElse("no program");
     var isGone= all.stream().allMatch(s -> s.state() == State.left);
-    var res= Ui.painted(10, 38, (g, c) -> {
-      Look.card(g, 0, 0, c.getWidth(), c.getHeight(), 10, Look.mix(Look.t.raised(), Look.t.accent(), 0.08), 0);
+    var res= tapped(38, o.flatMap(onProgram), (g, c, hot) -> {
+      Look.card(g, 0, 0, c.getWidth(), c.getHeight(), 10, Look.mix(Look.t.raised(), Look.t.accent(), hot ? 0.2 : 0.08), 0);
       o.ifPresent(p -> Pic.program(p.program()).paint(g, c, 6, 6, 26, isGone ? 0.4f : 1f));
       Look.middle(g, name, Look.font(13, true), isGone || o.isEmpty() ? Look.t.faint() : Look.t.ink(), o.isPresent() ? 38 : 12, 24, c.getWidth() - (o.isPresent() ? 44 : 18));
     });
     res.setToolTipText(o.map(p -> tip(""+p.program())).orElse(null));
     return res;
   }
+  private interface Painter{ void paint(Graphics2D g, JComponent c, boolean hot); }
+  private static JComponent tapped(int height, Optional<Runnable> action, Painter painter){ return action.<JComponent>map(a -> new Ui.Tap(10, height, painter::paint, a)).orElseGet(() -> Ui.painted(10, height, (g, c) -> painter.paint(g, c, false))); }
   static String tip(String text){ return "<html><body style='width: 260px'>"+text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>")+"</body></html>"; }
-  private static boolean isForeign(Held h){ return !h.owner().equals(h.family()); }
   private String program(Held h){ return h.opening().map(model::programName).orElse("no program"); }
   private String told(Shown s){
     return switch(s.state()){
@@ -128,7 +132,7 @@ final class Diagram{
   }
   private String about(Shown s){
     var h= s.held();
-    if (isForeign(h)){ return "."+h.extension()+" is registered under the family "+h.owner()+", but the family "+h.family()+" opens the files.\nThe system keeps two things apart: who tells the system what ."+h.extension()+" is, and who opens the files. The two families can be different.\nYou do not have to do anything special: a call of the library works for ."+h.extension()+" as for every other extension."; }
+    if (h.isForeign()){ return "."+h.extension()+" is registered under the family "+h.owner()+", but the family "+h.family()+" opens the files.\nThe system keeps two things apart: who tells the system what ."+h.extension()+" is, and who opens the files. The two families can be different.\nYou do not have to do anything special: a call of the library works for ."+h.extension()+" as for every other extension."; }
     return switch(s.state()){
       case planned -> s.rival().map(r -> "Now the family "+r.family()+" opens ."+h.extension()+" with "+program(r)+".\n").orElse("")+"This is the plan. Press Apply to make it real.";
       case opens -> "A double click on a file ."+h.extension()+" starts "+program(h)+".";
@@ -142,7 +146,7 @@ final class Diagram{
   private JComponent card(Shown s){
     var h= s.held();
     var key= Code.key(s.item());
-    var res= new Ui.Tap(10, 56, (g, c, hot) -> paint(g, c, s, hot || !key.equals("item-1") && lit.key.equals(key)), () -> clicked.accept(s));
+    var res= tapped(56, onCard.apply(s), (g, c, hot) -> paint(g, c, s, hot || !key.equals("item-1") && lit.key.equals(key)));
     res.getAccessibleContext().setAccessibleName("."+h.extension()+", "+told(s));
     res.setToolTipText(tip(about(s)));
     return lit.on(res, key);
@@ -161,7 +165,7 @@ final class Diagram{
     var place= Look.round(1, 1, w - 2, t - 2, 10);
     g.setColor(isOff ? Look.a(Look.t.idle(), 14) : hot ? Look.mix(Look.t.card(), edge, 0.16) : Look.t.card());
     g.fill(place);
-    if (isForeign(h)){ stripes(g, place, w, t); }
+    if (h.isForeign()){ stripes(g, place, w, t); }
     if (s.item() >= 0){
       var clip= g.getClip();
       g.clip(place);
@@ -174,7 +178,7 @@ final class Diagram{
     g.draw(place);
     h.pic().paint(g, c, 11, (t - 34)/2, 34, isOff ? 0.25f : s.state() == State.waits || s.state() == State.leaving ? 0.55f : 1f);
     Look.text(g, "."+h.extension(), Look.font(14, true), isOff ? Look.t.faint() : Look.t.ink(), 51, 25, w - 56);
-    var word= isForeign(h) ? "registered by "+h.owner() : told(s);
+    var word= h.isForeign() ? "registered by "+h.owner() : told(s);
     Look.text(g, word, Look.font(12, s.state() == State.opens), s.state() == State.opens ? Look.t.good() : s.state() == State.leaving ? Look.t.bad() : s.state() == State.planned ? Look.t.link() : Look.t.soft(), 51, 43, w - 56);
   }
   private static void stripes(Graphics2D g, java.awt.Shape place, double w, double h){

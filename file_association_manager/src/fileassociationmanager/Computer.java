@@ -52,21 +52,25 @@ final class Computer{
     list.choose(list.items().stream().filter(r -> r.key().equals(state.chosen)).toList());
     detail();
   }
+  private void to(Lens lens, Object chosen){
+    state.lens = lens;
+    state.chosen = chosen;
+    state.search = "";
+    again.run();
+  }
+  private Optional<Runnable> way(Lens lens, Object to){ return state.lens == lens ? Optional.empty() : Optional.of(() -> to(lens, to)); }
   JComponent view(){
     var tabs= Flex.row(2);
     for (var l : Lens.values()){
-      tabs.add(new Ui.Btn(l.title, null, state.lens == l ? Ui.Kind.chosen : Ui.Kind.ghost, () -> {
-        state.lens = l;
-        state.chosen = null;
-        state.search = "";
-        again.run();
-      }));
+      tabs.add(new Ui.Btn(l.title, null, state.lens == l ? Ui.Kind.chosen : Ui.Kind.ghost, () -> to(l, null)));
     }
     var search= new Ui.Field(state.search, "Search", Pic.of("symbol/search"), t -> {
       state.search = t;
       find();
     });
-    var left= Flex.col(8, search, Flex.grow(Flex.sized(Ui.scroll(list), 10, 10)));
+    var left= Flex.col(8, search);
+    if (state.lens == Lens.family){ left.add(button("+ New family", Draft.set(""))); }
+    left.add( Flex.grow(Flex.sized(Ui.scroll(list), 10, 10)));
     var top= Flex.row(12, Ui.card(12, 0, tabs), Flex.grow(Ui.words("All the families, programs and extensions of this computer. Nothing changes until you press Apply.", 12.5, Look.t.soft())));
     return Flex.col(10, top, Flex.grow(Flex.row(12, Flex.tall(Flex.sized(left, 250, 10)), Flex.tall(Flex.grow(Flex.sized(room, 10, 10))))));
   }
@@ -109,9 +113,9 @@ final class Computer{
   private JComponent detail(Row r){
     var families= new TreeSet<>(r.all().stream().map(Held::family).toList());
     var wide= width - 250 - 12 - 24;
-    var diagram= new Diagram(model, new Diagram.Lit(), wide, s -> start.accept(Draft.set(Demo.families.getFirst(), Draft.bare(s.held().extension()))));
+    var diagram= new Diagram(model, new Diagram.Lit(), wide, s -> way(Lens.extension, s.held().extension()), o -> way(Lens.program, o));
     var res= Flex.col(12, Ui.words(text(r, families.size()), 13.5, Look.t.ink()), actions(r));
-    Held.boxes(model.now, r.all()).forEach(b -> res.add(diagram.box(b, false, Ui.label(b.family(), 16, true, Look.t.ink()))));
+    Held.boxes(model.now, r.all()).forEach(b -> res.add(diagram.box(b, false, way(Lens.family, b.family()).<JComponent>map(w -> Flex.hug(new Ui.Btn(b.family(), null, Ui.Kind.soft, w))).orElseGet(() -> Ui.label(b.family(), 16, true, Look.t.ink())))));
     return Ui.scroll(new Ui.Filling(res));
   }
   private String text(Row r, int families){

@@ -13,6 +13,8 @@ final class Steps{
   private static final String rocket= "vehicle/rocket";
   private static final String dragon= "fantasy/dragon";
   private static final String owl= "animal/owl";
+  static final java.util.Set<java.nio.file.Path> famous= all.values().stream().flatMap(List::stream).flatMap(s -> s.scene().stream()).flatMap(h -> h.opening().stream()).map(Opening::program).collect(java.util.stream.Collectors.toSet());
+  private static Held famous(String family, String extension, String program, String owner, String picture){ return new Held(family, extension, java.util.Optional.of(new Opening(java.nio.file.Path.of(program), java.util.Optional.empty())), owner, Pic.of("document/"+picture)); }
   private static Draft note(){ return Draft.set("mytools", Draft.item("mynote", "text_viewer_v1", cat)); }
   private static Draft data(){ return Draft.set("mytools", Draft.item("mydata", "byte_viewer_v1", pizza)); }
   private static Draft tools(){ return new Draft(Draft.Verb.set, "mytools", Stream.of(note().items().getFirst(), Draft.item("mylist", "text_viewer_v1", rocket), data().items().getFirst()).toList()); }
@@ -53,7 +55,7 @@ final class Steps{
     return Step.of("Ask the person first", """
       setExtensions has two lists. The first list changes without a question. For the second list, the person gets one question.
       That question is your own function: the last parameter of new FileAssociations.
-      Here mytools comes with version 2 of its programs. Press No the first time: nothing changes. Then press Try again.""", "One question changed both extensions. Double click note1 and data1: the windows are green.")
+      Here mytools comes with version 2 of its programs. When the person says no, nothing changes, and the call throws your exception for Refused.""", "One question changed both extensions. Double click note1 and data1: the windows are green.")
       .does(Draft.set("mytools", Draft.asked("mynote", "text_viewer_v2", owl), Draft.asked("mydata", "byte_viewer_v2", pizza))).basic();
   }
   private static Step reserved(){
@@ -68,14 +70,16 @@ final class Steps{
       The library makes every size that the system needs from that one picture.
       With another file, a call throws your exception for NoPicture, and tells you what is wrong.""", "").does(Draft.set("mytools", Draft.item("mynote", "text_viewer_v1", "not_square"))).fails("NoPicture");
   }
-  private static Step together(){
+  private static Step together(Held... scene){
     return Step.of("Extensions that change together", """
       Some families keep one setting for several extensions, such as .jpg and .jpeg.
       When no call can change that family, a call for only one of those extensions throws your exception for NotAble.
-      Ask for both extensions in one call, with the same program and the same picture.""", "").does(Draft.set("mytools", Draft.item("jpg", "text_viewer_v1", cat)))
-      .scene(Held.of("photos", Draft.item("jpg", "photos", owl)), Held.of("photos", Draft.item("jpeg", "photos", owl))).fails("NotAble");
+      Ask for both extensions in one call, with the same program and the same picture.""", "").does(Draft.set("mytools", Draft.item("jpg", "text_viewer_v1", cat))).scene(scene).fails("NotAble").told();
   }
+  private static Held preview(String extension){ return famous("com.apple.Preview", extension, "/System/Applications/Preview.app", "com.apple.Preview", "file_image"); }
   private static List<Step> windows(){
+    var edge= "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+    var photos= "appx43hnxtbyyps62jhe9sqpdzxn1790zetc";
     return List.of(maps(), first(), wins(),
       eradicates(), asks(),
       Step.of("Release one extension", """
@@ -91,25 +95,26 @@ final class Steps{
         The library makes it work: delegator.exe gives the whole path to the .bat file. The same is true for .cmd files.""",
         "Double click \"this & that\": the black window shows the whole path.").does(Draft.set("mytools", Draft.item("mylist", "bat_viewer.bat", rocket))),
       Step.of("A path that is not valid unicode", """
-        The name of this program has one half of an emoji. Windows accepts that name, but that name is not valid unicode.
+        The name of this program has one half of an emoji: \\uD83D in Java, an empty box in the folder. Windows accepts that name, but that name is not valid unicode.
         Most programs lose a part of such a name when they write it in a file.
         The library keeps a path as bytes, in the type FilePath. So every program works.""", "Double click list1: the program opens, with an orange window.").does(Draft.set("mytools", Draft.item("mylist", "half_\uD83D_viewer_v3", dragon))),
       Step.of("The person chooses in Windows", """
-        The person can choose a program without this library. Try it now, before you press Apply:
+        The person can choose a program without this library. Try it now: Apply waits for your choice.
         Right click note1, then Open with, then Choose another app. Select Notepad, and press Always. (On Windows 10: Always use this app, then OK.)
-        Now mytools registered .mynote, but another family opens .mynote. A call of the library wins again.""", "Double click note1: the window is blue again.").needs(note()).does(note()),
+        Now mytools registered .mynote, but another family opens .mynote. A call of the library wins again.""", "Double click note1: the window is blue again.").needs(note()).does(note()).choosing(),
       reserved(), square(),
       Step.of("A path that is too long", """
         Windows does not start a program from a setting when the path has more than 256 characters.
         A call with such a path throws your exception for NotAble, and nothing changes.""", "").does(Draft.set("mytools", new Draft.Item("mynote", java.util.Optional.of(new Opening(tooLong, java.util.Optional.empty())), java.util.Optional.of(Demo.picture(cat)), false))).fails("NotAble"),
-      Step.of("A family that no call can change", """
-        An application for all the users keeps its entries in a place that only an administrator can change.
-        For that family, releaseExtensions and eradicateAll throw your exception for NotAble.
-        Your family can still take an extension from that family.""", "").scene(Held.of("installedforall", Draft.item("photo", "photos", owl))).does(Draft.eradicate("installedforall")).fails("NotAble").told(),
+      Step.of("A family that only an administrator can change", """
+        Microsoft Edge is installed for all the users of the computer. So the family msedgemht is in a place that only an administrator can change.
+        For that family, releaseExtensions and eradicateAll throw your exception for NotAble. For an administrator, they work.
+        Your family can still take .mht from msedgemht.""", "").scene(famous("msedgemht", "mht", edge, "msedgemht", "newspaper_globe"), famous("msedgemht", "mhtml", edge, "msedgemht", "newspaper_globe")).does(Draft.eradicate("msedgemht")).fails("NotAble").told(),
       Step.of("Windows asks the person too", """
-        For some extensions, Windows puts the old program back when a call changes the choice of the person.
+        For some extensions, Windows puts the old program back when a call changes the choice of the person. On many computers, .dib is one of them.
         Then the library opens the window "Select an app" of Windows, after your own question. Only the person can confirm there.
-        Without that confirmation, the call throws your exception for NotAble, and everything is as before.""", "").scene(Held.of("photos", Draft.item("photo", "photos", owl))).does(Draft.set("mytools", Draft.asked("photo", "text_viewer_v1", cat))).told());
+        Without that confirmation, the call throws your exception for NotAble, and everything is as before.
+        A family with a name such as appx43hnxt... is a program from the Microsoft Store: Windows invents that name.""", "").scene(famous(photos, "dib", "C:/Program Files/WindowsApps/Microsoft.Windows.Photos/Photos.exe", photos, "file_image")).does(Draft.set("mytools", Draft.asked("dib", "text_viewer_v1", cat))).told());
   }
   private static List<Step> linux(){
     return List.of(maps(), first(), waits(), returns(), eradicates(), asks(),
@@ -120,9 +125,9 @@ final class Steps{
       Step.of("Registered by another family", """
         Linux gives each extension a type name first, such as text/markdown for .md. The programs then ask for that type name.
         The family that declares the type name can be different from the family of the program.
-        Such an extension has stripes in this picture. A call of the library works for it as for every other extension.""", "").scene(new Held("somereader", "md", java.util.Optional.of(new Opening(Demo.program("reader"), java.util.Optional.empty())), "sharedtypes", Pic.of("document/book")))
+        Such an extension has stripes in this picture. A call of the library works for it as for every other extension.""", "").scene(famous("org.gnome.TextEditor.desktop", "md", "/usr/bin/gnome-text-editor", "freedesktop.org", "book"))
         .does(Draft.set("mytools", Draft.item("md", "text_viewer_v1", cat))).told(),
-      together().told(), reserved(), square());
+      together(famous("org.gnome.Loupe.desktop", "jpg", "/usr/bin/loupe", "freedesktop.org", "file_image"), famous("org.gnome.Loupe.desktop", "jpeg", "/usr/bin/loupe", "freedesktop.org", "file_image")), reserved(), square());
   }
   private static List<Step> mac(){
     return List.of(maps(), first(), waits(), returns(), eradicates(), asks(),
@@ -133,8 +138,8 @@ final class Steps{
       Step.of("An application that nobody can change", """
         An application with the signature of its developer has to stay as it is: a change breaks the signature.
         For that family, releaseExtensions and eradicateAll throw your exception for NotAble.
-        Your family can still take an extension from that family.""", "").scene(Held.of("photos", Draft.item("photo", "photos", owl))).does(Draft.eradicate("photos")).fails("NotAble").told(),
-      together().told(),
+        Your family can still take an extension from that family.""", "").scene(preview("png"), preview("jpg"), preview("jpeg")).does(Draft.eradicate("com.apple.Preview")).fails("NotAble").told(),
+      together(preview("jpg"), preview("jpeg")),
       Step.of("One file with its own program", """
         In the Finder, the person can choose a program for one file only.
         That choice stays: a call of the library changes the extension, but not that one file.""", "").does(note()).told(),
