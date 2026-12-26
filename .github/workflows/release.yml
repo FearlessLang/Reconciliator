@@ -1,8 +1,8 @@
 name: release
 on:
-  workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: [build/release.txt]
 permissions:
   contents: write
 jobs:
@@ -36,17 +36,26 @@ jobs:
           compression-level: 0
   release:
     needs: pack
-    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
+          path: Reconciliator
+      - uses: actions/checkout@v7
+        with:
           repository: MarcoServetto/ZeroToHero
+          path: ZeroToHero
           sparse-checkout: designs/file_associations
       - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" --draft files/* --title "fileassociations $GITHUB_REF_NAME" --notes-file designs/file_associations/release_page.txt --repo "$GITHUB_REPOSITORY"
+      - working-directory: files
+        run: |
+          read -r version < ../Reconciliator/build/release.txt
+          tail -n +2 ../Reconciliator/build/release.txt > ../made_on_mac
+          while read -r sum file; do curl -fsSLO "https://github.com/marcoautomation2/Reconciliator/releases/download/mac_$version/$file"; done < ../made_on_mac
+          sha256sum --check ../made_on_mac
+          gh release create "$version" fileassociations_windows.zip fileassociations_mac.pkg fileassociations_linux.zip fileassociations_portable.zip --title "fileassociations $version" --notes-file ../ZeroToHero/designs/file_associations/release_page.txt --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
