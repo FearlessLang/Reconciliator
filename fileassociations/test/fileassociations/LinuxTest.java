@@ -1590,7 +1590,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   }
   @Test void onlyProgramsOfTheLoginSessionOfTheRefreshAreItsPrograms() throws Exception{
     var program= tmp.resolve("sessionprog");
-    Files.copy(Path.of("/bin/sh"), program);
+    shell(program);
     var out= script("env DBUS_SESSION_BUS_ADDRESS=unix:path=/other '"+program+"' -c 'sleep 30; :' & a=$!; env DBUS_SESSION_BUS_ADDRESS=unix:path=/ours,guid=1 '"+program+"' -c 'sleep 30; :' & b=$!; sleep 0.5; [ \"$(mine -x sessionprog)\" = $b ] && echo ours; kill $a $b", "DBUS_SESSION_BUS_ADDRESS", "unix:path=/ours");
     assertEquals("ours\n", out);
   }
@@ -1802,13 +1802,13 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   }
   @Test void eachWindowOfAFileManagerOpensAgainOnlyAfterEachOfItsProcessesEndedThroughItsCommandToQuit() throws Exception{
     var program= tmp.resolve("fakefm");
-    Files.copy(Path.of("/bin/sh"), program);
+    shell(program);
     var out= script("for w in /one /two; do '"+program+"' -c 'while :; do sleep 1; done' $w & sleep 0.2; done; folders(){ arguments $1 | tail -n 1; }; started(){ mine -x fakefm >/dev/null && echo \"$1 started while running\" || echo \"$1 started $3\"; }; quit(){ echo quit; (sleep 6; kill $p) & }; reopened fakefm '' quit");
     assertEquals("quit\nquit\nfakefm started -c\nwhile :; do sleep 1; done\nfakefm started /one\n/two\n", out);
   }
   @Test void aProgramThatTheSessionAlreadyStartedAgainIsNotStartedTwice() throws Exception{
     var program= tmp.resolve("fakedesk");
-    Files.copy(Path.of("/bin/sh"), program);
+    shell(program);
     var out= script("exec 3>&1 >/dev/null; d(){ '"+program+"' -c 'while :; do sleep 1; done' & }; d; started(){ echo started >&3; }; bySession(){ d; sleep 0.5; kill $p; }; alone(){ kill $p; }; restarted fakedesk '' bySession; echo next >&3; restarted fakedesk '' alone");
     assertEquals("next\nstarted\n", out);
   }
@@ -1830,7 +1830,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   }
   private String quitting(String body) throws Exception{
     var program= tmp.resolve("fakeprog");
-    Files.copy(Path.of("/bin/sh"), program);
+    shell(program);
     var bin= Files.createDirectories(tmp.resolve("bin"));
     Util.write(bin.resolve("dbus-send"), "#!/bin/sh\necho \"   uint32 $(cat '"+tmp.resolve("owner")+"' 2>/dev/null)\"\n");
     Files.setPosixFilePermissions(bin.resolve("dbus-send"), java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
@@ -2207,9 +2207,13 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     rig.variables.put("PATH", second.getParent().toString());
     assertEquals(List.of(second), fa.associations().stream().filter(named).map(a -> a.program().orElseThrow().javaPath()).toList());
   }
+  private static void shell(Path named){
+    org.junit.jupiter.api.Assumptions.assumeFalse(Util.of(Path.of("/bin/sh")::toRealPath).endsWith("busybox"));
+    Util.of(() -> Files.copy(Path.of("/bin/sh"), named));
+  }
   private Process running(String name, String... args){
     var program= tmp.resolve(name);
-    Util.ofV(() -> Files.copy(Path.of("/bin/sh"), program));
+    shell(program);
     var pb= new ProcessBuilder(Util.push(List.of(program.toString()), List.of(args)));
     pb.environment().put("FASSOCVARIABLE", name);
     return Util.of(pb::start);
@@ -2243,7 +2247,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   }
   @Test void aProgramThatOpensFilesIsFoundAlsoWhenAnUpdateReplacedItsFile() throws Exception{
     var copy= tmp.resolve("nautilus");
-    Files.copy(Path.of("/bin/sh"), copy);
+    shell(copy);
     Files.setPosixFilePermissions(copy, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
     var p= new ProcessBuilder(copy.toString(), "-c", "read x").start();
     try{
