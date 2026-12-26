@@ -70,6 +70,11 @@ import javax.swing.ListSelectionModel;
     stamp.setPreferredSize(new Dimension(Math.max(1, getFixedCellWidth()), getFixedCellHeight()));
     return stamp;
   }
+  static void marked(Graphics2D g, Cell c){
+    if (!c.hot() && !c.chosen()){ return; }
+    g.setColor(Look.a(Look.t.accent(), c.chosen() ? 44 : 20));
+    g.fill(Look.round(2, 1, c.w() - 8, c.h() - 2, 10));
+  }
   int at(Point p){
     var res= locationToIndex(p);
     return res >= 0 && getCellBounds(res, res).contains(p) ? res : -1;

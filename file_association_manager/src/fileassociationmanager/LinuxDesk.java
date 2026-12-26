@@ -3,6 +3,7 @@ package fileassociationmanager;
 import java.awt.FileDialog;
 import java.awt.Frame;
 import java.awt.Image;
+import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -95,7 +96,7 @@ final class LinuxDesk implements Desk{
     if (known.times().equals(times)){ return known.all(); }
     var res= new LinkedHashMap<String,Entry>();
     dirs.forEach(d -> below(d).filter(LinuxDesk::isEntry).forEach(f -> res.computeIfAbsent(d.relativize(f).toString().replace('/', '-'), id -> entry(id, f))));
-    known = new Known(times, res.values().stream().filter(e -> !e.is("Hidden") && e.program().isPresent() && !e.id().startsWith(Library.mine+"_")).toList());
+    known = new Known(times, res.values().stream().filter(e -> !e.is("Hidden") && e.program().isPresent() && !e.id().startsWith("fileassociationmanager_")).toList());
     return known.all();
   }
   private static Entry entry(String id, Path file){ return new Entry(id, file, groups(file).getOrDefault("Desktop Entry", Map.of())); }
@@ -217,20 +218,21 @@ final class LinuxDesk implements Desk{
     chosenProgram().map(this::pickable).ifPresent(p -> through(p).ifPresentOrElse(t -> openThrough(file, t), () -> run(p.toString(), file.toString())));
   }
   @Override public void shown(Path file){ run("dbus-send", "--session", "--type=method_call", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", "array:string:"+file.toUri().toASCIIString().replace(",", "%2C"), "string:"); }
-  @Override public String previews(){ return "Photos, videos and some documents can show their content in place of your picture."; }
-  @Override public String settings(){ return "in your file manager: click such a file with the right button, and look at \"Open with\""; }
-  @Override public void openSettings(String extension){ sample(extension).ifPresent(this::shown); }
-  @Override public boolean isSettled(String extension, FamilyId f){ return Library.asking(_ -> false).associations().stream().filter(a -> a.extension().name().equals(extension)).findFirst().filter(a -> a.familyId().equals(f)).isPresent(); }
   @Override public Path opened(String[] args){ return Path.of(args[0]); }
-  @Override public Optional<String> ownQuestion(){ return Optional.empty(); }
-  @Override public List<String> lists(String extension){ return List.of(); }
-  @Override public Optional<String> relist(String extension, List<String> lists){ return Optional.empty(); }
   private static Optional<Path> folder(String name){
     var said= lines(config.resolve("user-dirs.dirs")).stream().filter(l -> l.startsWith("XDG_"+name+"_DIR=\"")).findFirst();
     return said.map(l -> Path.of(l.substring(l.indexOf('"') + 1, l.lastIndexOf('"')).replaceFirst("^\\$HOME", home.toString()))).filter(p -> Files.isDirectory(p) && !p.equals(home));
   }
-  @Override public Set<Path> personalFolders(){ return Stream.of("DESKTOP", "DOCUMENTS", "DOWNLOAD", "PICTURES", "MUSIC", "VIDEOS").flatMap(n -> folder(n).stream()).collect(Collectors.toCollection(LinkedHashSet::new)); }
   @Override public Path ownFolder(){ return data.resolve("file_association_manager"); }
+  private static Error hole(){ return new Error("the Linux agent has to write this"); }
+  @Override public void examples(){ throw hole(); }
+  @Override public void folders(Rectangle where){ throw hole(); }
+  @Override public void foldersClosed(){ throw hole(); }
+  @Override public boolean asksToo(String extension){ throw hole(); }
+  @Override public List<String> keep(Draft d, List<IconAssociation> all){ throw hole(); }
+  @Override public void back(List<String> kept){ throw hole(); }
+  @Override public boolean isKept(){ throw hole(); }
+  @Override public void undo(){ throw hole(); }
   @Override public boolean prefersDark(){
     var said= answer("dbus-send", "--session", "--print-reply=literal", "--reply-timeout=2000", "--dest=org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings.Read", "string:org.freedesktop.appearance", "string:color-scheme");
     if (said.matches("(?s).*uint32 [12]\\s*")){ return said.strip().endsWith("1"); }

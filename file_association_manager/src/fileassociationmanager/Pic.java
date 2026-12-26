@@ -28,12 +28,10 @@ final class Pic{
   private static final Map<String,Pic> types= new ConcurrentHashMap<>();
   private static final Map<Path,Pic> programs= new ConcurrentHashMap<>();
   private static final Map<Path,Pic> files= new ConcurrentHashMap<>();
-  private static final Map<List<Object>,Pic> dressed= new ConcurrentHashMap<>();
   private static final Map<Pic,Pic> white= new ConcurrentHashMap<>();
   static Pic type(String extension){ return types.computeIfAbsent(extension, e -> new Pic(s -> Desk.here.typeIcon(e, s))); }
-  static Pic program(Path program){ return programs.computeIfAbsent(program, p -> new Pic(s -> Desk.here.programIcon(p, s))); }
+  static Pic program(Path program){ return programs.computeIfAbsent(program, p -> new Pic(s -> Demo.isExample(p) ? Demo.icon(p, s) : Desk.here.programIcon(p, s))); }
   static Pic file(Path picture){ return files.computeIfAbsent(picture, p -> new Pic(s -> Picture.shown(p, s))); }
-  static Pic dressed(Path picture, Dress dress, String extension){ return dressed.computeIfAbsent(List.of(picture, dress, extension), _ -> new Pic(s -> dress.drawn(file(picture), extension, s))); }
   static Pic white(Pic pic){ return white.computeIfAbsent(pic, p -> new Pic(s -> whitened(p.buffered(s)))); }
   private static Image whitened(BufferedImage image){
     var g= image.createGraphics();

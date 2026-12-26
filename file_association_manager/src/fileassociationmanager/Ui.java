@@ -42,6 +42,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
   }
   static JTextArea words(String text, double size, Color color){
     var res= new JTextArea(text){
+      @Override public java.awt.FontMetrics getFontMetrics(java.awt.Font f){ return Look.metrics(f); }
       @Override protected void paintComponent(Graphics g){
         var s= Look.smooth(g);
         super.paintComponent(s);
@@ -102,6 +103,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       repaint();
     }
     @Override public Dimension getPreferredSize(){
+      if (isPreferredSizeSet()){ return super.getPreferredSize(); }
       var text= getText().isEmpty() ? 0 : getFontMetrics(getFont()).stringWidth(getText()) + 2;
       return new Dimension(text + (pic == null ? 0 : 20) + (text > 0 && pic != null ? 8 : 0) + (text > 0 ? 28 : 16), 36);
     }
@@ -189,6 +191,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       });
     }
     @Override public Dimension getPreferredSize(){ return new Dimension(180, 38); }
+    @Override public java.awt.FontMetrics getFontMetrics(java.awt.Font f){ return Look.metrics(f); }
     @Override protected void paintComponent(Graphics graphics){
       var g= Look.smooth(graphics);
       double w= getWidth();
@@ -225,7 +228,13 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
   }
   static JPanel painted(int w, int h, BiConsumer<Graphics2D,JComponent> paint){ return Flex.sized(painted(paint), w, h); }
   static JPanel painted(BiConsumer<Graphics2D,JComponent> paint){
-    var res= new JPanel(new java.awt.BorderLayout()){
+    var inside= new java.awt.BorderLayout(){
+      @Override public Dimension preferredLayoutSize(java.awt.Container c){
+        if (c.getWidth() > 0){ java.util.stream.Stream.of(c.getComponents()).forEach(p -> p.setSize(c.getWidth(), p.getHeight())); }
+        return super.preferredLayoutSize(c);
+      }
+    };
+    var res= new JPanel(inside){
       @Override protected void paintComponent(Graphics graphics){
         var g= Look.smooth(graphics);
         paint.accept(g, this);

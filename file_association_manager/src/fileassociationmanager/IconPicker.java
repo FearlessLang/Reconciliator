@@ -92,7 +92,7 @@ final class IconPicker{
     Look.centered(g, p.title(), Look.font(12, false), Look.t.soft(), 6, c.h() - 14, c.w() - 12);
   }
   private static void group(Graphics2D g, String name, Listed.Cell c){
-    Expert.marked(g, c);
+    Listed.marked(g, c);
     Pic.of(faces(name).getFirst()).paint(g, c.where(), 10, 8, 24);
     Look.text(g, named(name), Look.font(13, c.chosen()), Look.t.ink(), 44, 25, c.w() - 50);
   }

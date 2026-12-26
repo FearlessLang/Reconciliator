@@ -1,0 +1,105 @@
+package fileassociationmanager;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+final class Code{
+  record Line(String text, String key){}
+  private final Draft draft;
+  private final Os os;
+  private final List<Line> lines= new ArrayList<>();
+  private Code(Draft draft, Os os){
+    this.draft = draft;
+    this.os = os;
+  }
+  static List<Line> of(Draft draft, Os os){
+    var res= new Code(draft, os);
+    res.write();
+    return List.copyOf(res.lines);
+  }
+  static String key(int item){ return "item"+item; }
+  private void add(String text, String key){ lines.add(new Line(text, key)); }
+  private void write(){
+    var paths= draft.items().stream().flatMap(i -> java.util.stream.Stream.concat(i.opening().map(Opening::command).stream(), i.picture().stream())).toList();
+    var programs= paths.stream().anyMatch(p -> p.startsWith(Demo.programs));
+    var pictures= paths.stream().anyMatch(p -> p.startsWith(Demo.pictures));
+    if (programs || pictures){
+      add("var demo= Path.of(System.getProperty(\"user.home\"),", "");
+      add("  \"file_association_demo\");", "");
+    }
+    if (programs){ add("var programs= demo.resolve(\"example_programs\");", ""); }
+    if (pictures){ add("var pictures= demo.resolve(\"example_pictures\");", ""); }
+    if (programs || pictures){ add("", ""); }
+    var family= "familyId("+quoted(draft.family())+")";
+    if (draft.verb() == Draft.Verb.eradicate){ add("library.eradicateAll("+family+");", "family"); return; }
+    if (draft.verb() == Draft.Verb.release){
+      add("library.releaseExtensions("+family+",", "family");
+      add("  List.of("+(draft.items().isEmpty() ? "));" : ""), "");
+      for (int i= 0; i < draft.items().size(); i += 1){ add("    extension("+quoted(draft.items().get(i).extension())+")"+(i + 1 < draft.items().size() ? "," : "));"), key(i)); }
+      return;
+    }
+    add("library.setExtensions("+family+",", "family");
+    listed(false, ",");
+    listed(true, ");");
+  }
+  private void listed(boolean asked, String end){
+    var note= asked ? "// asked: one question" : "// silent: no question";
+    var some= draft.items(asked);
+    if (some.isEmpty()){ add("  List.of()"+end+"  "+note, ""); return; }
+    add("  List.of(  "+note, "");
+    for (var i : some){
+      var key= key(draft.items().indexOf(i));
+      add("    new Objective(extension("+quoted(i.extension())+"),", key);
+      path(i.opening().map(Opening::command), key, ",");
+      path(i.picture(), key, ")"+(i == some.getLast() ? ")"+end : ","));
+    }
+  }
+  private void path(Optional<Path> path, String key, String end){
+    if (path.isEmpty()){ add("      ...", key); return; }
+    var p= path.get();
+    var name= named(p.getFileName().toString());
+    if (name.startsWith("%FF")){
+      add("      path(Path.of(URI.create(programs.toUri()", key);
+      add("        +"+quoted(name)+")))"+end, key);
+      return;
+    }
+    if (p.startsWith(Demo.programs)){ nested("programs", Demo.programs.relativize(p), key, end); return; }
+    if (p.startsWith(Demo.pictures)){ nested("pictures", Demo.pictures.relativize(p), key, end); return; }
+    add("      path(Path.of(", key);
+    add("        "+quoted(p.toString().replace('\\', '/'))+"))"+end, key);
+  }
+  private void nested(String folder, Path inside, String key, String end){
+    add("      path("+folder+".resolve("+quoted(named(inside.toString().replace('\\', '/')))+"))"+end, key);
+  }
+  private String named(String text){
+    if (Os.here.end.isEmpty() || !text.endsWith(Os.here.end)){ return text+(text.contains(".") ? "" : os.end); }
+    return text.substring(0, text.length() - Os.here.end.length())+os.end;
+  }
+  private static String quoted(String text){ return "\""+text.chars().mapToObj(c -> c == '"' || c == '\\' ? "\\"+(char)c : c < ' ' || c > '~' ? "\\u%04X".formatted(c) : ""+(char)c).collect(Collectors.joining())+"\""; }
+  static String program(Draft draft, Os os){
+    return """
+      import static fileassociations.FileAssociations.*;
+
+      import fileassociations.*;
+      import java.net.URI;
+      import java.nio.file.Path;
+      import java.util.*;
+      import javax.swing.JOptionPane;
+
+      class Example{
+        public static void main(String[] args){
+          var library= new FileAssociations(
+            (family, asked) -> new RuntimeException("Refused: the person said no"),
+            (family, notWritable, blocked) -> new RuntimeException("NotAble: "+notWritable+" "+blocked),
+            (family, objective) -> new RuntimeException("ReservedExtension: "+objective.extension()),
+            (family, objective, wrong) -> new RuntimeException("NoPicture: "+wrong),
+            () -> new RuntimeException("NoScreen"),
+            () -> new RuntimeException("NoOpener"),
+            svg -> Optional.empty(),
+            asked -> JOptionPane.showConfirmDialog(null, "Change "+asked.size()+" extensions?") == JOptionPane.YES_OPTION);
+      """+of(draft, os).stream().map(l -> l.text().isEmpty() ? "\n" : "    "+l.text()+"\n").collect(Collectors.joining())+"  }\n}\n";
+  }
+}

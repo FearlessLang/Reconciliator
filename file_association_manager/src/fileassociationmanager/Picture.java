@@ -96,7 +96,6 @@ record Picture(String name, List<String> own, Path file, List<String> words, Pic
     catch (IOException _){ return Optional.empty(); }
   }
   private static Optional<IntFunction<BufferedImage>> drawing(Path file){
-    if (Types.extension(file).equals("dress")){ return Change.read(file).map(c -> c.pic()::buffered); }
     return Types.extension(file).equals("svg") ? document(file).map(d -> s -> drawn(d, s)) : Optional.empty();
   }
   static BufferedImage scaled(Image image, int size){ return Look.square(size, g -> g.drawImage(new ImageIcon(image.getScaledInstance(size, size, Image.SCALE_AREA_AVERAGING)).getImage(), 0, 0, null)); }
