@@ -60,7 +60,8 @@ final class WindowsDesk implements Desk{
   private static Image icon(Path file, int size){ return Windows.icon(file, size).filter(i -> !isFramed(i)).or(() -> Windows.icon(file, 48)).<Image>map(i -> i).orElseGet(() -> blank(size)); }
   private static boolean isFramed(BufferedImage i){
     var w= i.getWidth();
-    return i.getRGB(w/2, 0) >>> 24 > 0 && IntStream.range(4, w - 4).allMatch(n -> Stream.of(i.getRGB(n, 4), i.getRGB(4, n), i.getRGB(n, w - 5), i.getRGB(w - 5, n)).allMatch(c -> c >>> 24 == 0));
+    var in= w/24;
+    return i.getRGB(w/2, 0) >>> 24 > 0 && IntStream.range(in, w - in).allMatch(n -> Stream.of(i.getRGB(n, in), i.getRGB(in, n), i.getRGB(n, w - 1 - in), i.getRGB(w - 1 - in, n)).allMatch(c -> c >>> 24 == 0));
   }
   private static Path real(Path program){ return isAlias(program) ? Windows.aliased(program).orElse(program) : program; }
   private static boolean isAlias(Path program){ return aliases.equals(program.getParent()); }
