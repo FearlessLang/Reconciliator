@@ -28,6 +28,8 @@ import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import fileassociations.FileAssociations;
@@ -302,6 +304,65 @@ class ManagerTest{
       library.eradicateAll(other);
       library.eradicateAll(FileAssociations.familyId("fassocmine"));
     }
+  }
+  private static void undoing(java.util.function.Consumer<Model> actions, Runnable after){
+    assertFalse(Desk.here.isKept());
+    var other= FileAssociations.familyId("fassocother");
+    var library= Library.asking(_ -> true);
+    try{
+      library.setExtensions(other, List.of(new Objective(FileAssociations.extension(type), FileAssociations.path(runtime), FileAssociations.path(Picture.named("animal/dog").file()))), List.of());
+      var before= now();
+      actions.accept(new Model());
+      Desk.here.undo();
+      assertEquals(before, now());
+      assertFalse(Desk.here.isKept());
+      after.run();
+    }
+    finally{
+      library.eradicateAll(other);
+      library.eradicateAll(FileAssociations.familyId("fassocmine"));
+    }
+  }
+  private static final String classes= Windows.user+"Software\\Classes\\";
+  private static final String fileExts= Windows.user+"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\";
+  @EnabledOnOs(OS.WINDOWS) @Test void undoKnowsAnExtensionInCapitalLetters(){
+    undoing(model -> {
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "cat")));
+      Windows.removeTree(fileExts+"."+type);
+      Windows.write(fileExts+"."+type.toUpperCase(java.util.Locale.ROOT)+"\\OpenWithProgids", "fassocmine."+type, "");
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "owl")));
+    }, () -> assertFalse(Windows.has(fileExts+"."+type)));
+  }
+  @EnabledOnOs(OS.WINDOWS) @Test void anIncompleteUndoLosesNothing(){
+    var home= Windows.user+"Software\\FileAssociationManager\\";
+    undoing(model -> {
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "cat")));
+      var all= Windows.keys(home).stream().sorted().toList();
+      Desk.here.back(all.subList(0, all.size()/2));
+      var places= all.subList(all.size()/2, all.size()).stream().collect(Collectors.toMap(e -> e, e -> Windows.text(home+e, "place")));
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "owl")));
+      places.forEach((e, p) -> assertEquals(p, Windows.text(home+e, "place")));
+    }, () -> {});
+  }
+  @EnabledOnOs(OS.WINDOWS) @Test void undoLeavesTheEntriesOfOtherProgramsAlone(){
+    var other= classes+"fassocother."+type;
+    undoing(model -> {
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "cat")));
+      Windows.write(other+"\\Update", "", "new");
+    }, () -> assertEquals(Optional.of("new"), Windows.text(other+"\\Update", "")));
+  }
+  @EnabledOnOs(OS.WINDOWS) @Test void undoBringsBackTheChoiceForASibling(){
+    var sibling= fileExts+".fassocsibling";
+    try{
+      for (var d : List.of(Draft.release("fassocother", type), gives("fassocother", "cat"))){
+        undoing(model -> {
+          Windows.write(sibling+"\\UserChoice", "ProgId", "fassocother."+type);
+          assertEquals(Optional.empty(), applied(model, d));
+          assertEquals(Optional.empty(), Windows.text(sibling+"\\UserChoice", "ProgId"));
+        }, () -> assertEquals(Optional.of("fassocother."+type), Windows.text(sibling+"\\UserChoice", "ProgId")));
+      }
+    }
+    finally{ Windows.removeTree(sibling); }
   }
   @Test void aFailedCallKeepsNothing(){
     var wrong= Draft.set("fassocmine", new Draft.Item("pdf", Optional.of(new Opening(runtime, Optional.empty())), Optional.of(Picture.named("animal/cat").file()), false));

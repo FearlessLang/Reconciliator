@@ -144,8 +144,8 @@ final class Model{
       now = held;
       byExtension = by;
       Pic.typesChanged();
-      after.accept(failure);
-      changed();
+      try{ after.accept(failure); }
+      finally{ changed(); }
     };
   }
   private Optional<RuntimeException> failure(Consumer<FileAssociations> action){

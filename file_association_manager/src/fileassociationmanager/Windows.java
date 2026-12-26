@@ -214,16 +214,18 @@ final class Windows{
   static void add(String from, String to){
     if (!has(to)){ made(to); }
     var there= names(to);
-    names(from).stream().filter(n -> !there.contains(n) || !value(from, n).equals(value(to, n))).forEach(n -> {
-      try (var arena= Arena.ofConfined()){
-        var value= value(from, n).split("[|]", 2);
-        var bytes= HexFormat.of().parseHex(value[1]);
-        var res= reg(arena, "RegSetKeyValueW", to, wide(arena, n), Integer.parseInt(value[0]), arena.allocateFrom(ValueLayout.JAVA_BYTE, bytes), bytes.length);
-        assert res == 0;
-      }
-    });
+    names(from).stream().filter(n -> !there.contains(n) || !value(from, n).equals(value(to, n))).forEach(n -> add(from, to, n));
     keys(from).forEach(k -> add(from+"\\"+k, to+"\\"+k));
   }
+  static void add(String from, String to, String name){
+    try (var arena= Arena.ofConfined()){
+      var value= value(from, name).split("[|]", 2);
+      var bytes= HexFormat.of().parseHex(value[1]);
+      var res= reg(arena, "RegSetKeyValueW", to, wide(arena, name), Integer.parseInt(value[0]), arena.allocateFrom(ValueLayout.JAVA_BYTE, bytes), bytes.length);
+      assert res == 0;
+    }
+  }
+  static void saved(String key){ opened(key, 0x20019, h -> call("RegFlushKey", h)); }
   static void clean(String from, String to){
     var there= names(from);
     names(to).stream().filter(n -> !there.contains(n)).forEach(n -> remove(to, n));

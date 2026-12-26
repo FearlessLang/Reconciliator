@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.Dimension;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -24,6 +25,7 @@ public final class Main{
   private final Tour tour= new Tour(stage, model, this::build);
   private boolean isStarted;
   private String said= "";
+  private boolean isTrouble;
   private final JComponent working= Ui.painted(10, 4, this::working);
   private final Timer timer= new Timer(16, _ -> working.repaint());
   private final Timer growing= new Timer(200, _ -> grown());
@@ -82,7 +84,13 @@ public final class Main{
       System.exit(0);
     }).start();
   }
+  private void said(String text, boolean isTrouble){
+    said = text;
+    this.isTrouble = isTrouble;
+    build();
+  }
   private void start(){
+    if (!Desk.here.isKept() && Files.exists(Demo.folder)){ said("The folder "+Demo.folder+" is already on this computer, and this demo did not make it. Give that folder another name, then press Start.", true); return; }
     var room= room();
     var w= Math.clamp((int)(room.width*0.65), 800, 1300);
     frame.setExtendedState(JFrame.NORMAL);
@@ -108,9 +116,9 @@ public final class Main{
       Demo.gone(Demo.folder);
     }, () -> {
       isStarted = false;
-      said = "Everything is as it was before the demo started.";
       tour.restart();
-      build();
+      var stays= Files.exists(Demo.folder);
+      said(stays ? "Your files open as before the demo started. Only the folder "+Demo.folder+" is still there, because a program uses it. Close that program, then delete that folder." : "Everything is as it was before the demo started.", stays);
       after.run();
     });
   }
@@ -171,7 +179,7 @@ public final class Main{
       buttons.add(Flex.sized(undo, 190, 52));
     }
     var body= Flex.col(18, Flex.row(16, Ui.painted(72, 72, (g, c) -> Pic.of("fearless").paint(g, c, 0, 0, 72)), Flex.grow(Flex.sized(Ui.words("This demo teaches you how to use the Java library fileassociations", 24, Look.t.ink()), 10, 68))));
-    if (!said.isEmpty()){ body.add(Ui.words(said, 16, Look.t.good())); }
+    if (!said.isEmpty()){ body.add(Ui.words(said, 16, isTrouble ? Look.t.warmText() : Look.t.good())); }
     body.add(Ui.words(text.strip(), 15, Look.t.ink()));
     if (!place.isEmpty()){ body.add(Ui.words(place, 13, Look.t.soft())); }
     body.add(Flex.hug(buttons));
@@ -184,6 +192,7 @@ public final class Main{
     var frame= (JFrame)java.awt.Frame.getFrames()[0];
     var stage= (Stage)frame.getGlassPane();
     if (stage.isVisible()){ return; }
+    if (e instanceof Failed f){ stage.open(Dialogs.told("symbol/question", f.error, f.getMessage(), new Ui.Btn("Close", null, Ui.Kind.primary, stage::close)), 560, 0, () -> {}); return; }
     var trace= Stream.concat(Stream.of(""+e), Stream.of(e.getStackTrace()).map(s -> "  "+s)).collect(Collectors.joining("\n"));
     var body= Flex.col(12, Ui.label("Something unexpected happened", 20, true, Look.t.ink()), Ui.words("This is a mistake of this program, not of you. This text helps the people who can correct it.", 14, Look.t.soft()), Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(Ui.code(trace))), 10, 10)), Flex.hug(new Ui.Btn("Close", null, Ui.Kind.primary, stage::close)));
     stage.open(Flex.padded(body, 22, 24, 20, 24), 720, 460, () -> {});

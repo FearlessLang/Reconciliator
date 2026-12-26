@@ -35,6 +35,7 @@ final class Demo{
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static void create(){
+    Desk.here.keep(new Draft(Draft.Verb.set, families.getFirst(), extensions.stream().map(Draft::bare).toList()), List.of());
     try{
       for (var d : List.of(files, programs, pictures)){ Files.createDirectories(d); }
       for (var f : examples){ if (!Files.exists(files.resolve(f))){ Files.writeString(files.resolve(f), "This is the text of the file "+f+"\nThe demo made this file. You can change it, or delete it.\n"); } }

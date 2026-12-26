@@ -175,7 +175,6 @@ final class WindowsDesk implements Desk{
     Demo.viewer("text_viewer", Demo.programs.resolve("half_\uD83D_viewer_v3.exe"));
     for (var name : List.of("bat_viewer.bat", "cmd_viewer.cmd")){ Files.writeString(Demo.programs.resolve(name), "@echo off\r\ntitle "+name+"\r\necho This is "+name+". It received this path:\r\necho.\r\necho %1\r\necho.\r\necho The file contains:\r\necho.\r\ntype %1\r\necho.\r\npause\r\n"); }
     for (var f : List.of(Demo.files, Demo.programs)){ look(f); }
-    undoing().keep(new Draft(Draft.Verb.set, Demo.families.getFirst(), Demo.extensions.stream().map(Draft::bare).toList()), List.of());
   }
   private static void look(Path folder) throws IOException{
     var file= folder.resolve("desktop.ini");

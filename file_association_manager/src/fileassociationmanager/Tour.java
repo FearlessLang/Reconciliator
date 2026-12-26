@@ -63,7 +63,9 @@ final class Tour{
     again.run();
   }
   private void prepare(List<Draft> needs){
+    var shown= draft;
     model.apply(needs.getFirst(), f -> {
+      if (draft != shown){ return; }
       failure = f;
       prepared = f.isEmpty() && needs.size() == 1;
       if (f.isEmpty() && !prepared){ prepare(needs.subList(1, needs.size())); return; }
@@ -114,21 +116,24 @@ final class Tour{
     if (!isReal()){
       applied = true;
       before = step().before(os);
-      passed();
+      passed(step());
       again.run();
       return;
     }
     before = model.now;
-    model.apply(draft, f -> {
+    var called= draft;
+    var from= isMine ? Optional.<Step>empty() : Optional.of(step());
+    model.apply(called, f -> {
+      from.filter(s -> f.map(e -> e instanceof Failed x ? x.error : "").equals(s.error())).ifPresent(this::passed);
+      if (draft != called){ again.run(); return; }
       failure = f;
       applied = f.isEmpty();
-      if (!isMine && (applied && step().error().isEmpty() || f.map(e -> e instanceof Failed x ? x.error : "").equals(step().error()))){ passed(); }
       again.run();
     });
   }
-  private void passed(){
+  private void passed(Step s){
     if (os != Os.here){ return; }
-    done.add(step().title());
+    done.add(s.title());
     if (Desk.here.isKept()){ Demo.write(progress(), done.stream().sorted().toList()); }
   }
   JComponent view(int width, int height){
@@ -269,7 +274,7 @@ final class Tour{
     var row= Flex.row(24, Flex.tall(Flex.grow(Flex.sized(Flex.col(8, Ui.label("What you may expect: two maps", 14, true, Look.t.soft()), maps), 10, 330))), Flex.tall(Flex.grow(Flex.sized(Flex.col(8, Ui.label("What this library has: families. For example, mytools", 14, true, Look.t.soft()), box), 10, 330))));
     JScrollPane all= Ui.scroll(new Ui.Filling(row));
     var next= new Ui.Btn("Next step", null, Ui.Kind.primary, () -> {
-      passed();
+      passed(step());
       go(at + 1);
     });
     return Flex.col(14, Flex.col(4, title(), Ui.words(step().text().strip(), 13.5, Look.t.ink())), Flex.grow(Flex.sized(all, 10, 10)), os == Os.here ? bar(Look.t.accent(), "Now make it real", "In the next step you make this family on your computer.", next) : bar(Look.t.accent(), "How it works on "+os.title, "These steps are only explained: they need a computer with "+os.title+".", next));
