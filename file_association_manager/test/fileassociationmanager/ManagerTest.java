@@ -222,6 +222,19 @@ class ManagerTest{
   }
   private static String place(Component c){ return c.getX()+" "+c.getY()+" "+c.getWidth()+" "+c.getHeight(); }
   @Test void eachFolderOfPicturesHasItsGroup(){ assertEquals(Picture.all.stream().map(Picture::group).distinct().filter(g -> !g.equals("fearless")).toList(), IconPicker.groups.subList(2, IconPicker.groups.size())); }
+  @Test void theDeskShowsItsTypesAndPrograms(){
+    assertTrue(Desk.here.isProgram(runtime));
+    assertFalse(Desk.here.isProgram(Picture.named("animal/cat").file()));
+    assertEquals(runtime, Desk.here.pickable(runtime));
+    assertFalse(Desk.here.programName(runtime).isBlank());
+    for (int s : new int[]{16, 32, 256}){
+      assertTrue(painted(new Pic(n -> Desk.here.typeIcon("csv", n)).buffered(s)) > s*s/8);
+      assertTrue(painted(new Pic(n -> Desk.here.programIcon(runtime, n)).buffered(s)) > s*s/8);
+    }
+    var programs= Desk.here.programs(Library.asking(_ -> true).associations());
+    assertFalse(programs.isEmpty());
+    programs.forEach(p -> assertFalse(p.name().isBlank(), p.path().toString()));
+  }
   @Test void memoryOfHowItWas(){
     var name= "fassoc \u00e9 + 'x'";
     Before.forget(name);

@@ -22,14 +22,20 @@ final class Before{
   static List<String> of(String extension){ return read(place(extension)); }
   static List<Opening> openings(String extension){ return of(extension).stream().filter(l -> l.startsWith(">")).flatMap(l -> Opening.of(List.of(l.substring(1).split("\t"))).stream()).toList(); }
   static Path face(String extension){ return folder().resolve(Types.fileName(extension)+".png"); }
+  static Path worn(String extension){ return folder().resolve(Types.fileName(extension)+".worn.png"); }
   static void remember(String extension, List<Opening> openings){
     write(place(extension), Stream.concat(Desk.here.lists(extension).stream(), openings.stream().map(o -> ">"+String.join("\t", o.lines()))).toList());
-    try{ ImageIO.write(Pic.type(extension).buffered(96), "png", face(extension).toFile()); }
+    draw(Pic.type(extension), 96, face(extension));
+  }
+  static void wear(String extension, Pic pic){ draw(pic, 256, worn(extension)); }
+  private static void draw(Pic pic, int size, Path file){
+    try{ ImageIO.write(pic.buffered(size), "png", file.toFile()); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static void forget(String extension){
     delete(place(extension));
     delete(face(extension));
+    delete(worn(extension));
   }
   private static Path returning(){ return folder().resolve("returning"); }
   static boolean isReturning(){ return Files.exists(returning()); }

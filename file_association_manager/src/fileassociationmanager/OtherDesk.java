@@ -27,7 +27,7 @@ final class OtherDesk implements Desk{
   @Override public boolean isProgram(Path file){ throw hole(); }
   @Override public void open(Path file){ throw hole(); }
   @Override public void shown(Path file){ throw hole(); }
-  @Override public void openSettings(){ throw hole(); }
+  @Override public void openSettings(String extension){ throw hole(); }
   @Override public void openThrough(Path file, String through){ throw hole(); }
   @Override public Path example(String extension){ throw hole(); }
   @Override public Image iconOf(IconAssociation a, int size){ throw hole(); }

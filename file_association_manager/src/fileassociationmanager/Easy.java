@@ -222,13 +222,13 @@ final class Easy{
     wall.blank(mine ? "symbol/sparkles" : "symbol/search", blank);
     wall.show(list);
     title.setText(text.isEmpty() ? shelf.name() : nothing ? list.isEmpty() ? "Nothing is called \""+text+"\"" : "A new type: ."+text : "Found: "+list.size());
-    hint.setText(nothing ? list.isEmpty() ? "" : "Nothing here knows it yet. Dress it, and your files get a face." : hidden > 0 && !list.isEmpty() ? hidden+" more types are locked. A switch at the left shows them." : list.isEmpty() ? "" : list.stream().allMatch(Types::isReserved) ? "These types are locked. Click a card to read why." : mine ? model.changes().isEmpty() ? "Nothing is real yet. Press \"Make it real\" below." : "Before you delete this program, put everything back." : previews ? "Photos and videos show your picture only in lists." : "Click a card, or drag a picture on it.");
+    hint.setText(nothing ? list.isEmpty() ? "" : "Nothing here knows it yet. Dress it, and your files get a face." : hidden > 0 && !list.isEmpty() ? hidden+" more types are locked. A switch at the left shows them." : list.isEmpty() ? "" : list.stream().allMatch(Types::isReserved) ? "These types are locked. Click a card to read why." : mine ? model.changes().isEmpty() ? "Nothing is real yet. Press \"Make it real\" below." : "Before you delete this program, put everything back." : previews ? Desk.here.previews() : "Click a card, or drag a picture on it.");
     var open= list.stream().filter(e -> !Types.isReserved(e)).toList();
     if (!state.dressing.isEmpty()){ state.dressing = mine ? List.of() : open; }
     headButtons.removeAll();
     var undone= mine ? model.changes() : List.<String>of();
     var late= undone.stream().filter(waiting::contains).toList();
-    if (!late.isEmpty()){ headButtons.add(new Ui.Btn("Finish "+late.size(), Pic.of("symbol/sparkles"), Ui.Kind.primary, () -> confirm(late)).tip("Windows still uses something else for these types")); }
+    if (!late.isEmpty()){ headButtons.add(new Ui.Btn("Finish "+late.size(), Pic.of("symbol/sparkles"), Ui.Kind.primary, () -> confirm(late)).tip("Your computer still uses something else for these types")); }
     if (!undone.isEmpty()){ headButtons.add(back("Put everything back", () -> all(undone))); }
     if (!mine && !open.isEmpty()){
       if (frame.getWidth() >= 1000){ headButtons.add(new Ui.Btn("Select all", null, Ui.Kind.soft, () -> wall.setSelectionInterval(0, list.size() - 1)).tip("Or hold "+InputEvent.getModifiersExText(Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx())+" and click the cards you want")); }
@@ -264,7 +264,7 @@ final class Easy{
   private void named(Optional<String> group){ groupName.setText(group.isPresent() || pictures.getText().isBlank() ? IconPicker.named(group.orElse(state.group))+(group.isPresent() ? "" : ": click one to use it") : "Found: "+palette.items().size()); }
   private List<String> chosen(){ return wall.getSelectedValuesList().stream().filter(e -> !Types.isReserved(e)).toList(); }
   private Change changeOf(String extension){ return state.pending.getOrDefault(extension, new Change(extension, opening(extension), Optional.empty(), Dress.plain)); }
-  private Optional<Opening> opening(String extension){ return Optional.ofNullable(model.usable.get(extension)).or(() -> Ranking.best(model.programs, List.of(extension)).stream().filter(p -> Ranking.fit(p, extension) >= 50).findFirst().map(p -> new Opening(p.path(), Optional.empty()))); }
+  private Optional<Opening> opening(String extension){ return Optional.ofNullable(model.usable.get(extension)).or(() -> Ranking.best(model.programs, List.of(extension)).stream().filter(p -> Ranking.fit(p, extension) >= 50).findFirst().map(p -> Opening.chosen(p.path()))); }
   private void change(List<String> extensions, UnaryOperator<Change> how){
     state.fresh();
     extensions.forEach(e -> {
@@ -494,8 +494,8 @@ final class Easy{
       Look.centered(g, "."+extension, Look.font(17, true), Color.white, 10, 160, c.getWidth() - 20);
     }));
     shop.add(Ui.label("This type is locked", 17, true, Look.t.ink()));
-    shop.add(Ui.words("Your computer looks after ."+extension+" files itself, so this program never changes them. You can choose the program that opens them in the settings of your computer.", 14, Look.t.soft()));
-    shop.add(Flex.hug(new Ui.Btn("Open these settings", Pic.of("symbol/settings"), Ui.Kind.soft, Desk.here::openSettings)));
+    shop.add(Ui.words("Your computer looks after ."+extension+" files itself, so this program never changes them. You can choose the program that opens them "+Desk.here.settings()+".", 14, Look.t.soft()));
+    shop.add(Flex.hug(new Ui.Btn("Show me where", Pic.of("symbol/settings"), Ui.Kind.soft, () -> Desk.here.openSettings(extension))));
   }
   private void bench(List<String> types){
     var one= types.getFirst();
@@ -773,6 +773,7 @@ final class Easy{
   private void confirm(List<String> types){
     var late= model.waiting(Library.mine);
     var all= types.stream().flatMap(e -> late.stream().filter(a -> a.extension().name().equals(e))).toList();
+    if (Desk.here.ownQuestion().isEmpty()){ make(all.stream().map(a -> new Change(a.extension().name(), Model.opening(a), Optional.of(Before.worn(a.extension().name())), Dress.plain)).toList()); return; }
     Confirm.open(stage, model, all, true, l -> done(Stream.concat(state.done.stream(), l.stream().map(e -> new Change(e, Optional.empty(), Optional.empty(), Dress.plain))).toList()));
   }
   private void putBack(List<String> types){
@@ -798,7 +799,7 @@ final class Easy{
       if (card == null && chosen().isEmpty()){ told("Drop the program on a card", "Then this program opens these files."); }
       if (chosen().isEmpty()){ return; }
       if (!isProgram){ own(chosen(), first); return; }
-      program.get().ifPresentOrElse(t -> told("This program does not work here", t), () -> change(chosen(), c -> c.opened(new Opening(first, Optional.empty()))));
+      program.get().ifPresentOrElse(t -> told("This program does not work here", t), () -> change(chosen(), c -> c.opened(Opening.chosen(first))));
       return;
     }
     if (files.size() == 1 && (onShop || card != null) && List.of("webp", "heic", "heif", "avif", "jxl", "psd", "raw", "tga").contains(Types.extension(first))){
@@ -837,7 +838,7 @@ final class Easy{
         e.dropComplete(true);
         Pic.painters.execute(() -> {
           var picked= files.stream().map(File::toPath).map(Desk.here::pickable).toList();
-          var program= Optional.of(picked.getFirst()).filter(Desk.here::isProgram).map(Desk.here::trouble);
+          var program= Optional.of(picked.getFirst()).filter(Desk.here::isProgram).map(p -> Model.trouble(Opening.chosen(p)));
           EventQueue.invokeLater(() -> dropped(picked, program, e.getLocation(), view));
         });
       }

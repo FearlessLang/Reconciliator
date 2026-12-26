@@ -78,6 +78,7 @@ final class Model{
       }
       l.setExtensions(f, objectives(silent), objectives(asked));
       both.forEach(c -> c.opening().orElseThrow().remember(c.extension()));
+      if (f.equals(Library.mine)){ both.forEach(c -> Before.wear(c.extension(), c.pic())); }
     }, failure -> {
       if (failure.isPresent()){ remembered.stream().filter(e -> !hasMine(e, byExtension)).forEach(Before::forget); }
       after.accept(failure);
