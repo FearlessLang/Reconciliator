@@ -109,14 +109,14 @@ final class LinuxDesk implements Desk{
     var about= type(extension).stream().flatMap(t -> roots.stream().map(r -> r.resolve("mime").resolve(t+".xml"))).filter(Files::exists).findFirst();
     return about.flatMap(f -> Pattern.compile("<comment>([^<]+)</comment>").matcher(String.join("\n", lines(f))).results().map(m -> m.group(1)).findFirst()).orElse("");
   }
-  private record Folder(String name, int size, boolean stretches){
-    int distance(int wanted){ return stretches ? 0 : size >= wanted ? 1 + size - wanted : 1000 + wanted - size; }
+  private record Folder(String name, int size){
+    int distance(int wanted){ return size >= wanted ? size - wanted : 10000 + wanted - size; }
   }
   private static Stream<Path> themes(String theme){ return Stream.concat(Stream.of(home.resolve(".icons")), roots.stream().map(r -> r.resolve("icons"))).map(p -> p.resolve(theme)); }
   private static Map<String,Map<String,String>> index(String theme){ return themes(theme).map(t -> t.resolve("index.theme")).filter(Files::exists).findFirst().map(LinuxDesk::groups).orElse(Map.of()); }
   private static final Map<String,List<Folder>> folders= new java.util.concurrent.ConcurrentHashMap<>();
   private static List<Folder> folders(String theme){
-    return index(theme).entrySet().stream().filter(d -> d.getValue().getOrDefault("Size", "").matches("[0-9]{1,4}")).map(d -> new Folder(d.getKey(), Integer.parseInt(d.getValue().get("Size")), d.getValue().getOrDefault("Type", "").equals("Scalable"))).toList();
+    return index(theme).entrySet().stream().filter(d -> d.getValue().getOrDefault("Size", "").matches("[0-9]{1,4}")).map(d -> new Folder(d.getKey(), Integer.parseInt(d.getValue().get("Size")))).toList();
   }
   private static List<String> family(){
     var res= new ArrayList<>(List.of(theme()));
