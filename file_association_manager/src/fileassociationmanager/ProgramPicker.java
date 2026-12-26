@@ -63,7 +63,7 @@ final class ProgramPicker{
     list.blank(model.programs.isEmpty() ? "symbol/hierarchy" : "symbol/search", model.programs.isEmpty() ? "Looking for your programs ...\nThis takes a few seconds." : "No program has this name\nThe button \"Find it myself\" opens your folders.");
     list.setPreferredSize(none ? new java.awt.Dimension(10, 260) : null);
     goodTitle.setVisible(!good.items().isEmpty());
-    title.setText(text.isEmpty() && good.items().isEmpty() ? "No program here is known to open "+files() : "Other programs");
+    title.setText(text.isEmpty() && good.items().isEmpty() ? "Programs of this computer (none is known to open "+files()+")" : "Other programs");
     title.setVisible(!list.items().isEmpty());
     lists.revalidate();
   }

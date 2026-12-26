@@ -54,33 +54,6 @@ final class Pic{
   }
   void forget(){
     stale.addAll(drawn.keySet());
-    tinted = false;
-  }
-  private boolean tinted;
-  private volatile Color tint= new Color(0x8FA3C8);
-  Color tint(Component where){
-    if (!tinted){
-      tinted = true;
-      painters.execute(() -> {
-        tint = averaged(buffered(32));
-        EventQueue.invokeLater(where::repaint);
-      });
-    }
-    return tint;
-  }
-  private static Color averaged(BufferedImage image){
-    var sums= new double[]{0.56, 0.64, 0.78, 1};
-    for (int i= 0; i < 32*32; i += 1){
-      var c= new Color(image.getRGB(i%32, i/32), true);
-      var hsb= Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
-      var weight= hsb[1]*hsb[1]*hsb[2]*c.getAlpha()/255;
-      sums[0] += weight*c.getRed()/255;
-      sums[1] += weight*c.getGreen()/255;
-      sums[2] += weight*c.getBlue()/255;
-      sums[3] += weight;
-    }
-    var hsb= Color.RGBtoHSB((int)(255*sums[0]/sums[3]), (int)(255*sums[1]/sums[3]), (int)(255*sums[2]/sums[3]), null);
-    return Color.getHSBColor(hsb[0], Math.min(1, hsb[1]*1.25f), Math.max(0.85f, hsb[2]));
   }
   private void ask(int size, Component where){
     var first= !waiting.containsKey(size);

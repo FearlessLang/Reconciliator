@@ -272,11 +272,6 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       g.fillRect(0, side > 0 ? i : edge - 1 - i, w, 1);
     }
   }
-  static void replaced(JScrollPane pane, JComponent inside){
-    var at= pane.getViewport().getViewRect();
-    pane.setViewportView(inside);
-    java.awt.EventQueue.invokeLater(() -> inside.scrollRectToVisible(at));
-  }
   static final class Filling extends JPanel implements javax.swing.Scrollable{
     Filling(JComponent inside){
       super(new java.awt.BorderLayout());

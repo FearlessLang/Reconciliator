@@ -117,7 +117,7 @@ final class Diagram{
   private String program(Held h){ return h.opening().map(model::programName).orElse("no program"); }
   private String told(Shown s){
     return switch(s.state()){
-      case planned -> s.rival().map(r -> "now "+program(r)).orElse("after Apply");
+      case planned -> s.rival().map(r -> "now in "+r.family()).orElse("after Apply");
       case opens -> "opens now";
       case waits -> "waits behind";
       case leaving -> "will leave";
