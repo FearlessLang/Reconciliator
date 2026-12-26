@@ -35,7 +35,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -327,7 +326,7 @@ final class StoriesTest{
   }
   private static boolean made(Runnable file){
     try{ file.run(); return true; }
-    catch (CompletionException _){ return false; }
+    catch (UncheckedIOException _){ return false; }
   }
   @Test void aProgramWhoseNameHoldsTheSignsOfTheTextsOfTheDesk(){
     var names= Util.isWindows() ? List.of("it's", "a b", "a&b", "a^b", "a;b", "a,0", "#a", "-a", "\u00e9") : List.of("it's", "a b", "a&b", "a\"b", "a\nb", "a\tb", "a$b", "a`b", "a\\b", "a;b", " a", "#a", "-a", "\u00e9");
