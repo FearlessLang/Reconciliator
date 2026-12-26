@@ -1,6 +1,4 @@
 import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -8,16 +6,15 @@ import java.util.List;
 final class DeployManager{
   static final Path home= Path.of("file_association_manager");
   static final String modules= Build.libraryJar+File.pathSeparator+Build.svgJar;
-  static Path classes(){
+  static Path classes() throws Exception{
     Build.library();
     var classes= Build.out.resolve("manager");
     Build.fresh(classes);
     Build.tool("javac", Build.with(List.of("--release", "22", "-d", classes.toString(), "--module-path", modules), Build.sources(home.resolve("src"))));
-    var src= home.resolve("src");
-    Build.tree(src).stream().filter(p -> p.toString().endsWith(".txt")).forEach(p -> Build.copied(p, classes.resolve(src.relativize(p))));
+    Build.resources(home.resolve("src"), classes);
     return classes;
   }
-  public static void main(String[] args){
+  public static void main(String[] args) throws Exception{
     var classes= classes();
     var jar= Build.out.resolve("file_association_manager.jar");
     Build.gone(jar);
@@ -28,8 +25,7 @@ final class DeployManager{
     var icon= icons.resolve(Build.os.contains("win") ? "icon.ico" : Build.os.contains("mac") ? "icon.icns" : "icon.png");
     Build.gone(Build.out.resolve("file_association_manager"));
     var opener= icons.resolve("file_association_opener.properties");
-    try{ Files.writeString(opener, "module=file_association_manager/fileassociationmanager.Opener\ndescription=File Association Manager\n"); }
-    catch (IOException e){ throw new UncheckedIOException(e); }
+    Files.writeString(opener, "module=file_association_manager/fileassociationmanager.Opener\ndescription=File Association Manager\n");
     Build.gone(Build.out.resolve("file_association_manager.app"));
     Build.tool("jpackage", List.of("--type", "app-image", "--name", "file_association_manager", "--description", "File Association Manager", "--dest", Build.out.toString(), "--icon", icon.toString(), "--add-launcher", "file_association_opener="+opener,
       "--java-options", "-ea", "--java-options", "--enable-native-access=fileassociations,file_association_manager", "--java-options", "-Dfileassociationmanager.pictures=$APPDIR", "--input", home.resolve("pictures").toString(),

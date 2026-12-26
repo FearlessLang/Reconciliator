@@ -222,6 +222,37 @@ class ManagerTest{
   }
   private static String place(Component c){ return c.getX()+" "+c.getY()+" "+c.getWidth()+" "+c.getHeight(); }
   @Test void eachFolderOfPicturesHasItsGroup(){ assertEquals(Picture.all.stream().map(Picture::group).distinct().filter(g -> !g.equals("fearless")).toList(), IconPicker.groups.subList(2, IconPicker.groups.size())); }
+  @Test void theDeskShowsItsTypesAndPrograms(){
+    assertTrue(Desk.here.isProgram(runtime));
+    assertFalse(Desk.here.isProgram(Picture.named("animal/cat").file()));
+    assertEquals(runtime, Desk.here.pickable(runtime));
+    assertFalse(Desk.here.programName(runtime).isBlank());
+    for (int s : new int[]{16, 32, 256}){
+      assertTrue(painted(new Pic(n -> Desk.here.typeIcon("csv", n)).buffered(s)) > s*s/8);
+      assertTrue(painted(new Pic(n -> Desk.here.programIcon(runtime, n)).buffered(s)) > s*s/8);
+    }
+    var programs= Desk.here.programs(Library.asking(_ -> true).associations());
+    assertFalse(programs.isEmpty());
+    programs.forEach(p -> assertFalse(p.name().isBlank(), p.path().toString()));
+  }
+  @Test void aPictureInTheFormatIcoIsShown() throws IOException{
+    var image= new BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB);
+    image.createGraphics().fillRect(0, 0, 32, 32);
+    var indexed= new BufferedImage(64, 64, BufferedImage.TYPE_BYTE_INDEXED);
+    indexed.createGraphics().drawImage(image, 0, 0, null);
+    for (var i : List.of(image, indexed)){
+      for (var isPng : List.of(true, false)){
+        var out= new java.io.ByteArrayOutputStream();
+        ImageIO.write(i, isPng ? "png" : "bmp", out);
+        var one= isPng ? out.toByteArray() : java.util.Arrays.copyOfRange(out.toByteArray(), 14, out.size() + 8*64);
+        if (!isPng){ ByteBuffer.wrap(one).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(8, 128); }
+        var ico= ByteBuffer.allocate(22 + one.length).order(java.nio.ByteOrder.LITTLE_ENDIAN).putShort((short)0).putShort((short)1).putShort((short)1).put((byte)64).put((byte)64).putShort((short)0).putShort((short)1).putShort((short)(i == image ? 24 : 8)).putInt(one.length).putInt(22).put(one);
+        var file= Files.write(dir.resolve("a.ico"), ico.array());
+        var shown= new Pic(s -> Desk.here.programIcon(file, s)).buffered(64);
+        assertTrue((shown.getRGB(10, 10) & 0xFF) > 240 && (shown.getRGB(50, 50) & 0xFF) < 16 && shown.getRGB(50, 50) >>> 24 == 255, isPng+" "+i.getType());
+      }
+    }
+  }
   @Test void memoryOfHowItWas(){
     var name= "fassoc \u00e9 + 'x'";
     Before.forget(name);

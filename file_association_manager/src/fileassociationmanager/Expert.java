@@ -408,7 +408,7 @@ final class Expert{
   private void run(){
     var f= family();
     if (state.verb == Verb.set){
-      model.set(text(), f, changes(false), changes(true), failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), () -> wasSet(f)));
+      model.set(text(), f, changes(false), changes(true), failure -> failure.ifPresentOrElse(_ -> shown(model.journal.getFirst()), this::wasSet));
       return;
     }
     var all= state.verb == Verb.eradicate;
@@ -428,11 +428,9 @@ final class Expert{
       Confirm.open(stage, model, asking, false, _ -> {});
     });
   }
-  private void wasSet(FamilyId f){
-    var waiting= model.waiting(f).stream().filter(a -> state.drafts.stream().anyMatch(d -> d.extension.equals(a.extension().name()))).toList();
+  private void wasSet(){
     state.drafts.clear();
     state.drafts.add(new Draft());
     rebuild();
-    Confirm.open(stage, model, waiting, true, _ -> {});
   }
 }

@@ -6,14 +6,14 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -139,7 +139,10 @@ reopened(){
   [ -n "$e" ] || return; tree "$1" && f=
   for p in $(mine -xi "$1"); do quitted $p "$2" "$3"; done
   [ -n "$a" ] && { started "$1" "$e" "$a"; sleep 2; }
-  [ -n "$f" ] && started "$1" "$e" "$f"
+  [ -n "$f" ] || return
+  started "$1" "$e" "$f"
+  n=$(printf '%s\\n' "$f" | sort -u | grep -c .); i=0
+  until [ $i = 50 ] || [ "$(for p in $(mine -xi "$1"); do folders $p "$1"; done | sort -u | grep -c .)" -ge $n ]; do sleep 0.1; i=$((i+1)); done
 }
 forget(){
   k=${XDG_STATE_HOME:-$HOME/.local/state}/kickerstaterc
@@ -180,13 +183,10 @@ flock 9; latest && rm "$queue"; flock -u 9
 """;
   public Optional<Map<String,String>> opener(){ return awaited(() -> Util.mine(LinuxAssociations::opens).flatMap(p -> environ(p.pid()).stream()).findFirst(), LinuxAssociations::refreshing); }
   static <T> Optional<T> awaited(Supplier<Optional<T>> found, BooleanSupplier refreshing){
-    for (var i= 0; i < 100; i += 1){
+    for (var end= System.nanoTime() + 10_000_000_000L; ; LockSupport.parkNanos(100_000_000L)){
       var res= found.get();
-      if (res.isPresent() || !refreshing.getAsBoolean()){ return res; }
-      try{ Thread.sleep(100); }
-      catch (InterruptedException e){ throw new AssertionError(e); }
+      if (res.isPresent() || !refreshing.getAsBoolean() || System.nanoTime() > end){ return res; }
     }
-    return found.get();
   }
   static boolean refreshing(){ return Util.mine(_ -> true).anyMatch(p -> new String(proc(p.pid(), "cmdline"), StandardCharsets.ISO_8859_1).contains("\nqueue=$XDG_RUNTIME_DIR/fileassociations.refresh;")); }
   private static byte[] proc(long pid, String file){
@@ -231,20 +231,19 @@ flock 9; latest && rm "$queue"; flock -u 9
   }
   public List<Shown> inEffect(FamilyId f){ return new LinuxData().inEffect(f); }
   public List<IconAssociation> associations(){ return new LinuxData().associations(); }
-  public List<Kept> stored(FamilyId f){ return new LinuxData().items().getOrDefault(f, List.of()).stream().map(LinuxData.Item::kept).distinct().toList(); }
-  public Optional<List<byte[]>> madeIcon(FileAssociations fa, Path picture){ return Images.pngs(fa, picture, LinuxData.sizes); }
-  public Obstacles obstacles(FamilyId f, Map<Objective,List<byte[]>> icons){ return new LinuxData().set(f, icons).obstacles(); }
-  public Obstacles commit(FamilyId f, Map<Objective,List<byte[]>> icons){ return carried(new LinuxData().set(f, icons), true); }
-  public Obstacles release(FamilyId f, Predicate<String> gone){ return carried(new LinuxData().release(f, gone, false), false); }
-  public Obstacles eradicate(FamilyId f){ return carried(new LinuxData().release(f, _ -> true, true), false); }
-  private static Obstacles carried(LinuxData next, boolean always){
-    var res= next.obstacles();
-    if (res.none() && (always || !next.unchanged())){ applied(next); }
-    return res;
+  public List<byte[]> madeIcon(IntFunction<byte[]> drawn){ return LinuxData.sizes.stream().map(drawn::apply).toList(); }
+  public Change toSet(FamilyId f, Map<Objective,List<byte[]>> icons){
+    var next= new LinuxData().set(f, icons);
+    return next.change(f, () -> applied(next));
+  }
+  public Change toRelease(FamilyId f, Predicate<String> gone, boolean everything){
+    var next= new LinuxData().release(f, gone, everything);
+    return next.change(f, () -> { if (!next.unchanged()){ applied(next); } });
   }
   private static void applied(LinuxData next){
     Predicate<Path> late= p -> LinuxData.appDirs().stream().anyMatch(p::startsWith) || LinuxData.fileName(p).endsWith("mimeapps.list");
     var mimes= next.mimes();
+    var indexes= next.indexes();
     next.delete.stream().filter(late.negate()).forEach(p -> Util.ofV(() -> Files.delete(p)));
     next.write.forEach((p, b) -> { if (!late.test(p)){ Util.write(p, b); } });
     next.links.forEach(LinuxAssociations::link);
@@ -255,8 +254,7 @@ flock 9; latest && rm "$queue"; flock -u 9
     next.write.forEach((p, b) -> { if (late.test(p)){ Util.write(p, b); } });
     next.launchers.entrySet().stream().filter(e -> !Files.exists(e.getKey())).forEach(e -> Util.write(e.getKey(), e.getValue(), "rwx------"));
     var deleted= next.delete.stream().filter(p -> p.getParent().equals(LinuxData.data("applications"))).map(LinuxData::fileName).toList();
-    Stream.concat(next.write.keySet().stream(), next.delete.stream()).filter(p -> LinuxData.fileName(p).endsWith(".desktop")).flatMap(p -> LinuxData.appDirs().stream().filter(p::startsWith)).filter(d -> Files.exists(d.resolve("mimeinfo.cache"))).distinct().forEach(LinuxAssociations::reindexed);
-    reindexed(LinuxData.data("applications"));
+    indexes.forEach((p, text) -> { if (text.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(p)); } else{ Util.write(p, LinuxData.latin(text)); } });
     Optional.ofNullable(variables.get("KDE_SESSION_VERSION")).ifPresent(v -> run.accept(List.of("kbuildsycoca"+v)));
     start.accept(List.of("setsid", "sh", "-c", refreshScript, "sh", String.join(" ", deleted)));
   }
@@ -279,11 +277,5 @@ flock 9; latest && rm "$queue"; flock -u 9
     if (!dir.startsWith(icons) || dir.startsWith(icons.resolve("hicolor")) || dir.equals(icons) || !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS) || !Util.entries(dir).isEmpty()){ return; }
     Util.ofV(() -> Files.delete(dir));
     emptied(dir.getParent());
-  }
-  static void reindexed(Path dir){
-    var byType= new TreeMap<String,ArrayList<String>>();
-    LinuxData.desktopFiles(dir).sorted().forEach(p -> LinuxData.listedTypes(p).forEach(t -> byType.computeIfAbsent(t, _ -> new ArrayList<>()).add(LinuxData.idOf(dir, p))));
-    if (byType.isEmpty()){ Util.ofV(() -> Files.deleteIfExists(dir.resolve("mimeinfo.cache"))); return; }
-    Util.write(dir.resolve("mimeinfo.cache"), LinuxData.latin(byType.entrySet().stream().map(e -> e.getKey()+"="+String.join(";", e.getValue())+";\n").collect(Collectors.joining("", "[MIME Cache]\n", ""))));
   }
 }

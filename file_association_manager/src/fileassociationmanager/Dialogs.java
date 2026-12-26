@@ -38,8 +38,11 @@ final class Dialogs{
         answer.complete(true);
         stage.close();
       }));
-      var body= Flex.col(14, Ui.label("Change how these files look and open?", 19, true, Look.t.ink()), Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(list)), 10, 10)), buttons);
-      stage.open(Flex.padded(body, 24, 24, 20, 24), 580, Math.min(560, 106 + 64*objectives.size() + 34), () -> answer.complete(false));
+      var own= Desk.here.ownQuestion();
+      var title= Flex.col(6, Ui.label("Change how these files look and open?", 19, true, Look.t.ink()));
+      own.ifPresent(t -> title.add(Ui.words(t, 14, Look.t.soft())));
+      var body= Flex.col(14, title, Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(list)), 10, 10)), buttons);
+      stage.open(Flex.padded(body, 24, 24, 20, 24), 580, Math.min(560, (own.isPresent() ? 190 : 140) + 64*objectives.size()), () -> answer.complete(false));
     });
     return answer.join();
   }
