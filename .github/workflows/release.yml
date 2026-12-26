@@ -9,7 +9,7 @@ jobs:
   pack:
     strategy:
       matrix:
-        os: [windows-2022, macos-15, ubuntu-22.04]
+        os: [windows-2022, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -47,6 +47,6 @@ jobs:
         with:
           path: files
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" files/* --title "fileassociations $GITHUB_REF_NAME" --notes-file designs/file_associations/release_page.txt --repo "$GITHUB_REPOSITORY"
+      - run: gh release create "$GITHUB_REF_NAME" --draft files/* --title "fileassociations $GITHUB_REF_NAME" --notes-file designs/file_associations/release_page.txt --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}

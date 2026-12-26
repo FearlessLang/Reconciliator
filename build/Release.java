@@ -14,7 +14,7 @@ final class Release{
   public static void main(String[] args) throws Exception{
     Build.fresh(out);
     library();
-    if (!win && !mac){ zip("fileassociations_portable.zip"); }
+    if (mac){ zip("fileassociations_portable.zip"); }
     Files.copy(texts.resolve("release_guide.txt"), doc.resolve("guide.txt"));
     Files.writeString(home.resolve("hello.mytest"), "hello\n");
     DeployExample.main(args);
