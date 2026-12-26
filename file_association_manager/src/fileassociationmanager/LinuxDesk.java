@@ -155,8 +155,9 @@ final class LinuxDesk implements Desk{
       if (one[1] == 'P'){ return Optional.ofNullable(ImageIO.read(new ByteArrayInputStream(one))); }
       var size= all.getInt(start + 4);
       if (all.getShort(start + 14) != 32){
-        var colors= all.getShort(start + 14) > 8 ? 0 : 4 << all.getShort(start + 14);
-        var bitmap= ByteBuffer.allocate(14 + one.length).order(ByteOrder.LITTLE_ENDIAN).putShort((short)0x4D42).putInt(14 + one.length).putInt(0).putInt(54 + colors).put(one).putInt(22, size);
+        var used= all.getInt(start + 32);
+        var colors= used > 0 ? used : all.getShort(start + 14) > 8 ? 0 : 1 << all.getShort(start + 14);
+        var bitmap= ByteBuffer.allocate(14 + one.length).order(ByteOrder.LITTLE_ENDIAN).putShort((short)0x4D42).putInt(14 + one.length).putInt(0).putInt(54 + 4*colors).put(one).putInt(22, size);
         return Optional.ofNullable(ImageIO.read(new ByteArrayInputStream(bitmap.array())));
       }
       var res= new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);

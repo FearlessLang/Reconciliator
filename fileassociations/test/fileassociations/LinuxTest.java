@@ -1764,6 +1764,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     assertEquals("tree\n", script("tree pcmanfm && echo tree || echo places", "XDG_CONFIG_HOME", config.toString()));
   }
   @Test void theFoldersOfAWindowAreFoundWithOnlyTheToolsOfBusybox() throws Exception{
+    org.junit.jupiter.api.Assumptions.assumeTrue(Files.exists(Path.of("/usr/bin/busybox")));
     var sub= Files.createDirectories(tmp.resolve("home/work/sub"));
     var bin= Files.createDirectories(tmp.resolve("busybox"));
     for (var tool : List.of("sh", "find", "realpath", "stat", "awk", "sed", "sort", "grep", "readlink", "timeout", "cat", "tr", "id")){ Files.createSymbolicLink(bin.resolve(tool), Path.of("/usr/bin/busybox")); }
@@ -2200,7 +2201,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
   }
   @Test void aFileManagerOrAProgramOfTheIconsOfTheDesktopOfThisPersonOpensAFileAndTheLibraryReadsItsVariables(){
     Util.write(tmp.resolve("app/ding.js"), "sleep 30\n");
-    var all= List.of(running("Thunar", "-c", "sleep 30"), running("gjs", tmp.resolve("app/ding.js").toString()), running("editor", "-c", "sleep 30"));
+    var all= List.of(running("Thunar", "-c", "sleep 30; :"), running("gjs", tmp.resolve("app/ding.js").toString()), running("editor", "-c", "sleep 30; :"));
     try{
       assertEquals(List.of(true, true, false), all.stream().map(p -> LinuxAssociations.opens(p.info())).toList());
       assertEquals(List.of("Thunar", "gjs", "editor"), all.stream().map(p -> LinuxAssociations.environ(p.pid()).orElseThrow().get("FASSOCVARIABLE")).toList());
