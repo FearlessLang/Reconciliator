@@ -1,8 +1,6 @@
 package fileassociationmanager;
 
-import java.awt.Color;
 import java.awt.EventQueue;
-import java.awt.GradientPaint;
 import java.awt.Image;
 import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
@@ -39,7 +37,6 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
-import javax.imageio.ImageIO;
 import javax.swing.JFrame;
 
 import fileassociations.FamilyId;
@@ -57,21 +54,14 @@ final class WindowsDesk implements Desk{
   private static final Set<String> helpers= Set.of("rundll32", "wscript", "cscript", "mshta", "msiexec", "mmc", "regsvr32", "cmd", "powershell", "pwsh", "conhost", "explorer", "openwith", "dllhost", "java", "javaw", "control", "svchost", "wusa");
   private static final Pattern service= Pattern.compile("(?i).*(unins|setup|install|updat|crash|report|helper|service|elevat|notif|redist|vcredist|bootstrap|repair|proxy|broker|daemon|agent|telemetry|cefsub|subprocess|webview|migrat|register|assistant|pingsender|maintenance).*");
   private static final Pattern quoted= Pattern.compile("\\s*\"([^\"]+)\".*");
-  private Optional<Path> sample(String extension){
-    try{
-      var res= Files.createDirectories(ownFolder().resolve("samples")).resolve("sample."+extension);
-      if (!Files.exists(res)){ Files.write(res, new byte[0]); }
-      return Optional.of(res);
-    }
-    catch (InvalidPathException | IOException _){ return Optional.empty(); }
-  }
   @Override public Image typeIcon(String extension, int size){ return sample(extension).map(f -> icon(f, size)).orElseGet(() -> blank(size)); }
   @Override public String typeName(String extension){ return Windows.asked(3, "."+extension).orElse(""); }
   private static Image blank(int size){ return new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB); }
   private static Image icon(Path file, int size){ return Windows.icon(file, size).filter(i -> !isFramed(i)).or(() -> Windows.icon(file, 48)).<Image>map(i -> i).orElseGet(() -> blank(size)); }
   private static boolean isFramed(BufferedImage i){
     var w= i.getWidth();
-    return i.getRGB(w/2, 0) >>> 24 > 0 && IntStream.range(4, w - 4).allMatch(n -> Stream.of(i.getRGB(n, 4), i.getRGB(4, n), i.getRGB(n, w - 5), i.getRGB(w - 5, n)).allMatch(c -> c >>> 24 == 0));
+    var in= w/24;
+    return i.getRGB(w/2, 0) >>> 24 > 0 && IntStream.range(in, w - in).allMatch(n -> Stream.of(i.getRGB(n, in), i.getRGB(in, n), i.getRGB(n, w - 1 - in), i.getRGB(w - 1 - in, n)).allMatch(c -> c >>> 24 == 0));
   }
   private static Path real(Path program){ return isAlias(program) ? Windows.aliased(program).orElse(program) : program; }
   private static boolean isAlias(Path program){ return aliases.equals(program.getParent()); }
@@ -160,23 +150,7 @@ final class WindowsDesk implements Desk{
   @Override public void open(Path file){ Windows.open(file.toString(), null); }
   @Override public void openThrough(Path file, String through){ Windows.open(file.toString(), through); }
   @Override public void shown(Path file){ Windows.shown(file); }
-  @Override public void openSettings(){ Windows.open("ms-settings:defaultapps", null); }
-  @Override public Path example(String extension){
-    var image= new BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB);
-    var g= image.createGraphics();
-    g.setPaint(new GradientPaint(0, 0, new Color(0x3B82F6), 640, 480, new Color(0x9333EA)));
-    g.fillRect(0, 0, 640, 480);
-    g.drawImage(Pic.of("animal/cat").at(320), 160, 80, null);
-    g.dispose();
-    try{
-      var folder= Files.createDirectories(ownFolder().resolve("example"));
-      entries(folder).forEach(p -> p.toFile().delete());
-      var res= folder.resolve("example."+extension);
-      var isDrawn= ImageIO.write(image, extension, res.toFile()) || Types.kind(extension).name().equals("Pictures") && ImageIO.write(image, "png", res.toFile());
-      return isDrawn ? res : Files.write(folder.resolve("empty."+extension), new byte[0]);
-    }
-    catch (IOException e){ throw new UncheckedIOException(e); }
-  }
+  @Override public void openSettings(String extension){ Windows.open("ms-settings:defaultapps", null); }
   @Override public Image iconOf(IconAssociation a, int size){ return icon(Path.of(a.icon().toString().replaceFirst(",0$", "")), size); }
   @Override public boolean isSettled(String extension, FamilyId f){ return Windows.asked(20, "."+extension).filter(p -> familyOf(p).equalsIgnoreCase(f.name())).isPresent(); }
   @Override public Path opened(String[] args){ return Path.of(Windows.lastArgument()); }
@@ -186,6 +160,7 @@ final class WindowsDesk implements Desk{
     return Stream.concat(Windows.asked(20, ext).stream(), listed).filter(p -> familyOf(p).equalsIgnoreCase(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
   }
   @Override public void openAsked(Path file){ Windows.openAsked(file); }
+  @Override public Optional<String> ownQuestion(){ return Optional.of("Windows may ask you too, in its own window. There, select the line with your new picture, then press \"Always\"."); }
   private static List<String> places(String extension){ return List.of(Windows.user+software+"Classes\\."+extension, Windows.user+current+"Explorer\\FileExts\\."+extension); }
   private static String familyOf(String progId){ return progId.replaceFirst("(?s)^([.]*[^.]*).*", "$1").toLowerCase(Locale.ROOT); }
   @Override public List<String> lists(String extension){

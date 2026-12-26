@@ -50,16 +50,16 @@ final class ProgramPicker{
   }
   private void taken(Path file){
     var program= Desk.here.pickable(file);
-    var trouble= Desk.here.isProgram(program) ? Desk.here.trouble(program) : Optional.of("This file is not a program.");
+    var trouble= Desk.here.isProgram(program) ? Model.trouble(Opening.chosen(program)) : Optional.of("This file is not a program.");
     note.setText(trouble.orElse(""));
     note.setVisible(trouble.isPresent());
     note.getParent().revalidate();
-    if (trouble.isEmpty()){ done.accept(new Opening(program, Optional.empty())); }
+    if (trouble.isEmpty()){ done.accept(Opening.chosen(program)); }
   }
-  private Opening opening(Program p){ return through.stream().filter(o -> o.program().equals(p.path())).findFirst().orElseGet(() -> new Opening(p.path(), Optional.empty())); }
+  private Opening opening(Program p){ return through.stream().filter(o -> o.program().equals(p.path())).findFirst().orElseGet(() -> Opening.chosen(p.path())); }
   private void refresh(){
     var text= search.getText().strip().toLowerCase(Locale.ROOT);
-    var store= through.stream().map(o -> new Program(o.program(), model.programName(o), Set.of(Program.Clue.store), Set.of(extension), 0));
+    var store= through.stream().filter(o -> model.programs.stream().noneMatch(p -> p.path().equals(o.program()))).map(o -> new Program(o.program(), model.programName(o), Set.of(Program.Clue.store), Set.of(extension), 0));
     good.show(Stream.concat(store, Ranking.best(model.programs, types).stream()).filter(p -> isFound(p, text)).toList());
     list.show(Ranking.others(model.programs, types).stream().filter(p -> isFound(p, text)).toList());
     var none= good.items().isEmpty() && list.items().isEmpty();

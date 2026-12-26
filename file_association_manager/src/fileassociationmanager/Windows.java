@@ -80,6 +80,7 @@ final class Windows{
   }
   static Optional<String> asked(int what, String about){
     try (var arena= Arena.ofConfined()){
+      call("CoInitializeEx", MemorySegment.NULL, 2);
       var res= arena.allocate(2L*nameMax);
       var size= arena.allocateFrom(ValueLayout.JAVA_INT, nameMax);
       return call("AssocQueryStringW", 0, what, wide(arena, about), MemorySegment.NULL, res, size) == 0 ? Optional.of(res.getString(0, StandardCharsets.UTF_16LE)) : Optional.empty();
