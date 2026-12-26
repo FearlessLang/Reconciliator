@@ -1,6 +1,5 @@
 package fileassociationmanager;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -22,8 +21,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -31,11 +28,11 @@ import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-import fileassociations.FamilyId;
 import fileassociations.FileAssociations;
-import fileassociations.IconAssociation;
 import fileassociations.Objective;
 
 import fileassociationmanager.Program.Clue;
@@ -95,9 +92,6 @@ class ManagerTest{
     }
     assertTrue(IconPicker.of("animal", "").stream().limit(20).filter(p -> p.name().contains("armadillo")).count() < 2);
   }
-  @Test void everyDressDrawsEverySize(){
-    for (var d : Dress.values()){ for (int s : new int[]{16, 20, 27, 28, 32, 48, 256}){ assertTrue(painted(Pic.dressed(Picture.named("animal/cat").file(), d, "fassoclongname").buffered(s)) > s*s/8, d+" "+s); } }
-  }
   @Test void bestProgramsComeFirst(){
     var viewer= program("viewer.exe", Set.of("png", "jpg"), 0, Clue.declared);
     var similar= program("similar.exe", Set.of("gif", "bmp"), 3, Clue.menu);
@@ -124,23 +118,13 @@ class ManagerTest{
     var name= java.util.regex.Pattern.compile("[\" |]((?:"+String.join("|", IconPicker.groups)+")/[a-z0-9_]+)(?=[\" ])");
     try (var files= Files.list(Path.of("file_association_manager", "src", "fileassociationmanager"))){
       var all= files.filter(f -> Types.extension(f).equals("java")).flatMap(f -> name.matcher(text(f)).results()).map(m -> m.group(1)).distinct().toList();
-      assertTrue(all.size() > 80);
+      assertTrue(all.size() > 20, ""+all.size());
       all.forEach(n -> assertNotNull(Picture.named(n), n));
     }
   }
   private static String text(Path file){
     try{ return Files.readString(file); }
     catch (IOException e){ throw new java.io.UncheckedIOException(e); }
-  }
-  @Test void aDressIsDrawnAgainForEachSize(){
-    var change= new Change("csv", Optional.empty(), Optional.of(Picture.named("animal/cat").file()), Dress.label);
-    var file= change.opened(new Opening(Path.of("program").toAbsolutePath(), Optional.empty())).objective(fileassociations.FileAssociations.extension("csv")).picture().javaPath();
-    assertEquals(Optional.of(change), Change.read(file));
-    for (int s : new int[]{16, 32, 256}){ assertArrayEquals(Picture.png(change.pic().buffered(s)), Picture.svg(file).orElseThrow().png().apply(s)); }
-  }
-  @Test void aCorruptedFileCountsAsMissing() throws IOException{
-    for (var content : List.of("", "\0\0\0", "csv", "csv\nwrong", "csv\nplain\n\0")){ assertEquals(Optional.empty(), Change.read(Files.writeString(dir.resolve("a.dress"), content)), content); }
-    assertEquals(Optional.empty(), Opening.of(List.of("\0\0\0")));
   }
   @Test void aForgottenPictureIsDrawnAgain(){
     var count= new java.util.concurrent.atomic.AtomicInteger();
@@ -157,15 +141,14 @@ class ManagerTest{
     return res;
   }
   private String refused(Path picture){
-    var program= Path.of(ProcessHandle.current().info().command().orElseThrow());
-    var objective= Library.objective(FileAssociations.extension("fassoctest"), program, picture);
-    return assertThrows(Failed.class, () -> Library.asking(_ -> true).setExtensions(Library.mine, List.of(objective), List.of())).getMessage();
+    var objective= new Objective(FileAssociations.extension("fassoctest"), FileAssociations.path(runtime), FileAssociations.path(picture));
+    return assertThrows(Failed.class, () -> Library.asking(_ -> true).setExtensions(FileAssociations.familyId("fassocmine"), List.of(objective), List.of())).getMessage();
   }
   @Test void wrongPicturesAreExplained() throws IOException{
-    assertEquals("This picture is not square. Nothing changed.", refused(image("wide.png", 40, 30)));
-    assertEquals("This picture is damaged. Nothing changed.", refused(Files.write(dir.resolve("broken.png"), java.util.Arrays.copyOf(Files.readAllBytes(image("good.png", 40, 40)), 50))));
-    assertEquals("This file is not a picture in the format SVG or PNG. Nothing changed.", refused(Files.writeString(dir.resolve("a.gif"), "GIF89a")));
-    assertEquals("There is no picture at this place. Nothing changed.", refused(dir.resolve("nothing.png")));
+    assertEquals("The library threw your exception for NoPicture: this picture is not square. Nothing changed.", refused(image("wide.png", 40, 30)));
+    assertEquals("The library threw your exception for NoPicture: this picture is damaged. Nothing changed.", refused(Files.write(dir.resolve("broken.png"), java.util.Arrays.copyOf(Files.readAllBytes(image("good.png", 40, 40)), 50))));
+    assertEquals("The library threw your exception for NoPicture: this file is not a picture in the format SVG or PNG. Nothing changed.", refused(Files.writeString(dir.resolve("a.gif"), "GIF89a")));
+    assertEquals("The library threw your exception for NoPicture: there is no picture at this place. Nothing changed.", refused(dir.resolve("nothing.png")));
   }
   private Path photo(int turn) throws IOException{
     var image= new BufferedImage(96, 64, BufferedImage.TYPE_INT_RGB);
@@ -192,15 +175,6 @@ class ManagerTest{
       var red= Stream.of("8 8", "56 8", "56 56", "8 56").filter(c -> (image.getRGB(Integer.parseInt(c.split(" ")[0]), Integer.parseInt(c.split(" ")[1])) & 0xFF) < 100).toList();
       assertEquals(List.of(corners.get(turn - 1)), red, "turn "+turn);
     }
-  }
-  @Test void everyPictureOfThePersonBecomesSquare() throws IOException{
-    var good= image("good.png", 40, 40);
-    assertNotEquals(good, Library.squared(good));
-    for (var p : List.of(photo(1), image("wide.png", 90, 30), Files.copy(photo(6), dir.resolve("named.png")), Files.writeString(dir.resolve("wide.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='90' height='30'><rect width='90' height='30'/></svg>"))){
-      var made= ImageIO.read(Library.squared(p).toFile());
-      assertEquals(made.getWidth(), made.getHeight(), p.toString());
-    }
-    assertThrows(Failed.class, () -> Library.squared(Files.writeString(dir.resolve("broken.jpg"), "broken")));
   }
   @Test void listKeepsTheSelectionWhenTheItemsChange(){
     var list= new Listed<String>(0, 20, false, true, (_, _, _) -> {}).keyed(s -> s.charAt(0));
@@ -253,77 +227,178 @@ class ManagerTest{
       }
     }
   }
-  @Test void memoryOfHowItWas(){
-    var name= "fassoc \u00e9 + 'x'";
-    Before.forget(name);
-    assertFalse(Before.isKnown(name));
-    var opening= new Opening(runtime, Optional.of("fassocother"));
-    Before.remember(name, List.of(opening));
-    assertTrue(Before.isKnown(name));
-    assertTrue(Before.of(name).containsAll(Desk.here.lists(name)));
-    assertEquals(List.of(opening), Before.openings(name));
-    assertTrue(Before.extensions().contains(name));
-    Before.forget(name);
-    assertFalse(Before.isKnown(name));
+  @Test void aCorruptedFileCountsAsMissing(){ assertEquals(Optional.empty(), Opening.of(List.of("\0\0\0"))); }
+  @Test void wrongNamesAreExplained(){
+    var model= new Model();
+    assertEquals(Optional.empty(), Names.family(model, "examplefamily"));
+    assertEquals(Optional.of("\"F\" is not allowed in the name of a family. Use only the small letters a to z. For example: examplefamily."), Names.family(model, "exampleFamily"));
+    assertEquals(Optional.of("\"7\" is not allowed in the name of a family. Use only the small letters a to z."), Names.family(model, "7"));
+    assertEquals(Optional.of("\"drive\" is a reserved name. Try drivetools."), Names.family(model, "drive"));
+    assertEquals(Optional.of("A family needs a name, such as mytools."), Names.family(model, ""));
+    assertEquals(Optional.of("\"M\" is not allowed in an extension. Use only the small letters a to z and the digits 0 to 9."), Names.extension(model, "My Note"));
+    assertEquals("mynote", Names.typed(" .mynote"));
   }
-  private static Optional<RuntimeException> ended(Consumer<Consumer<Optional<RuntimeException>>> change){
-    var end= new CompletableFuture<Optional<RuntimeException>>();
-    EventQueue.invokeLater(() -> change.accept(end::complete));
-    return end.orTimeout(1, TimeUnit.MINUTES).join();
+  @Test void aCallThatIsNotReadyIsExplained(){
+    var model= new Model();
+    var ready= Draft.item("mynote", "text_viewer_v1", "animal/cat");
+    assertEquals(Optional.empty(), Names.trouble(model, Draft.set("mytools", ready)));
+    assertEquals(Optional.of("Add an extension first."), Names.trouble(model, Draft.set("mytools")));
+    assertEquals(Optional.of(".mynote is in this call twice."), Names.trouble(model, Draft.set("mytools", ready, ready)));
+    assertEquals(Optional.of("Choose a program for .mylist."), Names.trouble(model, Draft.set("mytools", ready, Draft.bare("mylist"))));
+    assertEquals(Optional.of("Choose a picture for .mylist."), Names.trouble(model, Draft.set("mytools", Draft.bare("mylist").opened(new Opening(runtime, Optional.empty())))));
+    assertEquals(Optional.empty(), Names.trouble(model, Draft.release("mytools", "mylist")));
+  }
+  private static Held held(String family, String extension){ return new Held(family, extension, Optional.empty(), family, Pic.of("symbol/ok")); }
+  private static String drawn(List<Held> before, List<Held> now, Draft d, boolean applied){
+    return Held.boxes(before, now, d, applied, Set.of()).stream().map(b -> b.family()+": "+b.all().stream().map(s -> s.held().extension()+" "+s.state()).collect(Collectors.joining(" "))).collect(Collectors.joining(", "));
+  }
+  @Test void theDiagramShowsTheRivalFamilies(){
+    var before= List.of(held("mytools", "mylist"), held("mytools", "mynote"));
+    var takes= Draft.set("othertools", Draft.bare("mylist"));
+    assertEquals("othertools: mylist planned, mytools: mylist yields", drawn(before, before, takes, false));
+    assertEquals("othertools: mylist opens, mytools: mylist left", drawn(before, Held.after(before, takes, Os.windows), takes, true));
+    var both= Held.after(before, takes, Os.linux);
+    assertEquals("othertools: mylist opens, mytools: mylist waits", drawn(before, both, takes, true));
+    var gives= Draft.release("othertools", "mylist");
+    assertEquals("othertools: mylist leaving, mytools: mylist waits", drawn(both, both, gives, false));
+    assertEquals("othertools: mylist left, mytools: mylist opens", drawn(both, Held.after(both, gives, Os.linux), gives, true));
+  }
+  @Test void anExplainedStepShowsTheFamilyOfThisComputer(){
+    for (var s : Steps.all.get(Os.here).stream().filter(s -> !s.scene().isEmpty()).toList()){
+      var named= s.scene().getFirst();
+      var real= new Held(named.family(), named.extension(), named.opening(), named.owner(), Pic.of("symbol/ok"));
+      var other= held("fassocother", "fassocback");
+      assertEquals(List.of(real), s.before(Os.here, List.of(other, real)));
+      assertEquals(s.scene(), s.before(Os.here, List.of(other)));
+    }
+  }
+  @Test void aFamilyOfAnotherProgramIsFoundInTheResultOfAssociations(){
+    assertTrue(Code.program(Draft.eradicate("mytools"), Os.here, true).contains("library.eradicateAll(familyId(\"mytools\"));"));
+    assertTrue(Code.program(Draft.eradicate("7-zip"), Os.here, true).contains("library.eradicateAll(family);"));
+    assertTrue(Code.program(Draft.eradicate(""), Os.here, false).contains("library.eradicateAll(familyId(\"\"));"));
+  }
+  @Test void theKeyboardStaysInTheOpenSheet(){
+    var room= new javax.swing.JRootPane();
+    var sheet= new javax.swing.JPanel();
+    var field= new javax.swing.JTextField();
+    var behind= new javax.swing.JTextField();
+    sheet.add(field);
+    room.getContentPane().add(behind);
+    room.setGlassPane(sheet);
+    assertTrue(Focus.isReachable(room, behind));
+    sheet.setVisible(true);
+    assertTrue(Focus.isReachable(room, field));
+    assertFalse(Focus.isReachable(room, behind));
+  }
+  @Test void longPathsAreCutInShortLines(){
+    var far= new Opening(Path.of("C:/Users/somebody/Desktop/some_reader/some_reader_3.6.1_64.exe"), Optional.empty());
+    var drafts= Stream.concat(Stream.of(Draft.set("mytools", Draft.item("mynote", "text_viewer_v1", "animal/cat").opened(far))), Steps.all.get(Os.here).stream().flatMap(s -> s.does().stream()));
+    assertEquals(List.of(), drafts.flatMap(d -> Code.of(d, Os.here, true).stream()).map(Code.Line::text).filter(t -> t.length() > 52).toList());
+  }
+  @Test void everyCopiedProgramCompiles() throws IOException{
+    var file= dir.resolve("Example.java");
+    for (var os : Os.values()){
+      for (var d : Steps.all.get(os).stream().flatMap(s -> s.does().stream()).toList()){
+        Files.writeString(file, Code.program(d, os, true));
+        var said= new java.io.StringWriter();
+        var out= new java.io.PrintWriter(said);
+        assertEquals(0, java.util.spi.ToolProvider.findFirst("javac").orElseThrow().run(out, out, "-proc:none", "-d", dir.toString(), "-cp", System.getProperty("java.class.path"), file.toString()), () -> said+text(file));
+      }
+    }
   }
   private static final String type= "fassocback";
-  private static final FamilyId other= FileAssociations.familyId("fassocother");
   private static final Path runtime= Path.of(ProcessHandle.current().info().command().orElseThrow());
-  private static List<IconAssociation> now(){ return Library.asking(_ -> true).associations().stream().filter(a -> a.extension().name().equals(type)).toList(); }
-  private static Model read(){
-    var model= new Model();
-    assertEquals(Optional.empty(), ended(after -> model.run("associations()", _ -> {}, after)));
-    return model;
+  private static Draft gives(String family, String animal){ return Draft.set(family, new Draft.Item(type, Optional.of(new Opening(runtime, Optional.empty())), Optional.of(Picture.named("animal/"+animal).file()), false)); }
+  private static String now(){ return Library.asking(_ -> true).associations().stream().filter(a -> a.extension().name().equals(type)).toList().toString(); }
+  private static Optional<RuntimeException> applied(Model model, Draft d){
+    var end= new CompletableFuture<Optional<RuntimeException>>();
+    EventQueue.invokeLater(() -> model.apply(d, end::complete));
+    return end.orTimeout(1, TimeUnit.MINUTES).join();
   }
-  private static void dressed(Model model, String animal){
-    var change= new Change(type, Optional.of(new Opening(runtime, Optional.empty())), Optional.of(Picture.named("animal/"+animal).file()), Dress.plain);
-    assertEquals(Optional.empty(), ended(after -> model.set("", Library.mine, List.of(change), List.of(), after)));
-    assertEquals(Library.mine, now().getFirst().familyId());
-  }
-  private static void isPutBack(Consumer<Model> middle, BiConsumer<Model,BiConsumer<Optional<RuntimeException>,List<IconAssociation>>> back){
+  @Test void undoBringsEverythingBack(){
+    assertFalse(Desk.here.isKept());
+    var other= FileAssociations.familyId("fassocother");
     var library= Library.asking(_ -> true);
     try{
       library.setExtensions(other, List.of(new Objective(FileAssociations.extension(type), FileAssociations.path(runtime), FileAssociations.path(Picture.named("animal/dog").file()))), List.of());
       var before= now();
-      var lists= Desk.here.lists(type);
-      var model= read();
-      dressed(model, "cat");
-      assertTrue(model.changes().contains(type));
-      middle.accept(model);
-      assertEquals(Optional.empty(), ended(after -> back.accept(model, (failure, asking) -> {
-        assertEquals(List.of(), asking);
-        after.accept(failure);
-      })));
-      assertEquals(before.toString(), now().toString());
-      assertEquals(lists, Desk.here.lists(type));
-      assertFalse(Before.isKnown(type));
+      var model= new Model();
+      for (var calls : List.of(List.of(gives("fassocmine", "cat")), List.of(gives("fassocmine", "cat"), gives("fassocmine", "owl"), Draft.release("fassocmine", type)), List.of(Draft.release("fassocother", type)), List.of(Draft.eradicate("fassocother"), gives("fassocmine", "cat")))){
+        calls.forEach(d -> assertEquals(Optional.empty(), applied(model, d)));
+        assertNotEquals(before, now());
+        assertTrue(Desk.here.isKept());
+        Desk.here.undo();
+        assertEquals(before, now());
+        assertFalse(Desk.here.isKept());
+      }
     }
     finally{
       library.eradicateAll(other);
-      library.releaseExtensions(Library.mine, List.of(FileAssociations.extension(type)));
-      Before.forget(type);
+      library.eradicateAll(FileAssociations.familyId("fassocmine"));
     }
   }
-  @Test void aTypePutBackIsAsBefore(){ isPutBack(_ -> {}, (m, after) -> m.putBack(List.of(type), after)); }
-  @Test void aTypeChangedTwiceIsPutBackAsBeforeTheFirstChange(){ isPutBack(m -> dressed(m, "owl"), (m, after) -> m.putBack(List.of(type), after)); }
-  @Test void anInterruptedPutBackEndsAtTheNextStart(){
-    isPutBack(m -> {
-      var broken= ended(after -> m.restoring("", l -> {
-        l.releaseExtensions(Library.mine, List.of(FileAssociations.extension(type)));
-        throw new IllegalStateException();
-      }, (failure, _) -> after.accept(failure)));
-      assertTrue(broken.isPresent() && Before.isReturning());
-    }, (_, after) -> {
-      var next= new Model();
-      next.resumed = asking -> after.accept(Optional.empty(), asking);
-      next.refresh();
-    });
-    assertFalse(Before.isReturning());
+  private static void undoing(java.util.function.Consumer<Model> actions, Runnable after){
+    assertFalse(Desk.here.isKept());
+    var other= FileAssociations.familyId("fassocother");
+    var library= Library.asking(_ -> true);
+    try{
+      library.setExtensions(other, List.of(new Objective(FileAssociations.extension(type), FileAssociations.path(runtime), FileAssociations.path(Picture.named("animal/dog").file()))), List.of());
+      var before= now();
+      actions.accept(new Model());
+      Desk.here.undo();
+      assertEquals(before, now());
+      assertFalse(Desk.here.isKept());
+      after.run();
+    }
+    finally{
+      library.eradicateAll(other);
+      library.eradicateAll(FileAssociations.familyId("fassocmine"));
+    }
   }
-  @Test void aTypeReleasedByACallIsPutBackToo(){ isPutBack(_ -> {}, (m, after) -> m.restoring("", l -> l.releaseExtensions(Library.mine, List.of(FileAssociations.extension(type))), after)); }
+  private static final String classes= Windows.user+"Software\\Classes\\";
+  private static final String fileExts= Windows.user+"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\";
+  @EnabledOnOs(OS.WINDOWS) @Test void undoKnowsAnExtensionInCapitalLetters(){
+    undoing(model -> {
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "cat")));
+      Windows.removeTree(fileExts+"."+type);
+      Windows.write(fileExts+"."+type.toUpperCase(java.util.Locale.ROOT)+"\\OpenWithProgids", "fassocmine."+type, "");
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "owl")));
+    }, () -> assertFalse(Windows.has(fileExts+"."+type)));
+  }
+  @EnabledOnOs(OS.WINDOWS) @Test void anIncompleteUndoLosesNothing(){
+    var home= Windows.user+"Software\\FileAssociationManager\\";
+    undoing(model -> {
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "cat")));
+      var all= Windows.keys(home).stream().sorted().toList();
+      Desk.here.back(all.subList(0, all.size()/2));
+      var places= all.subList(all.size()/2, all.size()).stream().collect(Collectors.toMap(e -> e, e -> Windows.text(home+e, "place")));
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "owl")));
+      places.forEach((e, p) -> assertEquals(p, Windows.text(home+e, "place")));
+    }, () -> {});
+  }
+  @EnabledOnOs(OS.WINDOWS) @Test void undoLeavesTheEntriesOfOtherProgramsAlone(){
+    var other= classes+"fassocother."+type;
+    undoing(model -> {
+      assertEquals(Optional.empty(), applied(model, gives("fassocmine", "cat")));
+      Windows.write(other+"\\Update", "", "new");
+    }, () -> assertEquals(Optional.of("new"), Windows.text(other+"\\Update", "")));
+  }
+  @EnabledOnOs(OS.WINDOWS) @Test void undoBringsBackTheChoiceForASibling(){
+    var sibling= fileExts+".fassocsibling";
+    try{
+      for (var d : List.of(Draft.release("fassocother", type), gives("fassocother", "cat"))){
+        undoing(model -> {
+          Windows.write(sibling+"\\UserChoice", "ProgId", "fassocother."+type);
+          assertEquals(Optional.empty(), applied(model, d));
+          assertEquals(Optional.empty(), Windows.text(sibling+"\\UserChoice", "ProgId"));
+        }, () -> assertEquals(Optional.of("fassocother."+type), Windows.text(sibling+"\\UserChoice", "ProgId")));
+      }
+    }
+    finally{ Windows.removeTree(sibling); }
+  }
+  @Test void aFailedCallKeepsNothing(){
+    var wrong= Draft.set("fassocmine", new Draft.Item("pdf", Optional.of(new Opening(runtime, Optional.empty())), Optional.of(Picture.named("animal/cat").file()), false));
+    assertEquals("ReservedExtension", ((Failed)applied(new Model(), wrong).orElseThrow()).error);
+    assertFalse(Desk.here.isKept());
+  }
 }

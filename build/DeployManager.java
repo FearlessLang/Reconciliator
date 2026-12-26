@@ -1,6 +1,7 @@
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 final class DeployManager{
@@ -24,11 +25,15 @@ final class DeployManager{
     if (made != 0){ throw new Error(); }
     var icon= icons.resolve(Build.os.contains("win") ? "icon.ico" : Build.os.contains("mac") ? "icon.icns" : "icon.png");
     Build.gone(Build.out.resolve("file_association_manager"));
-    var opener= icons.resolve("file_association_opener.properties");
-    Files.writeString(opener, "module=file_association_manager/fileassociationmanager.Opener\ndescription=File Association Manager\n");
     Build.gone(Build.out.resolve("file_association_manager.app"));
-    Build.tool("jpackage", List.of("--type", "app-image", "--name", "file_association_manager", "--description", "File Association Manager", "--dest", Build.out.toString(), "--icon", icon.toString(), "--add-launcher", "file_association_opener="+opener,
-      "--java-options", "-ea", "--java-options", "--enable-native-access=fileassociations,file_association_manager", "--java-options", "-Dfileassociationmanager.pictures=$APPDIR", "--input", home.resolve("pictures").toString(),
-      "--module-path", jar+File.pathSeparator+modules, "--module", "file_association_manager/fileassociationmanager.Main"));
+    var input= Build.out.resolve("manager_input");
+    Build.fresh(input);
+    for (var from : List.of(home.resolve("pictures"), Viewers.out)){
+      for (var p : Build.tree(from).stream().skip(1).toList()){ Files.copy(p, input.resolve(from.relativize(p)), StandardCopyOption.COPY_ATTRIBUTES); }
+    }
+    var opener= Files.writeString(icons.resolve("file_association_opener.properties"), "module=file_association_manager/fileassociationmanager.Opener\ndescription=File Association Manager\n");
+    Build.tool("jpackage", Build.with(Build.os.contains("mac") ? List.of("--add-launcher", "file_association_opener="+opener) : List.of(), List.of("--type", "app-image", "--name", "file_association_manager", "--description", "File Association Manager", "--dest", Build.out.toString(), "--icon", icon.toString(),
+      "--java-options", "-ea", "--java-options", "--enable-native-access=fileassociations,file_association_manager", "--java-options", "-Dfileassociationmanager.pictures=$APPDIR", "--java-options", "-Dfileassociationmanager.viewers=$APPDIR", "--input", input.toString(),
+      "--module-path", jar+File.pathSeparator+modules, "--module", "file_association_manager/fileassociationmanager.Main")));
   }
 }

@@ -1,5 +1,6 @@
 package fileassociationmanager;
 
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -13,11 +14,14 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 final class Windows{
@@ -56,6 +60,25 @@ final class Windows{
       return made ? Optional.of(pixels(arena, res.get(ValueLayout.ADDRESS, 0))) : Optional.empty();
     }
   }
+  static Optional<BufferedImage> extracted(String file, int index, int size){
+    try (var arena= Arena.ofConfined()){
+      var res= arena.allocate(ValueLayout.ADDRESS);
+      if (call("PrivateExtractIconsW", wide(arena, file), index, size, size, res, arena.allocate(ValueLayout.JAVA_INT), 1, 0) != 1){ return Optional.empty(); }
+      var icon= res.get(ValueLayout.ADDRESS, 0);
+      if (icon.equals(MemorySegment.NULL)){ return Optional.empty(); }
+      var about= arena.allocate(32, 8);
+      call("GetIconInfo", icon, about);
+      call("DestroyIcon", icon);
+      var mask= pixels(arena, about.get(ValueLayout.ADDRESS, 16));
+      if (about.get(ValueLayout.ADDRESS, 24).equals(MemorySegment.NULL)){ return Optional.empty(); }
+      var color= pixels(arena, about.get(ValueLayout.ADDRESS, 24));
+      var w= color.getWidth();
+      var all= IntStream.range(0, w*color.getHeight());
+      if (all.anyMatch(i -> color.getRGB(i%w, i/w) >>> 24 > 0)){ return Optional.of(color); }
+      IntStream.range(0, w*color.getHeight()).filter(i -> (mask.getRGB(i%w, i/w) & 0xFFFFFF) == 0).forEach(i -> color.setRGB(i%w, i/w, 0xFF000000 | color.getRGB(i%w, i/w)));
+      return Optional.of(color);
+    }
+  }
   private static BufferedImage pixels(Arena arena, MemorySegment bitmap){
     var about= arena.allocate(32, 8);
     call("GetObjectW", bitmap, 32, about);
@@ -86,13 +109,7 @@ final class Windows{
       return call("AssocQueryStringW", 0, what, wide(arena, about), MemorySegment.NULL, res, size) == 0 ? Optional.of(res.getString(0, StandardCharsets.UTF_16LE)) : Optional.empty();
     }
   }
-  static boolean has(String key){
-    try (var arena= Arena.ofConfined()){
-      var opened= arena.allocate(ValueLayout.ADDRESS);
-      if (reg(arena, "RegOpenKeyExW", key, 0, 0x20019, opened) != 0){ return false; }
-      return call("RegCloseKey", opened.get(ValueLayout.ADDRESS, 0)) == 0;
-    }
-  }
+  static boolean has(String key){ return opened(key, 0x20019, h -> {}); }
   static void open(String file, String through){ open(file, null, through, through == null ? 0x100 : 0x101); }
   static void openAsked(Path file){ open(file.toString(), "openas", null, 0x10C); }
   private static void open(String file, String verb, String through, int how){
@@ -132,7 +149,7 @@ final class Windows{
       return call("GetOpenFileNameW", info) == 0 ? Optional.empty() : Optional.of(Path.of(res.getString(0, StandardCharsets.UTF_16LE)));
     }
   }
-  static MemorySegment wide(Arena arena, String text){ return arena.allocateFrom(text, StandardCharsets.UTF_16LE); }
+  static MemorySegment wide(Arena arena, String text){ return arena.allocateFrom(ValueLayout.JAVA_CHAR, (text+"\0").toCharArray()); }
   private static int reg(Arena arena, String function, String key, Object... rest){
     var root= MemorySegment.ofAddress(key.startsWith(classes) ? 0x80000000L : key.startsWith(machine) ? 0x80000002L : 0x80000001L);
     return call(function, Stream.concat(Stream.of(root, wide(arena, key.substring(key.indexOf('\\') + 1))), Stream.of(rest)).toArray());
@@ -165,6 +182,88 @@ final class Windows{
     }
   }
   static void remove(String key, String name){ try (var arena= Arena.ofConfined()){ reg(arena, "RegDeleteKeyValueW", key, wide(arena, name)); } }
+  static void removeTree(String key){
+    try (var arena= Arena.ofConfined()){ reg(arena, "RegDeleteTreeW", key); }
+    if (has(key)){ throw new Error("Windows does not allow to remove "+key); }
+  }
+  static boolean renamed(String key, String name){ try (var arena= Arena.ofConfined()){ return reg(arena, "RegRenameKey", key, wide(arena, name)) == 0; } }
+  static boolean isWritable(String key){ return opened(key, 0x2001f, h -> {}); }
+  private static void made(String key){
+    try (var arena= Arena.ofConfined()){
+      var made= arena.allocate(ValueLayout.ADDRESS);
+      var res= reg(arena, "RegCreateKeyExW", key, 0, MemorySegment.NULL, 0, 0x2001F, MemorySegment.NULL, made, MemorySegment.NULL);
+      assert res == 0;
+      call("RegCloseKey", made.get(ValueLayout.ADDRESS, 0));
+    }
+  }
+  private static String value(String key, String name){
+    try (var arena= Arena.ofConfined()){
+      var kind= arena.allocate(ValueLayout.JAVA_INT);
+      var size= arena.allocate(ValueLayout.JAVA_INT);
+      var res= new StringBuilder();
+      opened(key, 0x20019, h -> {
+        call("RegQueryValueExW", h, wide(arena, name), MemorySegment.NULL, kind, MemorySegment.NULL, size);
+        var data= arena.allocate(size.get(ValueLayout.JAVA_INT, 0) + 1L);
+        var status= call("RegQueryValueExW", h, wide(arena, name), MemorySegment.NULL, kind, data, size);
+        assert status == 0;
+        res.append(kind.get(ValueLayout.JAVA_INT, 0)+"|"+HexFormat.of().formatHex(data.asSlice(0, size.get(ValueLayout.JAVA_INT, 0)).toArray(ValueLayout.JAVA_BYTE)));
+      });
+      return res.toString();
+    }
+  }
+  static void add(String from, String to){
+    if (!has(to)){ made(to); }
+    var there= names(to);
+    names(from).stream().filter(n -> !there.contains(n) || !value(from, n).equals(value(to, n))).forEach(n -> add(from, to, n));
+    keys(from).forEach(k -> add(from+"\\"+k, to+"\\"+k));
+  }
+  static void add(String from, String to, String name){
+    try (var arena= Arena.ofConfined()){
+      var value= value(from, name).split("[|]", 2);
+      var bytes= HexFormat.of().parseHex(value[1]);
+      var res= reg(arena, "RegSetKeyValueW", to, wide(arena, name), Integer.parseInt(value[0]), arena.allocateFrom(ValueLayout.JAVA_BYTE, bytes), bytes.length);
+      assert res == 0;
+    }
+  }
+  static void saved(String key){ opened(key, 0x20019, h -> call("RegFlushKey", h)); }
+  static void clean(String from, String to){
+    var there= names(from);
+    names(to).stream().filter(n -> !there.contains(n)).forEach(n -> remove(to, n));
+    for (var k : keys(to)){
+      if (has(from+"\\"+k)){ clean(from+"\\"+k, to+"\\"+k); }
+      else{ removeTree(to+"\\"+k); }
+    }
+  }
+  static List<String> dump(String key){
+    var values= names(key).stream().map(n -> n+"|"+value(key, n)).sorted();
+    return Stream.concat(values, keys(key).stream().sorted().flatMap(k -> Stream.concat(Stream.of("\\"+k), dump(key+"\\"+k).stream().map(l -> "\\"+k+l)))).toList();
+  }
+  private static boolean opened(String key, int access, Consumer<MemorySegment> action){
+    try (var arena= Arena.ofConfined()){
+      var opened= arena.allocate(ValueLayout.ADDRESS);
+      if (reg(arena, "RegOpenKeyExW", key, 0, access, opened) != 0){ return false; }
+      action.accept(opened.get(ValueLayout.ADDRESS, 0));
+      return call("RegCloseKey", opened.get(ValueLayout.ADDRESS, 0)) == 0;
+    }
+  }
+  static List<MemorySegment> folderWindows(String title){
+    try (var arena= Arena.ofConfined()){
+      var res= new ArrayList<MemorySegment>();
+      var name= arena.allocate(2L*nameMax);
+      for (var w= nextWindow(arena, MemorySegment.NULL); w.address() != 0; w = nextWindow(arena, w)){
+        call("GetWindowTextW", w, name, nameMax);
+        if (name.getString(0, StandardCharsets.UTF_16LE).contains(title)){ res.add(w); }
+      }
+      return res;
+    }
+  }
+  private static MemorySegment nextWindow(Arena arena, MemorySegment w){ return (MemorySegment)called(ValueLayout.ADDRESS, "FindWindowExW", MemorySegment.NULL, w, wide(arena, "CabinetWClass"), MemorySegment.NULL); }
+  static void placed(MemorySegment window, Rectangle at){
+    if (call("IsWindowVisible", window) == 0){ return; }
+    if (call("IsZoomed", window) != 0 || call("IsIconic", window) != 0){ call("ShowWindow", window, 9); }
+    call("SetWindowPos", window, MemorySegment.NULL, at.x, at.y, at.width, at.height, 0x14);
+  }
+  static void closed(MemorySegment window){ call("PostMessageW", window, 0x10, 0L, 0L); }
   static boolean isAnimated(){
     try (var arena= Arena.ofConfined()){
       var res= arena.allocate(ValueLayout.JAVA_INT);

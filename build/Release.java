@@ -17,14 +17,13 @@ final class Release{
     if (mac){ zip("fileassociations_portable.zip"); }
     Files.copy(texts.resolve("release_guide.txt"), doc.resolve("guide.txt"));
     Files.copy(texts.resolve("release_licences.txt"), doc.resolve("licences.txt"));
-    Files.writeString(home.resolve("hello.mytest"), "hello\n");
+    viewers();
     DeployExample.main(args);
     DeployManager.main(args);
     for (var demo : List.of("csv_example", "file_association_manager")){
       var app= demo+(mac ? ".app" : "");
       Files.move(Build.out.resolve(app), Files.createDirectories(mac ? home.resolve(demo) : home).resolve(app), StandardCopyOption.ATOMIC_MOVE);
     }
-    viewers();
     if (mac){ pkg(); return; }
     zip("fileassociations_"+(win ? "windows" : "linux")+".zip");
   }
@@ -37,12 +36,10 @@ final class Release{
     Build.tool("javadoc", Build.with(List.of("-quiet", "-Xdoclint:none", "-d", doc.resolve("javadoc").toString()), Build.sources(Path.of("fileassociations", "src"))));
   }
   static void viewers() throws Exception{
-    var crate= Path.of("viewers");
-    run(crate, "cargo", "build", "--release", "--locked");
+    Viewers.main(new String[0]);
     var viewers= Files.createDirectories(home.resolve("test_programs"));
-    var end= win ? ".exe" : "";
-    for (var viewer : List.of("text_viewer", "byte_viewer")){
-      for (var version : List.of("_v1", "_v2", "_v3")){ Files.copy(crate.resolve("target", "release", viewer+end), viewers.resolve(viewer+version+end), StandardCopyOption.COPY_ATTRIBUTES); }
+    for (var viewer : Viewers.names){
+      for (var version : List.of("_v1", "_v2", "_v3")){ Files.copy(Viewers.out.resolve(viewer+Viewers.end), viewers.resolve(viewer+version+Viewers.end), StandardCopyOption.COPY_ATTRIBUTES); }
     }
   }
   static void zip(String name) throws Exception{

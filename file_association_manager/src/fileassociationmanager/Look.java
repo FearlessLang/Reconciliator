@@ -54,6 +54,8 @@ final class Look{
     return here.stream().filter(n -> new Font(n, Font.PLAIN, 12).canDisplayUpTo(s) < 0).min(Comparator.<String,Boolean>comparing(n -> !n.endsWith(" UI")).thenComparing(n -> n)).orElse(family);
   }
   static Font code(double size){ return StyleContext.getDefaultStyleContext().getFont(codes, Font.PLAIN, 12).deriveFont((float)size); }
+  private static final Graphics2D measure= smooth(new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics());
+  static java.awt.FontMetrics metrics(Font f){ return measure.getFontMetrics(f); }
   static Graphics2D smooth(Graphics g){
     var res= (Graphics2D)g.create();
     res.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

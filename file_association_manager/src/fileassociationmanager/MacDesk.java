@@ -4,6 +4,7 @@ import java.awt.Desktop;
 import java.awt.FileDialog;
 import java.awt.Frame;
 import java.awt.Image;
+import java.awt.Rectangle;
 import java.awt.desktop.QuitStrategy;
 import java.io.FilenameFilter;
 import java.io.IOException;
@@ -79,25 +80,21 @@ final class MacDesk implements Desk{
   @Override public void open(Path file){ run("/usr/bin/open", file.toString()); }
   @Override public void openThrough(Path file, String through){ run("/usr/bin/open", "-a", through, file.toString()); }
   @Override public void shown(Path file){ run("/usr/bin/open", "-R", file.toString()); }
-  @Override public String previews(){ return "Photos, videos and texts show their content, until you turn off \"Show icon preview\" in the Finder (Cmd+J)."; }
-  @Override public String settings(){ return "in the Finder: select such a file, press Cmd+I, and look at \"Open with\""; }
-  @Override public void openSettings(String extension){ sample(extension).ifPresent(this::shown); }
   @Override public void openAsked(Path file){
     run("/usr/bin/osascript", "-e", "on run {f}", "-e", "set a to choose application with prompt \"Which program opens this file?\" as alias", "-e", "do shell script \"/usr/bin/open -a \" & quoted form of POSIX path of a & \" \" & quoted form of f", "-e", "end run", file.toString());
   }
   @Override public Image iconOf(IconAssociation a, int size){ return typeIcon(a.extension().name(), size); }
-  @Override public boolean isSettled(String extension, FamilyId f){ return Library.asking(_ -> false).associations().stream().filter(a -> a.extension().name().equals(extension)).findFirst().filter(a -> a.familyId().equals(f)).isPresent(); }
   @Override public Path opened(String[] args){ return Path.of(args[0]); }
-  @Override public Optional<String> ownQuestion(){ return Optional.empty(); }
-  private Optional<String> opener(String extension){ return sample(extension).flatMap(Mac::opener).flatMap(Mac::identifier); }
-  @Override public List<String> lists(String extension){ return opener(extension).stream().toList(); }
-  @Override public Optional<String> relist(String extension, List<String> lists){
-    var lost= lists.stream().filter(l -> !l.startsWith(">") && !opener(extension).equals(Optional.of(l)) && Mac.isInstalled(l)).findFirst();
-    lost.ifPresent(l -> Mac.openAlways(extension, l));
-    return Optional.empty();
-  }
-  @Override public Set<Path> personalFolders(){ return Set.of(); }
   @Override public Path ownFolder(){ return home.resolve("Library", "Application Support", "FileAssociationManager"); }
+  private static Error hole(){ return new Error("the mac agent has to write this"); }
+  @Override public void examples(){ throw hole(); }
+  @Override public void folders(Rectangle where){ throw hole(); }
+  @Override public void foldersClosed(){ throw hole(); }
+  @Override public boolean asksToo(String extension){ throw hole(); }
+  @Override public List<String> keep(Draft d, List<IconAssociation> all){ throw hole(); }
+  @Override public void back(List<String> kept){ throw hole(); }
+  @Override public boolean isKept(){ throw hole(); }
+  @Override public void undo(){ throw hole(); }
   @Override public boolean prefersDark(){ return Mac.isDark(); }
   @Override public boolean prefersStill(){ return Mac.isStill(); }
   @Override public void dressed(JFrame frame){

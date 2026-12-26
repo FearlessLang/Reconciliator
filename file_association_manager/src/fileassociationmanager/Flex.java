@@ -47,11 +47,20 @@ final class Flex implements LayoutManager{
     if (!across && width > 0 && c.getWidth() != width){ c.setSize(width, Math.max(1, c.getHeight())); }
     return c.getPreferredSize();
   }
+  private List<Dimension> sizes(List<Component> parts, int width){
+    var res= parts.stream().map(p -> wanted(p, width)).toList();
+    var growing= parts.stream().filter(p -> is(p, "grow")).toList();
+    if (!across || width <= 0 || growing.size() != 1){ return res; }
+    var one= growing.getFirst();
+    var others= res.stream().mapToInt(d -> d.width).sum() - res.get(parts.indexOf(one)).width + gap*(parts.size() - 1);
+    one.setSize(Math.max(1, width - others), one.getHeight());
+    return parts.stream().map(Component::getPreferredSize).toList();
+  }
   @Override public Dimension preferredLayoutSize(Container c){
     var in= c.getInsets();
     var width= c.getWidth() - in.left - in.right;
     var parts= shown(c);
-    var sizes= parts.stream().map(p -> wanted(p, width)).toList();
+    var sizes= sizes(parts, width);
     var along= sizes.stream().mapToInt(d -> across ? d.width : d.height).sum() + gap*Math.max(0, parts.size() - 1);
     var over= sizes.stream().mapToInt(d -> across ? d.height : d.width).max().orElse(0);
     return new Dimension((across ? along : over) + in.left + in.right, (across ? over : along) + in.top + in.bottom);
@@ -62,7 +71,7 @@ final class Flex implements LayoutManager{
     var w= c.getWidth() - in.left - in.right;
     var h= c.getHeight() - in.top - in.bottom;
     var parts= shown(c);
-    var sizes= parts.stream().map(p -> wanted(p, w)).toList();
+    var sizes= sizes(parts, w);
     var used= sizes.stream().mapToInt(d -> across ? d.width : d.height).sum() + gap*Math.max(0, parts.size() - 1);
     var growing= (int)parts.stream().filter(p -> is(p, "grow")).count();
     var spare= (across ? w : h) - used;

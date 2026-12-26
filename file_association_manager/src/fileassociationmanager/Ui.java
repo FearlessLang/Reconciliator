@@ -26,7 +26,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
 @SuppressWarnings("serial") final class Ui{
-  enum Kind{ primary, soft, ghost, danger, chosen }
+  enum Kind{ primary, soft, ghost, danger, chosen, done }
   static JLabel label(String text, double size, boolean bold, Color color){
     var res= new JLabel(text){
       @Override protected void paintComponent(Graphics g){
@@ -42,6 +42,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
   }
   static JTextArea words(String text, double size, Color color){
     var res= new JTextArea(text){
+      @Override public java.awt.FontMetrics getFontMetrics(java.awt.Font f){ return Look.metrics(f); }
       @Override protected void paintComponent(Graphics g){
         var s= Look.smooth(g);
         super.paintComponent(s);
@@ -102,6 +103,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       repaint();
     }
     @Override public Dimension getPreferredSize(){
+      if (isPreferredSizeSet()){ return super.getPreferredSize(); }
       var text= getText().isEmpty() ? 0 : getFontMetrics(getFont()).stringWidth(getText()) + 2;
       return new Dimension(text + (pic == null ? 0 : 20) + (text > 0 && pic != null ? 8 : 0) + (text > 0 ? 28 : 16), 36);
     }
@@ -119,6 +121,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
         case chosen -> Look.a(Look.t.accent(), 48);
         case soft -> Look.mix(Look.t.raised(), Look.t.accent(), heat*0.10);
         case ghost -> Look.a(Look.t.accent(), (int)(heat*34));
+        case done -> Look.a(Look.t.good(), 40 + (int)(heat*34));
       });
       g.fill(Look.round(1, kind == Kind.chosen ? 1 : 1 + pressed, w - 2, h - 2, 10));
       if (isEnabled && kind == Kind.soft){ Look.outline(g, 1, 1 + pressed, w - 2, h - 2, 10, Look.mix(Look.t.line(), Look.a(Look.t.accent(), 160), heat), 1); }
@@ -129,7 +132,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       var text= m.stringWidth(getText());
       var x= (w - text - (pic == null ? 0 : 20) - (pic != null && text > 0 ? 8 : 0))/2;
       if (pic != null){ (strong ? Pic.white(pic) : pic).paint(g, this, x, (h - 20)/2 + pressed, 20, isEnabled ? 1f : 0.45f); }
-      Look.text(g, getText(), getFont(), strong ? Color.white : isEnabled ? Look.t.ink() : Look.t.faint(), x + (pic == null ? 0 : 28), (h + m.getAscent() - m.getDescent())/2 + pressed, w);
+      Look.text(g, getText(), getFont(), strong ? Color.white : kind == Kind.done ? Look.t.good() : isEnabled ? Look.t.ink() : Look.t.faint(), x + (pic == null ? 0 : 28), (h + m.getAscent() - m.getDescent())/2 + pressed, w);
       g.dispose();
     }
   }
@@ -189,6 +192,7 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       });
     }
     @Override public Dimension getPreferredSize(){ return new Dimension(180, 38); }
+    @Override public java.awt.FontMetrics getFontMetrics(java.awt.Font f){ return Look.metrics(f); }
     @Override protected void paintComponent(Graphics graphics){
       var g= Look.smooth(graphics);
       double w= getWidth();
@@ -225,7 +229,13 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
   }
   static JPanel painted(int w, int h, BiConsumer<Graphics2D,JComponent> paint){ return Flex.sized(painted(paint), w, h); }
   static JPanel painted(BiConsumer<Graphics2D,JComponent> paint){
-    var res= new JPanel(new java.awt.BorderLayout()){
+    var inside= new java.awt.BorderLayout(){
+      @Override public Dimension preferredLayoutSize(java.awt.Container c){
+        if (c.getWidth() > 0){ java.util.stream.Stream.of(c.getComponents()).forEach(p -> p.setSize(c.getWidth(), p.getHeight())); }
+        return super.preferredLayoutSize(c);
+      }
+    };
+    var res= new JPanel(inside){
       @Override protected void paintComponent(Graphics graphics){
         var g= Look.smooth(graphics);
         paint.accept(g, this);
@@ -261,11 +271,6 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
       g.setColor(Look.a(Look.t.card(), 230*(h - i)/18));
       g.fillRect(0, side > 0 ? i : edge - 1 - i, w, 1);
     }
-  }
-  static void replaced(JScrollPane pane, JComponent inside){
-    var at= pane.getViewport().getViewRect();
-    pane.setViewportView(inside);
-    java.awt.EventQueue.invokeLater(() -> inside.scrollRectToVisible(at));
   }
   static final class Filling extends JPanel implements javax.swing.Scrollable{
     Filling(JComponent inside){

@@ -2,6 +2,7 @@ package fileassociationmanager;
 
 import java.awt.EventQueue;
 import java.awt.Image;
+import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -31,6 +32,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -150,54 +152,67 @@ final class WindowsDesk implements Desk{
   @Override public void open(Path file){ Windows.open(file.toString(), null); }
   @Override public void openThrough(Path file, String through){ Windows.open(file.toString(), through); }
   @Override public void shown(Path file){ Windows.shown(file); }
-  @Override public void openSettings(String extension){ Windows.open("ms-settings:defaultapps", null); }
-  @Override public Image iconOf(IconAssociation a, int size){ return icon(Path.of(a.icon().toString().replaceFirst(",0$", "")), size); }
-  @Override public boolean isSettled(String extension, FamilyId f){ return Windows.asked(20, "."+extension).filter(p -> familyOf(p).equalsIgnoreCase(f.name())).isPresent(); }
+  @Override public Image iconOf(IconAssociation a, int size){
+    var text= a.icon().toString();
+    if (text.startsWith("@{")){ return Windows.resource(text).map(f -> Picture.shown(Path.of(f), size)).orElseGet(() -> page(size)); }
+    var parts= place.matcher(Windows.expanded(text.replaceFirst("^@", "")));
+    return parts.matches() ? Windows.extracted(parts.group(1), Integer.parseInt(Optional.ofNullable(parts.group(2)).orElse("0")), size).<Image>map(i -> i).orElseGet(() -> page(size)) : page(size);
+  }
+  private static final Pattern place= Pattern.compile("(?s)\"?(.*?)\"?(?:, *(-?[0-9]{1,9}))? *");
+  private static Image page(int size){ return Windows.extracted("shell32.dll", 0, size).orElseThrow(); }
   @Override public Path opened(String[] args){ return Path.of(Windows.lastArgument()); }
   @Override public Optional<String> through(IconAssociation a){
     var ext= "."+a.extension();
     var listed= Stream.of(Windows.classes+ext, Windows.user+current+"Explorer\\FileExts\\"+ext).flatMap(k -> Windows.names(k+"\\OpenWithProgids").stream());
-    return Stream.concat(Windows.asked(20, ext).stream(), listed).filter(p -> familyOf(p).equalsIgnoreCase(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
+    return Stream.concat(Windows.asked(20, ext).stream(), listed).filter(p -> WindowsUndo.familyOf(p).equals(a.familyId().name()) && Windows.has(Windows.classes+p)).findFirst();
   }
   @Override public void openAsked(Path file){ Windows.openAsked(file); }
-  @Override public Optional<String> ownQuestion(){ return Optional.of("Windows may ask you too, in its own window. There, select the line with your new picture, then press \"Always\"."); }
-  private static List<String> places(String extension){ return List.of(Windows.user+software+"Classes\\."+extension, Windows.user+current+"Explorer\\FileExts\\."+extension); }
-  private static String familyOf(String progId){ return progId.replaceFirst("(?s)^([.]*[^.]*).*", "$1").toLowerCase(Locale.ROOT); }
-  @Override public List<String> lists(String extension){
-    var places= places(extension);
-    var named= IntStream.range(0, 2).boxed().flatMap(i -> Windows.names(places.get(i)+"\\OpenWithProgids").stream().map(n -> i+n));
-    var opens= Windows.asked(20, "."+extension).filter(p -> !p.equals("Unknown")).map(p -> "*"+p);
-    return Stream.of(Windows.text(places.getFirst(), "").map(t -> "="+t).stream(), named, opens.stream()).flatMap(s -> s).filter(l -> !familyOf(l.substring(1)).equals(Library.mine.name())).toList();
-  }
-  private static boolean isOpened(String extension, String line){ return Windows.asked(20, "."+extension).filter(p -> p.equalsIgnoreCase(line.substring(1))).isPresent(); }
-  @Override public Optional<String> relist(String extension, List<String> lists){
-    var places= places(extension);
-    var there= lists.stream().filter(l -> l.matches("[=*01].+") && Windows.has(Windows.classes+l.substring(1))).toList();
-    for (var l : there){
-      var name= l.substring(1);
-      if (l.startsWith("=") && Windows.text(places.getFirst(), "").isEmpty()){ Windows.write(places.getFirst(), "", name); }
-      if (l.matches("[01].+")){ Windows.write(places.get(l.charAt(0) - '0')+"\\OpenWithProgids", name, ""); }
-    }
-    var used= places.getLast()+"\\OpenWithList";
-    Windows.names(used).stream().filter(n -> Windows.text(used, n).equals(Optional.of("file_association_opener.exe"))).forEach(n -> {
-      Windows.remove(used, n);
-      var left= Windows.text(used, "MRUList").orElse("").replace(n, "");
-      if (left.isEmpty()){ Windows.remove(used, "MRUList"); }
-      else{ Windows.write(used, "MRUList", left); }
-    });
-    Windows.typesChanged();
-    var lost= there.stream().filter(l -> l.startsWith("*") && !isOpened(extension, l)).findFirst();
-    lost.ifPresent(l -> {
-      Windows.write(places.getFirst(), "", l.substring(1));
-      Windows.typesChanged();
-    });
-    return lost.filter(l -> !isOpened(extension, l)).map(l -> familyOf(l.substring(1)));
-  }
-  @Override public Set<Path> personalFolders(){
-    return Stream.of("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "374DE290-123F-4565-9164-39C4925E467B", "33E28130-4E1E-4676-835A-98395C3BC3BB", "4BD8D571-6D19-48D3-BE97-422220080E43", "18989B1D-99B5-455B-841C-AB7C74E4DDFC")
-      .flatMap(i -> Windows.folder(i).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
-  }
   @Override public Path ownFolder(){ return local.resolve("FileAssociationManager"); }
+  @Override public void examples() throws IOException{
+    for (var v : List.of("_v1", "_v2", "_v3")){ for (var kind : List.of("text_viewer", "byte_viewer")){ Demo.viewer(kind, Demo.program(kind+v)); } }
+    Demo.viewer("text_viewer", Demo.program("other_viewer_v3"));
+    Demo.viewer("text_viewer", Demo.programs.resolve("100%_viewer_v2.exe"));
+    Demo.viewer("text_viewer", Demo.programs.resolve("half_\uD83D_viewer_v3.exe"));
+    for (var name : List.of("bat_viewer.bat", "cmd_viewer.cmd")){ Files.writeString(Demo.programs.resolve(name), "@echo off\r\ntitle "+name+"\r\necho This is "+name+". It received this path:\r\necho.\r\necho %1\r\necho.\r\necho The file contains:\r\necho.\r\ntype %1\r\necho.\r\npause\r\n"); }
+    for (var f : List.of(Demo.files, Demo.programs)){ look(f); }
+  }
+  private static void look(Path folder) throws IOException{
+    var file= folder.resolve("desktop.ini");
+    if (Files.exists(file)){ return; }
+    Files.writeString(file, "[ViewState]\r\nMode=\r\nVid=\r\nFolderType=Pictures\r\n");
+    Files.setAttribute(file, "dos:hidden", true);
+    Files.setAttribute(file, "dos:system", true);
+    Files.setAttribute(folder, "dos:system", true);
+  }
+  private static final List<Path> open= List.of(Demo.files, Demo.programs);
+  @Override public void folders(Rectangle logical){
+    var zoom= java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration().getDefaultTransform();
+    var where= zoom.createTransformedShape(logical).getBounds();
+    var high= where.height*56/100;
+    for (int i= 0; i < 2; i += 1){
+      var name= open.get(i).getFileName().toString();
+      if (Windows.folderWindows(name).isEmpty()){ open(open.get(i)); }
+      var end= System.nanoTime() + 8_000_000_000L;
+      while (Windows.folderWindows(name).isEmpty() && System.nanoTime() < end){ LockSupport.parkNanos(50_000_000L); }
+      var place= new Rectangle(where.x, where.y + i*high, where.width, i == 0 ? high : where.height - high);
+      for (int n= 0; n < 8; n += 1){
+        Windows.folderWindows(name).forEach(w -> Windows.placed(w, place));
+        LockSupport.parkNanos(150_000_000L);
+      }
+    }
+  }
+  @Override public void foldersClosed(){ open.stream().flatMap(f -> Windows.folderWindows(f.getFileName().toString()).stream()).forEach(Windows::closed); }
+  @Override public boolean asksToo(String extension){ return WindowsUndo.isChosen(extension); }
+  private WindowsUndo undoing(){ return new WindowsUndo(ownFolder().resolve("kept"), local); }
+  @Override public List<String> keep(Draft d, List<IconAssociation> all){ return undoing().keep(d, all); }
+  @Override public void back(List<String> kept){ undoing().back(kept); }
+  @Override public boolean isKept(){ return WindowsUndo.isKept(); }
+  @Override public void undo(){
+    ProcessHandle.allProcesses().filter(p -> p.info().command().flatMap(WindowsDesk::path).filter(Demo::isExample).isPresent()).forEach(ProcessHandle::destroyForcibly);
+    foldersClosed();
+    undoing().undo();
+    Windows.keys(Windows.user+software+"Classes\\Applications").stream().filter(n -> opener("Applications\\"+n).filter(Demo::isExample).isPresent()).forEach(n -> Windows.removeTree(Windows.user+software+"Classes\\Applications\\"+n));
+  }
   @Override public boolean prefersDark(){ return Windows.number(Windows.user+current+"Themes\\Personalize", "AppsUseLightTheme").equals(Optional.of(0)); }
   @Override public boolean prefersStill(){ return !Windows.isAnimated(); }
   @Override public void dressed(JFrame frame){

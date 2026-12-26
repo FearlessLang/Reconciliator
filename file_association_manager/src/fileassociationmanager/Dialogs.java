@@ -20,8 +20,8 @@ final class Dialogs{
   }
   private static void asked(Graphics2D g, JComponent c, Model model, Objective o){
     var extension= o.extension().name();
-    var program= model.asking.get(extension);
-    var before= java.util.Optional.ofNullable(model.openings.get(extension));
+    var program= model.asking.items().stream().filter(i -> i.extension().equals(extension)).flatMap(i -> i.opening().stream()).findFirst().orElseThrow();
+    var before= java.util.Optional.ofNullable(model.byExtension.get(extension)).flatMap(l -> l.getFirst().opening());
     var same= before.equals(java.util.Optional.of(program));
     Pic.type(extension).paint(g, c, 6, 8, 40);
     Pic.of("symbol/forward").paint(g, c, 56, 18, 20);
@@ -38,11 +38,10 @@ final class Dialogs{
         answer.complete(true);
         stage.close();
       }));
-      var own= Desk.here.ownQuestion();
-      var title= Flex.col(6, Ui.label("Change how these files look and open?", 19, true, Look.t.ink()));
-      own.ifPresent(t -> title.add(Ui.words(t, 14, Look.t.soft())));
+      var asksToo= objectives.stream().anyMatch(o -> Desk.here.asksToo(o.extension().name()));
+      var title= Flex.col(6, Ui.label("Change how these files look and open?", 19, true, Look.t.ink()), Ui.words("The library calls your function, and your function opens this window."+(asksToo ? "\nAfter it, Windows can ask you too, in its own window. There, select the line with your new picture, then press \"Always\"." : ""), 13, Look.t.soft()));
       var body= Flex.col(14, title, Flex.grow(Flex.sized(Ui.scroll(new Ui.Filling(list)), 10, 10)), buttons);
-      stage.open(Flex.padded(body, 24, 24, 20, 24), 580, Math.min(560, (own.isPresent() ? 190 : 140) + 64*objectives.size()), () -> answer.complete(false));
+      stage.open(Flex.padded(body, 24, 24, 20, 24), 580, Math.min(560, (asksToo ? 230 : 180) + 64*objectives.size()), () -> answer.complete(false));
     });
     return answer.join();
   }

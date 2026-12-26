@@ -23,8 +23,6 @@ import javax.swing.ListSelectionModel;
   private int hot= -1;
   private String picture= "";
   private String text= "";
-  private java.util.function.Function<T,String> tip;
-  private java.util.function.Consumer<T> pointed= _ -> {};
   private java.util.function.Function<T,Object> key= t -> t;
   Listed(int w, int h, boolean wrapped, boolean many, Painter<T> painter){
     this.painter = painter;
@@ -70,6 +68,11 @@ import javax.swing.ListSelectionModel;
     stamp.setPreferredSize(new Dimension(Math.max(1, getFixedCellWidth()), getFixedCellHeight()));
     return stamp;
   }
+  static void marked(Graphics2D g, Cell c){
+    if (!c.hot() && !c.chosen()){ return; }
+    g.setColor(Look.a(Look.t.accent(), c.chosen() ? 44 : 20));
+    g.fill(Look.round(2, 1, c.w() - 8, c.h() - 2, 10));
+  }
   int at(Point p){
     var res= locationToIndex(p);
     return res >= 0 && getCellBounds(res, res).contains(p) ? res : -1;
@@ -79,7 +82,6 @@ import javax.swing.ListSelectionModel;
     if (now == hot){ return; }
     var old= hot;
     hot = now;
-    pointed.accept(now >= 0 && now < items.size() ? items.get(now) : null);
     for (int i : new int[]{old, now}){ if (i >= 0 && i < items.size()){ repaint(getCellBounds(i, i)); } }
   }
   Listed<T> filled(int least){
@@ -89,15 +91,6 @@ import javax.swing.ListSelectionModel;
         if (wide != getFixedCellWidth()){ setFixedCellWidth(wide); }
       }
     });
-    return this;
-  }
-  Listed<T> tips(java.util.function.Function<T,String> tip){
-    this.tip = tip;
-    javax.swing.ToolTipManager.sharedInstance().registerComponent(this);
-    return this;
-  }
-  Listed<T> pointed(java.util.function.Consumer<T> pointed){
-    this.pointed = pointed;
     return this;
   }
   Listed<T> keyed(java.util.function.Function<T,Object> key){
@@ -124,7 +117,6 @@ import javax.swing.ListSelectionModel;
     g.dispose();
   }
   void top(){ scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1)); }
-  void lit(T item){ hot(item == null ? -1 : items.indexOf(item)); }
   void show(List<T> now){
     var chosen= getSelectedValuesList();
     if (items.equals(now)){ repaint(); return; }
@@ -157,5 +149,4 @@ import javax.swing.ListSelectionModel;
     });
     registerKeyboardAction(_ -> { if (getSelectedValue() != null){ action.accept(getSelectedValue()); } }, javax.swing.KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED);
   }
-  @Override public String getToolTipText(MouseEvent e){ return tip == null || item(e.getPoint()) == null ? null : tip.apply(item(e.getPoint())); }
 }
