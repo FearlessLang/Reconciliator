@@ -164,9 +164,11 @@ final class LinuxData{
       if (type.isEmpty()){ blocked.add(o.extension().name()); continue; }
       associate(f, o, pictures.get(o), type.get());
     }
+    unused();
     var set= pictures.keySet().stream().map(o -> o.extension().name()).toList();
     var moved= unstable(before, set::contains, new HashSet<>());
     var after= opened(planned());
+    set.stream().filter(e -> after.containsKey(e) && rivalled(after.get(e).getLast(), id -> nameOf(id).equals(f.stored))).forEach(blocked::add);
     moved.forEach(e -> {
       var same= set.stream().filter(x -> after.get(x).getFirst().equals(after.get(e).getFirst())).toList();
       blocked.addAll(same.isEmpty() ? set : same);
@@ -243,7 +245,8 @@ final class LinuxData{
     rewrite(c -> c.key().equals(type) ? c.without(mine::contains) : Optional.of(c.line()));
     choose(type, List.of(fileName(entry)));
     var names= Stream.concat(Stream.of(icon), earlier.stream()).distinct().toList();
-    iconFiles(f).filter(p -> extensionOf(f, fileName(p)).equals(Optional.of(e)) && !names.contains(fileName(p).replaceFirst("[.]png$", ""))).forEach(this::gone);
+    var used= Stream.concat(names.stream(), iconsIn(pack).values().stream().flatMap(Optional::stream)).collect(Collectors.toSet());
+    iconFiles(f).filter(p -> extensionOf(f, fileName(p)).equals(Optional.of(e)) && !used.contains(fileName(p).replaceFirst("[.]png$", ""))).forEach(this::gone);
     names.forEach(n -> pictured(n, pngs));
     active(type);
   }
@@ -272,13 +275,14 @@ final class LinuxData{
       if (used){ blocked.addAll(some); continue; }
       some.forEach(e -> packs.stream().filter(p -> globsIn(p, t).anyMatch(g -> g.extension().equals(Optional.of(e)))).forEach(p -> { heir(f, t, e); withoutGlob(p, t, e); }));
     }
+    unused();
     iconFiles(f).filter(p -> everything || extensionOf(f, fileName(p)).filter(gone).isPresent()).forEach(this::gone);
     if (everything){ erased(f, packs, mine, ours); }
     var freed= before.entrySet().stream().filter(x -> everything ? mine.contains(x.getValue().getFirst()) : gone.test(x.getKey())).map(Map.Entry::getKey).collect(Collectors.toSet());
     unstable(before, freed::contains, new HashSet<>());
     unpinned(new HashSet<>(types), freed::contains);
     opened(planned()).forEach((e, opener) -> { if (gone.test(e) && nameOf(opener.getFirst()).equals(f.stored)){ passed(f, e, opener, gone); } });
-    unstable(before, freed::contains, new HashSet<>());
+    if (!unstable(before, freed::contains, new HashSet<>()).isEmpty()){ blocked.addAll(freed); }
     return this;
   }
   private void passed(FamilyId f, String e, List<String> opener, Predicate<String> gone){
@@ -475,11 +479,15 @@ final class LinuxData{
   }
   private void untyped(Path entry, Predicate<String> dropped){
     if (types(entry).noneMatch(dropped)){ return; }
-    var left= raw(entry).filter(t -> !dropped.test(named(t))).toList();
-    if (!left.isEmpty() || !ownEntry.matcher(fileName(entry)).matches()){ typed(entry, left); return; }
-    gone(entry);
-    launchers.remove(launcher(entry));
-    if (behind(launcher(entry)).isPresent()){ gone(launcher(entry)); }
+    typed(entry, raw(entry).filter(t -> !dropped.test(named(t))).toList());
+  }
+  private void unused(){
+    for (var entry : entries(data("applications")).filter(p -> ownEntry.matcher(fileName(p)).matches() && raw(p).findAny().isEmpty()).toList()){
+      if (choices().stream().anyMatch(c -> c.names() && c.values().contains(fileName(entry)))){ continue; }
+      gone(entry);
+      launchers.remove(launcher(entry));
+      if (behind(launcher(entry)).isPresent()){ gone(launcher(entry)); }
+    }
   }
   private void typed(Path entry, List<String> types){
     var own= ownEntry.matcher(fileName(entry)).matches();
@@ -532,11 +540,19 @@ MimeType=%s
       put(file, left);
     }
   }
+  private boolean rivalled(String type, Predicate<String> own){
+    var all= offers(shared(type)).stream().filter(o -> own.test(o.id()) || starts(o.id())).toList();
+    var first= all.stream().limit(1).filter(o -> own.test(o.id())).findFirst();
+    return first.isEmpty() || onKde() && all.stream().filter(o -> !own.test(o.id())).anyMatch(o -> o.level() == first.get().level() && o.weight() == first.get().weight());
+  }
   private void choose(String type, List<String> first){
-    var chosen= heeded().stream().filter(c -> c.file().startsWith(configHome()) && c.names() && c.key().equals(type)).toList();
-    var file= chosen.stream().map(Choice::file).findFirst().orElse(configHome().resolve("mimeapps.list"));
-    var line= chosen.stream().filter(c -> c.file().equals(file) && c.section().equals(defaults)).findFirst();
-    if (line.isPresent()){ rewrite(c -> Optional.of(c == line.get() ? c.of(Stream.concat(first.stream(), c.values().stream()).distinct().toList()) : c.line())); return; }
+    var chosen= heeded().stream().filter(c -> c.file().startsWith(configHome()) && c.names() && c.key().equals(type)).map(Choice::file).findFirst();
+    choose(type, first, chosen.orElse(configHome().resolve("mimeapps.list")));
+    if (onKde() && rivalled(type, first.getFirst()::equals)){ choose(type, first, choiceFiles.getFirst()); }
+  }
+  private void choose(String type, List<String> first, Path file){
+    var chosen= heeded().stream().filter(c -> c.file().equals(file) && c.section().equals(defaults) && c.key().equals(type)).findFirst();
+    if (chosen.isPresent()){ rewrite(c -> Optional.of(c == chosen.get() ? c.of(Stream.concat(first.stream(), c.values().stream()).distinct().toList()) : c.line())); return; }
     var res= new ArrayList<>(lines(file));
     var at= res.stream().map(String::strip).toList().indexOf(defaults);
     var made= type+"="+String.join(";", first);
@@ -811,7 +827,7 @@ MimeType=%s
   private static List<Path> mimeDirs(){ return dataRoots().stream().map(d -> d.resolve("mime")).toList(); }
   static List<Path> appDirs(){ return dataRoots().stream().map(d -> d.resolve("applications")).toList(); }
   private static List<Path> choiceFiles(){
-    var desks= Stream.of(Objects.requireNonNullElse(LinuxAssociations.variables.get("XDG_CURRENT_DESKTOP"), "").split(":")).map(de -> Util.lower(de)+"-mimeapps.list");
+    var desks= Stream.of(Objects.requireNonNullElse(LinuxAssociations.variables.get("XDG_CURRENT_DESKTOP"), "").split(":")).filter(de -> !de.isEmpty()).map(de -> Util.lower(de)+"-mimeapps.list");
     var names= Stream.concat(desks, Stream.of("mimeapps.list")).toList();
     var configs= Stream.concat(Stream.of(configHome()), dirs("XDG_CONFIG_DIRS", List.of(Path.of("/etc/xdg"))).stream()).flatMap(d -> names.stream().map(d::resolve));
     var older= onKde() ? names : Util.push(names, List.of("defaults.list"));

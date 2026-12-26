@@ -222,6 +222,7 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     Util.write(config, "[Default Applications]\ntext/x-fassocone="+editor+"\ntext/plain="+editor+";"+viewer+";other.desktop;\n[Added Associations]\ntext/x-fassocone="+viewer+";other.desktop;\n");
     rig.fa(true).releaseExtensions(familyId, List.of(one));
     assertEquals("[Default Applications]\ntext/plain="+editor+";"+viewer+";other.desktop;\n[Added Associations]\ntext/x-fassocone=other.desktop;\n", read(config));
+    assertEquals(Optional.of(o1.program().javaPath()), rig.opener(new Extension("txt")));
     rig.fa(true).eradicateAll(familyId);
     assertEquals("[Default Applications]\ntext/plain=other.desktop;\n[Added Associations]\ntext/x-fassocone=other.desktop;\n", read(config));
   }
@@ -1263,6 +1264,55 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
       rig.fa(true).eradicateAll(families.get(i));
       assertEquals(List.of(), rig.snapshot().lines().filter(l -> l.contains(families.get(i).name())).toList());
       if (i > 0){ assertTrue(rig.associated(families.get(i - 1), os.get(i - 1))); }
+    }
+  }
+  private void person(String globs){
+    Util.write(home("mime/packages/person.xml"), "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"><mime-type type=\"text/x-person\">"+globs+"</mime-type></mime-info>\n");
+    Util.req(List.of("update-mime-database", home("mime").toString()));
+  }
+  @Test void aPictureThatAnotherTypeOfTheFamilyIdStillShowsStays(){
+    var both= "<glob pattern=\"*.fassoctwo\"/><glob pattern=\"*.fassocthree\"/>";
+    person(both);
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(three, "editor", 1), rig.objective(two, "viewer", 2)), List.of());
+    person(both);
+    var os= List.of(rig.objective(three, "viewer", 2), rig.objective(two, "editor", 1));
+    rig.fa(true).setExtensions(familyId, os, List.of());
+    os.forEach(o -> assertTrue(rig.shows(familyId, o)));
+    var others= List.of(rig.objective(three, "editor", 1), rig.objective(two, "viewer", 2));
+    person(both);
+    rig.fa(true).setExtensions(familyId, others, List.of());
+    others.forEach(o -> assertTrue(rig.shows(familyId, o)));
+  }
+  @Test void aReleaseThatChangesTheProgramOfAnotherExtensionIsNotAble(){
+    person("<glob pattern=\"*.fassoctwo\"/>");
+    var o= rig.objective(two, "editor", 1);
+    rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+    Util.write(home("mime/packages/second.xml"), "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\"><mime-type type=\"text/x-second\"><glob pattern=\"*.fassocthree\"/><sub-class-of type=\"text/x-person\"/></mime-type></mime-info>\n");
+    Util.req(List.of("update-mime-database", home("mime").toString()));
+    var before= rig.snapshot();
+    assertEquals(List.of(new Kept("fassocthree", o.program()), Kept.of(o)), rig.given(familyId));
+    assertEquals("NotAble fassoctest [] [fassoctwo]", assertThrows(IllegalStateException.class, () -> rig.fa(true).releaseExtensions(familyId, List.of(two))).getMessage());
+    assertEquals(before, rig.snapshot());
+    rig.fa(true).releaseExtensions(familyId, List.of(two, three));
+    assertEquals(List.of(), rig.given(familyId));
+  }
+  @Test void onKdeASetOpensTheExtensionAlsoWhenThePersonChoseAProgramOfThatTypeForAMoreGeneralType(){
+    rig.variables.putAll(Map.of("KDE_SESSION_VERSION", "6", "XDG_CURRENT_DESKTOP", "KDE"));
+    Util.write(rig.root.resolve("sys/applications/other.desktop"), "[Desktop Entry]\nType=Application\nName=o\nExec=\""+rig.program("otherprogram")+"\" %f\nMimeType=text/x-fassocone;\n");
+    var o= rig.objective(one, "editor", 1);
+    for (var name : List.of("mimeapps.list", "kde-mimeapps.list")){
+      var file= rig.root.resolve("config/"+name);
+      Util.write(file, "[Default Applications]\ntext/plain=other.desktop\n");
+      var before= rig.snapshot();
+      if (name.equals("mimeapps.list")){
+        rig.fa(true).setExtensions(familyId, List.of(o), List.of());
+        assertEquals("[Default Applications]\ntext/x-fassocone="+entry(o)+"\n", read(rig.root.resolve("config/kde-mimeapps.list")));
+        assertEquals(familyId, rig.fa(true).associations().getFirst().familyId());
+        rig.fa(true).releaseExtensions(familyId, List.of(one));
+      }
+      else{ assertEquals("NotAble fassoctest [] [fassocone]", assertThrows(IllegalStateException.class, () -> rig.fa(true).setExtensions(familyId, List.of(o), List.of())).getMessage()); }
+      assertEquals(before, rig.snapshot());
+      Util.ofV(() -> Files.delete(file));
     }
   }
   @Test void onlyTheLastValueOfAKeyInTheGroupOfTheEntryCounts(){
