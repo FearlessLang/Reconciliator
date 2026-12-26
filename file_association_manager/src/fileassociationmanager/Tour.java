@@ -125,7 +125,6 @@ final class Tour{
       again.run();
     });
   }
-  void applyForTest(){ if (step().does().isPresent()){ apply(); } }
   private void passed(){
     if (os != Os.here){ return; }
     done.add(step().title());

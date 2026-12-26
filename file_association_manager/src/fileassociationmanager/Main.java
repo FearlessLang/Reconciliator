@@ -161,7 +161,7 @@ public final class Main{
       During this demo you change some associations. The demo brings its own example files and example programs. If you choose so, you can also change the programs of your computer.
       At any time, press UNDO_ALL: everything is again as it was before this demo started.""";
     var place= isBack ? "" : "Start makes the folder "+Demo.folder+" and opens it beside this window. UNDO_ALL removes that folder too.";
-    var go= new Ui.Btn(isBack ? "Continue" : "Start", null, Ui.Kind.primary, this::start);
+    var go= new Ui.Btn(model.busy > 0 ? "Getting ready ..." : isBack ? "Continue" : "Start", null, Ui.Kind.primary, this::start);
     go.setFont(Look.font(18, true));
     go.setEnabled(model.busy == 0);
     var buttons= Flex.row(12, Flex.sized(go, 190, 52));
