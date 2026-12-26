@@ -61,7 +61,7 @@ public final class Main{
     try (var all= Files.walk(dir)){ return all.sorted(Comparator.reverseOrder()).toList(); }
   }
   public static void main(String[] args){
-    if (System.getenv("SWAYSOCK") != null || System.getenv("HYPRLAND_INSTANCE_SIGNATURE") != null){ unframed(); }
+    if (System.getProperty("os.name").equals("Linux") && System.getenv("WAYLAND_DISPLAY") != null){ unframed(); }
     try{ register(); }
     catch (CanNotOpen e){ answer(wrapped(e.getMessage()), JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION); }
     catch (CancellationException _){}

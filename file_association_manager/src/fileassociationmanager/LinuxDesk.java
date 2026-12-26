@@ -48,7 +48,7 @@ final class LinuxDesk implements Desk{
   private static final List<Path> roots= Stream.concat(Stream.of(data), split(variable("XDG_DATA_DIRS").orElse("/usr/local/share:/usr/share"), ":").map(Path::of)).distinct().toList();
   private static final Pattern word= Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"|(\\S+)");
   private static final Set<String> helpers= Set.of("env", "sh", "bash", "dash", "zsh", "fish", "busybox", "flatpak", "snap", "java", "python", "python3", "perl", "ruby", "node", "wine", "xdg-open", "gio", "sudo", "pkexec", "systemd-run");
-  LinuxDesk(){ if (variable("SWAYSOCK").or(() -> variable("HYPRLAND_INSTANCE_SIGNATURE")).isPresent()){ unframed(); } }
+  LinuxDesk(){ if (variable("WAYLAND_DISPLAY").isPresent()){ unframed(); } }
   @SuppressWarnings("restricted")
   private static void unframed(){
     var set= Linker.nativeLinker().downcallHandle(Linker.nativeLinker().defaultLookup().find("setenv").orElseThrow(), FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
