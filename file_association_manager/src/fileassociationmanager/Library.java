@@ -20,7 +20,7 @@ final class Library{
       (_, o) -> new Failed("ReservedExtension", "The files ."+o.extension()+" are reserved: they start programs, or they are documents that belong to a program of your choice. Nothing changed.", List.of(shown(o))),
       (_, o, wrong) -> new Failed("NoPicture", because(wrong)+" Nothing changed.", List.of(shown(o))),
       () -> new Failed("NoScreen", "There is no screen.", List.of()),
-      () -> new Failed("NoOpener", "No program of the desktop reacts to a double click now. Nothing changed.", List.of()),
+      () -> new Failed("NoOpener", "No program of the desktop reacts to a double click now. Open a folder, then try again. Nothing changed.", List.of()),
       Picture::svg, ask);
   }
   private static String because(FileAssociations.Wrong wrong){

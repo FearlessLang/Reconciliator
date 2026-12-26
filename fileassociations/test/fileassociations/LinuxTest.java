@@ -1811,6 +1811,10 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     rig.fa(true).setExtensions(familyId, List.of(o), List.of());
     assertEquals(built, read(globs));
   }
+  @Test void aRefreshEndsOnlyWhenTheFileManagerShowsItsFoldersAgain(){
+    var out= script("exec 3>&1 >/dev/null; c=$(mktemp); echo 0 > $c; mine(){ echo 1; }; environ(){ echo HOME=/h; }; arguments(){ :; }; quitted(){ :; }; started(){ echo \"started $3\" >&3; }; folders(){ k=$(cat $c); echo $((k+1)) > $c; case $k in 1|2) ;; *) echo /some/folder;; esac; }; reopened thunar org.xfce.Thunar 'thunar --quit'; echo \"asked $(cat $c)\" >&3; rm $c");
+    assertEquals("started /some/folder\nasked 4\n", out);
+  }
   @Test void eachWindowOfAFileManagerOpensAgainOnlyAfterEachOfItsProcessesEndedThroughItsCommandToQuit() throws Exception{
     var program= tmp.resolve("fakefm");
     shell(program);

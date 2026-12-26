@@ -139,7 +139,10 @@ reopened(){
   [ -n "$e" ] || return; tree "$1" && f=
   for p in $(mine -xi "$1"); do quitted $p "$2" "$3"; done
   [ -n "$a" ] && { started "$1" "$e" "$a"; sleep 2; }
-  [ -n "$f" ] && started "$1" "$e" "$f"
+  [ -n "$f" ] || return
+  started "$1" "$e" "$f"
+  n=$(printf '%s\\n' "$f" | sort -u | grep -c .); i=0
+  until [ $i = 50 ] || [ "$(for p in $(mine -xi "$1"); do folders $p "$1"; done | sort -u | grep -c .)" -ge $n ]; do sleep 0.1; i=$((i+1)); done
 }
 forget(){
   k=${XDG_STATE_HOME:-$HOME/.local/state}/kickerstaterc
