@@ -22,7 +22,7 @@ import fileassociations.FamilyId;
 import fileassociations.IconAssociation;
 
 interface Desk{
-  Desk here= System.getProperty("os.name").startsWith("Windows") ? new WindowsDesk() : System.getProperty("os.name").startsWith("Mac") ? new MacDesk() : new OtherDesk();
+  Desk here= System.getProperty("os.name").startsWith("Windows") ? new WindowsDesk() : System.getProperty("os.name").startsWith("Mac") ? new MacDesk() : new LinuxDesk();
   Image typeIcon(String extension, int size);
   String typeName(String extension);
   Image programIcon(Path program, int size);
