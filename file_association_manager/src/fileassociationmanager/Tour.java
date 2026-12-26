@@ -229,6 +229,12 @@ final class Tour{
       var e= failure.get();
       var kind= e instanceof Failed f ? f.error : "Error";
       var isRight= isExpected && step().error().get().equals(kind);
+      var guarded= kind.equals("NotAble") && draft.verb() == Draft.Verb.set && !isRight ? draft.items(false).stream().map(Draft.Item::extension).filter(Desk.here::asksToo).toList() : List.<String>of();
+      if (!guarded.isEmpty()){
+        var names= "."+String.join(", .", guarded);
+        var asked= new Draft(draft.verb(), draft.family(), draft.items().stream().map(i -> guarded.contains(i.extension()) ? new Draft.Item(i.extension(), i.opening(), i.picture(), true) : i).toList());
+        return bar(Look.t.warm(), "NotAble: "+Os.here.title+" guards "+names, Os.here.title+" itself asks the person before this change, so a silent call can not do it. Move "+names+" to the second list, the asked one.", new Ui.Btn("Ask the person", null, Ui.Kind.primary, () -> change(asked)));
+      }
       var retry= new Ui.Btn("Try again", null, isRight ? Ui.Kind.soft : Ui.Kind.primary, () -> change(draft));
       return bar(isRight ? Look.t.warm() : Look.t.bad(), isRight ? kind+": this is what this step shows" : kind, e instanceof Failed ? e.getMessage() : ""+e, isRight && !isLast ? new Ui.Btn[]{next} : new Ui.Btn[]{retry});
     }

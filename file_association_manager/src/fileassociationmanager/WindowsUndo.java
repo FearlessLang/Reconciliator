@@ -52,7 +52,7 @@ final class WindowsUndo{
     extensions.stream().flatMap(e -> Stream.concat(Windows.names(Windows.machine+classes+"."+e+"\\OpenWithProgids").stream(), Windows.keys(Windows.machine+classes+packages+"."+e).stream())).filter(p -> !p.isEmpty()).forEach(p -> copied(Windows.user+classes+p));
     places.forEach(e -> Stream.of("\\OpenWithProgids", "\\OpenWithList").forEach(k -> copied(fileExts+"."+e+k)));
     extensions.stream().filter(e -> d.verb() == Draft.Verb.set || choice(e).filter(p -> familyOf(p).equals(d.family())).isPresent()).forEach(this::aside);
-    kept(toasts, How.merged, () -> Windows.copy(toasts, entry()+"\\tree"));
+    kept(toasts, How.merged, () -> Windows.add(toasts, entry()+"\\tree"));
     families.forEach(this::folder);
     return fresh;
   }
@@ -60,6 +60,7 @@ final class WindowsUndo{
     var names= Stream.of(Windows.user+classes+ext, fileExts+ext).flatMap(k -> Windows.names(k+"\\OpenWithProgids").stream());
     return Stream.of(names, Windows.text(Windows.user+classes+ext, "").stream(), choice(ext.substring(1)).stream()).flatMap(s -> s).anyMatch(p -> familyOf(p).equals(family));
   }
+  static boolean isChosen(String e){ return Stream.of("", aside).anyMatch(a -> Windows.has(fileExts+a+"."+e+"\\UserChoice")); }
   private static Optional<String> choice(String e){ return Stream.of("\\UserChoiceLatest\\ProgId", "\\UserChoiceLatest", "\\UserChoice").flatMap(k -> Windows.text(fileExts+"."+e+k, "ProgId").stream()).findFirst(); }
   private String entry(){ return home+"\\"+fresh.getLast(); }
   private void kept(String place, How how, Runnable save){
@@ -74,7 +75,7 @@ final class WindowsUndo{
     else{ kept(place, How.absent, () -> {}); }
   }
   private static void saved(String from, String to){
-    Windows.copy(from, to);
+    Windows.add(from, to);
     if (!Windows.dump(from).equals(Windows.dump(to))){ throw new Error("Broken Environment"); }
   }
   private void aside(String e){
@@ -87,7 +88,7 @@ final class WindowsUndo{
       fresh.removeLast();
       return;
     }
-    Stream.of("\\OpenWithList", "\\OpenWithProgids").filter(k -> Windows.has(fileExts+aside+"."+e+k)).forEach(k -> Windows.copy(fileExts+aside+"."+e+k, place+k));
+    Stream.of("\\OpenWithList", "\\OpenWithProgids").filter(k -> Windows.has(fileExts+aside+"."+e+k)).forEach(k -> Windows.add(fileExts+aside+"."+e+k, place+k));
   }
   private void folder(String family){
     var name= "IconsFor_"+family.chars().mapToObj("%04X"::formatted).collect(Collectors.joining());
@@ -103,7 +104,7 @@ final class WindowsUndo{
   }
   void undo(){ back(entries()); }
   void back(List<String> some){
-    some.stream().sorted(Comparator.comparing(e -> !place(e).matches(".*\\\\FileExts\\\\[.][^\\\\]*"))).toList().forEach(this::back);
+    some.stream().sorted(Comparator.comparing(e -> place(e).equals(toasts) ? 2 : place(e).matches(".*\\\\FileExts\\\\[.][^\\\\]*") ? 0 : 1)).toList().forEach(this::back);
     if (entries().isEmpty()){ Windows.removeTree(home); }
     Windows.typesChanged();
   }
@@ -113,10 +114,13 @@ final class WindowsUndo{
     var tree= home+"\\"+entry+"\\tree";
     switch(How.valueOf(Windows.text(home+"\\"+entry, "how").orElseThrow())){
       case absent -> Windows.removeTree(place);
-      case merged -> Windows.copy(tree, place);
+      case merged -> {
+        var there= Windows.names(tree);
+        Windows.names(place).stream().filter(n -> !there.contains(n) && !Windows.has(Windows.classes+n.replaceFirst("_[.][^_]*$", ""))).forEach(n -> Windows.remove(place, n));
+        Windows.add(tree, place);
+      }
       case copied -> {
-        if (Windows.has(place) && Windows.dump(place).equals(Windows.dump(tree))){ break; }
-        Windows.removeTree(place);
+        Windows.clean(tree, place);
         saved(tree, place);
       }
       case aside -> {

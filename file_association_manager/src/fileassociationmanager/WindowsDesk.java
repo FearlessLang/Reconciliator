@@ -152,7 +152,14 @@ final class WindowsDesk implements Desk{
   @Override public void open(Path file){ Windows.open(file.toString(), null); }
   @Override public void openThrough(Path file, String through){ Windows.open(file.toString(), through); }
   @Override public void shown(Path file){ Windows.shown(file); }
-  @Override public Image iconOf(IconAssociation a, int size){ return icon(Path.of(a.icon().toString().replaceFirst(",0$", "")), size); }
+  @Override public Image iconOf(IconAssociation a, int size){
+    var text= a.icon().toString();
+    if (text.startsWith("@{")){ return Windows.resource(text).map(f -> Picture.shown(Path.of(f), size)).orElseGet(() -> page(size)); }
+    var parts= place.matcher(Windows.expanded(text.replaceFirst("^@", "")));
+    return parts.matches() ? Windows.extracted(parts.group(1), Integer.parseInt(Optional.ofNullable(parts.group(2)).orElse("0")), size).<Image>map(i -> i).orElseGet(() -> page(size)) : page(size);
+  }
+  private static final Pattern place= Pattern.compile("(?s)\"?(.*?)\"?(?:, *(-?[0-9]{1,9}))? *");
+  private static Image page(int size){ return Windows.extracted("shell32.dll", 0, size).orElseThrow(); }
   @Override public Path opened(String[] args){ return Path.of(Windows.lastArgument()); }
   @Override public Optional<String> through(IconAssociation a){
     var ext= "."+a.extension();
@@ -195,7 +202,7 @@ final class WindowsDesk implements Desk{
     }
   }
   @Override public void foldersClosed(){ open.stream().flatMap(f -> Windows.folderWindows(f.getFileName().toString()).stream()).forEach(Windows::closed); }
-  @Override public boolean asksToo(String extension){ return Windows.has(Windows.user+current+"Explorer\\FileExts\\."+extension+"\\UserChoice"); }
+  @Override public boolean asksToo(String extension){ return WindowsUndo.isChosen(extension); }
   private WindowsUndo undoing(){ return new WindowsUndo(ownFolder().resolve("kept"), local); }
   @Override public List<String> keep(Draft d, List<IconAssociation> all){ return undoing().keep(d, all); }
   @Override public void back(List<String> kept){ undoing().back(kept); }

@@ -63,7 +63,7 @@ final class Demo{
     });
   }
   static List<Program> found(){
-    try (var all= Files.list(programs)){ return all.filter(Desk.here::isProgram).sorted(Comparator.comparing(f -> !f.getFileName().toString().contains("_viewer_v"))).map(f -> new Program(f, Types.base(f), java.util.Set.of(Program.Clue.folder), java.util.Set.of(), 0)).toList(); }
+    try (var all= Files.list(programs)){ return all.filter(Desk.here::isProgram).sorted(Comparator.comparing((Path f) -> !f.getFileName().toString().matches("(text|byte)_viewer_v.*")).thenComparing(Comparator.naturalOrder())).map(f -> new Program(f, shown(f), java.util.Set.of(Program.Clue.folder), java.util.Set.of(), 0)).toList(); }
     catch (IOException _){ return List.of(); }
   }
   static Path usable(Path chosen){

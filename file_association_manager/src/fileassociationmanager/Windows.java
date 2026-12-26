@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 final class Windows{
@@ -57,6 +58,25 @@ final class Windows{
       var made= method(3, item, (long)size << 32 | size, 4, res) == 0;
       method(2, item);
       return made ? Optional.of(pixels(arena, res.get(ValueLayout.ADDRESS, 0))) : Optional.empty();
+    }
+  }
+  static Optional<BufferedImage> extracted(String file, int index, int size){
+    try (var arena= Arena.ofConfined()){
+      var res= arena.allocate(ValueLayout.ADDRESS);
+      if (call("PrivateExtractIconsW", wide(arena, file), index, size, size, res, arena.allocate(ValueLayout.JAVA_INT), 1, 0) != 1){ return Optional.empty(); }
+      var icon= res.get(ValueLayout.ADDRESS, 0);
+      if (icon.equals(MemorySegment.NULL)){ return Optional.empty(); }
+      var about= arena.allocate(32, 8);
+      call("GetIconInfo", icon, about);
+      call("DestroyIcon", icon);
+      var mask= pixels(arena, about.get(ValueLayout.ADDRESS, 16));
+      if (about.get(ValueLayout.ADDRESS, 24).equals(MemorySegment.NULL)){ return Optional.empty(); }
+      var color= pixels(arena, about.get(ValueLayout.ADDRESS, 24));
+      var w= color.getWidth();
+      var all= IntStream.range(0, w*color.getHeight());
+      if (all.anyMatch(i -> color.getRGB(i%w, i/w) >>> 24 > 0)){ return Optional.of(color); }
+      IntStream.range(0, w*color.getHeight()).filter(i -> (mask.getRGB(i%w, i/w) & 0xFFFFFF) == 0).forEach(i -> color.setRGB(i%w, i/w, 0xFF000000 | color.getRGB(i%w, i/w)));
+      return Optional.of(color);
     }
   }
   private static BufferedImage pixels(Arena arena, MemorySegment bitmap){
@@ -162,30 +182,59 @@ final class Windows{
     }
   }
   static void remove(String key, String name){ try (var arena= Arena.ofConfined()){ reg(arena, "RegDeleteKeyValueW", key, wide(arena, name)); } }
-  static void removeTree(String key){ try (var arena= Arena.ofConfined()){ reg(arena, "RegDeleteTreeW", key); } }
+  static void removeTree(String key){
+    try (var arena= Arena.ofConfined()){ reg(arena, "RegDeleteTreeW", key); }
+    if (has(key)){ throw new Error("Windows does not allow to remove "+key); }
+  }
   static boolean renamed(String key, String name){ try (var arena= Arena.ofConfined()){ return reg(arena, "RegRenameKey", key, wide(arena, name)) == 0; } }
   static boolean isWritable(String key){ return opened(key, 0x2001f, h -> {}); }
-  static void copy(String from, String to){
+  private static void made(String key){
     try (var arena= Arena.ofConfined()){
       var made= arena.allocate(ValueLayout.ADDRESS);
-      var res= reg(arena, "RegCreateKeyExW", to, 0, MemorySegment.NULL, 0, 0xF003F, MemorySegment.NULL, made, MemorySegment.NULL);
+      var res= reg(arena, "RegCreateKeyExW", key, 0, MemorySegment.NULL, 0, 0x2001F, MemorySegment.NULL, made, MemorySegment.NULL);
       assert res == 0;
-      var status= new int[]{-1};
-      opened(from, 0x20019, h -> status[0] = call("RegCopyTreeW", h, MemorySegment.NULL, made.get(ValueLayout.ADDRESS, 0)));
-      assert status[0] == 0;
       call("RegCloseKey", made.get(ValueLayout.ADDRESS, 0));
     }
   }
-  static List<String> dump(String key){
-    var values= names(key).stream().map(n -> n+"|"+kind(key, n)+"|"+HexFormat.of().formatHex(data(key, n, 0x1000FFFF).orElseThrow())).sorted();
-    return Stream.concat(values, keys(key).stream().sorted().flatMap(k -> Stream.concat(Stream.of("\\"+k), dump(key+"\\"+k).stream().map(l -> "\\"+k+l)))).toList();
-  }
-  private static int kind(String key, String name){
+  private static String value(String key, String name){
     try (var arena= Arena.ofConfined()){
-      var res= arena.allocate(ValueLayout.JAVA_INT);
-      reg(arena, "RegGetValueW", key, wide(arena, name), 0x1000FFFF, res, MemorySegment.NULL, MemorySegment.NULL);
-      return res.get(ValueLayout.JAVA_INT, 0);
+      var kind= arena.allocate(ValueLayout.JAVA_INT);
+      var size= arena.allocate(ValueLayout.JAVA_INT);
+      var res= new StringBuilder();
+      opened(key, 0x20019, h -> {
+        call("RegQueryValueExW", h, wide(arena, name), MemorySegment.NULL, kind, MemorySegment.NULL, size);
+        var data= arena.allocate(size.get(ValueLayout.JAVA_INT, 0) + 1L);
+        var status= call("RegQueryValueExW", h, wide(arena, name), MemorySegment.NULL, kind, data, size);
+        assert status == 0;
+        res.append(kind.get(ValueLayout.JAVA_INT, 0)+"|"+HexFormat.of().formatHex(data.asSlice(0, size.get(ValueLayout.JAVA_INT, 0)).toArray(ValueLayout.JAVA_BYTE)));
+      });
+      return res.toString();
     }
+  }
+  static void add(String from, String to){
+    if (!has(to)){ made(to); }
+    var there= names(to);
+    names(from).stream().filter(n -> !there.contains(n) || !value(from, n).equals(value(to, n))).forEach(n -> {
+      try (var arena= Arena.ofConfined()){
+        var value= value(from, n).split("[|]", 2);
+        var bytes= HexFormat.of().parseHex(value[1]);
+        var res= reg(arena, "RegSetKeyValueW", to, wide(arena, n), Integer.parseInt(value[0]), arena.allocateFrom(ValueLayout.JAVA_BYTE, bytes), bytes.length);
+        assert res == 0;
+      }
+    });
+    keys(from).forEach(k -> add(from+"\\"+k, to+"\\"+k));
+  }
+  static void clean(String from, String to){
+    var there= names(from);
+    names(to).stream().filter(n -> !there.contains(n)).forEach(n -> remove(to, n));
+    for (var k : keys(to)){
+      if (has(from+"\\"+k)){ clean(from+"\\"+k, to+"\\"+k); }
+      else{ removeTree(to+"\\"+k); }
+    }
+  }
+  static List<String> dump(String key){
+    var values= names(key).stream().map(n -> n+"|"+value(key, n)).sorted();
+    return Stream.concat(values, keys(key).stream().sorted().flatMap(k -> Stream.concat(Stream.of("\\"+k), dump(key+"\\"+k).stream().map(l -> "\\"+k+l)))).toList();
   }
   private static boolean opened(String key, int access, Consumer<MemorySegment> action){
     try (var arena= Arena.ofConfined()){
