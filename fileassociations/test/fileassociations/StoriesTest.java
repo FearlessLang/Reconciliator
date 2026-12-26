@@ -1954,7 +1954,7 @@ final class StoriesTest{
     var release= new java.util.concurrent.CountDownLatch(1);
     var holder= new Thread(() -> rig.fa(true).locked(() -> { held.countDown(); try{ return release.await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e){ throw new Error(e); } }));
     holder.start();
-    held.await();
+    assertTrue(held.await(30, java.util.concurrent.TimeUnit.SECONDS));
     var fa= rig.fa(true);
     var o= rig.objective(one, "editor", 1);
     var calls= Stream.<Runnable>of(() -> fa.setExtensions(familyId, List.of(o), List.of()), () -> fa.releaseExtensions(familyId, List.of(one)), () -> fa.eradicateAll(familyId), fa::associations, fa::knownExtensions).map(Thread::new).toList();
