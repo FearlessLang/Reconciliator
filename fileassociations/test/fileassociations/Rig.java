@@ -325,10 +325,7 @@ final class Rig implements AutoCloseable{
     var picture= Util.of(() -> ImageIO.read(new java.io.ByteArrayInputStream(Util.content(o.picture().javaPath())))).getRGB(0, 0) & 0xffffff;
     return Util.hash(Util.joined(List.of(o.program().bytes(), Util.utf8(Util.hash(png(picture, 256))))));
   }
-  Path macBundle(FamilyId f, Objective o){
-    var icon= Util.hash(madeIcon(o).getFirst())+".icns";
-    return MacAssociations.slot(f, o.program(), icon).resolve(o.program().javaPath().getFileName()+".app");
-  }
+  Path macBundle(FamilyId f, Objective o){ return MacAssociations.slot(f, o.program()).resolve(o.program().javaPath().getFileName()+".app"); }
   Objective objective(Extension e, String program, int rgb){ return objective(e, program(program), picture(rgb)); }
   static Objective objective(Extension e, Path program, Path picture){ return new Objective(e, FileAssociations.path(program), FileAssociations.path(picture)); }
   String snapshot(){

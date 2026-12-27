@@ -43,7 +43,7 @@ import java.util.stream.Stream;
 
 final class MacAssociations implements Desk{
   record SystemType(String type, Path bundle){}
-  private static final String lsregister= "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+  static final String lsregister= "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
   static final String finder= "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder";
   static Function<String,List<SystemType>> fileTypes= e -> declared(e, "public.data");
   static Function<String,List<SystemType>> folderTypes= e -> declared(e, "com.apple.package");
@@ -62,26 +62,11 @@ final class MacAssociations implements Desk{
   static Runnable refresh= MacAssociations::refreshNatively;
   static String launchServices= "com.apple.LaunchServices/com.apple.launchservices.secure";
   private static final String droplet= """
-    use framework "AppKit"
-    use scripting additions
     on open fs
-      set here to POSIX path of (path to me) & "Contents/Resources/"
       repeat with f in fs
-        do shell script quoted form of (here & "start") & " " & quoted form of POSIX path of f & " > /dev/null 2>&1 &"
+        do shell script quoted form of (POSIX path of (path to me) & "Contents/Resources/start") & " " & quoted form of POSIX path of f & " > /dev/null 2>&1 &"
       end repeat
-      do shell script "/usr/bin/osascript " & quoted form of (here & "Scripts/main.scpt") & " > /dev/null 2>&1 &"
     end open
-    on run
-      repeat 50 times
-        repeat with p in paragraphs of (do shell script "/usr/bin/pgrep -g 0; true")
-          set a to current application's NSRunningApplication's runningApplicationWithProcessIdentifier:(p as integer)
-          if a is not missing value then
-            if (a's activateWithOptions:2) as boolean then return
-          end if
-        end repeat
-        delay 0.1
-      end repeat
-    end run
     """;
   private static final String restart= """
     exec 2>/dev/null
@@ -161,7 +146,7 @@ final class MacAssociations implements Desk{
   static String id(FamilyId f){ return "bundlesfor."+hex(f.name()); }
   static String own(FamilyId f, String ext){ return id(f)+"."+hex(ext); }
   static Path own(FamilyId f){ return support().resolve("BundlesFor_"+hex(f.name()).toUpperCase(Locale.ROOT)+".noindex"); }
-  static Path slot(FamilyId f, FilePath program, String iconName){ return own(f).resolve(Util.hash(Util.joined(List.of(program.bytes(), Util.utf8(iconName))))); }
+  static Path slot(FamilyId f, FilePath program){ return own(f).resolve(Util.hash(program.bytes())); }
   static Stream<Path> bundlesIn(Path slot){ return Util.entries(slot).stream().filter(p -> p.toString().endsWith(".app")); }
   private static Stream<Path> inside(FamilyId f){ return Util.entries(own(f)).stream().flatMap(MacAssociations::bundlesIn); }
   private static boolean closed(Path p){ return Files.exists(p) && !Files.isReadable(p); }
@@ -226,17 +211,18 @@ final class MacAssociations implements Desk{
     return Util.ended(Util.of(new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)::start)) == 0;
   }
   private static List<String> names(Collection<Objective> objectives){ return objectives.stream().map(o -> o.extension().name()).toList(); }
-  private static Map<Path,List<Objective>> slots(FamilyId f, Map<Objective,List<byte[]>> icons){ return icons.keySet().stream().collect(Collectors.groupingBy(o -> slot(f, o.program(), iconName(icons.get(o).getFirst())), LinkedHashMap::new, Collectors.toList())); }
+  private static Map<Path,List<Objective>> slots(FamilyId f, Map<Objective,List<byte[]>> icons){ return icons.keySet().stream().collect(Collectors.groupingBy(o -> slot(f, o.program()), LinkedHashMap::new, Collectors.toList())); }
+  private static Collection<List<Objective>> alike(Map<Objective,List<byte[]>> icons){ return icons.keySet().stream().collect(Collectors.groupingBy(o -> List.of(o.program(), iconName(icons.get(o).getFirst())))).values(); }
   private static String iconName(byte[] icon){ return Util.hash(icon)+".icns"; }
-  private static boolean spills(String type, List<Objective> slot){ return !names(slot).containsAll(extensionsOf(type)); }
-  private static Stream<SystemType> connected(Objective o, List<Objective> slot){
-    var types= Stream.of(fileTypes, folderTypes).map(t -> t.apply(o.extension().name())).filter(ts -> ts.stream().limit(1).anyMatch(t -> spills(t.type(), slot)));
-    return types.flatMap(List::stream).filter(t -> spills(t.type(), slot));
+  private static boolean spills(String type, List<Objective> alike){ return !names(alike).containsAll(extensionsOf(type)); }
+  private static Stream<SystemType> connected(Objective o, List<Objective> alike){
+    var types= Stream.of(fileTypes, folderTypes).map(t -> t.apply(o.extension().name())).filter(ts -> ts.stream().limit(1).anyMatch(t -> spills(t.type(), alike)));
+    return types.flatMap(List::stream).filter(t -> spills(t.type(), alike));
   }
   private static boolean takeable(Path bundle){ return typed(parsed(Util.content(plist(bundle))), "CFDictionaryGetTypeID") && !developer.test(bundle); }
   private static Stream<Path> copies(Path bundle){ return Stream.concat(Stream.of(bundle), new Bundle(bundle).family().stream().flatMap(f -> apps.apply(f).stream())).distinct(); }
-  private static Map<Path,Set<String>> taken(Collection<List<Objective>> slots){
-    return slots.stream().flatMap(os -> os.stream().flatMap(o -> connected(o, os).flatMap(t -> copies(t.bundle())).map(p -> Map.entry(p, o.extension().name())))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toSet())));
+  private static Map<Path,Set<String>> taken(Collection<List<Objective>> alike){
+    return alike.stream().flatMap(os -> os.stream().flatMap(o -> connected(o, os).flatMap(t -> copies(t.bundle())).map(p -> Map.entry(p, o.extension().name())))).collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toSet())));
   }
   private static Change sealed(List<Bundle> bundles, Predicate<String> which){
     var sealed= bundles.stream().filter(b -> developer.test(b.path())).toList();
@@ -248,7 +234,7 @@ final class MacAssociations implements Desk{
   }
   private static Stream<Path> locked(Bundle b){
     var contents= b.path().resolve("Contents");
-    var changed= Stream.concat(Stream.of(contents, plist(b.path()), executable.apply(b).javaPath()), Util.tree(contents.resolve("_CodeSignature")).stream());
+    var changed= Stream.of(Stream.of(contents, plist(b.path()), executable.apply(b).javaPath()), Util.tree(contents.resolve("_CodeSignature")).stream(), Stream.of(contents.resolve("Resources")).filter(_ -> b.inFolder())).flatMap(p -> p);
     var unsigned= Stream.of(plist(b.path())).filter(p -> !Files.isReadable(p) || !codesign(Util.push(signing, List.of("--detached", "/dev/null")), b.path()));
     return Stream.concat(changed.filter(p -> Files.exists(p) && !Util.changeable(p)), unsigned);
   }
@@ -264,7 +250,7 @@ final class MacAssociations implements Desk{
     var folder= Stream.of(own(f)).filter(p -> !Util.changeable(p) || p.getFileName().toString().length() > 255 || Util.bytes(p.resolve("0123456789abcdef/0123456789abcdef.app")).length > bundleMax);
     var rewritten= slots.keySet().stream().flatMap(s -> Util.tree(s).stream()).filter(p -> !Files.isReadable(p) || !Util.changeable(p));
     var left= leaving(bundles, slots.keySet(), set).flatMap(b -> locked(b, set));
-    var taken= taken(slots.values());
+    var taken= taken(alike(icons));
     var edited= Stream.concat(bundles.stream().filter(b -> !b.inFolder()), taken.keySet().stream().filter(MacAssociations::takeable).map(Bundle::new)).flatMap(MacAssociations::locked);
     var fixed= taken.keySet().stream().filter(p -> !takeable(p)).flatMap(p -> taken.get(p).stream()).sorted();
     return change(Stream.of(closed(f), folder, rewritten, left, edited), fixed, () -> commit(f, icons, slots, taken));
@@ -272,10 +258,10 @@ final class MacAssociations implements Desk{
   private static void commit(FamilyId f, Map<Objective,List<byte[]>> icons, Map<Path,List<Objective>> slots, Map<Path,Set<String>> taken){
     Predicate<String> set= names(icons.keySet())::contains;
     var types= new HashMap<Objective,List<String>>();
-    slots.values().forEach(os -> os.forEach(o -> types.put(o, types(f, o, os))));
+    alike(icons).forEach(os -> os.forEach(o -> types.put(o, types(f, o, os))));
     taken.forEach((p, gone) -> edited(new Bundle(p), gone::contains));
     leaving(bundles(f, Stream.of()), slots.keySet(), set).forEach(b -> edited(b, set));
-    var made= slots.entrySet().stream().map(s -> made(f, s.getKey(), s.getValue(), icons.get(s.getValue().getFirst()).getFirst(), types, set)).toList();
+    var made= slots.entrySet().stream().map(s -> made(f, s.getKey(), s.getValue(), o -> icons.get(o).getFirst(), types, set)).toList();
     var chosen= slots.entrySet().stream().flatMap(s -> s.getValue().stream().flatMap(o -> types.get(o).stream()).map(t -> Map.of("LSHandlerContentType", t, "LSHandlerRoleAll", identifier(f, s.getKey())))).toList();
     choose(f, _ -> false, chosen);
     reloaded(f);
@@ -316,27 +302,37 @@ final class MacAssociations implements Desk{
     var types= Stream.concat(touched.stream().flatMap(Bundle::types), chosen).filter(t -> touched.stream().noneMatch(b -> b.own().containsKey(t)));
     return types.map(MacAssociations::extensionsOf).filter(es -> !es.stream().allMatch(gone)).flatMap(List::stream).filter(gone).distinct().toList();
   }
-  private static List<String> types(FamilyId f, Objective o, List<Objective> slot){
+  private static List<String> types(FamilyId f, Objective o, List<Objective> alike){
     var e= o.extension().name();
     var folders= folderTypes.apply(e).stream().map(SystemType::type).toList();
     var own= Stream.of(own(f, e), own(f, e)+"-folder").limit(folders.isEmpty() ? 1 : 2);
-    return Stream.of(own, fileTypes.apply(e).stream().map(SystemType::type), folders.stream()).flatMap(t -> t).distinct().filter(t -> !spills(t, slot)).toList();
+    return Stream.of(own, fileTypes.apply(e).stream().map(SystemType::type), folders.stream()).flatMap(t -> t).distinct().filter(t -> !spills(t, alike)).toList();
   }
   private static String identifier(FamilyId f, Path slot){ return id(f)+"."+slot.getFileName(); }
-  private static Path made(FamilyId f, Path slot, List<Objective> objectives, byte[] icon, Map<Objective,List<String>> types, Predicate<String> set){
+  private static Path made(FamilyId f, Path slot, List<Objective> objectives, Function<Objective,byte[]> icon, Map<Objective,List<String>> types, Predicate<String> set){
     var program= objectives.getFirst().program();
-    var info= without(bundlesIn(slot).findFirst().orElse(slot), set);
+    var old= bundlesIn(slot).findFirst().orElse(slot);
+    var info= without(old, set);
+    var images= new HashMap<String,byte[]>();
+    icons(old).forEach(p -> images.put(p.getFileName().toString(), Util.content(p)));
+    objectives.forEach(o -> images.put(iconName(icon.apply(o)), icon.apply(o)));
     Util.rmTree(slot);
     var bundle= named(slot, program.bytes());
-    var name= iconName(icon);
-    Util.write(bundle.resolve("Contents/Resources").resolve(name), icon);
+    images.forEach((n, i) -> Util.write(bundle.resolve("Contents/Resources").resolve(n), i));
     launching(bundle, program);
-    var claimed= objectives.stream().flatMap(o -> types.get(o).stream().map(t -> document(t, name, t.startsWith(own(f, o.extension().name())) ? "Owner" : "Alternate")));
-    var owned= objectives.stream().flatMap(o -> types.get(o).stream().filter(t -> t.startsWith(own(f, o.extension().name()))).map(t -> declaration(t, name, o.extension().name())));
-    Map.of("CFBundleExecutable", "droplet", "CFBundleIdentifier", identifier(f, slot), "CFBundleIconFile", name, "CFBundlePackageType", "APPL", "CFBundleVersion", "1", "LSUIElement", global("kCFBooleanTrue"),
+    var claimed= objectives.stream().flatMap(o -> types.get(o).stream().map(t -> document(t, iconName(icon.apply(o)), t.startsWith(own(f, o.extension().name())) ? "Owner" : "Alternate")));
+    var owned= objectives.stream().flatMap(o -> types.get(o).stream().filter(t -> t.startsWith(own(f, o.extension().name()))).map(t -> declaration(t, iconName(icon.apply(o)), o.extension().name())));
+    Map.of("CFBundleExecutable", "droplet", "CFBundleIdentifier", identifier(f, slot), "CFBundlePackageType", "APPL", "CFBundleVersion", "1", "LSUIElement", global("kCFBooleanTrue"),
       documents, Stream.concat(claimed, elements(value(info, documents))).toList(), declarations.getFirst(), Stream.concat(owned, elements(value(info, declarations.getFirst()))).toList()).forEach((k, v) -> call("CFDictionarySetValue", null, info, cf(k), cf(v)));
+    usedIcons(bundle, info);
     signed(bundle, info);
     return bundle;
+  }
+  private static Stream<Path> icons(Path bundle){ return Util.entries(bundle.resolve("Contents/Resources")).stream().filter(p -> p.toString().endsWith(".icns")); }
+  private static void usedIcons(Path bundle, MemorySegment info){
+    var used= elements(value(info, documents)).flatMap(d -> strings(value(d, "CFBundleTypeIconFile"))).toList();
+    icons(bundle).filter(p -> !used.contains(p.getFileName().toString())).forEach(Util::rmTree);
+    Stream.concat(strings(value(info, "CFBundleIconFile")).filter(used::contains), used.stream()).limit(1).forEach(n -> call("CFDictionarySetValue", null, info, cf("CFBundleIconFile"), cf(n)));
   }
   private static Object document(String type, String icon, String rank){ return Map.of("CFBundleTypeRole", "Viewer", "CFBundleTypeIconFile", icon, "LSHandlerRank", rank, "LSItemContentTypes", List.of(type)); }
   private static Object declaration(String type, String icon, String ext){
@@ -361,7 +357,9 @@ final class MacAssociations implements Desk{
   private static void moved(Path from, Path to){ Util.ofV(() -> Files.move(from, Files.createDirectories(to.getParent()).resolve(to.getFileName()))); }
   private static void edited(Bundle b, Predicate<String> gone){
     if (b.leaves(gone)){ removed(b.family().orElseThrow(), b.path().getParent()); return; }
-    signed(b.path(), without(b.path(), gone));
+    var info= without(b.path(), gone);
+    if (b.inFolder()){ usedIcons(b.path(), info); }
+    signed(b.path(), info);
   }
   private static void removed(FamilyId f, Path slot){
     forget.accept(identifier(f, slot));

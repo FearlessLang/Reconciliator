@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -1112,17 +1113,21 @@ final class StoriesTest{
     assertNotEquals(Optional.of(o1.program().javaPath()), rig.opener(one));
     assertTrue(rig.associated(familyId, o2));
   }
-  @Test void releasingOneOfTwoExtensionsOfOneProgramAndOnePictureLeavesWhatASetOfTheOtherLeaves(){
-    var o1= rig.objective(one, "editor", 1);
+  private List<String> left(Objective o){
+    if (!Rig.isMac()){ return List.of(rig.snapshot()); }
+    return Util.push(Util.tree(rig.root.resolve("home/Library/Application Support")).stream().map(Path::toString).toList(), List.of(plist(macBundle(o)), Rig.defaults("read", Rig.domain(), "LSHandlers")));
+  }
+  @Test void releasingOneOfTwoExtensionsOfOneProgramLeavesWhatASetOfTheOtherLeaves(){
     var o2= rig.objective(two, "editor", 1);
     rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
-    Supplier<List<String>> left= () -> Rig.isMac() ? Util.push(Util.tree(MacAssociations.own(familyId)).stream().map(Path::toString).toList(), List.of(plist(macBundle(o2)), Rig.defaults("read", Rig.domain(), "LSHandlers"))) : List.of(rig.snapshot());
-    var expected= left.get();
-    rig.fa(true).eradicateAll(familyId);
-    rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
-    rig.fa(true).releaseExtensions(familyId, List.of(one));
-    assertEquals(Rig.kept(o2), Rig.inEffect(familyId));
-    assertEquals(expected, left.get());
+    var expected= left(o2);
+    for (var picture : List.of(1, 2)){
+      rig.fa(true).eradicateAll(familyId);
+      rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", picture), o2), List.of());
+      rig.fa(true).releaseExtensions(familyId, List.of(one));
+      assertEquals(Rig.kept(o2), Rig.inEffect(familyId));
+      assertEquals(expected, left(o2));
+    }
   }
   @Test void aReplacedPictureMakesSetExtensionsAskAgainAndStoreTheNewIcon(){
     var o= rig.objective(one, "editor", 1);
@@ -2021,25 +2026,76 @@ final class StoriesTest{
     assertEquals(before, rig.snapshot());
     assertEquals(1, refreshes());
   }
-  @EnabledOnOs(MAC) @Test void onMacOsTheBundleHasTheNameOfTheProgramAndItsIconIsThePicture(){
+  private static Set<String> names(Path folder){ return Util.entries(folder).stream().map(p -> p.getFileName().toString()).collect(Collectors.toSet()); }
+  private String icns(Objective o){ return Util.hash(rig.madeIcon(o).getFirst())+".icns"; }
+  private void bundleHolds(Objective icon, Objective... icons){
+    var bundle= macBundle(icon);
+    assertEquals(Set.copyOf(Util.push(Stream.of(icons).map(this::icns).toList(), List.of("Scripts", "droplet.rsrc", "start"))), names(bundle.resolve("Contents/Resources")));
+    Err.strCmp("[###]<key>CFBundleIconFile</key><string>"+icns(icon)+"</string>[###]<key>LSUIElement</key><true/>[###]", plist(bundle).replaceAll("\\s", ""));
+    Util.req(List.of("/usr/bin/codesign", "--verify", "--strict", bundle.toString()));
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsEachProgramHasOneBundleWithItsNameAndTheIconOfEachExtension(){
     var o1= rig.objective(one, "editor", 1);
     var o2= rig.objective(two, "editor", 2);
-    var o3= rig.objective(three, "editor", 1);
+    var o3= rig.objective(three, "viewer", 1);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2, o3), List.of());
-    assertEquals(macBundle(o1), macBundle(o3));
-    assertNotEquals(macBundle(o1), macBundle(o2));
     assertEquals(rig.root.resolve("home/Library/Application Support/BundlesFor_666173736F6374657374.noindex"), MacAssociations.own(familyId));
-    for (var o : List.of(o1, o2)){
-      var bundle= macBundle(o);
-      assertEquals(List.of("editor.app"), Util.entries(bundle.getParent()).stream().map(p -> p.getFileName().toString()).toList());
-      assertEquals(MacAssociations.own(familyId), bundle.getParent().getParent());
-      var icon= Util.entries(bundle.resolve("Contents/Resources")).stream().map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".icns")).toList();
-      assertEquals(1, icon.size());
-      Err.strCmp("[###]<key>CFBundleIconFile</key><string>"+icon.getFirst()+"</string>[###]<key>LSUIElement</key><true/>[###]", plist(bundle).replaceAll("\\s", ""));
-      assertEquals(List.of("Info.plist", "MacOS", "Resources", "_CodeSignature"), Util.entries(bundle.resolve("Contents")).stream().map(p -> p.getFileName().toString()).toList());
-      assertEquals(java.util.Set.of(icon.getFirst(), "Scripts", "droplet.rsrc", "start"), Util.entries(bundle.resolve("Contents/Resources")).stream().map(p -> p.getFileName().toString()).collect(java.util.stream.Collectors.toSet()));
+    assertEquals(Set.of(macBundle(o1).getParent(), macBundle(o3).getParent()), Set.copyOf(Util.entries(MacAssociations.own(familyId))));
+    assertEquals(Set.of("editor.app"), names(macBundle(o1).getParent()));
+    assertEquals(Set.of("viewer.app"), names(macBundle(o3).getParent()));
+    for (var o : List.of(o1, o3)){ assertEquals(Set.of("Info.plist", "MacOS", "Resources", "_CodeSignature"), names(macBundle(o).resolve("Contents"))); }
+    bundleHolds(o1, o1, o2);
+    bundleHolds(o3, o3);
+    assertEquals(Rig.sorted(Rig.kept(o1, o2, o3)), Rig.sorted(rig.stored(familyId)));
+    assertEquals(Rig.sorted(Rig.kept(o1, o2, o3)), Rig.sorted(Rig.inEffect(familyId)));
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsABundleHoldsOnlyTheIconsInUseAndKeepsItsOwnIconWhileThatIconIsInUse(){
+    var o1= rig.objective(one, "editor", 1);
+    var o2= rig.objective(two, "editor", 2);
+    var o3= rig.objective(three, "editor", 3);
+    rig.fa(true).setExtensions(familyId, List.of(o1), List.of());
+    bundleHolds(o1, o1);
+    rig.fa(true).setExtensions(familyId, List.of(o2), List.of());
+    bundleHolds(o1, o1, o2);
+    rig.fa(true).setExtensions(familyId, List.of(o3), List.of());
+    bundleHolds(o1, o1, o2, o3);
+    assertEquals(Rig.sorted(Rig.kept(o1, o2, o3)), Rig.sorted(Rig.inEffect(familyId)));
+    rig.fa(true).releaseExtensions(familyId, List.of(three));
+    bundleHolds(o1, o1, o2);
+    rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 2)), List.of());
+    bundleHolds(o2, o2);
+    assertEquals(Rig.sorted(Rig.kept(rig.objective(one, "editor", 2), o2)), Rig.sorted(Rig.inEffect(familyId)));
+  }
+  private static List<String> waited(Supplier<List<String>> found, int size) throws InterruptedException{
+    for (var i= 0; i < 600 && found.get().size() != size; i += 1){ Thread.sleep(100); }
+    var res= found.get();
+    assertEquals(size, res.size());
+    return res;
+  }
+  @EnabledOnOs(MAC) @Test void onMacOsTheOpeningOfAFileChangesNothingInItsBundle() throws InterruptedException{
+    var log= rig.root.resolve("opened.log");
+    var os= Rig.extensions.stream().map(e -> Rig.objective(e, rig.root.resolve("programs/lasting_"+e.name()), rig.picture(1))).toList();
+    os.forEach(o -> {
+      Util.write(o.program().javaPath(), "#!/bin/sh\necho $(/bin/ps -o pgid= -p $$) \"$1\" >> '"+log+"'\nexec /bin/sleep 3\n");
+      assertTrue(o.program().javaPath().toFile().setExecutable(true));
+    });
+    rig.fa(true).setExtensions(familyId, os, List.of());
+    var before= rig.snapshot();
+    var refreshes= refreshes();
+    var clicked= os.stream().map(o -> rig.root.resolve("clicked."+o.extension().name())).toList();
+    clicked.forEach(f -> Util.write(f, "x"));
+    try{
+      for (var o : os){ Util.req(List.of("/usr/bin/open", "-a", macBundle(o).toString(), clicked.get(os.indexOf(o)).toString())); }
+      var started= waited(() -> Util.lines(log), os.size()).stream().map(l -> l.split(" ", 2)).toList();
+      assertEquals(Set.copyOf(clicked.stream().map(Path::toString).toList()), started.stream().map(l -> l[1]).collect(Collectors.toSet()));
+      var groups= started.stream().map(l -> l[0]).collect(Collectors.toSet());
+      waited(() -> new String(Util.req(List.of("/bin/ps", "-axo", "pgid=")), StandardCharsets.UTF_8).lines().map(String::strip).filter(groups::contains).toList(), 0);
     }
-    assertEquals(Rig.kept(o1, o3, o2), rig.stored(familyId));
+    finally{ os.forEach(o -> Util.req(List.of(MacAssociations.lsregister, "-u", macBundle(o).toString()))); }
+    assertEquals(before, rig.snapshot());
+    rig.fa(_ -> fail()).setExtensions(familyId, List.of(), os);
+    assertEquals(before, rig.snapshot());
+    assertEquals(refreshes, refreshes());
   }
   @EnabledOnOs(MAC) @Test void onMacOsAProgramWhoseNameCanNotNameAFolderGetsABundleNamedWith16HexDigits(){
     var o= Rig.objective(one, rig.root.resolve("programs").resolve("p".repeat(254)), rig.picture(1));
@@ -2087,7 +2143,7 @@ final class StoriesTest{
   }
   @Test void dataOfTheFamilyIdInAPlaceThatOnlyAnAdministratorCanChangeIsNotAbleWithoutTheRights(){
     var o1= rig.objective(one, "editor", 1);
-    var o2= rig.objective(two, "editor", 2);
+    var o2= rig.objective(two, "viewer", 2);
     rig.fa(true).setExtensions(familyId, List.of(o1, o2), List.of());
     assertEquals(List.of(Kept.of(o1), Kept.of(o2)), rig.given(familyId));
     if (Rig.isMac()){
@@ -2418,7 +2474,7 @@ final class StoriesTest{
     var c= rig.objective(three, "editor", 3);
     rig.fa(true).setExtensions(familyId, List.of(b), List.of());
     rig.fa(true).setExtensions(otherFamilyId, List.of(c), List.of());
-    var expected= rig.snapshot();
+    var expected= left(b);
     rig.fa(true).eradicateAll(familyId);
     rig.fa(true).eradicateAll(otherFamilyId);
     if (Util.isLinux()){ Util.write(rig.root.resolve("home/applications/userapp-editor-A1B2C3.desktop"), "[Desktop Entry]\nType=Application\nName=editor\nExec=\""+rig.program("editor")+"\" %f\nMimeType=text/plain;\n"); }
@@ -2444,7 +2500,7 @@ final class StoriesTest{
     if (Util.isWindows()){ Rig.reg("delete", Rig.hkcu+"Classes\\.fassocone", "/f"); }
     if (Rig.isMac()){ rig.holders.remove(one.name()); }
     assertEquals(Rig.kept(b), rig.stored(familyId));
-    assertEquals(expected, rig.snapshot());
+    assertEquals(expected, left(b));
   }
   @EnabledOnOs(WINDOWS) @Test void onWindowsTheIconFileIsInTheFolderNamedAfterTheCodeUnitsOfTheFamilyId(){
     rig.fa(true).setExtensions(familyId, List.of(rig.objective(one, "editor", 1)), List.of());
