@@ -49,7 +49,7 @@ final class Steps{
     return Step.of("Remove a whole family", """
       eradicateAll takes away everything of one family: here two programs, with all their extensions.
       The uninstaller of an application calls eradicateAll. With two maps, nobody knows which entries belong to mytools.
-      othertools keeps .mylist.""", "note1 and data1 have no picture now. list1 still opens the orange window.").needs(both(), others()).does(Draft.eradicate("mytools")).basic();
+      othertools keeps .mylist.""", "note1 and data1 lost the pictures of mytools. list1 still opens the orange window.").needs(both(), others()).does(Draft.eradicate("mytools")).basic();
   }
   private static Step asks(){
     return Step.of("Ask the person first", """
@@ -70,11 +70,11 @@ final class Steps{
       The library makes every size that the system needs from that one picture.
       With another file, a call throws your exception for NoPicture, and tells you what is wrong.""", "").does(Draft.set("mytools", Draft.item("mynote", "text_viewer_v1", "not_square"))).fails("NoPicture");
   }
-  private static Step together(Held... scene){
+  private static Step together(Held one, Held two){
     return Step.of("Extensions that change together", """
-      Some families keep one setting for several extensions, such as .jpg and .jpeg.
+      Some families keep one setting for several extensions, such as .%s and .%s.
       When no call can change that family, a call for only one of those extensions throws your exception for NotAble.
-      Ask for both extensions in one call, with the same program and the same picture.""", "").does(Draft.set("mytools", Draft.item("jpg", "text_viewer_v1", cat))).scene(scene).fails("NotAble").told();
+      Ask for both extensions in one call, with the same program and the same picture.""".formatted(one.extension(), two.extension()), "").does(Draft.set("mytools", Draft.item(one.extension(), "text_viewer_v1", cat))).scene(one, two).fails("NotAble").told();
   }
   private static Held preview(String extension){ return famous("com.apple.Preview", extension, "/System/Applications/Preview.app", "com.apple.Preview", "file_image"); }
   private static List<Step> windows(){
@@ -123,11 +123,11 @@ final class Steps{
         Linux keeps each program in a text file, the desktop entry. A text file can not hold such a path.
         The library makes it work: next to the desktop entry, the library writes a very small file that only starts your program.""", "Double click list1: the program opens, with an orange window.").does(Draft.set("mytools", Draft.item("mylist", "%FF%FE_viewer_v3", dragon))),
       Step.of("Registered by another family", """
-        Linux gives each extension a type name first, such as text/markdown for .md. The programs then ask for that type name.
+        Linux gives each extension a type name first, such as text/x-log for .log. The programs then ask for that type name.
         The family that declares the type name can be different from the family of the program.
-        Such an extension has stripes in this picture. A call of the library works for it as for every other extension.""", "").scene(famous("org.gnome.TextEditor.desktop", "md", "/usr/bin/gnome-text-editor", "freedesktop.org", "book"))
-        .does(Draft.set("mytools", Draft.item("md", "text_viewer_v1", cat))).told(),
-      together(famous("org.gnome.Loupe.desktop", "jpg", "/usr/bin/loupe", "freedesktop.org", "file_image"), famous("org.gnome.Loupe.desktop", "jpeg", "/usr/bin/loupe", "freedesktop.org", "file_image")), reserved(), square());
+        Such an extension has stripes in this picture. You call the library in the same way for every extension.""", "").scene(famous("org.gnome.TextEditor.desktop", "log", "/usr/bin/gnome-text-editor", "freedesktop.org", "book"))
+        .does(Draft.set("mytools", Draft.item("log", "text_viewer_v1", cat))).told(),
+      together(famous("org.gnome.Loupe.desktop", "tif", "/usr/bin/loupe", "freedesktop.org", "file_image"), famous("org.gnome.Loupe.desktop", "tiff", "/usr/bin/loupe", "freedesktop.org", "file_image")), reserved(), square());
   }
   private static List<Step> mac(){
     return List.of(maps(), first(), waits(), returns(), eradicates(), asks(),

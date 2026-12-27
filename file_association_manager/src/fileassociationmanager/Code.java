@@ -73,7 +73,7 @@ final class Code{
   private void path(Optional<Path> path, String key, String end){
     if (path.isEmpty()){ add("      ...", key); return; }
     var p= path.get();
-    var name= named(p.getFileName().toString());
+    var name= named(Demo.text(p).replaceFirst(".*/", ""));
     if (name.startsWith("%FF")){
       add("      path(Path.of(URI.create(programs.toUri()", key);
       add("        +"+quoted(name)+")))"+end, key);
@@ -85,7 +85,7 @@ final class Code{
     wrapped(p.toString().replace('\\', '/'), key, "))"+end);
   }
   private void nested(String folder, Path inside, String key, String end){
-    var text= named(inside.toString().replace('\\', '/'));
+    var text= named(Demo.text(inside));
     if (quoted(text).length() < 26){ add("      path("+folder+".resolve("+quoted(text)+"))"+end, key); return; }
     add("      path("+folder+".resolve(", key);
     wrapped(text, key, "))"+end);

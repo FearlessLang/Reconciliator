@@ -22,12 +22,15 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -44,8 +47,8 @@ import fileassociationmanager.Program.Clue;
 
 final class LinuxDesk implements Desk{
   private static final Path home= Path.of(System.getProperty("user.home"));
-  private static final Path data= place("XDG_DATA_HOME", home.resolve(".local", "share"));
-  private static final Path config= place("XDG_CONFIG_HOME", home.resolve(".config"));
+  static final Path data= place("XDG_DATA_HOME", home.resolve(".local", "share"));
+  static final Path config= place("XDG_CONFIG_HOME", home.resolve(".config"));
   private static final List<Path> roots= Stream.concat(Stream.of(data), split(variable("XDG_DATA_DIRS").orElse("/usr/local/share:/usr/share"), ":").map(Path::of)).distinct().toList();
   private static final Pattern word= Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"|(\\S+)");
   private static final Set<String> helpers= Set.of("env", "sh", "bash", "dash", "zsh", "fish", "busybox", "flatpak", "snap", "java", "python", "python3", "perl", "ruby", "node", "wine", "xdg-open", "gio", "sudo", "pkexec", "systemd-run");
@@ -201,18 +204,16 @@ final class LinuxDesk implements Desk{
     dialog.dispose();
     return Stream.of(dialog.getFiles()).map(f -> f.toPath()).findFirst();
   }
-  private static void run(String... command){
-    try{ new ProcessBuilder(command).inheritIO().start(); }
+  private static Process run(String... command){
+    try{ return new ProcessBuilder(command).inheritIO().start(); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
-  private static String answer(String... command){
+  static String answer(String... command){
     try{ return new String(new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start().getInputStream().readAllBytes(), StandardCharsets.UTF_8); }
     catch (IOException _){ return ""; }
   }
-  @Override public void open(Path file){
-    if (variable("KDE_SESSION_VERSION").isPresent()){ run("xdg-open", file.toString()); }
-    else{ run("gio", "open", file.toString()); }
-  }
+  @Override public void open(Path file){ opening(file); }
+  private static Process opening(Path file){ return isKde() ? run("xdg-open", file.toString()) : run("gio", "open", file.toString()); }
   @Override public void openThrough(Path file, String through){ entry(through).ifPresentOrElse(e -> run("gio", "launch", e.file().toString(), file.toString()), () -> openAsked(file)); }
   @Override public void openAsked(Path file){
     chosenProgram().map(this::pickable).ifPresent(p -> through(p).ifPresentOrElse(t -> openThrough(file, t), () -> run(p.toString(), file.toString())));
@@ -224,15 +225,64 @@ final class LinuxDesk implements Desk{
     return said.map(l -> Path.of(l.substring(l.indexOf('"') + 1, l.lastIndexOf('"')).replaceFirst("^\\$HOME", home.toString()))).filter(p -> Files.isDirectory(p) && !p.equals(home));
   }
   @Override public Path ownFolder(){ return data.resolve("file_association_manager"); }
-  private static Error hole(){ return new Error("the Linux agent has to write this"); }
-  @Override public void examples(){ throw hole(); }
-  @Override public void folders(Rectangle where){ throw hole(); }
-  @Override public void foldersClosed(){ throw hole(); }
-  @Override public boolean asksToo(String extension){ throw hole(); }
-  @Override public List<String> keep(Draft d, List<IconAssociation> all){ throw hole(); }
-  @Override public void back(List<String> kept){ throw hole(); }
-  @Override public boolean isKept(){ throw hole(); }
-  @Override public void undo(){ throw hole(); }
+  @Override public void examples() throws IOException{
+    for (var v : List.of("_v1", "_v2", "_v3")){ for (var kind : List.of("text_viewer", "byte_viewer")){ Demo.viewer(kind, Demo.program(kind+v)); } }
+    Demo.viewer("text_viewer", Demo.program("other_viewer_v3"));
+    Demo.viewer("text_viewer", Demo.program("%FF%FE_viewer_v3"));
+  }
+  private static final List<Path> open= List.of(Demo.files, Demo.programs);
+  private static boolean isWayland(){ return variable("WAYLAND_DISPLAY").isPresent(); }
+  private static boolean isKde(){ return variable("KDE_SESSION_VERSION").isPresent(); }
+  @Override public boolean isPlacing(){ return !isWayland() || isKde() || Stream.of("SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE").anyMatch(n -> variable(n).isPresent()); }
+  @Override public void folders(Rectangle logical){
+    open.reversed().forEach(f -> opening(f).onExit().completeOnTimeout(null, 3, TimeUnit.SECONDS).join());
+    var screen= java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+    var high= logical.height*56/100;
+    var places= List.of(new Rectangle(logical.x, logical.y, logical.width, high), new Rectangle(logical.x, logical.y + high, logical.width, logical.height - high));
+    if (!isWayland()){ Thread.startVirtualThread(() -> placed(places.stream().map(p -> screen.getDefaultTransform().createTransformedShape(p).getBounds()).toList())); return; }
+    for (int n= 0; n < 12 && isKde(); n += 1){
+      LockSupport.parkNanos(400_000_000L);
+      for (int i= 0; i < 2; i += 1){ inKwin(open.get(i), inKwin(places.get(i), screen.getBounds())); }
+    }
+  }
+  private static void placed(List<Rectangle> places){
+    for (var times= new HashMap<List<Long>,Integer>(); Files.exists(Demo.folder); LockSupport.parkNanos(200_000_000L)){
+      for (int i= 0; i < 2; i += 1){
+        var place= places.get(i);
+        X11.windows(open.get(i).getFileName().toString()).stream().filter(w -> times.merge(X11.identity(w), 1, Integer::sum) < 8).forEach(w -> X11.placed(w, place));
+      }
+    }
+  }
+  private static String inKwin(Rectangle at, Rectangle screen){
+    var part= Stream.of((double)at.x/screen.width, (double)at.y/screen.height, (double)at.width/screen.width, (double)at.height/screen.height).map(String::valueOf).toList();
+    return "w.setMaximize(false, false); w.frameGeometry = {x: s.width*%s, y: s.height*%s, width: s.width*%s, height: s.height*%s};".formatted(part.toArray());
+  }
+  private void inKwin(Path folder, String action){
+    var name= "fileassociationmanager";
+    var script= ownFolder().resolve("window.js");
+    Demo.write(script, List.of("var s= workspace.virtualScreenSize;", "(workspace.windowList ? workspace.windowList() : workspace.clientList()).filter(w => String(w.caption).startsWith(\""+folder.getFileName()+"\")).forEach(w => { "+action+" });"));
+    Stream.of(List.of("loadScript", "string:"+script, "string:"+name), List.of("start"), List.of("unloadScript", "string:"+name)).forEach(c -> answer(Stream.concat(Stream.of("dbus-send", "--session", "--print-reply", "--dest=org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting."+c.getFirst()), c.stream().skip(1)).toArray(String[]::new)));
+  }
+  private static final Pattern filesWindow= Pattern.compile("'(/org/gnome/Nautilus/window/[0-9]+)': \\['([^']*)'\\]");
+  @Override public void foldersClosed(){
+    for (var f : open){
+      if (!isWayland()){ X11.windows(f.getFileName().toString()).forEach(X11::closed); continue; }
+      if (isKde()){ inKwin(f, "w.closeWindow();"); continue; }
+      var there= answer("gdbus", "call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path", "/org/freedesktop/FileManager1", "--method", "org.freedesktop.DBus.Properties.Get", "org.freedesktop.FileManager1", "OpenWindowsWithLocations");
+      filesWindow.matcher(there).results().filter(m -> f.toUri().toString().replaceFirst("/$", "").equals(m.group(2))).forEach(m -> answer("gdbus", "call", "--session", "--dest", "org.gnome.Nautilus", "--object-path", m.group(1), "--method", "org.gtk.Actions.Activate", "close-current-view", "[]", "{}"));
+    }
+  }
+  @Override public boolean asksToo(String extension){ return false; }
+  private LinuxUndo undoing(){ return new LinuxUndo(ownFolder().resolve("kept"), roots, Stream.concat(Stream.of(config), split(variable("XDG_CONFIG_DIRS").orElse("/etc/xdg"), ":").map(Path::of)).distinct().toList()); }
+  @Override public List<String> keep(Draft d, List<IconAssociation> all){ return undoing().keep(); }
+  @Override public void settled(List<String> kept){ undoing().settled(kept); }
+  @Override public void back(List<String> kept){ undoing().back(kept); }
+  @Override public boolean isKept(){ return !undoing().kept().isEmpty(); }
+  @Override public void undo(){
+    ProcessHandle.allProcesses().filter(p -> p.info().command().map(Path::of).filter(Demo::isExample).isPresent()).forEach(ProcessHandle::destroyForcibly);
+    foldersClosed();
+    undoing().back(undoing().kept());
+  }
   @Override public boolean prefersDark(){
     var said= answer("dbus-send", "--session", "--print-reply=literal", "--reply-timeout=2000", "--dest=org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings.Read", "string:org.freedesktop.appearance", "string:color-scheme");
     if (said.matches("(?s).*uint32 [12]\\s*")){ return said.strip().endsWith("1"); }

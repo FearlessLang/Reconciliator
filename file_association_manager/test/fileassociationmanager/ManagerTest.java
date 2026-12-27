@@ -324,8 +324,9 @@ class ManagerTest{
       var before= now();
       var model= new Model();
       for (var calls : List.of(List.of(gives("fassocmine", "cat")), List.of(gives("fassocmine", "cat"), gives("fassocmine", "owl"), Draft.release("fassocmine", type)), List.of(Draft.release("fassocother", type)), List.of(Draft.eradicate("fassocother"), gives("fassocmine", "cat")))){
-        calls.forEach(d -> assertEquals(Optional.empty(), applied(model, d)));
+        assertEquals(Optional.empty(), applied(model, calls.getFirst()));
         assertNotEquals(before, now());
+        calls.stream().skip(1).forEach(d -> assertEquals(Optional.empty(), applied(model, d)));
         assertTrue(Desk.here.isKept());
         Desk.here.undo();
         assertEquals(before, now());
@@ -395,6 +396,68 @@ class ManagerTest{
       }
     }
     finally{ Windows.removeTree(sibling); }
+  }
+  private static java.util.Map<Path,String> filesOfTheDesk(){
+    var lists= Stream.of(LinuxDesk.config.toFile().listFiles()).map(java.io.File::toPath).filter(p -> p.toString().endsWith("mimeapps.list"));
+    var folders= Stream.of("applications", "mime/packages", "icons").map(LinuxDesk.data::resolve);
+    return Stream.concat(lists, folders).filter(Files::exists).flatMap(ManagerTest::tree).collect(Collectors.toMap(p -> p, ManagerTest::shown));
+  }
+  private static Stream<Path> tree(Path top){
+    try (var all= Files.walk(top)){ return all.toList().stream(); }
+    catch (IOException e){ throw new java.io.UncheckedIOException(e); }
+  }
+  private static String shown(Path p){
+    try{ return Files.isSymbolicLink(p) ? ""+Files.readSymbolicLink(p) : Files.isDirectory(p) ? "folder" : java.util.Arrays.toString(Files.readAllBytes(p)); }
+    catch (IOException e){ throw new java.io.UncheckedIOException(e); }
+  }
+  @EnabledOnOs(OS.LINUX) @Test void undoBringsBackEveryFile(){
+    var before= new java.util.HashMap<Path,String>();
+    undoing(model -> {
+      before.putAll(filesOfTheDesk());
+      for (var d : List.of(gives("fassocmine", "cat"), gives("fassocmine", "owl"), Draft.eradicate("fassocother"), Draft.release("fassocmine", type))){ assertEquals(Optional.empty(), applied(model, d)); }
+      assertNotEquals(before, filesOfTheDesk());
+    }, () -> assertEquals(before, filesOfTheDesk()));
+  }
+  @EnabledOnOs(OS.LINUX) @Test void undoKeepsWhatTheOtherProgramsWrote() throws IOException{
+    var list= LinuxDesk.config.resolve("mimeapps.list");
+    var other= LinuxDesk.data.resolve("applications").resolve("fassocnew.desktop");
+    var line= "x-scheme-handler/fassocnew=fassocnew.desktop";
+    var before= Demo.read(list);
+    try{
+      undoing(model -> {
+        assertEquals(Optional.empty(), applied(model, gives("fassocmine", "cat")));
+        Demo.write(list, Demo.read(list).stream().flatMap(l -> l.equals("[Default Applications]") ? Stream.of(l, line) : Stream.of(l)).toList());
+        Demo.write(other, List.of("[Desktop Entry]"));
+        assertEquals(Optional.empty(), applied(model, gives("fassocmine", "owl")));
+      }, () -> {
+        assertTrue(Demo.read(list).contains(line));
+        assertFalse(text(list).contains("fassocmine"));
+        assertEquals(List.of("[Desktop Entry]"), Demo.read(other));
+      });
+    }
+    finally{
+      Files.deleteIfExists(other);
+      if (before.isEmpty()){ Files.deleteIfExists(list); }
+      else{ Demo.write(list, before); }
+    }
+  }
+  @EnabledOnOs(OS.LINUX) @Test void aCallThatStoppedHalfwayIsUndone(){
+    var d= gives("fassocmine", "cat");
+    undoing(_ -> {
+      Desk.here.keep(d, List.of());
+      var o= new Objective(FileAssociations.extension(type), FileAssociations.path(runtime), FileAssociations.path(d.items().getFirst().picture().orElseThrow()));
+      Library.asking(_ -> true).setExtensions(FileAssociations.familyId("fassocmine"), List.of(o), List.of());
+    }, () -> assertFalse(now().contains("fassocmine")));
+  }
+  @Test void theCodeNamesTheProgramsThatAreNotValidUnicode(){
+    var programs= java.util.Map.of("half_\uD83D_viewer_v3", "programs.resolve(\n        \"half_\\uD83D_viewer_v3.exe\")", "%FF%FE_viewer_v3", "+\"%FF%FE_viewer_v3\"");
+    programs.forEach((name, code) -> assertTrue(Code.program(Draft.set("mytools", Draft.item("mylist", name, "animal/cat")), name.startsWith("%") ? Os.linux : Os.windows, true).replaceAll("\n +", "\n        ").contains(code), code));
+  }
+  @Test void aFolderLeavesWithTheNamesThatAreNotValidUnicode() throws IOException{
+    var folder= Files.createDirectories(dir.resolve("gone").resolve("inside"));
+    Files.createFile(folder.resolve(Demo.program(Os.here == Os.linux ? "%FF%FE_viewer_v3" : "half_\uD83D_viewer_v3").getFileName()));
+    Demo.gone(folder.getParent());
+    assertFalse(Files.exists(folder.getParent()));
   }
   @Test void aFailedCallKeepsNothing(){
     var wrong= Draft.set("fassocmine", new Draft.Item("pdf", Optional.of(new Opening(runtime, Optional.empty())), Optional.of(Picture.named("animal/cat").file()), false));

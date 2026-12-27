@@ -22,8 +22,11 @@ final class Demo{
   static final List<String> examples= List.of("note1.mynote", "note2.mynote", "list1.mylist", "data1.mydata", "this & that.mylist");
   static Path program(String name){
     if (Os.here == Os.linux && name.startsWith("%FF")){ return Path.of(URI.create(programs.toUri().toString().replaceFirst("/?$", "/")+name)); }
-    return programs.resolve(name.contains(".") ? name : name+Os.here.end);
+    var here= Os.here == Os.windows ? name : name.replace("\uD83D", half);
+    return programs.resolve(here.contains(".") ? here : here+Os.here.end);
   }
+  private static final String half= "\\uD83D";
+  static String text(Path p){ return p.toString().contains("\uFFFD") ? p.toUri().getRawPath() : p.toString().replace(half, "\uD83D").replace('\\', '/'); }
   static Path picture(String name){ return pictures.resolve(name.substring(name.indexOf('/') + 1)+".png"); }
   static Path exported(Picture p){ return drawn(picture(p.name()), Picture.drawn(Picture.document(p.file()).orElseThrow(), 512)); }
   static Path kept(BufferedImage image, String name){ return drawn(pictures.resolve(name+".png"), image); }
@@ -35,7 +38,7 @@ final class Demo{
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
   static void create(){
-    Desk.here.keep(new Draft(Draft.Verb.set, families.getFirst(), extensions.stream().map(Draft::bare).toList()), List.of());
+    Desk.here.settled(Desk.here.keep(new Draft(Draft.Verb.set, families.getFirst(), extensions.stream().map(Draft::bare).toList()), List.of()));
     try{
       for (var d : List.of(files, programs, pictures)){ Files.createDirectories(d); }
       for (var f : examples){ if (!Files.exists(files.resolve(f))){ Files.writeString(files.resolve(f), "This is the text of the file "+f+"\nThe demo made this file. You can change it, or delete it.\n"); } }
@@ -50,10 +53,12 @@ final class Demo{
   static void viewer(String kind, Path to) throws IOException{ if (!Files.exists(to)){ Files.copy(viewers.resolve(kind+Os.here.end), to, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES); } }
   static void gone(Path folder){
     if (!Files.exists(folder)){ return; }
-    try (var all= Files.walk(folder)){ all.sorted(Comparator.reverseOrder()).forEach(f -> {
-      f.toFile().delete();
-    }); }
+    try (var all= Files.walk(folder)){ all.sorted(Comparator.reverseOrder()).forEach(Demo::deleted); }
     catch (IOException e){ throw new UncheckedIOException(e); }
+  }
+  private static void deleted(Path file){
+    try{ Files.delete(file); }
+    catch (IOException _){}
   }
   static BufferedImage icon(Path program, int size){
     var name= Types.base(program);
