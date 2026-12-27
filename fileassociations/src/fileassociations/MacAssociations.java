@@ -83,6 +83,29 @@ final class MacAssociations implements Desk{
       end repeat
     end run
     """;
+  private static final String restart= """
+    exec 2>/dev/null
+    trap '' HUP
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin
+    windows='com.apple.finder NSQuitAlwaysKeepsWindows'
+    app(){ osascript -l JavaScript -e "ObjC.import('AppKit'); \\$.NSRunningApplication.runningApplicationWithProcessIdentifier($1).$2"; }
+    alive(){ [ "$(ps -o comm= -p $1)" = "$2" ]; }
+    works(){ pmset -g assertions | grep -q "pid $1(Finder).*\\"com[.]apple[.]finder[.]"; }
+    forget(){ [ "$(defaults read $windows)" != $$ ] || defaults delete $windows; }
+    while alive $2 "$1"; do
+      if ! works $2; then
+        case "$(defaults read $windows)" in ''|[1-9][0-9]*) defaults write $windows -int $$;; esac
+        app $2 terminate
+        n=0; while alive $2 "$1" && [ $n -lt 20 ]; do sleep 0.05; n=$((n+1)); done
+      fi
+      alive $2 "$1" && { exec >/dev/null; forget; sleep 0.5; }
+    done
+    launchctl kickstart gui/$(id -u)/com.apple.Finder
+    n=0; until [ "$(app $(pgrep -x -U $(id -u) Finder) isFinishedLaunching)" = true ] || [ $n = 40 ]; do sleep 0.1; n=$((n+1)); done
+    exec >/dev/null
+    sleep 10
+    forget
+    """;
   private static final String launched= "\"${1%/}\"";
   private static final List<String> signing= List.of("-f", "-s", "-", "--preserve-metadata=entitlements,requirements,flags,runtime");
   private static final String documents= "CFBundleDocumentTypes";
@@ -501,21 +524,9 @@ final class MacAssociations implements Desk{
     Util.until(iconsCleared::isDone);
     if (!iconsCleared.join()){ throw new Error("Broken Environment"); }
   }
-  private static boolean told(ProcessHandle app, String selector){
-    var running= ptr("objc_msgSend", ptr("objc_getClass", scope.allocateFrom("NSRunningApplication")), ptr("sel_registerName", scope.allocateFrom("runningApplicationWithProcessIdentifier:")), (int)app.pid());
-    return call("objc_msgSend", ValueLayout.JAVA_BOOLEAN, running, ptr("sel_registerName", scope.allocateFrom(selector)));
-  }
   private static void refreshNatively(){
     iconsClearedNatively();
-    var unset= ptr("CFPreferencesCopyValue", cf("NSQuitAlwaysKeepsWindows"), cf("com.apple.finder"), global("kCFPreferencesCurrentUser"), global("kCFPreferencesAnyHost")).equals(MemorySegment.NULL);
-    if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", global("kCFBooleanTrue")); }
-    var old= running(finder).toList();
-    old.forEach(p -> told(p, "terminate"));
-    awaited(5, () -> old.stream().noneMatch(ProcessHandle::isAlive));
-    ended(finder);
-    Util.req(List.of("/bin/launchctl", "kickstart", "gui/"+call("getuid", ValueLayout.JAVA_INT)+"/com.apple.Finder"));
-    awaited(20, () -> running(finder).anyMatch(p -> told(p, "isFinishedLaunching")));
-    if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", MemorySegment.NULL); }
+    running(finder).forEach(p -> Util.of(() -> new ProcessBuilder("/bin/sh", "-c", restart, "sh", finder, ""+p.pid()).start().getInputStream().readAllBytes()));
   }
   private static boolean recognized(String e){ return !e.isEmpty() && !e.equals("*") && text(sent(cf("x."+e), "pathExtension")).equals(e); }
   private static boolean developerNatively(Path bundle){
