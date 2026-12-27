@@ -7,6 +7,7 @@ permissions:
   contents: write
 jobs:
   pack:
+    if: github.repository == 'FearlessLang/Reconciliator'
     strategy:
       matrix:
         os: [windows-2022, ubuntu-22.04]
@@ -56,6 +57,10 @@ jobs:
           tail -n +2 ../Reconciliator/build/release.txt > ../made_on_mac
           while read -r sum file; do curl -fsSLO "https://github.com/marcoautomation2/Reconciliator/releases/download/mac_$version/$file"; done < ../made_on_mac
           sha256sum --check ../made_on_mac
-          gh release create "$version" fileassociations_windows.zip fileassociations_mac.pkg fileassociations_linux.zip fileassociations_portable.zip --title "fileassociations $version" --notes-file ../ZeroToHero/designs/file_associations/release_page.txt --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+          ls fileassociations_windows.zip fileassociations_linux.zip
+          tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          for tag in $tags; do gh release delete "$tag" --cleanup-tag --yes; done
+          gh release create "$version" fileassociations_windows.zip fileassociations_mac.pkg fileassociations_linux.zip fileassociations_portable.zip --title "fileassociations $version" --notes-file ../ZeroToHero/designs/file_associations/release_page.txt --target "$GITHUB_SHA"
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
