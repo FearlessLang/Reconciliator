@@ -10,6 +10,7 @@ import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
@@ -18,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -77,6 +79,10 @@ final class MacDesk implements Desk{
     try{ new ProcessBuilder(command).inheritIO().start(); }
     catch (IOException e){ throw new UncheckedIOException(e); }
   }
+  static String answer(String... command){
+    try{ return new String(new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start().getInputStream().readAllBytes(), StandardCharsets.UTF_8); }
+    catch (IOException e){ throw new UncheckedIOException(e); }
+  }
   @Override public void open(Path file){ run("/usr/bin/open", file.toString()); }
   @Override public void openThrough(Path file, String through){ run("/usr/bin/open", "-a", through, file.toString()); }
   @Override public void shown(Path file){ run("/usr/bin/open", "-R", file.toString()); }
@@ -86,15 +92,35 @@ final class MacDesk implements Desk{
   @Override public Image iconOf(IconAssociation a, int size){ return typeIcon(a.extension().name(), size); }
   @Override public Path opened(String[] args){ return Path.of(args[0]); }
   @Override public Path ownFolder(){ return home.resolve("Library", "Application Support", "FileAssociationManager"); }
-  private static Error hole(){ return new Error("the mac agent has to write this"); }
-  @Override public void examples(){ throw hole(); }
-  @Override public void folders(Rectangle where){ throw hole(); }
-  @Override public void foldersClosed(){ throw hole(); }
-  @Override public boolean asksToo(String extension){ throw hole(); }
-  @Override public List<String> keep(Draft d, List<IconAssociation> all){ throw hole(); }
-  @Override public void back(List<String> kept){ throw hole(); }
-  @Override public boolean isKept(){ throw hole(); }
-  @Override public void undo(){ throw hole(); }
+  @Override public void examples() throws IOException{
+    for (var v : List.of("_v1", "_v2", "_v3")){ for (var kind : List.of("text_viewer", "byte_viewer")){ Demo.viewer(kind, Demo.program(kind+v)); } }
+    Demo.viewer("text_viewer", Demo.program("other_viewer_v3"));
+  }
+  @Override public void folders(Rectangle where){
+    var high= where.height*56/100;
+    var bottom= java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration().getBounds().height - where.y - where.height;
+    MacFolders.write(Demo.folder, Map.of(Demo.files.getFileName().toString(), new Rectangle(where.x, bottom + where.height - high, where.width, high), Demo.programs.getFileName().toString(), new Rectangle(where.x, bottom, where.width, where.height - high)));
+    answer("/usr/bin/open", Demo.programs.toString(), Demo.files.toString());
+    Desktop.getDesktop().requestForeground(false);
+  }
+  @Override public void foldersClosed(){
+    var finders= ProcessHandle.allProcesses().filter(p -> p.info().command().equals(Optional.of("/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"))).toList();
+    Thread.startVirtualThread(() -> {
+      while (Files.exists(Demo.folder) && finders.stream().anyMatch(ProcessHandle::isAlive)){ LockSupport.parkNanos(5_000_000L); }
+      Demo.gone(Demo.folder);
+    });
+  }
+  @Override public boolean asksToo(String extension){ return false; }
+  private MacUndo undoing(){ return new MacUndo(ownFolder().resolve("kept")); }
+  @Override public List<String> keep(Draft d, List<IconAssociation> all){ return undoing().keep(d, all); }
+  @Override public void settled(List<String> kept){ undoing().settled(kept); }
+  @Override public void back(List<String> kept){ undoing().back(kept); }
+  @Override public boolean isKept(){ return !undoing().kept().isEmpty(); }
+  @Override public void undo(){
+    ProcessHandle.allProcesses().filter(p -> p.info().command().map(Path::of).filter(Demo::isExample).isPresent()).forEach(ProcessHandle::destroyForcibly);
+    foldersClosed();
+    undoing().undo();
+  }
   @Override public boolean prefersDark(){ return Mac.isDark(); }
   @Override public boolean prefersStill(){ return Mac.isStill(); }
   @Override public void dressed(JFrame frame){

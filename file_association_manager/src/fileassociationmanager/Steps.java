@@ -76,7 +76,7 @@ final class Steps{
       When no call can change that family, a call for only one of those extensions throws your exception for NotAble.
       Ask for both extensions in one call, with the same program and the same picture.""".formatted(one.extension(), two.extension()), "").does(Draft.set("mytools", Draft.item(one.extension(), "text_viewer_v1", cat))).scene(one, two).fails("NotAble").told();
   }
-  private static Held preview(String extension){ return famous("com.apple.Preview", extension, "/System/Applications/Preview.app", "com.apple.Preview", "file_image"); }
+  private static Held preview(String extension){ return famous("com.apple.Preview", extension, "/System/Applications/Preview.app", "com.apple.coretypes", "file_image"); }
   private static List<Step> windows(){
     var edge= "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
     var photos= "appx43hnxtbyyps62jhe9sqpdzxn1790zetc";

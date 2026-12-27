@@ -441,7 +441,58 @@ class ManagerTest{
       else{ Demo.write(list, before); }
     }
   }
-  @EnabledOnOs(OS.LINUX) @Test void aCallThatStoppedHalfwayIsUndone(){
+  private static final String choices= "com.apple.LaunchServices/com.apple.launchservices.secure";
+  private static String chosen(){ return MacDesk.answer("/usr/bin/defaults", "export", choices, "-").replaceFirst("(?s)^.*<key>LSHandlers</key>\\s*(?=<array)", "").replaceFirst("(?s)</dict>\\s*</plist>\\s*$", ""); }
+  private static java.util.Map<Path,String> files(Path top){ return tree(top).collect(Collectors.toMap(p -> p, ManagerTest::shown)); }
+  @EnabledOnOs(OS.MAC) @Test void undoBringsBackTheProgramOfAnotherFamily() throws IOException{
+    var lsregister= "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+    var app= dir.toRealPath().resolve("Fassoc.app");
+    var program= Files.createDirectories(app.resolve("Contents").resolve("MacOS")).resolve("fassoc");
+    Files.copy(Path.of("/usr/bin/true"), program);
+    var siblings= "<array><string>"+type+"</string><string>fassocsibling</string></array>";
+    Files.writeString(app.resolve("Contents").resolve("Info.plist"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>fassocapp</string><key>CFBundleExecutable</key><string>fassoc</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeRole</key><string>Viewer</string><key>LSItemContentTypes</key><array><string>fassocapp.type</string></array></dict></array><key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>fassocapp.type</string><key>UTTypeConformsTo</key><string>public.data</string><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key>"+siblings+"</dict></dict></array></dict></plist>");
+    MacDesk.answer("/usr/bin/codesign", "-f", "-s", "-", app.toString());
+    try{
+      MacDesk.answer(lsregister, "-f", app.toString());
+      var before= files(app);
+      var held= now();
+      assertTrue(held.contains("fassocapp"));
+      for (var d : List.of(gives("fassocmine", "cat"), Draft.release("fassocapp", type), Draft.eradicate("fassocapp"))){
+        var model= new Model();
+        model.all = Library.asking(_ -> true).associations();
+        assertEquals(Optional.empty(), applied(model, d));
+        assertNotEquals(before, files(app));
+        Desk.here.undo();
+        assertEquals(before, files(app));
+        assertEquals(held, now());
+        assertFalse(Desk.here.isKept());
+      }
+    }
+    finally{ MacDesk.answer(lsregister, "-u", app.toString()); }
+  }
+  @EnabledOnOs(OS.MAC) @Test void undoKeepsTheChoicesForOtherExtensions(){
+    var before= chosen();
+    java.util.function.Consumer<String> choose= what -> MacDesk.answer("/usr/bin/defaults", "write", choices, "LSHandlers", "-array-add", "<dict>"+what+"<key>LSHandlerRoleAll</key><string>com.apple.textedit</string></dict>");
+    try{
+      undoing(model -> {
+        assertEquals(Optional.empty(), applied(model, gives("fassocmine", "cat")));
+        choose.accept("<key>LSHandlerURLScheme</key><string>fassocnew</string>");
+        choose.accept("<key>LSHandlerContentTag</key><string>"+type+"</string><key>LSHandlerContentTagClass</key><string>public.filename-extension</string>");
+        choose.accept("<key>LSHandlerContentType</key><string>bundlesfor.666173736f636d696e65.666173736f636261636b</string>");
+        assertEquals(Optional.empty(), applied(model, gives("fassocmine", "owl")));
+      }, () -> {
+        assertTrue(chosen().contains("fassocnew"));
+        assertFalse(chosen().contains("<string>"+type+"</string>"));
+        assertFalse(chosen().contains("bundlesfor.666173736f636d696e65"));
+      });
+    }
+    finally{
+      if (before.startsWith("<array")){ MacDesk.answer("/usr/bin/defaults", "write", choices, "LSHandlers", before); }
+      else{ MacDesk.answer("/usr/bin/defaults", "delete", choices, "LSHandlers"); }
+    }
+    assertEquals(before, chosen());
+  }
+  @EnabledOnOs({OS.LINUX, OS.MAC}) @Test void aCallThatStoppedHalfwayIsUndone(){
     var d= gives("fassocmine", "cat");
     undoing(_ -> {
       Desk.here.keep(d, List.of());
