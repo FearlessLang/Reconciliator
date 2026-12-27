@@ -501,12 +501,20 @@ final class MacAssociations implements Desk{
     Util.until(iconsCleared::isDone);
     if (!iconsCleared.join()){ throw new Error("Broken Environment"); }
   }
+  private static boolean told(ProcessHandle app, String selector){
+    var running= ptr("objc_msgSend", ptr("objc_getClass", scope.allocateFrom("NSRunningApplication")), ptr("sel_registerName", scope.allocateFrom("runningApplicationWithProcessIdentifier:")), (int)app.pid());
+    return call("objc_msgSend", ValueLayout.JAVA_BOOLEAN, running, ptr("sel_registerName", scope.allocateFrom(selector)));
+  }
   private static void refreshNatively(){
     iconsClearedNatively();
     var unset= ptr("CFPreferencesCopyValue", cf("NSQuitAlwaysKeepsWindows"), cf("com.apple.finder"), global("kCFPreferencesCurrentUser"), global("kCFPreferencesAnyHost")).equals(MemorySegment.NULL);
     if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", global("kCFBooleanTrue")); }
+    var old= running(finder).toList();
+    old.forEach(p -> told(p, "terminate"));
+    awaited(5, () -> old.stream().noneMatch(ProcessHandle::isAlive));
     ended(finder);
-    awaited(20, () -> running(finder).findAny().isPresent());
+    Util.req(List.of("/bin/launchctl", "kickstart", "gui/"+call("getuid", ValueLayout.JAVA_INT)+"/com.apple.Finder"));
+    awaited(20, () -> running(finder).anyMatch(p -> told(p, "isFinishedLaunching")));
     if (unset){ store("com.apple.finder", "NSQuitAlwaysKeepsWindows", MemorySegment.NULL); }
   }
   private static boolean recognized(String e){ return !e.isEmpty() && !e.equals("*") && text(sent(cf("x."+e), "pathExtension")).equals(e); }
