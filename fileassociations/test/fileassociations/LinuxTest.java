@@ -1827,6 +1827,9 @@ MimeType=application/x-fassoctest.fassoctwo;text/x-fassocone;
     var out= script("exec 3>&1 >/dev/null; d(){ '"+program+"' -c 'while :; do sleep 1; done' & }; d; started(){ echo started >&3; }; bySession(){ d; sleep 0.5; kill $p; }; alone(){ kill $p; }; restarted fakedesk '' bySession; echo next >&3; restarted fakedesk '' alone");
     assertEquals("next\nstarted\n", out);
   }
+  @Test void aProgramThatStartsAgainStartsInTheHomeFolder() throws Exception{
+    assertEquals(Path.of(System.getenv("HOME")).toRealPath()+"\n", script("started sh \"PATH=$PATH\" '-c\npwd -P'; wait"));
+  }
   private String nudged(String owner) throws Exception{
     var bin= Files.createDirectories(tmp.resolve("bin"));
     var log= tmp.resolve("gdbus.log");
