@@ -26,6 +26,7 @@ final class LinuxAssociations implements Desk{
   static Map<String,String> variables= Map.of();
   static final String refreshScript= """
 exec >/dev/null 2>&1 9<"$XDG_RUNTIME_DIR"
+cd "$HOME"
 me=$(id -u)
 hm=$(realpath "$HOME")
 nl='
